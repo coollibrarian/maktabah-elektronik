@@ -1,0 +1,30 @@
+[
+  {
+    "part": 1,
+    "name": "DDC 400.1–429 (Linguistik Umum, Bahasa Inggris & Anglo-Saxon)",
+    "file": "20261103000019_part01_ddc_400_429.sql",
+    "count": 95,
+    "sizeKb": 190
+  },
+  {
+    "part": 2,
+    "name": "DDC 430–459 (Bahasa Jerman, Roman, Prancis, Italia)",
+    "file": "20261103000019_part02_ddc_430_459.sql",
+    "count": 122,
+    "sizeKb": 241
+  },
+  {
+    "part": 3,
+    "name": "DDC 460–489 (Bahasa Spanyol, Portugis, Latin, Yunani & Helenik)",
+    "file": "20261103000019_part03_ddc_460_489.sql",
+    "count": 134,
+    "sizeKb": 261
+  },
+  {
+    "part": 4,
+    "name": "DDC 490–499.221 (Bahasa-bahasa Lain & Bahasa Indonesia)",
+    "file": "20261103000019_part04_ddc_490_499.sql",
+    "count": 189,
+    "sizeKb": 417
+  }
+]

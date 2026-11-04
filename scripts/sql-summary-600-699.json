@@ -1,0 +1,194 @@
+[
+  {
+    "part": 1,
+    "fileName": "20261103000021_part01_ddc_600_609.sql",
+    "title": "DDC 600–609 (Teknologi Umum)",
+    "count": 21,
+    "sizeKb": "44.7 KB",
+    "sizeBytes": 45775
+  },
+  {
+    "part": 2,
+    "fileName": "20261103000021_part02_ddc_610_611.sql",
+    "title": "DDC 610–611 (Kedokteran & Anatomi Manusia)",
+    "count": 102,
+    "sizeKb": "208.0 KB",
+    "sizeBytes": 212985
+  },
+  {
+    "part": 3,
+    "fileName": "20261103000021_part03_ddc_612.sql",
+    "title": "DDC 612 (Fisiologi Manusia)",
+    "count": 118,
+    "sizeKb": "222.1 KB",
+    "sizeBytes": 227466
+  },
+  {
+    "part": 4,
+    "fileName": "20261103000021_part04_ddc_613_614.sql",
+    "title": "DDC 613–614 (Kesehatan Pribadi, Higiene & Kesehatan Masyarakat)",
+    "count": 95,
+    "sizeKb": "194.9 KB",
+    "sizeBytes": 199547
+  },
+  {
+    "part": 5,
+    "fileName": "20261103000021_part05_ddc_615.sql",
+    "title": "DDC 615 (Farmakologi & Terapi)",
+    "count": 85,
+    "sizeKb": "163.0 KB",
+    "sizeBytes": 166905
+  },
+  {
+    "part": 6,
+    "fileName": "20261103000021_part06_ddc_616_0_616_3.sql",
+    "title": "DDC 616.0–616.3 (Penyakit Klinis, Kardiovaskular & Pencernaan)",
+    "count": 109,
+    "sizeKb": "207.6 KB",
+    "sizeBytes": 212548
+  },
+  {
+    "part": 7,
+    "fileName": "20261103000021_part07_ddc_616_4_616_88.sql",
+    "title": "DDC 616.4–616.88 (Penyakit Endokrin, Infeksi, Kulit & Gangguan Saraf)",
+    "count": 112,
+    "sizeKb": "212.9 KB",
+    "sizeBytes": 217966
+  },
+  {
+    "part": 8,
+    "fileName": "20261103000021_part08_ddc_616_89_616_99.sql",
+    "title": "DDC 616.89–616.99 (Kesehatan Jiwa & Penyakit Menular)",
+    "count": 77,
+    "sizeKb": "141.0 KB",
+    "sizeBytes": 144356
+  },
+  {
+    "part": 9,
+    "fileName": "20261103000021_part09_ddc_617.sql",
+    "title": "DDC 617 (Ilmu Bedah, Oftalmologi & Otologi)",
+    "count": 126,
+    "sizeKb": "237.9 KB",
+    "sizeBytes": 243573
+  },
+  {
+    "part": 10,
+    "fileName": "20261103000021_part10_ddc_618_619.sql",
+    "title": "DDC 618–619 (Ginekologi, Pediatri & Kedokteran Hewan)",
+    "count": 68,
+    "sizeKb": "137.8 KB",
+    "sizeBytes": 141114
+  },
+  {
+    "part": 11,
+    "fileName": "20261103000021_part11_ddc_620_621_3.sql",
+    "title": "DDC 620–621.3 (Rekayasa Umum & Teknik Tenaga Listrik)",
+    "count": 154,
+    "sizeKb": "295.7 KB",
+    "sizeBytes": 302808
+  },
+  {
+    "part": 12,
+    "fileName": "20261103000021_part12_ddc_621_4_621_9.sql",
+    "title": "DDC 621.4–621.9 (Teknik Mesin, Termal, Pabrikasi & Perkakas)",
+    "count": 55,
+    "sizeKb": "105.7 KB",
+    "sizeBytes": 108209
+  },
+  {
+    "part": 13,
+    "fileName": "20261103000021_part13_ddc_622_624.sql",
+    "title": "DDC 622–624 (Teknik Pertambangan, Militer & Rekayasa Sipil)",
+    "count": 122,
+    "sizeKb": "232.3 KB",
+    "sizeBytes": 237871
+  },
+  {
+    "part": 14,
+    "fileName": "20261103000021_part14_ddc_625_629.sql",
+    "title": "DDC 625–629 (Jalan Raya, Sanitasi, Transportasi & Penerbangan)",
+    "count": 120,
+    "sizeKb": "228.7 KB",
+    "sizeBytes": 234228
+  },
+  {
+    "part": 15,
+    "fileName": "20261103000021_part15_ddc_630_634.sql",
+    "title": "DDC 630–634 (Pertanian, Agronomi & Hortikultura)",
+    "count": 113,
+    "sizeKb": "215.7 KB",
+    "sizeBytes": 220899
+  },
+  {
+    "part": 16,
+    "fileName": "20261103000021_part16_ddc_635_639.sql",
+    "title": "DDC 635–639 (Sayuran, Bunga, Peternakan & Perikanan)",
+    "count": 120,
+    "sizeKb": "231.8 KB",
+    "sizeBytes": 237346
+  },
+  {
+    "part": 17,
+    "fileName": "20261103000021_part17_ddc_640_649.sql",
+    "title": "DDC 640–649 (Manajemen Rumah Tangga, Makanan & Keluarga)",
+    "count": 161,
+    "sizeKb": "315.0 KB",
+    "sizeBytes": 322601
+  },
+  {
+    "part": 18,
+    "fileName": "20261103000021_part18_ddc_650_657.sql",
+    "title": "DDC 650–657 (Manajemen Perkantoran & Akuntansi)",
+    "count": 92,
+    "sizeKb": "173.0 KB",
+    "sizeBytes": 177183
+  },
+  {
+    "part": 19,
+    "fileName": "20261103000021_part19_ddc_658_659.sql",
+    "title": "DDC 658–659 (Manajemen Umum, Distribusi & Periklanan)",
+    "count": 126,
+    "sizeKb": "244.0 KB",
+    "sizeBytes": 249818
+  },
+  {
+    "part": 20,
+    "fileName": "20261103000021_part20_ddc_660_664.sql",
+    "title": "DDC 660–664 (Teknologi Kimia, Bioteknologi & Pengolahan Makanan)",
+    "count": 91,
+    "sizeKb": "175.4 KB",
+    "sizeBytes": 179599
+  },
+  {
+    "part": 21,
+    "fileName": "20261103000021_part21_ddc_665_669.sql",
+    "title": "DDC 665–669 (Teknologi Minyak, Keramik, Polimer & Metalurgi)",
+    "count": 92,
+    "sizeKb": "175.6 KB",
+    "sizeBytes": 179835
+  },
+  {
+    "part": 22,
+    "fileName": "20261103000021_part22_ddc_670_679.sql",
+    "title": "DDC 670–679 (Manufaktur Pabrikasi, Kayu, Kertas & Tekstil)",
+    "count": 73,
+    "sizeKb": "138.6 KB",
+    "sizeBytes": 141905
+  },
+  {
+    "part": 23,
+    "fileName": "20261103000021_part23_ddc_680_689.sql",
+    "title": "DDC 680–689 (Manufaktur untuk Keperluan Khusus & Kerajinan)",
+    "count": 104,
+    "sizeKb": "198.0 KB",
+    "sizeBytes": 202801
+  },
+  {
+    "part": 24,
+    "fileName": "20261103000021_part24_ddc_690_699.sql",
+    "title": "DDC 690–699 (Konstruksi Bangunan & Utilitas Bangunan)",
+    "count": 85,
+    "sizeKb": "160.9 KB",
+    "sizeBytes": 164715
+  }
+]

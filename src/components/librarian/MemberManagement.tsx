@@ -1,0 +1,783 @@
+import React, { useState, useEffect } from 'react';
+import { 
+  Users, 
+  Search, 
+  UserCheck, 
+  Loader2, 
+  Calendar, 
+  ChevronLeft, 
+  ChevronRight, 
+  Plus, 
+  Edit, 
+  Trash2, 
+  Eye, 
+  X, 
+  AlertCircle, 
+  CheckCircle2, 
+  Mail, 
+  Lock, 
+  UserPlus, 
+  ShieldCheck 
+} from 'lucide-react';
+import { catalogService } from '../../services/catalogService';
+import { Profile } from '../../types/database';
+import { UserAvatar } from '../common/UserAvatar';
+import { validateEmail, validatePassword } from '../../lib/auth-validation';
+
+export function MemberManagement() {
+  const [members, setMembers] = useState<Profile[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [page, setPage] = useState(1);
+  const [totalCount, setTotalCount] = useState(0);
+  const pageSize = 12;
+
+  // Notifikasi status
+  const [notification, setNotification] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
+
+  // Modal State: Tambah Pemustaka Baru
+  const [showAddModal, setShowAddModal] = useState(false);
+  const [addFormData, setAddFormData] = useState({
+    fullName: '',
+    email: '',
+    password: '',
+    confirmPassword: ''
+  });
+  const [addSubmitting, setAddSubmitting] = useState(false);
+  const [addError, setAddError] = useState<string | null>(null);
+
+  // Modal State: Edit Pemustaka
+  const [editingMember, setEditingMember] = useState<Profile | null>(null);
+  const [editDisplayName, setEditDisplayName] = useState('');
+  const [editSubmitting, setEditSubmitting] = useState(false);
+  const [editError, setEditError] = useState<string | null>(null);
+
+  // Modal State: Detail Pemustaka
+  const [viewingMember, setViewingMember] = useState<Profile | null>(null);
+
+  // Modal State: Konfirmasi Hapus Pemustaka
+  const [deletingMember, setDeletingMember] = useState<Profile | null>(null);
+  const [deleteSubmitting, setDeleteSubmitting] = useState(false);
+
+  const loadMembers = async () => {
+    setLoading(true);
+    try {
+      const res = await catalogService.getMembers({
+        page,
+        pageSize,
+        searchQuery
+      });
+      if (res.members) {
+        setMembers(res.members);
+        setTotalCount(res.count);
+      } else if (res.error) {
+        setNotification({ type: 'error', message: res.error });
+      }
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadMembers();
+  }, [page, searchQuery]);
+
+  const totalPages = Math.ceil(totalCount / pageSize) || 1;
+
+  // 1. Tambah Pemustaka Baru (CREATE)
+  const handleOpenAdd = () => {
+    setAddFormData({ fullName: '', email: '', password: '', confirmPassword: '' });
+    setAddError(null);
+    setShowAddModal(true);
+  };
+
+  const handleAddSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setAddError(null);
+
+    if (!addFormData.fullName.trim()) {
+      setAddError('Nama lengkap pemustaka wajib diisi.');
+      return;
+    }
+
+    const emailCheck = validateEmail(addFormData.email);
+    if (!emailCheck.isValid) {
+      setAddError(emailCheck.error || 'Format email tidak valid.');
+      return;
+    }
+
+    const passCheck = validatePassword(addFormData.password);
+    if (!passCheck.isValid) {
+      setAddError(passCheck.error || 'Kata sandi minimal 8 karakter.');
+      return;
+    }
+
+    if (addFormData.password !== addFormData.confirmPassword) {
+      setAddError('Konfirmasi kata sandi tidak cocok.');
+      return;
+    }
+
+    setAddSubmitting(true);
+    try {
+      const res = await catalogService.createMemberByLibrarian({
+        fullName: addFormData.fullName,
+        email: addFormData.email,
+        password: addFormData.password
+      });
+
+      if (!res.success) {
+        setAddError(res.error || 'Gagal mendaftarkan pemustaka baru.');
+      } else {
+        setNotification({ 
+          type: 'success', 
+          message: `Pemustaka baru "${addFormData.fullName.trim()}" berhasil ditambahkan!` 
+        });
+        setShowAddModal(false);
+        loadMembers();
+      }
+    } finally {
+      setAddSubmitting(false);
+    }
+  };
+
+  // 2. Edit Profil Pemustaka (UPDATE)
+  const handleOpenEdit = (m: Profile) => {
+    setEditingMember(m);
+    setEditDisplayName(m.display_name || '');
+    setEditError(null);
+  };
+
+  const handleEditSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingMember) return;
+    setEditError(null);
+
+    if (!editDisplayName.trim()) {
+      setEditError('Nama tampilan tidak boleh kosong.');
+      return;
+    }
+
+    setEditSubmitting(true);
+    try {
+      const res = await catalogService.updateMemberProfile(
+        editingMember.id, 
+        editDisplayName, 
+        editingMember.email
+      );
+      if (!res.success) {
+        setEditError(res.error || 'Gagal memperbarui data pemustaka.');
+      } else {
+        setNotification({
+          type: 'success',
+          message: `Profil pemustaka "${editDisplayName.trim()}" berhasil diperbarui!`
+        });
+        setEditingMember(null);
+        loadMembers();
+      }
+    } finally {
+      setEditSubmitting(false);
+    }
+  };
+
+  // 3. Hapus Pemustaka (DELETE)
+  const handleDeleteConfirm = async () => {
+    if (!deletingMember) return;
+    setDeleteSubmitting(true);
+    try {
+      const res = await catalogService.deleteMemberProfile(deletingMember.id);
+      if (!res.success) {
+        setNotification({ type: 'error', message: res.error || 'Gagal menghapus data pemustaka.' });
+      } else {
+        setNotification({ 
+          type: 'success', 
+          message: `Profil pemustaka "${deletingMember.display_name || deletingMember.email}" berhasil dihapus.` 
+        });
+        setDeletingMember(null);
+        loadMembers();
+      }
+    } finally {
+      setDeleteSubmitting(false);
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      {/* Header Halaman */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h2 className="text-2xl font-bold text-[#174B35] tracking-tight">Pengelolaan Pemustaka</h2>
+          <p className="text-xs text-[#594A3B] mt-1">
+            Tambah anggota baru, perbarui identitas profil, dan kelola daftar pemustaka terdaftar.
+          </p>
+        </div>
+
+        <div className="flex items-center space-x-3 self-start sm:self-auto">
+          <button
+            onClick={handleOpenAdd}
+            className="py-2.5 px-4 rounded-xl bg-[#174B35] hover:bg-[#123d2b] active:bg-[#0c281c] text-white text-xs font-semibold flex items-center space-x-2 transition-all shadow-sm"
+          >
+            <Plus className="w-4 h-4 text-[#D9B76A]" />
+            <span>Tambah Pemustaka Baru</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Banner Notifikasi Sukses / Error */}
+      {notification && (
+        <div className={`p-3.5 rounded-2xl text-xs flex items-center justify-between border shadow-2xs ${
+          notification.type === 'success' 
+            ? 'bg-emerald-50 border-emerald-200 text-emerald-900' 
+            : 'bg-red-50 border-red-200 text-red-900'
+        }`}>
+          <div className="flex items-center space-x-2.5">
+            {notification.type === 'success' ? (
+              <CheckCircle2 className="w-4.5 h-4.5 text-emerald-600 shrink-0" />
+            ) : (
+              <AlertCircle className="w-4.5 h-4.5 text-red-600 shrink-0" />
+            )}
+            <span className="font-medium">{notification.message}</span>
+          </div>
+          <button 
+            onClick={() => setNotification(null)} 
+            className="text-xs underline font-semibold hover:opacity-80"
+          >
+            Tutup
+          </button>
+        </div>
+      )}
+
+      {/* Bar Pencarian */}
+      <div className="p-3.5 sm:p-4 rounded-2xl bg-white border border-[#D9B76A]/20 shadow-sm max-w-md">
+        <div className="relative">
+          <Search className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => {
+              setSearchQuery(e.target.value);
+              setPage(1);
+            }}
+            placeholder="Cari nama atau email pemustaka..."
+            className="w-full pl-10 pr-4 py-2 rounded-xl border border-gray-200 text-xs text-[#211E19] focus:outline-none focus:border-[#174B35]"
+          />
+        </div>
+      </div>
+
+      {/* Daftar Pemustaka: Mobile & Tablet Cards (xl:hidden) & Desktop Table (hidden xl:block) */}
+      <div className="bg-white rounded-3xl border border-[#D9B76A]/20 shadow-sm overflow-hidden">
+        {/* 1. Mobile & Tablet Card View (Tanpa Slide) */}
+        <div className="xl:hidden p-3.5 sm:p-4">
+          {loading ? (
+            <div className="py-12 px-4 text-center text-gray-500">
+              <Loader2 className="w-6 h-6 animate-spin mx-auto text-[#174B35] mb-2" />
+              <span>Memuat data pemustaka...</span>
+            </div>
+          ) : members.length === 0 ? (
+            <div className="py-12 px-4 text-center text-[#594A3B]">
+              <Users className="w-10 h-10 text-[#D9B76A] mx-auto mb-2" />
+              <p className="font-bold text-sm text-[#211E19]">Belum ada pemustaka yang sesuai.</p>
+              <p className="text-xs text-gray-400 mt-1">Klik "Tambah Pemustaka Baru" untuk mendaftarkan anggota perpustakaan.</p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              {members.map((m) => (
+                <div key={m.id} className="p-4 rounded-2xl bg-[#FAF7F2]/60 border border-[#D9B76A]/20 flex flex-col justify-between space-y-3 hover:bg-white hover:border-[#174B35]/30 transition-all">
+                  <div className="flex items-start space-x-3 min-w-0">
+                    <UserAvatar
+                      avatarPath={m.avatar_path}
+                      name={m.display_name || m.email}
+                      size="md"
+                      borderClassName="border-[#174B35]/20"
+                    />
+                    <div className="min-w-0 flex-1 space-y-0.5">
+                      <div className="flex items-center justify-between">
+                        <span className="font-bold text-xs text-[#211E19] truncate">{m.display_name || 'Tanpa Nama'}</span>
+                        <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 font-semibold capitalize">
+                          {m.role}
+                        </span>
+                      </div>
+                      <div className="text-[11px] text-[#594A3B] truncate font-mono">{m.email || '-'}</div>
+                      <div className="text-[10px] text-gray-400 flex items-center space-x-1 pt-0.5">
+                        <Calendar className="w-3 h-3 text-gray-400" />
+                        <span>
+                          Bergabung: {new Date(m.created_at).toLocaleDateString('id-ID', {
+                            day: 'numeric',
+                            month: 'short',
+                            year: 'numeric'
+                          })}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Tombol Aksi Touch-Friendly */}
+                  <div className="flex items-center justify-between pt-2 border-t border-gray-100">
+                    <span className="text-[10px] font-semibold text-emerald-700 flex items-center space-x-1">
+                      <UserCheck className="w-3.5 h-3.5 text-emerald-600" />
+                      <span>Aktif</span>
+                    </span>
+
+                    <div className="flex items-center space-x-1.5">
+                      <button
+                        onClick={() => setViewingMember(m)}
+                        className="p-1.5 rounded-lg text-emerald-700 bg-emerald-50 hover:bg-emerald-100 transition-colors"
+                        title="Lihat Detail Profil Pemustaka"
+                      >
+                        <Eye className="w-4 h-4" />
+                      </button>
+                      <button
+                        onClick={() => handleOpenEdit(m)}
+                        className="p-1.5 rounded-lg text-blue-700 bg-blue-50 hover:bg-blue-100 transition-colors"
+                        title="Edit Profil Pemustaka"
+                      >
+                        <Edit className="w-4 h-4" />
+                      </button>
+                      <button
+                        onClick={() => setDeletingMember(m)}
+                        className="p-1.5 rounded-lg text-red-700 bg-red-50 hover:bg-red-100 transition-colors"
+                        title="Hapus Pemustaka"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* 2. Desktop Table View */}
+        <div className="hidden xl:block overflow-x-auto">
+          <table className="w-full text-left text-xs">
+            <thead className="bg-[#F5F0E6] text-[#174B35] font-bold border-b border-[#D9B76A]/20">
+              <tr>
+                <th className="py-3 px-4">Nama Pemustaka</th>
+                <th className="py-3 px-4">Email Akun</th>
+                <th className="py-3 px-4">Role Akun</th>
+                <th className="py-3 px-4">Tanggal Bergabung</th>
+                <th className="py-3 px-4">Status</th>
+                <th className="py-3 px-4 text-right">Aksi</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-gray-100">
+              {loading ? (
+                <tr>
+                  <td colSpan={6} className="py-12 text-center text-gray-500">
+                    <Loader2 className="w-6 h-6 animate-spin mx-auto text-[#174B35] mb-2" />
+                    <span>Memuat data pemustaka dari tabel profiles...</span>
+                  </td>
+                </tr>
+              ) : members.length === 0 ? (
+                <tr>
+                  <td colSpan={6} className="py-12 text-center text-[#594A3B]">
+                    <Users className="w-10 h-10 text-[#D9B76A] mx-auto mb-2" />
+                    <p className="font-bold text-sm text-[#211E19]">Belum ada pemustaka yang terdaftar.</p>
+                  </td>
+                </tr>
+              ) : (
+                members.map((m) => (
+                  <tr key={m.id} className="hover:bg-gray-50/70 transition-colors">
+                    <td className="py-3 px-4">
+                      <div className="flex items-center space-x-2.5">
+                        <UserAvatar
+                          avatarPath={m.avatar_path}
+                          name={m.display_name || m.email}
+                          size="sm"
+                          borderClassName="border-[#174B35]/20"
+                        />
+                        <div>
+                          <div className="font-bold text-[#211E19]">{m.display_name || 'Tanpa Nama'}</div>
+                          <div className="text-[10px] text-gray-400 font-mono">{m.id.substring(0, 8)}...</div>
+                        </div>
+                      </div>
+                    </td>
+                    <td className="py-3 px-4 font-mono text-[#594A3B]">
+                      {m.email || '-'}
+                    </td>
+                    <td className="py-3 px-4">
+                      <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 text-[11px] font-semibold capitalize">
+                        {m.role}
+                      </span>
+                    </td>
+                    <td className="py-3 px-4 text-gray-500">
+                      <div className="flex items-center space-x-1.5 text-[11px]">
+                        <Calendar className="w-3.5 h-3.5 text-gray-400" />
+                        <span>
+                          {new Date(m.created_at).toLocaleDateString('id-ID', {
+                            day: 'numeric',
+                            month: 'short',
+                            year: 'numeric'
+                          })}
+                        </span>
+                      </div>
+                    </td>
+                    <td className="py-3 px-4">
+                      <span className="text-xs font-semibold text-emerald-700 flex items-center space-x-1">
+                        <UserCheck className="w-3.5 h-3.5 text-emerald-600" />
+                        <span>Aktif</span>
+                      </span>
+                    </td>
+                    <td className="py-3 px-4 text-right">
+                      <div className="flex items-center justify-end space-x-1.5">
+                        <button
+                          onClick={() => setViewingMember(m)}
+                          className="p-1.5 rounded-lg text-emerald-700 hover:bg-emerald-50 transition-colors"
+                          title="Lihat Detail Profil Pemustaka"
+                        >
+                          <Eye className="w-4 h-4" />
+                        </button>
+                        <button
+                          onClick={() => handleOpenEdit(m)}
+                          className="p-1.5 rounded-lg text-blue-600 hover:bg-blue-50 transition-colors"
+                          title="Edit Profil Pemustaka"
+                        >
+                          <Edit className="w-4 h-4" />
+                        </button>
+                        <button
+                          onClick={() => setDeletingMember(m)}
+                          className="p-1.5 rounded-lg text-red-600 hover:bg-red-50 transition-colors"
+                          title="Hapus Pemustaka"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+
+        {/* Paginasi Toolbar */}
+        {totalCount > pageSize && (
+          <div className="flex items-center justify-between p-4 border-t border-gray-100 text-xs text-[#594A3B]">
+            <span>Menampilkan {members.length} dari {totalCount} pemustaka</span>
+            <div className="flex items-center space-x-2">
+              <button
+                disabled={page <= 1 || loading}
+                onClick={() => setPage(prev => Math.max(1, prev - 1))}
+                className="px-3 py-1.5 rounded-xl border border-gray-200 text-[#594A3B] disabled:opacity-40 hover:bg-gray-50 flex items-center space-x-1"
+              >
+                <ChevronLeft className="w-4 h-4" />
+                <span>Sebelumnya</span>
+              </button>
+              <span className="font-semibold px-2 font-mono">Hal. {page}</span>
+              <button
+                disabled={page >= totalPages || loading}
+                onClick={() => setPage(prev => Math.min(totalPages, prev + 1))}
+                className="px-3 py-1.5 rounded-xl border border-gray-200 text-[#594A3B] disabled:opacity-40 hover:bg-gray-50 flex items-center space-x-1"
+              >
+                <span>Berikutnya</span>
+                <ChevronRight className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* ======================================================== */}
+      {/* MODAL 1: TAMBAH PEMUSTAKA BARU (CREATE)                   */}
+      {/* ======================================================== */}
+      {showAddModal && (
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-[#D9B76A]/20 space-y-5">
+            <div className="flex items-center justify-between pb-3 border-b border-gray-100">
+              <div className="flex items-center space-x-2.5">
+                <div className="w-9 h-9 rounded-xl bg-[#174B35] flex items-center justify-center text-[#D9B76A]">
+                  <UserPlus className="w-5 h-5" />
+                </div>
+                <h3 className="font-bold text-base text-[#174B35]">Tambah Pemustaka Baru</h3>
+              </div>
+              <button 
+                onClick={() => setShowAddModal(false)}
+                className="p-1.5 rounded-xl text-gray-400 hover:text-gray-700 hover:bg-gray-100"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {addError && (
+              <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs flex items-start space-x-2">
+                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-red-600" />
+                <span>{addError}</span>
+              </div>
+            )}
+
+            <form onSubmit={handleAddSubmit} className="space-y-4">
+              <div>
+                <label className="block text-xs font-semibold text-[#211E19] mb-1">
+                  Nama Lengkap Pemustaka <span className="text-red-500">*</span>
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={addFormData.fullName}
+                  onChange={(e) => setAddFormData({ ...addFormData, fullName: e.target.value })}
+                  placeholder="Contoh: Muhammad Dimas"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-xs focus:outline-none focus:border-[#174B35]"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-[#211E19] mb-1">
+                  Alamat Email Akun <span className="text-red-500">*</span>
+                </label>
+                <div className="relative">
+                  <Mail className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="email"
+                    required
+                    value={addFormData.email}
+                    onChange={(e) => setAddFormData({ ...addFormData, email: e.target.value })}
+                    placeholder="nama@email.com"
+                    className="w-full pl-9 pr-3.5 py-2.5 rounded-xl border border-gray-200 text-xs focus:outline-none focus:border-[#174B35]"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-[#211E19] mb-1">
+                  Kata Sandi <span className="text-red-500">*</span>
+                </label>
+                <div className="relative">
+                  <Lock className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="password"
+                    required
+                    minLength={8}
+                    value={addFormData.password}
+                    onChange={(e) => setAddFormData({ ...addFormData, password: e.target.value })}
+                    placeholder="Minimal 8 karakter"
+                    className="w-full pl-9 pr-3.5 py-2.5 rounded-xl border border-gray-200 text-xs focus:outline-none focus:border-[#174B35]"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-[#211E19] mb-1">
+                  Konfirmasi Kata Sandi <span className="text-red-500">*</span>
+                </label>
+                <div className="relative">
+                  <Lock className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="password"
+                    required
+                    value={addFormData.confirmPassword}
+                    onChange={(e) => setAddFormData({ ...addFormData, confirmPassword: e.target.value })}
+                    placeholder="Ulangi kata sandi"
+                    className="w-full pl-9 pr-3.5 py-2.5 rounded-xl border border-gray-200 text-xs focus:outline-none focus:border-[#174B35]"
+                  />
+                </div>
+              </div>
+
+              <div className="p-3 rounded-xl bg-[#FAF7F2] border border-[#D9B76A]/20 text-[11px] text-[#594A3B] flex items-center space-x-2">
+                <ShieldCheck className="w-4 h-4 text-[#174B35] shrink-0" />
+                <span>Akun baru akan otomatis mendapatkan peran sebagai <strong>Pemustaka (member)</strong>.</span>
+              </div>
+
+              <div className="flex justify-end space-x-2 pt-2 border-t border-gray-100">
+                <button
+                  type="button"
+                  onClick={() => setShowAddModal(false)}
+                  className="px-4 py-2 rounded-xl border border-gray-200 text-xs font-semibold text-gray-600 hover:bg-gray-50"
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  disabled={addSubmitting}
+                  className="px-4 py-2 rounded-xl bg-[#174B35] hover:bg-[#123d2b] text-white text-xs font-semibold flex items-center space-x-1.5 shadow-sm disabled:opacity-50"
+                >
+                  {addSubmitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <span>Daftarkan Pemustaka</span>}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* ======================================================== */}
+      {/* MODAL 2: EDIT NAMA PEMUSTAKA (UPDATE)                    */}
+      {/* ======================================================== */}
+      {editingMember && (
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-[#D9B76A]/20 space-y-5">
+            <div className="flex items-center justify-between pb-3 border-b border-gray-100">
+              <div className="flex items-center space-x-2.5">
+                <div className="w-9 h-9 rounded-xl bg-[#174B35] flex items-center justify-center text-[#D9B76A]">
+                  <Edit className="w-5 h-5" />
+                </div>
+                <h3 className="font-bold text-base text-[#174B35]">Edit Identitas Pemustaka</h3>
+              </div>
+              <button 
+                onClick={() => setEditingMember(null)}
+                className="p-1.5 rounded-xl text-gray-400 hover:text-gray-700 hover:bg-gray-100"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {editError && (
+              <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs flex items-start space-x-2">
+                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-red-600" />
+                <span>{editError}</span>
+              </div>
+            )}
+
+            <form onSubmit={handleEditSubmit} className="space-y-4">
+              <div>
+                <label className="block text-xs font-semibold text-gray-400 mb-1">Email Akun (Terkunci)</label>
+                <input
+                  type="email"
+                  disabled
+                  value={editingMember.email || '-'}
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 bg-gray-100 text-xs text-gray-500 font-mono cursor-not-allowed"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-[#211E19] mb-1">
+                  Nama Tampilan Pemustaka <span className="text-red-500">*</span>
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={editDisplayName}
+                  onChange={(e) => setEditDisplayName(e.target.value)}
+                  placeholder="Masukkan nama tampilan"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-xs focus:outline-none focus:border-[#174B35]"
+                />
+              </div>
+
+              <div className="flex justify-end space-x-2 pt-2 border-t border-gray-100">
+                <button
+                  type="button"
+                  onClick={() => setEditingMember(null)}
+                  className="px-4 py-2 rounded-xl border border-gray-200 text-xs font-semibold text-gray-600 hover:bg-gray-50"
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  disabled={editSubmitting}
+                  className="px-4 py-2 rounded-xl bg-[#174B35] hover:bg-[#123d2b] text-white text-xs font-semibold flex items-center space-x-1.5 shadow-sm disabled:opacity-50"
+                >
+                  {editSubmitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <span>Simpan Perubahan</span>}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* ======================================================== */}
+      {/* MODAL 3: DETAIL PROFIL PEMUSTAKA (READ DETAIL)            */}
+      {/* ======================================================== */}
+      {viewingMember && (
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl border border-[#D9B76A]/20 space-y-5 text-center">
+            <div className="flex justify-end">
+              <button 
+                onClick={() => setViewingMember(null)}
+                className="p-1 rounded-xl text-gray-400 hover:text-gray-700"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="flex flex-col items-center space-y-3">
+              <UserAvatar
+                avatarPath={viewingMember.avatar_path}
+                name={viewingMember.display_name || viewingMember.email}
+                size="lg"
+                borderClassName="border-2 border-[#D9B76A]"
+              />
+              <div>
+                <h3 className="font-bold text-base text-[#211E19]">
+                  {viewingMember.display_name || 'Tanpa Nama'}
+                </h3>
+                <p className="text-xs text-[#594A3B] font-mono mt-0.5">{viewingMember.email}</p>
+              </div>
+              <span className="px-3 py-1 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 text-xs font-bold capitalize">
+                Role: {viewingMember.role}
+              </span>
+            </div>
+
+            <div className="p-3.5 rounded-2xl bg-[#FAF7F2] border border-[#D9B76A]/20 text-xs text-[#594A3B] space-y-2 text-left">
+              <div className="flex items-center justify-between">
+                <span className="text-gray-400">ID Anggota:</span>
+                <span className="font-mono text-[11px] font-semibold text-[#211E19]">{viewingMember.id.substring(0, 12)}...</span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-gray-400">Tanggal Bergabung:</span>
+                <span className="font-semibold text-[#211E19]">
+                  {new Date(viewingMember.created_at).toLocaleDateString('id-ID', {
+                    day: 'numeric',
+                    month: 'long',
+                    year: 'numeric'
+                  })}
+                </span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-gray-400">Status Akun:</span>
+                <span className="text-emerald-700 font-bold flex items-center space-x-1">
+                  <UserCheck className="w-3.5 h-3.5 text-emerald-600" />
+                  <span>Aktif</span>
+                </span>
+              </div>
+            </div>
+
+            <button
+              onClick={() => setViewingMember(null)}
+              className="w-full py-2.5 rounded-xl bg-[#174B35] text-white text-xs font-semibold hover:bg-[#123d2b]"
+            >
+              Tutup
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* ======================================================== */}
+      {/* MODAL 4: KONFIRMASI HAPUS PEMUSTAKA (DELETE)             */}
+      {/* ======================================================== */}
+      {deletingMember && (
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl border border-red-200 text-center space-y-4">
+            <div className="w-12 h-12 rounded-2xl bg-red-100 flex items-center justify-center mx-auto text-red-600">
+              <Trash2 className="w-6 h-6" />
+            </div>
+            <h3 className="font-bold text-base text-gray-900">Hapus Profil Pemustaka?</h3>
+            <p className="text-xs text-gray-500 leading-relaxed">
+              Apakah Anda yakin ingin menghapus data profil pemustaka <strong>"{deletingMember.display_name || deletingMember.email}"</strong>?
+            </p>
+            <div className="p-3 rounded-2xl bg-[#F5F0E6] border border-[#D9B76A]/30 text-left text-[11px] text-[#594A3B] space-y-1">
+              <span className="font-bold text-[#174B35] block">Catatan Keamanan &amp; Akun:</span>
+              <p className="leading-snug">
+                Tindakan ini menghapus profil keanggotaan dan riwayat perpustakaan dari aplikasi secara permanen. Kredensial akun Supabase Auth dapat dikelola atau dihapus oleh pemilik proyek melalui <strong>Supabase Dashboard &rarr; Authentication</strong>.
+              </p>
+            </div>
+            <div className="flex justify-center space-x-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setDeletingMember(null)}
+                className="px-4 py-2 rounded-xl border border-gray-200 text-xs font-semibold text-gray-600 hover:bg-gray-50"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                disabled={deleteSubmitting}
+                onClick={handleDeleteConfirm}
+                className="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-semibold flex items-center space-x-1.5 shadow-sm disabled:opacity-50"
+              >
+                {deleteSubmitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <span>Hapus Sekarang</span>}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

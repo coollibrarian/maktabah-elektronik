@@ -1,0 +1,114 @@
+[
+  {
+    "part": 1,
+    "name": "DDC 300.1–309 (Sosiologi & Antropologi)",
+    "file": "20261103000018_part01_ddc_300_309.sql",
+    "count": 206,
+    "sizeKb": 401
+  },
+  {
+    "part": 2,
+    "name": "DDC 310–319 (Statistik Umum) & 320–324 (Politik & Partai)",
+    "file": "20261103000018_part02_ddc_310_324.sql",
+    "count": 157,
+    "sizeKb": 306
+  },
+  {
+    "part": 3,
+    "name": "DDC 325–329 (Migrasi Internasional & Hubungan Internasional)",
+    "file": "20261103000018_part03_ddc_325_329.sql",
+    "count": 40,
+    "sizeKb": 78
+  },
+  {
+    "part": 4,
+    "name": "DDC 330–332 (Teori Ekonomi, Tenaga Kerja & Keuangan)",
+    "file": "20261103000018_part04_ddc_330_332.sql",
+    "count": 191,
+    "sizeKb": 361
+  },
+  {
+    "part": 5,
+    "name": "DDC 333–335 (Ekonomi Lahan, Energi, Koperasi & Sosialisme)",
+    "file": "20261103000018_part05_ddc_333_335.sql",
+    "count": 73,
+    "sizeKb": 141
+  },
+  {
+    "part": 6,
+    "name": "DDC 336–339 (Keuangan Publik, Produksi & Makroekonomi)",
+    "file": "20261103000018_part06_ddc_336_339.sql",
+    "count": 126,
+    "sizeKb": 244
+  },
+  {
+    "part": 7,
+    "name": "DDC 340–344 (Hukum Internasional, Tata Negara & Perdata)",
+    "file": "20261103000018_part07_ddc_340_344.sql",
+    "count": 162,
+    "sizeKb": 328
+  },
+  {
+    "part": 8,
+    "name": "DDC 345–349 (Hukum Pidana, Acara & Hukum Wilayah Tertentu)",
+    "file": "20261103000018_part08_ddc_345_349.sql",
+    "count": 96,
+    "sizeKb": 200
+  },
+  {
+    "part": 9,
+    "name": "DDC 350–354 (Administrasi Pemerintahan & Pelayanan Publik)",
+    "file": "20261103000018_part09_ddc_350_354.sql",
+    "count": 148,
+    "sizeKb": 296
+  },
+  {
+    "part": 10,
+    "name": "DDC 355–359 (Ilmu Kemiliteran & Pertahanan)",
+    "file": "20261103000018_part10_ddc_355_359.sql",
+    "count": 121,
+    "sizeKb": 234
+  },
+  {
+    "part": 11,
+    "name": "DDC 360–363 (Masalah Sosial, Layanan Sosial, Keselamatan Umum)",
+    "file": "20261103000018_part11_ddc_360_363.sql",
+    "count": 125,
+    "sizeKb": 253
+  },
+  {
+    "part": 12,
+    "name": "DDC 364–369 (Kriminologi, Pemasyarakatan, Asuransi & Asosiasi)",
+    "file": "20261103000018_part12_ddc_364_369.sql",
+    "count": 129,
+    "sizeKb": 253
+  },
+  {
+    "part": 13,
+    "name": "DDC 370–374 (Pendidikan Umum, Karakter, Kurikulum & Dewasa)",
+    "file": "20261103000018_part13_ddc_370_374.sql",
+    "count": 215,
+    "sizeKb": 422
+  },
+  {
+    "part": 14,
+    "name": "DDC 375–379 (Perguruan Tinggi, Manajemen Sekolah & Regulasi)",
+    "file": "20261103000018_part14_ddc_375_379.sql",
+    "count": 47,
+    "sizeKb": 91
+  },
+  {
+    "part": 15,
+    "name": "DDC 380–389 (Perdagangan, Komunikasi & Transportasi)",
+    "file": "20261103000018_part15_ddc_380_389.sql",
+    "count": 127,
+    "sizeKb": 255
+  },
+  {
+    "part": 16,
+    "name": "DDC 390–399 (Adat Istiadat, Etiket & Folklor)",
+    "file": "20261103000018_part16_ddc_390_399.sql",
+    "count": 88,
+    "sizeKb": 178
+  }
+]

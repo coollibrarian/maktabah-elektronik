@@ -1,0 +1,268 @@
+[
+  {
+    "code": "612.352",
+    "titles": [
+      "Pencernaan Liver",
+      "Fisiologi Hati"
+    ],
+    "occurrences": [
+      {
+        "file": "Kelas 610-619.pdf",
+        "page": 19,
+        "raw_title": "612.352 Pencernaan Liver"
+      },
+      {
+        "file": "Kelas 610-619.pdf",
+        "page": 20,
+        "raw_title": "612.352 Fisiologi Hati"
+      }
+    ]
+  },
+  {
+    "code": "612.36",
+    "titles": [
+      "Defekasi, Feses",
+      "Fisiologi Usus Besar, Defekasi, Feses"
+    ],
+    "occurrences": [
+      {
+        "file": "Kelas 610-619.pdf",
+        "page": 20,
+        "raw_title": "612.36 Defekasi, Feses"
+      },
+      {
+        "file": "Kelas 610-619.pdf",
+        "page": 20,
+        "raw_title": "612.36 Fisiologi Usus Besar, Defekasi, Feses"
+      }
+    ]
+  },
+  {
+    "code": "616.39",
+    "titles": [
+      "Penyakit Kekurangan Nutrisi, Penyakit Kurang Gizi",
+      "Penyakit Kekurangan Nutrisi, Penyakit Kurang Gizi"
+    ],
+    "occurrences": [
+      {
+        "file": "Kelas 610-619.pdf",
+        "page": 58,
+        "raw_title": "616.39 Penyakit Kekurangan Nutrisi, Penyakit Kurang Gizi"
+      },
+      {
+        "file": "Kelas 610-619.pdf",
+        "page": 58,
+        "raw_title": "616.39 Penyakit Kekurangan Nutrisi, Penyakit Kurang Gizi"
+      }
+    ]
+  },
+  {
+    "code": "616.923",
+    "titles": [
+      "Infeksi Pasteurella",
+      "Infeksi Borrelia"
+    ],
+    "occurrences": [
+      {
+        "file": "Kelas 610-619.pdf",
+        "page": 73,
+        "raw_title": "616.923 Infeksi Pasteurella"
+      },
+      {
+        "file": "Kelas 610-619.pdf",
+        "page": 73,
+        "raw_title": "616.923 Infeksi Borrelia"
+      }
+    ]
+  },
+  {
+    "code": "618.920001",
+    "titles": [
+      "Filsafat dan Teori Pediatri",
+      "Filsafat dan Teori Geriatri"
+    ],
+    "occurrences": [
+      {
+        "file": "Kelas 610-619.pdf",
+        "page": 97,
+        "raw_title": "618.920001 Filsafat dan Teori Pediatri"
+      },
+      {
+        "file": "Kelas 610-619.pdf",
+        "page": 99,
+        "raw_title": "618.920001 Filsafat dan Teori Geriatri"
+      }
+    ]
+  },
+  {
+    "code": "618.920003",
+    "titles": [
+      "Kamus Pediatri, Ensiklopedia Pediatri, Konkordans Pediatri",
+      "Kamus Geriatri, Ensiklopedia Geriatri, Konkordans Geriatri"
+    ],
+    "occurrences": [
+      {
+        "file": "Kelas 610-619.pdf",
+        "page": 97,
+        "raw_title": "618.920003 Kamus Pediatri, Ensiklopedia Pediatri, Konkordans Pediatri"
+      },
+      {
+        "file": "Kelas 610-619.pdf",
+        "page": 99,
+        "raw_title": "618.920003 Kamus Geriatri, Ensiklopedia Geriatri, Konkordans Geriatri"
+      }
+    ]
+  },
+  {
+    "code": "618.920005",
+    "titles": [
+      "Terbitan Berseri Pediatri, Terbitan Berkala Pediatri",
+      "Terbitan Berseri Geriatri, Terbitan Berkala Geriatri"
+    ],
+    "occurrences": [
+      {
+        "file": "Kelas 610-619.pdf",
+        "page": 97,
+        "raw_title": "618.920005 Terbitan Berseri Pediatri, Terbitan Berkala Pediatri"
+      },
+      {
+        "file": "Kelas 610-619.pdf",
+        "page": 99,
+        "raw_title": "618.920005 Terbitan Berseri Geriatri, Terbitan Berkala Geriatri"
+      }
+    ]
+  },
+  {
+    "code": "618.920007",
+    "titles": [
+      "Pendidikan Pediatri, Pelatihan Pediatri",
+      "Pendidikan Geriatri, Pelatihan Geriatri"
+    ],
+    "occurrences": [
+      {
+        "file": "Kelas 610-619.pdf",
+        "page": 98,
+        "raw_title": "618.920007 Pendidikan Pediatri, Pelatihan Pediatri"
+      },
+      {
+        "file": "Kelas 610-619.pdf",
+        "page": 99,
+        "raw_title": "618.920007 Pendidikan Geriatri, Pelatihan Geriatri"
+      }
+    ]
+  },
+  {
+    "code": "618.9200072",
+    "titles": [
+      "Riset Penelitian Pediatri",
+      "Riset Penelitian Geriatri"
+    ],
+    "occurrences": [
+      {
+        "file": "Kelas 610-619.pdf",
+        "page": 98,
+        "raw_title": "618.9200072 Riset Penelitian Pediatri"
+      },
+      {
+        "file": "Kelas 610-619.pdf",
+        "page": 99,
+        "raw_title": "618.9200072 Riset Penelitian Geriatri"
+      }
+    ]
+  },
+  {
+    "code": "621.303",
+    "titles": [
+      "Kamus Fisika Teknik Kelistrikan, Ensiklopedia Teknik Kelistrikan, Konkordans Teknik Kelistrikan, Kamus Fisika Teknik",
+      "Kamus Alat Penggerak Utama dan Teknik Panas, Ensiklopedia Alat Penggerak Utama dan Teknik Panas, Konkordans"
+    ],
+    "occurrences": [
+      {
+        "file": "Kelas 620-629.pdf",
+        "page": 8,
+        "raw_title": "621.303 Kamus Fisika Teknik Kelistrikan, Ensiklopedia Teknik Kelistrikan, Konkordans Teknik Kelistrikan, Kamus Fisika Teknik"
+      },
+      {
+        "file": "Kelas 620-629.pdf",
+        "page": 17,
+        "raw_title": "621.303 Kamus Alat Penggerak Utama dan Teknik Panas, Ensiklopedia Alat Penggerak Utama dan Teknik Panas, Konkordans"
+      }
+    ]
+  },
+  {
+    "code": "621.305",
+    "titles": [
+      "Terbitan Berseri Teknik Kelistrikan, Terbitan Berkala Teknik Kelistrikan, Terbitan Berseri Teknik Listrik, Terbitan",
+      "Terbitan Berseri Alat Penggerak Utama dan Teknik Panas, Terbitan Berkala Alat Penggerak Utama dan Teknik Panas"
+    ],
+    "occurrences": [
+      {
+        "file": "Kelas 620-629.pdf",
+        "page": 8,
+        "raw_title": "621.305 Terbitan Berseri Teknik Kelistrikan, Terbitan Berkala Teknik Kelistrikan, Terbitan Berseri Teknik Listrik, Terbitan"
+      },
+      {
+        "file": "Kelas 620-629.pdf",
+        "page": 17,
+        "raw_title": "621.305 Terbitan Berseri Alat Penggerak Utama dan Teknik Panas, Terbitan Berkala Alat Penggerak Utama dan Teknik Panas"
+      }
+    ]
+  },
+  {
+    "code": "621.45",
+    "titles": [
+      "Mesin Bertenaga Angin",
+      "Kincir Angin"
+    ],
+    "occurrences": [
+      {
+        "file": "Kelas 620-629.pdf",
+        "page": 19,
+        "raw_title": "621.45 Mesin Bertenaga Angin"
+      },
+      {
+        "file": "Kelas 620-629.pdf",
+        "page": 19,
+        "raw_title": "621.45 Kincir Angin"
+      }
+    ]
+  },
+  {
+    "code": "631.47",
+    "titles": [
+      "Survei Tanah dan Survei Penggunaan Tanah",
+      "Survei Tanah dan Survei Penggunaan Tanah"
+    ],
+    "occurrences": [
+      {
+        "file": "Kelas 630-639.pdf",
+        "page": 3,
+        "raw_title": "631.47 Survei Tanah dan Survei Penggunaan Tanah"
+      },
+      {
+        "file": "Kelas 630-639.pdf",
+        "page": 4,
+        "raw_title": "631.47 Survei Tanah dan Survei Penggunaan Tanah"
+      }
+    ]
+  },
+  {
+    "code": "660.07",
+    "titles": [
+      "Pendidikan Teknologi Kimia, Pendidikan Teknik Kimia, Pelatihan Teknologi Kimia, Pelatihan Teknik Kimia",
+      "Pendidikan Metalurgi, Pelatihan Metalurgi"
+    ],
+    "occurrences": [
+      {
+        "file": "Kelas 660-669.pdf",
+        "page": 2,
+        "raw_title": "660.07 Pendidikan Teknologi Kimia, Pendidikan Teknik Kimia, Pelatihan Teknologi Kimia, Pelatihan Teknik Kimia"
+      },
+      {
+        "file": "Kelas 660-669.pdf",
+        "page": 17,
+        "raw_title": "660.07 Pendidikan Metalurgi, Pelatihan Metalurgi"
+      }
+    ]
+  }
+]

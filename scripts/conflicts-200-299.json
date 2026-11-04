@@ -1,0 +1,59 @@
+[
+  {
+    "code": "227.2",
+    "titles": [
+      "Korintus 1",
+      "Korintus 2"
+    ],
+    "occurrences": [
+      {
+        "file": "Kelas 220-229.pdf",
+        "page": 9,
+        "title": "Korintus 1"
+      },
+      {
+        "file": "Kelas 220-229.pdf",
+        "page": 9,
+        "title": "Korintus 2"
+      }
+    ]
+  },
+  {
+    "code": "265.5",
+    "titles": [
+      "Matrimoni, Pernikahan dalam Kristen, Perkawinan dalam Kristen",
+      "Pengakuan Dosa"
+    ],
+    "occurrences": [
+      {
+        "file": "Kelas 260-269.pdf",
+        "page": 5,
+        "title": "Matrimoni, Pernikahan dalam Kristen, Perkawinan dalam Kristen"
+      },
+      {
+        "file": "Kelas 260-269.pdf",
+        "page": 5,
+        "title": "Pengakuan Dosa"
+      }
+    ]
+  },
+  {
+    "code": "273.7",
+    "titles": [
+      "Pertentangan Doktrin pada Periode Abad Ketujuhbelas",
+      "Pertentangan Doktrin pada Periode Abad Kesembilanbelas"
+    ],
+    "occurrences": [
+      {
+        "file": "Kelas 270-279.pdf",
+        "page": 6,
+        "title": "Pertentangan Doktrin pada Periode Abad Ketujuhbelas"
+      },
+      {
+        "file": "Kelas 270-279.pdf",
+        "page": 6,
+        "title": "Pertentangan Doktrin pada Periode Abad Kesembilanbelas"
+      }
+    ]
+  }
+]

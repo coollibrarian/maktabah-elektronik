@@ -1,0 +1,40 @@
+[
+  {
+    "code": "538.44",
+    "titles": [
+      "Pendidihan dan Pengembunan",
+      "Ferromagnetisme"
+    ],
+    "occurrences": [
+      {
+        "file": "Kelas 530-539.pdf",
+        "page": 14,
+        "raw_title": "538.44 Pendidihan dan Pengembunan"
+      },
+      {
+        "file": "Kelas 530-539.pdf",
+        "page": 17,
+        "raw_title": "538.44 Ferromagnetisme"
+      }
+    ]
+  },
+  {
+    "code": "538.79",
+    "titles": [
+      "Penelitian Magnet",
+      "Penelitian Magnet di Indonesia"
+    ],
+    "occurrences": [
+      {
+        "file": "Kelas 530-539.pdf",
+        "page": 18,
+        "raw_title": "538.79 Penelitian Magnet"
+      },
+      {
+        "file": "Kelas 530-539.pdf",
+        "page": 18,
+        "raw_title": "538.79 Penelitian Magnet di Indonesia"
+      }
+    ]
+  }
+]

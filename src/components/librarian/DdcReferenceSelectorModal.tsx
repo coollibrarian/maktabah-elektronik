@@ -1,0 +1,634 @@
+import React, { useState, useEffect, useMemo } from 'react';
+import { 
+  Search, 
+  X, 
+  Binary, 
+  CheckCircle2, 
+  AlertTriangle, 
+  Loader2, 
+  Globe, 
+  Building2, 
+  Filter, 
+  Info,
+  ChevronLeft,
+  FolderTree,
+  Check
+} from 'lucide-react';
+import { catalogService } from '../../services/catalogService';
+import { DdcReference, DdcMainClass } from '../../types/database';
+
+interface DdcReferenceSelectorModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  onSelectReference: (ref: DdcReference) => void;
+  initialSearchQuery?: string;
+}
+
+export function DdcReferenceSelectorModal({
+  isOpen,
+  onClose,
+  onSelectReference,
+  initialSearchQuery = ''
+}: DdcReferenceSelectorModalProps) {
+  // Tab & Filters
+  const [activeTab, setActiveTab] = useState<'search' | 'main_classes'>('search');
+  const [searchInput, setSearchInput] = useState(initialSearchQuery);
+  const [debouncedQuery, setDebouncedQuery] = useState(initialSearchQuery);
+  const [authorityScope, setAuthorityScope] = useState<string>('all');
+  const [referenceStatus, setReferenceStatus] = useState<string>('all');
+
+  // Search Results
+  const [references, setReferences] = useState<DdcReference[]>([]);
+  const [totalCount, setTotalCount] = useState<number>(0);
+  const [loadingSearch, setLoadingSearch] = useState(false);
+  const [searchError, setSearchError] = useState<string | null>(null);
+
+  // 10 Main Classes & Single Scrollable Page View
+  const [mainClasses, setMainClasses] = useState<DdcMainClass[]>([]);
+  const [loadingMainClasses, setLoadingMainClasses] = useState(false);
+  const [selectedMainClass, setSelectedMainClass] = useState<DdcMainClass | null>(null);
+  const [classFullReferences, setClassFullReferences] = useState<DdcReference[]>([]);
+  const [loadingClassReferences, setLoadingClassReferences] = useState(false);
+  const [classSearchFilter, setClassSearchFilter] = useState('');
+
+  // Debounce search query 250ms
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedQuery(searchInput);
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [searchInput]);
+
+  // Load Search References
+  const loadReferences = async (queryText: string) => {
+    setLoadingSearch(true);
+    setSearchError(null);
+    try {
+      const res = await catalogService.getDdcReferences({
+        searchQuery: queryText,
+        authorityScope: authorityScope !== 'all' ? authorityScope : undefined,
+        referenceStatus: referenceStatus !== 'all' ? referenceStatus : undefined,
+        pageSize: 100
+      });
+      if (res.error) {
+        setSearchError(res.error);
+      } else {
+        setReferences(res.references || []);
+        setTotalCount(res.count || (res.references ? res.references.length : 0));
+      }
+    } catch {
+      setSearchError('Gagal memuat referensi DDC');
+    } finally {
+      setLoadingSearch(false);
+    }
+  };
+
+  // Load 10 Main Classes
+  const loadMainClasses = async () => {
+    setLoadingMainClasses(true);
+    try {
+      const res = await catalogService.getDdcMainClasses();
+      if (res.mainClasses) {
+        setMainClasses(res.mainClasses);
+      }
+    } catch {
+      // Ignored
+    } finally {
+      setLoadingMainClasses(false);
+    }
+  };
+
+  // Reset & Initialize on Open
+  useEffect(() => {
+    if (isOpen) {
+      setSearchInput(initialSearchQuery);
+      setDebouncedQuery(initialSearchQuery);
+      setSelectedMainClass(null);
+      setClassFullReferences([]);
+      setClassSearchFilter('');
+      loadMainClasses();
+    }
+  }, [isOpen, initialSearchQuery]);
+
+  // Trigger search when query or filters change
+  useEffect(() => {
+    if (isOpen && activeTab === 'search') {
+      loadReferences(debouncedQuery);
+    }
+  }, [isOpen, debouncedQuery, authorityScope, referenceStatus, activeTab]);
+
+  // Handle Selection of a Main Class (Loads Full Scrollable List)
+  const handleSelectMainClass = async (mc: DdcMainClass) => {
+    setSelectedMainClass(mc);
+    setClassSearchFilter('');
+    setLoadingClassReferences(true);
+    try {
+      const res = await catalogService.getDdcClassFullReferences(mc.class_number);
+      setClassFullReferences(res.references || []);
+    } catch {
+      setClassFullReferences([]);
+    } finally {
+      setLoadingClassReferences(false);
+    }
+  };
+
+  // Filtered references in the single scrollable view
+  const filteredClassReferences = useMemo(() => {
+    if (!classSearchFilter.trim()) return classFullReferences;
+    const q = classSearchFilter.trim().toLowerCase();
+    return classFullReferences.filter(item => 
+      item.ddc_code?.toLowerCase().includes(q) ||
+      item.canonical_heading_id?.toLowerCase().includes(q) ||
+      item.canonical_heading_en?.toLowerCase().includes(q) ||
+      item.notes?.toLowerCase().includes(q)
+    );
+  }, [classFullReferences, classSearchFilter]);
+
+  if (!isOpen) return null;
+
+  return (
+    <div className="fixed inset-0 bg-black/60 backdrop-blur-xs z-50 flex items-center justify-center p-3 sm:p-4">
+      <div className="bg-white rounded-3xl max-w-4xl w-full max-h-[92vh] flex flex-col shadow-2xl border border-[#D9B76A]/20 overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+        
+        {/* Header Modal */}
+        <div className="p-4 sm:p-5 border-b border-gray-100 flex items-center justify-between bg-[#FAF7F2]">
+          <div className="flex items-center space-x-3">
+            <div className="p-2.5 rounded-2xl bg-[#174B35] text-white shadow-xs">
+              <Binary className="w-5 h-5 text-[#D9B76A]" />
+            </div>
+            <div>
+              <div className="flex items-center space-x-2">
+                <h3 className="font-bold text-sm sm:text-base text-[#174B35]">
+                  Cari &amp; Pilih Referensi Master DDC
+                </h3>
+                <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#174B35]/10 text-[#174B35]">
+                  Edisi 23
+                </span>
+              </div>
+              <p className="text-[11px] text-[#594A3B] line-clamp-1">
+                Pilih notasi resmi dari standar OCLC DDC 23 atau adaptasi Perpusnas untuk mengklasifikasikan buku
+              </p>
+            </div>
+          </div>
+          <button 
+            onClick={onClose}
+            className="p-1.5 rounded-full hover:bg-stone-200/60 text-gray-400 hover:text-gray-700 transition-colors"
+            title="Tutup (Esc)"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        {/* Tab & Filter Bar */}
+        <div className="p-4 border-b border-stone-100 space-y-3 bg-white">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            {/* Tabs */}
+            <div className="flex items-center space-x-1 p-1 bg-stone-100/90 rounded-xl text-xs font-semibold w-fit">
+              <button
+                onClick={() => setActiveTab('search')}
+                className={`flex items-center space-x-1.5 py-1.5 px-3.5 rounded-lg transition-all ${
+                  activeTab === 'search' 
+                    ? 'bg-[#174B35] text-white shadow-xs' 
+                    : 'text-[#594A3B] hover:text-[#174B35]'
+                }`}
+              >
+                <Search className="w-3.5 h-3.5" />
+                <span>Pencarian Notasi DDC</span>
+              </button>
+              <button
+                onClick={() => {
+                  setActiveTab('main_classes');
+                  setSelectedMainClass(null);
+                }}
+                className={`flex items-center space-x-1.5 py-1.5 px-3.5 rounded-lg transition-all ${
+                  activeTab === 'main_classes' 
+                    ? 'bg-[#174B35] text-white shadow-xs' 
+                    : 'text-[#594A3B] hover:text-[#174B35]'
+                }`}
+              >
+                <FolderTree className="w-3.5 h-3.5" />
+                <span>10 Kelas Utama DDC</span>
+              </button>
+            </div>
+
+            {/* Filter Dropdowns (for Search Tab) */}
+            {activeTab === 'search' && (
+              <div className="flex flex-wrap items-center gap-2 text-xs">
+                <div className="flex items-center space-x-1">
+                  <Filter className="w-3.5 h-3.5 text-gray-400" />
+                  <select
+                    value={authorityScope}
+                    onChange={(e) => setAuthorityScope(e.target.value)}
+                    className="px-2.5 py-1.5 rounded-lg border border-gray-200 bg-white font-medium text-xs focus:outline-none focus:border-[#174B35]"
+                  >
+                    <option value="all">Semua Otoritas</option>
+                    <option value="international_standard">OCLC Standard (Internasional)</option>
+                    <option value="national_adaptation">Perpusnas (Adaptasi Nasional)</option>
+                    <option value="local_library">Kebijakan Lokal Perpustakaan</option>
+                  </select>
+                </div>
+
+                <select
+                  value={referenceStatus}
+                  onChange={(e) => setReferenceStatus(e.target.value)}
+                  className="px-2.5 py-1.5 rounded-lg border border-gray-200 bg-white font-medium text-xs focus:outline-none focus:border-[#174B35]"
+                >
+                  <option value="all">Semua Status</option>
+                  <option value="verified">Terverifikasi (Verified)</option>
+                  <option value="pending_human_verification">Menunggu Pemeriksaan (Pending)</option>
+                </select>
+              </div>
+            )}
+          </div>
+
+          {/* Search Input Bar (in Search Tab) */}
+          {activeTab === 'search' && (
+            <div className="relative">
+              <Search className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={searchInput}
+                onChange={(e) => setSearchInput(e.target.value)}
+                placeholder="Ketik nomor notasi (misal: 297, 912.598) atau tajuk subjek (misal: Komputer, Sejarah, Peta, Banda Aceh)..."
+                className="w-full pl-10 pr-9 py-2.5 rounded-xl border border-gray-200 text-xs text-[#211E19] placeholder:text-gray-400 focus:outline-none focus:border-[#174B35] focus:ring-1 focus:ring-[#174B35]"
+                autoFocus
+              />
+              {searchInput && (
+                <button
+                  onClick={() => setSearchInput('')}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                  title="Hapus kata kunci"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* Content Body */}
+        <div className="flex-1 overflow-y-auto p-4 space-y-3 min-h-[360px] max-h-[62vh]">
+          {searchError && (
+            <div className="p-3 rounded-2xl bg-red-50 border border-red-200 text-red-700 text-xs flex items-center space-x-2">
+              <AlertTriangle className="w-4 h-4 shrink-0 text-red-600" />
+              <span>{searchError}</span>
+            </div>
+          )}
+
+          {/* TAB 1: PENCARIAN NOTASI */}
+          {activeTab === 'search' && (
+            <>
+              {loadingSearch ? (
+                <div className="py-16 text-center text-gray-500 space-y-2">
+                  <Loader2 className="w-7 h-7 animate-spin mx-auto text-[#174B35]" />
+                  <p className="text-xs font-semibold text-[#174B35]">Mencari referensi notasi DDC...</p>
+                  <p className="text-[11px] text-gray-400">Menyaring 14.000+ data referensi resmi</p>
+                </div>
+              ) : references.length === 0 ? (
+                <div className="py-16 text-center text-[#594A3B] space-y-2">
+                  <div className="w-12 h-12 rounded-full bg-[#FAF7F2] border border-[#D9B76A]/30 flex items-center justify-center mx-auto text-[#D9B76A]">
+                    <Binary className="w-6 h-6" />
+                  </div>
+                  <p className="font-bold text-sm text-[#211E19]">Tidak ada referensi DDC yang cocok.</p>
+                  <p className="text-xs text-gray-400 max-w-md mx-auto">
+                    Coba sesuaikan kata kunci (misal: "Sejarah", "Filsafat", "297") atau jelajahi melalui tab <strong>10 Kelas Utama DDC</strong>.
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between text-[11px] text-[#594A3B] px-1 pb-1">
+                    <span>Ditemukan <strong>{totalCount}</strong> referensi DDC</span>
+                    <span className="text-gray-400 italic">Klik kartu atau tombol "Pilih" untuk memilih notasi</span>
+                  </div>
+
+                  {references.map((ref) => {
+                    const isVerified = ref.reference_status === 'verified';
+                    const isOclc = ref.authority_scope === 'international_standard';
+
+                    return (
+                      <div
+                        key={ref.id || ref.ddc_code}
+                        onClick={() => onSelectReference(ref)}
+                        className={`p-3.5 rounded-2xl border transition-all cursor-pointer flex flex-col sm:flex-row sm:items-center justify-between gap-3 group ${
+                          isVerified 
+                            ? 'bg-white border-stone-200 hover:border-[#174B35] hover:bg-[#FAF7F2]/40 hover:shadow-xs' 
+                            : 'bg-amber-50/40 border-amber-200/70 hover:border-amber-400'
+                        }`}
+                      >
+                        <div className="space-y-1.5 flex-1 min-w-0">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="font-mono font-bold text-sm text-[#174B35] px-2.5 py-0.5 rounded-lg bg-[#F5F0E6] border border-[#D9B76A]/30 group-hover:border-[#174B35]/40 transition-colors">
+                              {ref.ddc_code}
+                            </span>
+                            <span className="font-bold text-xs text-[#211E19]">
+                              {ref.canonical_heading_id}
+                            </span>
+                            {ref.canonical_heading_en && (
+                              <span className="text-[11px] text-gray-400 italic hidden md:inline">
+                                ({ref.canonical_heading_en})
+                              </span>
+                            )}
+                          </div>
+
+                          <div className="flex flex-wrap items-center gap-2 text-[11px] text-gray-500">
+                            <span className="flex items-center space-x-1">
+                              {isOclc ? (
+                                <Globe className="w-3 h-3 text-blue-600 shrink-0" />
+                              ) : (
+                                <Building2 className="w-3 h-3 text-emerald-600 shrink-0" />
+                              )}
+                              <span>{isOclc ? 'OCLC DDC 23' : 'Perpusnas'}</span>
+                            </span>
+                            <span>&bull;</span>
+                            <span className="px-1.5 py-0.2 rounded bg-stone-100 text-[10px] font-medium text-stone-600">
+                              Level {ref.notation_level}
+                            </span>
+                            {ref.notes && (
+                              <>
+                                <span>&bull;</span>
+                                <span className="text-stone-600 italic truncate max-w-[280px]" title={ref.notes}>
+                                  {ref.notes}
+                                </span>
+                              </>
+                            )}
+                          </div>
+                        </div>
+
+                        {/* Badges & Button */}
+                        <div className="flex items-center space-x-2 shrink-0 self-end sm:self-center">
+                          {!isVerified ? (
+                            <span className="flex items-center space-x-1 text-[10px] font-semibold px-2 py-0.5 rounded-md bg-amber-100 text-amber-800 border border-amber-300">
+                              <AlertTriangle className="w-3 h-3 text-amber-600" />
+                              <span>Pending</span>
+                            </span>
+                          ) : (
+                            <span className="flex items-center space-x-1 text-[10px] font-semibold px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200">
+                              <CheckCircle2 className="w-3 h-3 text-emerald-600" />
+                              <span>Verified</span>
+                            </span>
+                          )}
+
+                          <button 
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onSelectReference(ref);
+                            }}
+                            className="py-1 px-3.5 rounded-xl bg-[#174B35] text-white text-xs font-semibold hover:bg-[#123d2b] transition-all shadow-2xs flex items-center space-x-1 group-hover:scale-102"
+                          >
+                            <Check className="w-3.5 h-3.5" />
+                            <span>Pilih</span>
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </>
+          )}
+
+          {/* TAB 2: 10 KELAS UTAMA DDC & SINGLE SCROLLABLE LIST */}
+          {activeTab === 'main_classes' && (
+            <div className="space-y-3">
+              {/* TAMPILAN 1: 10 KARTU KELAS UTAMA DDC */}
+              {!selectedMainClass ? (
+                <>
+                  <div className="p-3.5 rounded-2xl bg-[#FAF7F2] border border-[#D9B76A]/30 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+                    <div className="flex items-center space-x-2 text-[#174B35]">
+                      <FolderTree className="w-4 h-4 text-[#D9B76A] shrink-0" />
+                      <span className="font-bold">10 Kelas Utama Dewey Decimal Classification (DDC)</span>
+                    </div>
+                    <span className="text-[11px] text-[#594A3B]">
+                      Klik salah satu kelas untuk menampilkan seluruh daftar referensi lengkap yang dapat di-scroll
+                    </span>
+                  </div>
+
+                  {loadingMainClasses ? (
+                    <div className="py-12 text-center text-gray-500">
+                      <Loader2 className="w-6 h-6 animate-spin mx-auto text-[#174B35] mb-2" />
+                      <span className="text-xs">Memuat 10 Kelas Utama DDC...</span>
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      {mainClasses.map((mc) => (
+                        <div
+                          key={mc.class_number}
+                          onClick={() => handleSelectMainClass(mc)}
+                          className="p-4 rounded-2xl bg-white border border-[#D9B76A]/20 hover:border-[#174B35] transition-all space-y-2.5 hover:shadow-xs group flex flex-col justify-between cursor-pointer"
+                        >
+                          <div className="space-y-1.5">
+                            <div className="flex items-center justify-between">
+                              <span className="font-mono font-bold text-xs text-[#174B35] px-2.5 py-0.5 rounded-md bg-[#F5F0E6] border border-[#D9B76A]/30">
+                                {mc.class_range}
+                              </span>
+                              <span className="text-[10px] text-gray-400 font-semibold uppercase tracking-wider">
+                                Kelas Utama {mc.display_order}
+                              </span>
+                            </div>
+                            <h4 className="font-bold text-xs sm:text-sm text-[#211E19] group-hover:text-[#174B35] transition-colors">
+                              {mc.title_id}
+                            </h4>
+                            <p className="text-[11px] text-gray-400 italic">
+                              {mc.title_en}
+                            </p>
+                            {mc.description && (
+                              <p className="text-[11px] text-[#594A3B]/80 line-clamp-2 leading-relaxed">
+                                {mc.description}
+                              </p>
+                            )}
+                          </div>
+
+                          <div className="pt-2 border-t border-stone-100 flex items-center justify-between gap-2">
+                            <span className="text-[11px] font-semibold text-[#174B35] group-hover:underline">
+                              Lihat Semua Notasi &rarr;
+                            </span>
+                            {mc.reference && (
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  onSelectReference(mc.reference!);
+                                }}
+                                className="py-1 px-2.5 rounded-lg border border-stone-200 text-[11px] font-medium text-stone-700 hover:bg-stone-50"
+                                title="Pilih kelas umum ini langsung"
+                              >
+                                Pilih Kelas {mc.class_number}
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </>
+              ) : (
+                /* TAMPILAN 2: SATU HALAMAN DAFTAR REFERENSI PANJANG YANG DAPAT DI-SCROLL */
+                <div className="space-y-3">
+                  {/* Header Kelas Terpilih & Tombol Kembali */}
+                  <div className="p-3.5 rounded-2xl bg-gradient-to-r from-[#174B35]/10 via-[#FAF7F2] to-amber-50/30 border border-[#D9B76A]/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="flex items-center space-x-3">
+                      <button
+                        type="button"
+                        onClick={() => setSelectedMainClass(null)}
+                        className="py-1.5 px-3 rounded-xl bg-white border border-stone-300 text-xs font-semibold text-[#174B35] hover:bg-stone-50 transition-colors flex items-center space-x-1 shadow-2xs"
+                      >
+                        <ChevronLeft className="w-3.5 h-3.5" />
+                        <span>10 Kelas Utama</span>
+                      </button>
+
+                      <div>
+                        <div className="flex items-center space-x-2">
+                          <span className="font-mono font-bold text-xs text-[#174B35] px-2 py-0.5 rounded-md bg-white border border-[#D9B76A]/40">
+                            {selectedMainClass.class_range}
+                          </span>
+                          <h4 className="font-bold text-xs sm:text-sm text-[#211E19]">
+                            {selectedMainClass.title_id}
+                          </h4>
+                        </div>
+                        <p className="text-[11px] text-gray-500 italic mt-0.5">
+                          {selectedMainClass.title_en}
+                        </p>
+                      </div>
+                    </div>
+
+                    {selectedMainClass.reference && (
+                      <button
+                        type="button"
+                        onClick={() => onSelectReference(selectedMainClass.reference!)}
+                        className="py-1.5 px-3 rounded-xl bg-[#174B35] text-white text-xs font-semibold hover:bg-[#123d2b] transition-all shadow-2xs flex items-center space-x-1 shrink-0"
+                      >
+                        <Check className="w-3.5 h-3.5 text-[#D9B76A]" />
+                        <span>Pilih Kelas Utama ({selectedMainClass.class_number})</span>
+                      </button>
+                    )}
+                  </div>
+
+                  {/* Filter Pencarian di dalam Kelas Terpilih */}
+                  <div className="relative">
+                    <Search className="w-3.5 h-3.5 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="text"
+                      value={classSearchFilter}
+                      onChange={(e) => setClassSearchFilter(e.target.value)}
+                      placeholder={`Cari notasi atau tajuk dalam Kelas ${selectedMainClass.class_range}...`}
+                      className="w-full pl-9 pr-8 py-2 rounded-xl border border-gray-200 text-xs text-[#211E19] placeholder:text-gray-400 focus:outline-none focus:border-[#174B35]"
+                    />
+                    {classSearchFilter && (
+                      <button
+                        onClick={() => setClassSearchFilter('')}
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+
+                  {/* Scrollable Single List */}
+                  {loadingClassReferences ? (
+                    <div className="py-16 text-center text-gray-500 space-y-2">
+                      <Loader2 className="w-7 h-7 animate-spin mx-auto text-[#174B35]" />
+                      <p className="text-xs font-semibold text-[#174B35]">
+                        Memuat seluruh daftar referensi Kelas {selectedMainClass.class_range}...
+                      </p>
+                    </div>
+                  ) : filteredClassReferences.length === 0 ? (
+                    <div className="py-12 text-center text-gray-500 text-xs">
+                      Tidak ada notasi yang cocok dengan pencarian "{classSearchFilter}".
+                    </div>
+                  ) : (
+                    <div className="space-y-2">
+                      <div className="text-[11px] text-gray-500 px-1 pb-1 flex items-center justify-between">
+                        <span>Menampilkan <strong>{filteredClassReferences.length}</strong> notasi dalam Kelas {selectedMainClass.class_range}:</span>
+                        <span className="text-gray-400 italic">Daftar dapat di-scroll sepenuhnya</span>
+                      </div>
+
+                      {filteredClassReferences.map((ref) => {
+                        const isVerified = ref.reference_status === 'verified';
+                        return (
+                          <div
+                            key={ref.id || ref.ddc_code}
+                            onClick={() => onSelectReference(ref)}
+                            className="p-3 rounded-2xl bg-white border border-stone-200 hover:border-[#174B35] transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-3 group hover:shadow-2xs cursor-pointer"
+                          >
+                            <div className="space-y-1 flex-1 min-w-0">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span className="font-mono font-bold text-xs text-[#174B35] px-2 py-0.5 rounded-md bg-[#F5F0E6] border border-[#D9B76A]/30">
+                                  {ref.ddc_code}
+                                </span>
+                                <span className="font-bold text-xs text-[#211E19]">
+                                  {ref.canonical_heading_id}
+                                </span>
+                                {ref.canonical_heading_en && (
+                                  <span className="text-[11px] text-gray-400 italic hidden md:inline">
+                                    ({ref.canonical_heading_en})
+                                  </span>
+                                )}
+                              </div>
+
+                              <div className="flex flex-wrap items-center gap-2 text-[11px] text-gray-500">
+                                <span className="px-1.5 py-0.2 rounded bg-stone-100 text-[10px] font-medium text-stone-600">
+                                  Level {ref.notation_level}
+                                </span>
+                                {ref.notes && (
+                                  <>
+                                    <span>&bull;</span>
+                                    <span className="text-stone-600 italic truncate max-w-[320px]" title={ref.notes}>
+                                      {ref.notes}
+                                    </span>
+                                  </>
+                                )}
+                              </div>
+                            </div>
+
+                            <div className="flex items-center space-x-2 shrink-0 self-end sm:self-center">
+                              {isVerified && (
+                                <span className="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 hidden sm:inline-flex items-center space-x-1">
+                                  <CheckCircle2 className="w-3 h-3 text-emerald-600" />
+                                  <span>Verified</span>
+                                </span>
+                              )}
+
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  onSelectReference(ref);
+                                }}
+                                className="py-1 px-3.5 rounded-xl bg-[#174B35] text-white text-xs font-semibold hover:bg-[#123d2b] transition-all flex items-center space-x-1 shadow-2xs group-hover:scale-102"
+                              >
+                                <Check className="w-3.5 h-3.5" />
+                                <span>Pilih</span>
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* Footer Info & Modal Close */}
+        <div className="p-3.5 bg-[#FAF7F2] border-t border-stone-100 flex items-center justify-between text-xs text-[#594A3B]">
+          <div className="flex items-center space-x-2">
+            <Info className="w-4 h-4 text-[#D9B76A] shrink-0" />
+            <span className="text-[11px]">
+              Memilih notasi terverifikasi otomatis menautkan <code>ddc_reference_id</code> resmi dan tajuk kanonik.
+            </span>
+          </div>
+          <button
+            onClick={onClose}
+            className="py-1.5 px-4 rounded-xl border border-gray-300 font-semibold hover:bg-stone-200/50 transition-colors"
+          >
+            Tutup
+          </button>
+        </div>
+
+      </div>
+    </div>
+  );
+}

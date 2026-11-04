@@ -1,0 +1,116 @@
+[
+  {
+    "code": "741.5",
+    "titles": [
+      "Buku Komik, Novel Grafis, Fotonovela",
+      "Teknik Menggambar Buku Komik, Teknik Menggambar Novel Grafis, Teknik Menggambar Fotonovela, Teknik"
+    ],
+    "occurrences": [
+      {
+        "file": "Kelas 740-749.pdf",
+        "page": 4,
+        "raw_title": "741.5 Buku Komik, Novel Grafis, Fotonovela"
+      },
+      {
+        "file": "Kelas 740-749.pdf",
+        "page": 4,
+        "raw_title": "741.5 Teknik Menggambar Buku Komik, Teknik Menggambar Novel Grafis, Teknik Menggambar Fotonovela, Teknik"
+      }
+    ]
+  },
+  {
+    "code": "741.9",
+    "titles": [
+      "Sejarah Seni Menggambar, Lokasi Geografis Tertentu Seni Menggambar",
+      "Koleksi Gambar, Kumpulan Gambar"
+    ],
+    "occurrences": [
+      {
+        "file": "Kelas 740-749.pdf",
+        "page": 3,
+        "raw_title": "741.9 Sejarah Seni Menggambar, Lokasi Geografis Tertentu Seni Menggambar"
+      },
+      {
+        "file": "Kelas 740-749.pdf",
+        "page": 6,
+        "raw_title": "741.9 Koleksi Gambar, Kumpulan Gambar"
+      }
+    ]
+  },
+  {
+    "code": "759.046",
+    "titles": [
+      "Seni Lukis dan Lukisan Barok",
+      "Seni Lukis dan Lukisan Rokoko"
+    ],
+    "occurrences": [
+      {
+        "file": "Kelas 750-759.pdf",
+        "page": 6,
+        "raw_title": "759.046 Seni Lukis dan Lukisan Barok"
+      },
+      {
+        "file": "Kelas 750-759.pdf",
+        "page": 6,
+        "raw_title": "759.046 Seni Lukis dan Lukisan Rokoko"
+      }
+    ]
+  },
+  {
+    "code": "792.025",
+    "titles": [
+      "Tata Panggung Teater",
+      "Tata Kostum Teater"
+    ],
+    "occurrences": [
+      {
+        "file": "Kelas 790-799.pdf",
+        "page": 7,
+        "raw_title": "792.025 Tata Panggung Teater"
+      },
+      {
+        "file": "Kelas 790-799.pdf",
+        "page": 7,
+        "raw_title": "792.025 Tata Kostum Teater"
+      }
+    ]
+  },
+  {
+    "code": "791.1",
+    "titles": [
+      "Pertunjukan Keliling",
+      "Drama Serius"
+    ],
+    "occurrences": [
+      {
+        "file": "Kelas 790-799.pdf",
+        "page": 4,
+        "raw_title": "791.1 Pertunjukan Keliling"
+      },
+      {
+        "file": "Kelas 790-799.pdf",
+        "page": 8,
+        "raw_title": "791.1 Drama Serius"
+      }
+    ]
+  },
+  {
+    "code": "793.319",
+    "titles": [
+      "Sejarah Tarian Daerah",
+      "Tarian Daerah di Lokasi Tertentu"
+    ],
+    "occurrences": [
+      {
+        "file": "Kelas 790-799.pdf",
+        "page": 10,
+        "raw_title": "793.319 Sejarah Tarian Daerah"
+      },
+      {
+        "file": "Kelas 790-799.pdf",
+        "page": 10,
+        "raw_title": "793.319 Tarian Daerah di Lokasi Tertentu"
+      }
+    ]
+  }
+]

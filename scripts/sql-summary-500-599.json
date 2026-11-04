@@ -1,0 +1,74 @@
+[
+  {
+    "part": 1,
+    "fileName": "20261103000020_part01_ddc_500_519.sql",
+    "name": "DDC 500.1–519 (Ilmu Pengetahuan Alam Umum & Matematika)",
+    "count": 189,
+    "sizeBytes": 359979,
+    "sizeKB": "351.54 KB"
+  },
+  {
+    "part": 2,
+    "fileName": "20261103000020_part02_ddc_520_529.sql",
+    "name": "DDC 520–529 (Astronomi & Ilmu Terkait)",
+    "count": 122,
+    "sizeBytes": 232525,
+    "sizeKB": "227.08 KB"
+  },
+  {
+    "part": 3,
+    "fileName": "20261103000020_part03_ddc_530_539.sql",
+    "name": "DDC 530–539 (Fisika)",
+    "count": 190,
+    "sizeBytes": 360462,
+    "sizeKB": "352.01 KB"
+  },
+  {
+    "part": 4,
+    "fileName": "20261103000020_part04_ddc_540_549.sql",
+    "name": "DDC 540–549 (Kimia & Ilmu Terkait)",
+    "count": 151,
+    "sizeBytes": 285217,
+    "sizeKB": "278.53 KB"
+  },
+  {
+    "part": 5,
+    "fileName": "20261103000020_part05_ddc_550_559.sql",
+    "name": "DDC 550–559 (Ilmu Bumi / Geosains)",
+    "count": 169,
+    "sizeBytes": 321273,
+    "sizeKB": "313.74 KB"
+  },
+  {
+    "part": 6,
+    "fileName": "20261103000020_part06_ddc_560_569.sql",
+    "name": "DDC 560–569 (Paleontologi & Fosil)",
+    "count": 69,
+    "sizeBytes": 139485,
+    "sizeKB": "136.22 KB"
+  },
+  {
+    "part": 7,
+    "fileName": "20261103000020_part07_ddc_570_579.sql",
+    "name": "DDC 570–579 (Biologi & Ilmu Hayat)",
+    "count": 186,
+    "sizeBytes": 355797,
+    "sizeKB": "347.46 KB"
+  },
+  {
+    "part": 8,
+    "fileName": "20261103000020_part08_ddc_580_589.sql",
+    "name": "DDC 580–589 (Tanaman / Botani)",
+    "count": 69,
+    "sizeBytes": 146508,
+    "sizeKB": "143.07 KB"
+  },
+  {
+    "part": 9,
+    "fileName": "20261103000020_part09_ddc_590_599.sql",
+    "name": "DDC 590–599 (Hewan / Zoologi)",
+    "count": 142,
+    "sizeBytes": 299084,
+    "sizeKB": "292.07 KB"
+  }
+]

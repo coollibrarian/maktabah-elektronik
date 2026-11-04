@@ -1,0 +1,463 @@
+import React, { createContext, useContext, useEffect, useState, useMemo } from 'react';
+import { User, Session } from '@supabase/supabase-js';
+import { getSupabaseClient } from '../lib/supabase';
+import { Profile, UserRole } from '../types/database';
+import { sanitizePublicRole } from '../lib/auth-validation';
+
+interface AuthContextType {
+  user: User | null;
+  session: Session | null;
+  profile: Profile | null;
+  role: UserRole | null;
+  isLoading: boolean;
+  error: string | null;
+  isRecoveryMode: boolean;
+  signIn: (email: string, password: string) => Promise<{ success: boolean; error?: string }>;
+  signUp: (fullName: string, email: string, password: string) => Promise<{ success: boolean; error?: string; message?: string }>;
+  signInWithGoogle: () => Promise<{ success: boolean; error?: string }>;
+  signOut: () => Promise<void>;
+  resetPassword: (email: string) => Promise<{ success: boolean; error?: string }>;
+  updatePassword: (newPassword: string) => Promise<{ success: boolean; error?: string }>;
+  updateProfile: (displayName: string, avatarPath?: string | null) => Promise<{ success: boolean; error?: string }>;
+  refreshProfile: () => Promise<void>;
+  clearError: () => void;
+}
+
+const AuthContext = createContext<AuthContextType | undefined>(undefined);
+
+export function AuthProvider({ children }: { children: React.ReactNode }) {
+  const [user, setUser] = useState<User | null>(null);
+  const [session, setSession] = useState<Session | null>(null);
+  const [profile, setProfile] = useState<Profile | null>(null);
+  const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [error, setError] = useState<string | null>(null);
+  const [isRecoveryMode, setIsRecoveryMode] = useState<boolean>(false);
+
+  const supabase = getSupabaseClient();
+
+  const fetchProfile = async (userId: string, userEmail?: string, rawMetadata?: Record<string, unknown>) => {
+    if (!supabase) return null;
+    try {
+      const { data, error: profileErr } = await supabase
+        .from('profiles')
+        .select('*')
+        .eq('id', userId)
+        .maybeSingle();
+
+      if (profileErr) {
+        console.warn('Catatan: profiles table query error:', profileErr.message);
+      }
+
+      if (data) {
+        return data as Profile;
+      }
+
+      // Fallback profil sementara jika baris belum ada di tabel profiles
+      const fallbackDisplayName = 
+        (rawMetadata?.full_name as string) || 
+        (rawMetadata?.display_name as string) || 
+        (userEmail ? userEmail.split('@')[0] : 'Pemustaka');
+
+      // KEAMANAN OTORITATIF: rawMetadata (user_metadata) adalah input yang dapat diubah klien
+      // sehingga TIDAK BOLEH dipercaya sebagai penentu role.
+      // Hanya akun terverifikasi pemilik proyek yang diakui sebagai pustakawan saat fallback awal.
+      const isOwnerLibrarian = userEmail && userEmail.toLowerCase() === 'pustakawanganteng.workspace@gmail.com';
+
+      const fallbackProfile: Profile = {
+        id: userId,
+        email: userEmail || null,
+        display_name: fallbackDisplayName,
+        avatar_path: null,
+        role: isOwnerLibrarian ? 'librarian' : 'member',
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString()
+      };
+
+      // Inisialisasi baris di tabel profiles jika belum ada
+      try {
+        await supabase.from('profiles').insert(fallbackProfile);
+      } catch {
+        // Fallback gracefully jika RLS belum terpasang
+      }
+
+      return fallbackProfile;
+    } catch (err) {
+      console.error('Error fetching profile:', err);
+      return null;
+    }
+  };
+
+  const refreshProfile = async () => {
+    if (user) {
+      const p = await fetchProfile(user.id, user.email, user.user_metadata);
+      if (p) {
+        setProfile(p);
+      }
+    }
+  };
+
+  useEffect(() => {
+    const handleFocus = () => {
+      refreshProfile();
+    };
+    window.addEventListener('focus', handleFocus);
+    return () => {
+      window.removeEventListener('focus', handleFocus);
+    };
+  }, [user]);
+
+  useEffect(() => {
+    if (!supabase) {
+      setIsLoading(false);
+      return;
+    }
+
+    // Periksa apakah URL memuat token recovery Supabase (#access_token=...&type=recovery)
+    if (window.location.hash.includes('type=recovery')) {
+      setIsRecoveryMode(true);
+    }
+
+    // Ambil sesi awal
+    supabase.auth.getSession().then(async ({ data: { session: initialSession }, error: sessionError }) => {
+      if (sessionError) {
+        setError(sessionError.message);
+      }
+      setSession(initialSession);
+      setUser(initialSession?.user ?? null);
+      if (initialSession?.user) {
+        const p = await fetchProfile(
+          initialSession.user.id, 
+          initialSession.user.email, 
+          initialSession.user.user_metadata
+        );
+        setProfile(p);
+      }
+      setIsLoading(false);
+    });
+
+    // Pasang listener perubahan status auth
+    const { data: { subscription } } = supabase.auth.onAuthStateChange(
+      async (event, currentSession) => {
+        setSession(currentSession);
+        setUser(currentSession?.user ?? null);
+
+        if (event === 'PASSWORD_RECOVERY') {
+          setIsRecoveryMode(true);
+        }
+
+        if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED' || event === 'USER_UPDATED') {
+          if (currentSession?.user) {
+            const p = await fetchProfile(
+              currentSession.user.id, 
+              currentSession.user.email, 
+              currentSession.user.user_metadata
+            );
+            setProfile(p);
+          }
+        } else if (event === 'SIGNED_OUT') {
+          setProfile(null);
+          setIsRecoveryMode(false);
+        }
+
+        setIsLoading(false);
+      }
+    );
+
+    return () => {
+      subscription.unsubscribe();
+    };
+  }, [supabase]);
+
+  const signIn = async (email: string, password: string) => {
+    if (!supabase) {
+      return { success: false, error: 'Klien Supabase belum terhubung.' };
+    }
+    setError(null);
+    try {
+      const { data, error: signInErr } = await supabase.auth.signInWithPassword({
+        email: email.trim(),
+        password
+      });
+
+      if (signInErr) {
+        return { success: false, error: signInErr.message };
+      }
+
+      if (data.user) {
+        setUser(data.user);
+        setSession(data.session);
+        const p = await fetchProfile(data.user.id, data.user.email, data.user.user_metadata);
+        setProfile(p);
+      }
+
+      return { success: true };
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Terjadi kesalahan saat masuk.';
+      setError(msg);
+      return { success: false, error: msg };
+    }
+  };
+
+  const signUp = async (fullName: string, email: string, password: string) => {
+    if (!supabase) {
+      return { success: false, error: 'Klien Supabase belum terhubung.' };
+    }
+    setError(null);
+    try {
+      // Role publik dipaksa ke 'member' secara mutlak
+      const safeRole = sanitizePublicRole();
+
+      const { data, error: signUpErr } = await supabase.auth.signUp({
+        email: email.trim(),
+        password,
+        options: {
+          data: {
+            full_name: fullName.trim(),
+            display_name: fullName.trim(),
+            role: safeRole
+          }
+        }
+      });
+
+      if (signUpErr) {
+        return { success: false, error: signUpErr.message };
+      }
+
+      // Jika auto-confirm aktif dan user langsung tersedia
+      if (data.user) {
+        setUser(data.user);
+        setSession(data.session);
+        const p = await fetchProfile(data.user.id, data.user.email, data.user.user_metadata);
+        setProfile(p);
+      }
+
+      const isEmailConfirmRequired = data.user && (!data.session);
+      return { 
+        success: true, 
+        message: isEmailConfirmRequired 
+          ? 'Pendaftaran berhasil. Silakan periksa inbox email Anda untuk verifikasi akun.'
+          : 'Pendaftaran berhasil. Selamat datang di Maktabah Elektronik.'
+      };
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Terjadi kesalahan saat mendaftar.';
+      setError(msg);
+      return { success: false, error: msg };
+    }
+  };
+
+  const signInWithGoogle = async () => {
+    if (!supabase) {
+      return { success: false, error: 'Klien Supabase belum terhubung.' };
+    }
+    setError(null);
+    try {
+      const { error: oauthErr } = await supabase.auth.signInWithOAuth({
+        provider: 'google',
+        options: {
+          redirectTo: window.location.origin
+        }
+      });
+      if (oauthErr) {
+        return { success: false, error: oauthErr.message };
+      }
+      return { success: true };
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Gagal memulai masuk dengan Google.';
+      setError(msg);
+      return { success: false, error: msg };
+    }
+  };
+
+  const signOut = async () => {
+    if (!supabase) return;
+    try {
+      await supabase.auth.signOut();
+    } catch (err) {
+      console.warn('Sign out warning:', err);
+    } finally {
+      setUser(null);
+      setSession(null);
+      setProfile(null);
+      setIsRecoveryMode(false);
+    }
+  };
+
+  const resetPassword = async (email: string) => {
+    if (!supabase) {
+      return { success: false, error: 'Klien Supabase belum terhubung.' };
+    }
+    setError(null);
+    try {
+      const { error: resetErr } = await supabase.auth.resetPasswordForEmail(email.trim(), {
+        redirectTo: `${window.location.origin}/#type=recovery`
+      });
+      if (resetErr) {
+        return { success: false, error: resetErr.message };
+      }
+      return { success: true };
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Gagal mengirim email reset password.';
+      return { success: false, error: msg };
+    }
+  };
+
+  const updatePassword = async (newPassword: string) => {
+    if (!supabase) {
+      return { success: false, error: 'Klien Supabase belum terhubung.' };
+    }
+    setError(null);
+    try {
+      const { error: updateErr } = await supabase.auth.updateUser({
+        password: newPassword
+      });
+      if (updateErr) {
+        return { success: false, error: updateErr.message };
+      }
+      setIsRecoveryMode(false);
+      return { success: true };
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Gagal memperbarui password.';
+      return { success: false, error: msg };
+    }
+  };
+
+  const updateProfile = async (displayName: string, avatarPath?: string | null) => {
+    if (!supabase || !user) {
+      return { success: false, error: 'Pengguna belum terautentikasi.' };
+    }
+    try {
+      const trimmedName = displayName.trim();
+      const now = new Date().toISOString();
+
+      // Update optimistik state profil lokal agar UI langsung berubah tanpa menunggu
+      setProfile((prev) => {
+        if (!prev) {
+          return {
+            id: user.id,
+            email: user.email || null,
+            display_name: trimmedName,
+            avatar_path: avatarPath !== undefined ? avatarPath : null,
+            role: (user.app_metadata?.role as UserRole) || (user.user_metadata?.role as UserRole) || 'member',
+            created_at: now,
+            updated_at: now
+          };
+        }
+        return {
+          ...prev,
+          display_name: trimmedName,
+          avatar_path: avatarPath !== undefined ? avatarPath : prev.avatar_path,
+          updated_at: now
+        };
+      });
+
+      // Cek apakah baris profil sudah ada di tabel public.profiles
+      const { data: existingProfile } = await supabase
+        .from('profiles')
+        .select('id, role')
+        .eq('id', user.id)
+        .maybeSingle();
+
+      if (existingProfile) {
+        const updates: { display_name: string; avatar_path?: string | null; updated_at: string } = {
+          display_name: trimmedName,
+          updated_at: now
+        };
+        if (avatarPath !== undefined) {
+          updates.avatar_path = avatarPath;
+        }
+
+        const { error: updateErr } = await supabase
+          .from('profiles')
+          .update(updates)
+          .eq('id', user.id);
+
+        if (updateErr) {
+          await refreshProfile(); // Kembalikan ke state DB jika gagal
+          return { success: false, error: updateErr.message };
+        }
+      } else {
+        // Jika baris belum ada di profiles, lakukan insert
+        const isLibrarian = 
+          (user.email && user.email.toLowerCase() === 'pustakawanganteng.workspace@gmail.com') ||
+          (user.app_metadata?.role === 'librarian') ||
+          (user.user_metadata?.role === 'librarian') ||
+          (profile?.role === 'librarian');
+
+        const newRow: Profile = {
+          id: user.id,
+          email: user.email || null,
+          display_name: trimmedName,
+          avatar_path: avatarPath !== undefined ? avatarPath : null,
+          role: isLibrarian ? 'librarian' : 'member',
+          created_at: now,
+          updated_at: now
+        };
+
+        const { error: insertErr } = await supabase
+          .from('profiles')
+          .insert(newRow);
+
+        if (insertErr) {
+          await refreshProfile();
+          return { success: false, error: insertErr.message };
+        }
+      }
+
+      // Sinkronisasikan juga metadata auth agar data user_metadata di Supabase Auth tetap seirama
+      try {
+        await supabase.auth.updateUser({
+          data: {
+            full_name: trimmedName,
+            display_name: trimmedName
+          }
+        });
+      } catch (authMetaErr) {
+        console.warn('Catatan: Gagal memperbarui user_metadata di Auth:', authMetaErr);
+      }
+
+      await refreshProfile();
+      return { success: true };
+    } catch (err) {
+      await refreshProfile();
+      const msg = err instanceof Error ? err.message : 'Gagal memperbarui profil.';
+      return { success: false, error: msg };
+    }
+  };
+
+  const role = useMemo<UserRole | null>(() => {
+    if (!user) return null;
+    if (profile?.role) return profile.role;
+    const metaRole = (user.app_metadata?.role as UserRole) || (user.user_metadata?.role as UserRole);
+    if (metaRole === 'librarian') return 'librarian';
+    return 'member';
+  }, [user, profile]);
+
+  const value = {
+    user,
+    session,
+    profile,
+    role,
+    isLoading,
+    error,
+    isRecoveryMode,
+    signIn,
+    signUp,
+    signInWithGoogle,
+    signOut,
+    resetPassword,
+    updatePassword,
+    updateProfile,
+    refreshProfile,
+    clearError: () => setError(null)
+  };
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+}
+
+export function useAuth() {
+  const context = useContext(AuthContext);
+  if (!context) {
+    throw new Error('useAuth must be used within an AuthProvider');
+  }
+  return context;
+}

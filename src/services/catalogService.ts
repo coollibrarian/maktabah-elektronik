@@ -1,0 +1,1934 @@
+import { getSupabaseClient } from '../lib/supabase';
+import { compareDdcCodes } from '../lib/catalog-helpers';
+import { DDC_MAIN_CLASSES } from './ddcReaderService';
+
+// Fallback staging loader untuk lingkungan pengujian Node.js (npm test) sahaja.
+// Pada bundel PRODUKSI (Vite Build), staging import dinonaktifkan penuh agar
+// file JavaScript staging (~13.3 MB) tidak masuk ke dist/assets/ dan tidak dapat diakses publik.
+export async function getStagingEntriesForClass(classKey: string): Promise<Partial<DdcReference>[]> {
+  if (typeof process !== 'undefined' && process.env && (process.env.NODE_TEST_CONTEXT || process.env.NODE_ENV === 'test' || process.execArgv?.some(a => a.includes('test')))) {
+    const normalizedKey = classKey.startsWith('2X') ? '2' : classKey.charAt(0);
+    const rangeMap: Record<string, string> = {
+      '0': '000_099', '1': '100_199', '2': '200_299', '3': '300_399', '4': '400_499',
+      '5': '500_599', '6': '600_699', '7': '700_799', '8': '800_899', '9': '900_999'
+    };
+    const sub = rangeMap[normalizedKey];
+    if (!sub) return [];
+    try {
+      const mod = await import(`../data/ddcStagingEntries${sub}`);
+      const exportName = `DDC_STAGING_ENTRIES_${normalizedKey}00_${normalizedKey}99`;
+      return (mod as Record<string, Partial<DdcReference>[] | undefined>)[exportName] || [];
+    } catch {
+      return [];
+    }
+  }
+  return [];
+}
+
+export async function getAllStagingEntries(): Promise<Partial<DdcReference>[]> {
+  if (typeof process !== 'undefined' && process.env && (process.env.NODE_TEST_CONTEXT || process.env.NODE_ENV === 'test' || process.execArgv?.some(a => a.includes('test')))) {
+    const keys = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'];
+    const results = await Promise.all(keys.map(k => getStagingEntriesForClass(k)));
+    return results.flat();
+  }
+  return [];
+}
+
+export const COMBINED_DDC_STAGING_ENTRIES: Partial<DdcReference>[] = [];
+
+import { 
+  Book, 
+  Category, 
+  Profile, 
+  BookActivity, 
+  DdcChangeHistory,
+  DdcSource,
+  DdcReference,
+  DdcMainClass,
+  DdcSummaryLabel,
+  BookStatus,
+  DdcStatus
+} from '../types/database';
+
+export interface BookFilterParams {
+  categoryId?: string;
+  searchQuery?: string;
+  status?: BookStatus | 'all';
+  page?: number;
+  pageSize?: number;
+}
+
+export const catalogService = {
+  // ==========================================
+  // BUKU (BOOKS)
+  // ==========================================
+
+  async getBooks(params: BookFilterParams = {}): Promise<{ books: Book[]; count: number; error?: string }> {
+    const supabase = getSupabaseClient();
+    if (!supabase) return { books: [], count: 0, error: 'Klien Supabase tidak tersedia' };
+
+    const page = Math.max(1, params.page || 1);
+    const pageSize = Math.max(1, params.pageSize || 12);
+    const from = (page - 1) * pageSize;
+    const to = from + pageSize - 1;
+
+    try {
+      let query = supabase
+        .from('books')
+        .select('*, category:categories(*)', { count: 'exact' });
+
+      // Filter status
+      if (params.status && params.status !== 'all') {
+        query = query.eq('status', params.status);
+      }
+
+      // Filter kategori
+      if (params.categoryId && params.categoryId !== 'all') {
+        query = query.eq('category_id', params.categoryId);
+      }
+
+      // Pencarian judul / penulis
+      if (params.searchQuery?.trim()) {
+        const q = params.searchQuery.trim();
+        query = query.or(`title.ilike.%${q}%,author.ilike.%${q}%,isbn.ilike.%${q}%`);
+      }
+
+      query = query.order('created_at', { ascending: false }).range(from, to);
+
+      const { data, count, error } = await query;
+      if (error) {
+        return { books: [], count: 0, error: error.message };
+      }
+
+      return {
+        books: (data as Book[]) || [],
+        count: count || 0
+      };
+    } catch (err) {
+      return { books: [], count: 0, error: err instanceof Error ? err.message : 'Gagal memuat buku' };
+    }
+  },
+
+  async getBookById(id: string): Promise<{ book: Book | null; error?: string }> {
+    const supabase = getSupabaseClient();
+    if (!supabase) return { book: null, error: 'Klien Supabase tidak tersedia' };
+
+    try {
+      const { data, error } = await supabase
+        .from('books')
+        .select('*, category:categories(*)')
+        .eq('id', id)
+        .single();
+
+      if (error) return { book: null, error: error.message };
+      return { book: data as Book };
+    } catch (err) {
+      return { book: null, error: err instanceof Error ? err.message : 'Gagal mengambil detail buku' };
+    }
+  },
+
+  async createBook(
+    bookData: Partial<Book>,
+    coverFile?: File | null,
+    pdfFile?: File | null
+  ): Promise<{ success: boolean; book?: Book; error?: string }> {
+    const supabase = getSupabaseClient();
+    if (!supabase) return { success: false, error: 'Klien Supabase tidak tersedia' };
+
+    try {
+      // 1. Dapatkan user ID saat ini
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return { success: false, error: 'Autentikasi diperlukan' };
+
+      // Generate UUID baru untuk buku agar path file konsisten
+      const bookId = crypto.randomUUID();
+
+      let coverPath: string | null = null;
+      let pdfPath: string | null = null;
+
+      // 2. Upload cover jika ada
+      if (coverFile) {
+        const fileExt = coverFile.name.split('.').pop() || 'jpg';
+        const coverFileName = `cover_${Date.now()}.${fileExt}`;
+        coverPath = `${bookId}/${coverFileName}`;
+
+        const { error: coverErr } = await supabase.storage
+          .from('book-covers')
+          .upload(coverPath, coverFile, { upsert: true });
+
+        if (coverErr) {
+          return { success: false, error: `Gagal mengunggah sampul: ${coverErr.message}` };
+        }
+      }
+
+      // 3. Upload PDF jika ada
+      if (pdfFile) {
+        const pdfFileName = `book_${Date.now()}.pdf`;
+        pdfPath = `${bookId}/${pdfFileName}`;
+
+        const { error: pdfErr } = await supabase.storage
+          .from('ebooks-private')
+          .upload(pdfPath, pdfFile, { upsert: true, contentType: 'application/pdf' });
+
+        if (pdfErr) {
+          // Kompensasi hapus cover jika pdf gagal
+          if (coverPath) {
+            await supabase.storage.from('book-covers').remove([coverPath]);
+          }
+          return { success: false, error: `Gagal mengunggah naskah PDF: ${pdfErr.message}` };
+        }
+      }
+
+      // 4. Simpan ke database
+      const insertPayload: Record<string, unknown> = {
+        id: bookId,
+        title: bookData.title?.trim(),
+        author: bookData.author?.trim(),
+        publisher: bookData.publisher?.trim() || null,
+        publication_year: bookData.publication_year ? Number(bookData.publication_year) : null,
+        isbn: bookData.isbn?.trim() || null,
+        description: bookData.description?.trim() || null,
+        language: bookData.language || 'id',
+        page_count: bookData.page_count ? Number(bookData.page_count) : null,
+        category_id: bookData.category_id || null,
+        cover_path: coverPath,
+        pdf_path: pdfPath,
+        ddc_reference_id: bookData.ddc_reference_id || null,
+        ddc_number: bookData.ddc_number?.trim() || null,
+        ddc_subject_label: bookData.ddc_subject_label?.trim() || null,
+        ddc_status: bookData.ddc_status || 'unverified',
+        ddc_source_name: bookData.ddc_source_name?.trim() || null,
+        status: bookData.status || 'draft',
+        created_by: user.id,
+        updated_by: user.id
+      };
+
+      const { data, error } = await supabase
+        .from('books')
+        .insert(insertPayload)
+        .select()
+        .single();
+
+      if (error) {
+        // Kompensasi penghapusan file orphan jika insert database gagal
+        if (coverPath) await supabase.storage.from('book-covers').remove([coverPath]);
+        if (pdfPath) await supabase.storage.from('ebooks-private').remove([pdfPath]);
+        return { success: false, error: error.message };
+      }
+
+      // Catat peristiwa ke book_activity
+      try {
+        await supabase.from('book_activity').insert({
+          book_id: bookId,
+          actor_id: user.id,
+          action: 'book_created',
+          summary: `Buku baru "${insertPayload.title}" ditambahkan ke katalog (${insertPayload.status})`,
+          changed_fields: { 
+            title: insertPayload.title, 
+            author: insertPayload.author, 
+            category_id: insertPayload.category_id,
+            status: insertPayload.status 
+          }
+        });
+      } catch (logErr) {
+        console.warn('Gagal mencatat book_activity:', logErr);
+      }
+
+      return { success: true, book: data as Book };
+    } catch (err) {
+      return { success: false, error: err instanceof Error ? err.message : 'Gagal menambahkan buku' };
+    }
+  },
+
+  async updateBook(
+    bookId: string,
+    bookData: Partial<Book>,
+    coverFile?: File | null,
+    pdfFile?: File | null
+  ): Promise<{ success: boolean; error?: string }> {
+    const supabase = getSupabaseClient();
+    if (!supabase) return { success: false, error: 'Klien Supabase tidak tersedia' };
+
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      const updates: Record<string, unknown> = {
+        title: bookData.title?.trim(),
+        author: bookData.author?.trim(),
+        publisher: bookData.publisher?.trim() || null,
+        publication_year: bookData.publication_year ? Number(bookData.publication_year) : null,
+        isbn: bookData.isbn?.trim() || null,
+        description: bookData.description?.trim() || null,
+        language: bookData.language || 'id',
+        page_count: bookData.page_count ? Number(bookData.page_count) : null,
+        category_id: bookData.category_id || null,
+        ddc_reference_id: bookData.ddc_reference_id !== undefined ? (bookData.ddc_reference_id || null) : undefined,
+        ddc_number: bookData.ddc_number?.trim() || null,
+        ddc_subject_label: bookData.ddc_subject_label?.trim() || null,
+        ddc_status: bookData.ddc_status,
+        ddc_source_name: bookData.ddc_source_name?.trim() || null,
+        status: bookData.status,
+        updated_by: user?.id,
+        updated_at: new Date().toISOString()
+      };
+
+      if (bookData.status === 'archived') {
+        updates.deleted_at = new Date().toISOString();
+      } else if (bookData.status === 'published' || bookData.status === 'draft') {
+        updates.deleted_at = null;
+      }
+
+      // Upload cover baru jika disediakan
+      if (coverFile) {
+        const fileExt = coverFile.name.split('.').pop() || 'jpg';
+        const coverFileName = `cover_${Date.now()}.${fileExt}`;
+        const newCoverPath = `${bookId}/${coverFileName}`;
+
+        const { error: coverErr } = await supabase.storage
+          .from('book-covers')
+          .upload(newCoverPath, coverFile, { upsert: true });
+
+        if (coverErr) {
+          return { success: false, error: `Gagal mengunggah sampul: ${coverErr.message}` };
+        }
+        updates.cover_path = newCoverPath;
+      }
+
+      // Upload PDF baru jika disediakan
+      if (pdfFile) {
+        const pdfFileName = `book_${Date.now()}.pdf`;
+        const newPdfPath = `${bookId}/${pdfFileName}`;
+
+        const { error: pdfErr } = await supabase.storage
+          .from('ebooks-private')
+          .upload(newPdfPath, pdfFile, { upsert: true, contentType: 'application/pdf' });
+
+        if (pdfErr) {
+          return { success: false, error: `Gagal mengunggah naskah PDF: ${pdfErr.message}` };
+        }
+        updates.pdf_path = newPdfPath;
+      }
+
+      const { error } = await supabase
+        .from('books')
+        .update(updates)
+        .eq('id', bookId);
+
+      if (error) return { success: false, error: error.message };
+
+      // Catat ke book_activity
+      try {
+        const summaryText = updates.status
+          ? `Status buku diubah menjadi "${updates.status}"`
+          : `Metadata buku diperbarui: "${updates.title || bookId}"`;
+        await supabase.from('book_activity').insert({
+          book_id: bookId,
+          actor_id: user?.id || null,
+          action: 'book_updated',
+          summary: summaryText,
+          changed_fields: updates
+        });
+      } catch (logErr) {
+        console.warn('Gagal mencatat update book_activity:', logErr);
+      }
+
+      return { success: true };
+    } catch (err) {
+      return { success: false, error: err instanceof Error ? err.message : 'Gagal memperbarui buku' };
+    }
+  },
+
+  async archiveBook(bookId: string): Promise<{ success: boolean; error?: string }> {
+    const supabase = getSupabaseClient();
+    if (!supabase) return { success: false, error: 'Klien Supabase tidak tersedia' };
+
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      const { error } = await supabase
+        .from('books')
+        .update({
+          status: 'archived',
+          deleted_at: new Date().toISOString(),
+          updated_at: new Date().toISOString()
+        })
+        .eq('id', bookId);
+
+      if (error) return { success: false, error: error.message };
+
+      // Catat ke book_activity
+      try {
+        await supabase.from('book_activity').insert({
+          book_id: bookId,
+          actor_id: user?.id || null,
+          action: 'book_archived',
+          summary: 'Buku diarsipkan (soft-deleted) dari katalog aktif',
+          changed_fields: { status: 'archived' }
+        });
+      } catch (logErr) {
+        console.warn('Gagal mencatat archive book_activity:', logErr);
+      }
+
+      return { success: true };
+    } catch (err) {
+      return { success: false, error: err instanceof Error ? err.message : 'Gagal mengarsipkan buku' };
+    }
+  },
+
+  async restoreBook(bookId: string): Promise<{ success: boolean; error?: string }> {
+    const supabase = getSupabaseClient();
+    if (!supabase) return { success: false, error: 'Klien Supabase tidak tersedia' };
+
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      const { error } = await supabase
+        .from('books')
+        .update({
+          status: 'published',
+          deleted_at: null,
+          updated_at: new Date().toISOString()
+        })
+        .eq('id', bookId);
+
+      if (error) return { success: false, error: error.message };
+
+      // Catat ke book_activity
+      try {
+        await supabase.from('book_activity').insert({
+          book_id: bookId,
+          actor_id: user?.id || null,
+          action: 'book_restored',
+          summary: 'Buku dipulihkan kembali ke katalog aktif',
+          changed_fields: { status: 'published' }
+        });
+      } catch (logErr) {
+        console.warn('Gagal mencatat restore book_activity:', logErr);
+      }
+
+      return { success: true };
+    } catch (err) {
+      return { success: false, error: err instanceof Error ? err.message : 'Gagal memulihkan buku' };
+    }
+  },
+
+  /**
+   * Hapus permanen buku dari database (public.books) beserta berkas fisiknya
+   * (sampul di 'book-covers' dan naskah di 'ebooks-private').
+   * Menghormati foreign key cascades (my_library, favourites, ddc_change_history)
+   * dan mencatat jejak audit sebelum penghapusan.
+   */
+  async deleteBookPermanently(
+    bookId: string,
+    bookDetails?: {
+      title?: string;
+      isbn?: string | null;
+      cover_path?: string | null;
+      pdf_path?: string | null;
+    }
+  ): Promise<{ success: boolean; error?: string }> {
+    const supabase = getSupabaseClient();
+    if (!supabase) return { success: false, error: 'Klien Supabase tidak tersedia' };
+
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+
+      // 1. Ambil detail buku jika belum diteruskan dari UI
+      let bookInfo = bookDetails;
+      if (!bookInfo || (!bookInfo.cover_path && !bookInfo.pdf_path)) {
+        const { data: bData } = await supabase
+          .from('books')
+          .select('title, isbn, cover_path, pdf_path')
+          .eq('id', bookId)
+          .maybeSingle();
+        if (bData) {
+          bookInfo = bData;
+        }
+      }
+
+      // 2. Catat audit log penghapusan permanen ke book_activity sebelum baris dihapus
+      // (Foreign key book_activity.book_id memiliki ON DELETE SET NULL, sehingga
+      // catatan jejak audit tetap utuh dan tersimpan di database).
+      try {
+        await supabase.from('book_activity').insert({
+          book_id: bookId,
+          actor_id: user?.id || null,
+          action: 'book_deleted',
+          summary: `Buku "${bookInfo?.title || 'Koleksi'}" dihapus permanen beserta berkasnya dari database`,
+          changed_fields: {
+            title: bookInfo?.title,
+            isbn: bookInfo?.isbn,
+            cover_path: bookInfo?.cover_path,
+            pdf_path: bookInfo?.pdf_path,
+            deleted_permanently: true,
+            deleted_at: new Date().toISOString()
+          }
+        });
+      } catch (logErr) {
+        console.warn('Gagal mencatat audit log book_deleted:', logErr);
+      }
+
+      // 3. Hapus berkas fisik dari Supabase Storage
+      // A. Hapus Cover jika ada
+      if (bookInfo?.cover_path) {
+        const cleanCoverPath = bookInfo.cover_path.replace(/^\/?(book-covers\/)?/, '');
+        try {
+          await supabase.storage.from('book-covers').remove([cleanCoverPath]);
+        } catch (coverErr) {
+          console.warn('Gagal menghapus berkas cover saat delete buku:', coverErr);
+        }
+      }
+
+      // B. Hapus Naskah PDF jika ada
+      if (bookInfo?.pdf_path) {
+        const cleanPdfPath = bookInfo.pdf_path.replace(/^\/?(ebooks-private\/)?/, '');
+        try {
+          await supabase.storage.from('ebooks-private').remove([cleanPdfPath]);
+        } catch (pdfErr) {
+          console.warn('Gagal menghapus berkas PDF saat delete buku:', pdfErr);
+        }
+      }
+
+      // 4. Hapus rekaman buku dari tabel basis data public.books
+      const { error: dbError } = await supabase
+        .from('books')
+        .delete()
+        .eq('id', bookId);
+
+      if (dbError) {
+        return { success: false, error: dbError.message };
+      }
+
+      return { success: true };
+    } catch (err) {
+      return { 
+        success: false, 
+        error: err instanceof Error ? err.message : 'Gagal menghapus buku secara permanen' 
+      };
+    }
+  },
+
+  // ==========================================
+  // KATEGORI (CATEGORIES)
+  // ==========================================
+
+  async getCategories(): Promise<{ categories: Category[]; error?: string }> {
+    const supabase = getSupabaseClient();
+    if (!supabase) return { categories: [], error: 'Klien Supabase tidak tersedia' };
+
+    try {
+      const { data, error } = await supabase
+        .from('categories')
+        .select('*')
+        .order('name');
+
+      if (error) return { categories: [], error: error.message };
+      return { categories: (data as Category[]) || [] };
+    } catch (err) {
+      return { categories: [], error: err instanceof Error ? err.message : 'Gagal memuat kategori' };
+    }
+  },
+
+  async getCategoriesWithBookCounts(statusFilter?: BookStatus | 'all'): Promise<{
+    categories: (Category & { book_count: number })[];
+    error?: string;
+  }> {
+    const supabase = getSupabaseClient();
+    if (!supabase) return { categories: [], error: 'Klien Supabase tidak tersedia' };
+
+    try {
+      // 1. Ambil seluruh kategori
+      const { data: catData, error: catErr } = await supabase
+        .from('categories')
+        .select('*')
+        .order('name');
+
+      if (catErr) return { categories: [], error: catErr.message };
+
+      // 2. Query buku untuk menghitung jumlah per kategori
+      let query = supabase
+        .from('books')
+        .select('id, category_id, status, deleted_at');
+
+      if (statusFilter && statusFilter !== 'all') {
+        query = query.eq('status', statusFilter).is('deleted_at', null);
+      } else {
+        query = query.is('deleted_at', null);
+      }
+
+      const { data: booksData } = await query;
+
+      const counts: Record<string, number> = {};
+      if (booksData) {
+        for (const b of booksData) {
+          if (b.category_id) {
+            counts[b.category_id] = (counts[b.category_id] || 0) + 1;
+          }
+        }
+      }
+
+      const result = ((catData as Category[]) || []).map(c => ({
+        ...c,
+        book_count: counts[c.id] || 0
+      }));
+
+      return { categories: result };
+    } catch (err) {
+      return { categories: [], error: err instanceof Error ? err.message : 'Gagal memuat kategori' };
+    }
+  },
+
+  async createCategory(category: {
+    name: string;
+    slug: string;
+    description?: string | null;
+    ddc_class_code?: string | null;
+    parent_id?: string | null;
+  }): Promise<{ success: boolean; category?: Category; error?: string }> {
+    const supabase = getSupabaseClient();
+    if (!supabase) return { success: false, error: 'Klien Supabase tidak tersedia' };
+
+    const cleanName = category.name?.trim();
+    const cleanSlug = category.slug?.trim();
+
+    if (!cleanName) return { success: false, error: 'Nama kategori wajib diisi.' };
+    if (!cleanSlug) return { success: false, error: 'Slug kategori wajib diisi.' };
+
+    try {
+      const { data, error } = await supabase
+        .from('categories')
+        .insert({
+          name: cleanName,
+          slug: cleanSlug,
+          description: category.description?.trim() || null,
+          ddc_class_code: category.ddc_class_code?.trim() || null,
+          parent_id: category.parent_id || null
+        })
+        .select()
+        .single();
+
+      if (error) {
+        if (error.code === '23505' || error.message.includes('categories_slug_key') || error.message.includes('duplicate key')) {
+          return { success: false, error: `Slug "${cleanSlug}" sudah digunakan oleh kategori lain. Silakan ubah slug.` };
+        }
+        return { success: false, error: error.message };
+      }
+
+      // Catat audit activity jika ada session
+      try {
+        const { data: { user } } = await supabase.auth.getUser();
+        if (user) {
+          await supabase.from('book_activity').insert({
+            actor_id: user.id,
+            action: 'category_created',
+            summary: `Kategori baru "${cleanName}" (${cleanSlug}) ditambahkan`,
+            changed_fields: { name: cleanName, slug: cleanSlug, ddc_class_code: category.ddc_class_code }
+          });
+        }
+      } catch (logErr) {
+        console.warn('Gagal mencatat audit log category_created:', logErr);
+      }
+
+      return { success: true, category: data as Category };
+    } catch (err) {
+      return { success: false, error: err instanceof Error ? err.message : 'Gagal membuat kategori' };
+    }
+  },
+
+  async updateCategory(
+    id: string,
+    category: {
+      name: string;
+      slug: string;
+      description?: string | null;
+      ddc_class_code?: string | null;
+      parent_id?: string | null;
+    }
+  ): Promise<{ success: boolean; error?: string }> {
+    const supabase = getSupabaseClient();
+    if (!supabase) return { success: false, error: 'Klien Supabase tidak tersedia' };
+
+    const cleanName = category.name?.trim();
+    const cleanSlug = category.slug?.trim();
+
+    if (!cleanName) return { success: false, error: 'Nama kategori wajib diisi.' };
+    if (!cleanSlug) return { success: false, error: 'Slug kategori wajib diisi.' };
+    if (category.parent_id && category.parent_id === id) {
+      return { success: false, error: 'Kategori tidak dapat menjadikan dirinya sendiri sebagai induk.' };
+    }
+
+    try {
+      const { error } = await supabase
+        .from('categories')
+        .update({
+          name: cleanName,
+          slug: cleanSlug,
+          description: category.description?.trim() || null,
+          ddc_class_code: category.ddc_class_code?.trim() || null,
+          parent_id: category.parent_id || null,
+          updated_at: new Date().toISOString()
+        })
+        .eq('id', id);
+
+      if (error) {
+        if (error.code === '23505' || error.message.includes('categories_slug_key') || error.message.includes('duplicate key')) {
+          return { success: false, error: `Slug "${cleanSlug}" sudah digunakan oleh kategori lain. Silakan ubah slug.` };
+        }
+        return { success: false, error: error.message };
+      }
+
+      // Catat audit activity jika ada session
+      try {
+        const { data: { user } } = await supabase.auth.getUser();
+        if (user) {
+          await supabase.from('book_activity').insert({
+            actor_id: user.id,
+            action: 'category_updated',
+            summary: `Kategori "${cleanName}" diperbarui`,
+            changed_fields: { name: cleanName, slug: cleanSlug, ddc_class_code: category.ddc_class_code }
+          });
+        }
+      } catch (logErr) {
+        console.warn('Gagal mencatat audit log category_updated:', logErr);
+      }
+
+      return { success: true };
+    } catch (err) {
+      return { success: false, error: err instanceof Error ? err.message : 'Gagal memperbarui kategori' };
+    }
+  },
+
+  async deleteCategory(id: string): Promise<{ success: boolean; error?: string; affectedBooksCount?: number }> {
+    const supabase = getSupabaseClient();
+    if (!supabase) return { success: false, error: 'Klien Supabase tidak tersedia' };
+
+    try {
+      // 1. Ambil info kategori & hitung jumlah buku terkait sebelum menghapus
+      const [catRes, booksRes] = await Promise.all([
+        supabase.from('categories').select('name').eq('id', id).maybeSingle(),
+        supabase.from('books').select('id', { count: 'exact', head: true }).eq('category_id', id)
+      ]);
+
+      const catName = catRes.data?.name || 'Kategori';
+      const affectedBooksCount = booksRes.count || 0;
+
+      // 2. Hapus kategori (Foreign key public.books.category_id ON DELETE SET NULL akan otomatis mengosongkan category_id buku terkait secara aman)
+      const { error } = await supabase.from('categories').delete().eq('id', id);
+      if (error) return { success: false, error: error.message };
+
+      // 3. Catat audit activity jika ada session
+      try {
+        const { data: { user } } = await supabase.auth.getUser();
+        if (user) {
+          await supabase.from('book_activity').insert({
+            actor_id: user.id,
+            action: 'category_deleted',
+            summary: `Kategori "${catName}" dihapus (${affectedBooksCount} buku dialihkan ke 'Tanpa Kategori')`,
+            changed_fields: { category_name: catName, affected_books_count: affectedBooksCount }
+          });
+        }
+      } catch (logErr) {
+        console.warn('Gagal mencatat audit log category_deleted:', logErr);
+      }
+
+      return { success: true, affectedBooksCount };
+    } catch (err) {
+      return { success: false, error: err instanceof Error ? err.message : 'Gagal menghapus kategori' };
+    }
+  },
+
+  // ==========================================
+  // PEMUSTAKA & ANGGOTA (MEMBERS)
+  // ==========================================
+
+  async getMembers(params: { page?: number; pageSize?: number; searchQuery?: string } = {}): Promise<{
+    members: Profile[];
+    count: number;
+    error?: string;
+  }> {
+    const supabase = getSupabaseClient();
+    if (!supabase) return { members: [], count: 0, error: 'Klien Supabase tidak tersedia' };
+
+    const page = Math.max(1, params.page || 1);
+    const pageSize = Math.max(1, params.pageSize || 15);
+    const from = (page - 1) * pageSize;
+    const to = from + pageSize - 1;
+
+    try {
+      let query = supabase
+        .from('profiles')
+        .select('*', { count: 'exact' })
+        .eq('role', 'member');
+
+      if (params.searchQuery?.trim()) {
+        const q = params.searchQuery.trim();
+        query = query.or(`display_name.ilike.%${q}%,email.ilike.%${q}%`);
+      }
+
+      query = query.order('created_at', { ascending: false }).range(from, to);
+
+      const { data, count, error } = await query;
+      if (error) return { members: [], count: 0, error: error.message };
+      return { members: (data as Profile[]) || [], count: count || 0 };
+    } catch (err) {
+      return { members: [], count: 0, error: err instanceof Error ? err.message : 'Gagal memuat pemustaka' };
+    }
+  },
+
+  async createMemberByLibrarian(data: { fullName: string; email: string; password: string }): Promise<{
+    success: boolean;
+    member?: Profile;
+    error?: string;
+  }> {
+    const mainSupabase = getSupabaseClient();
+    if (!mainSupabase) return { success: false, error: 'Klien Supabase tidak tersedia' };
+
+    try {
+      // Buat klien sekunder terisolasi tanpa persistSession agar sesi Pustakawan yang aktif tidak terputus
+      const { createClient } = await import('@supabase/supabase-js');
+      const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
+      const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY || import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
+
+      if (!supabaseUrl || !supabaseAnonKey) {
+        return { success: false, error: 'Konfigurasi VITE_SUPABASE_URL atau key tidak ditemukan.' };
+      }
+
+      const tempAuthClient = createClient(supabaseUrl, supabaseAnonKey, {
+        auth: {
+          persistSession: false,
+          autoRefreshToken: false
+        }
+      });
+
+      // Pendaftaran melalui Supabase Auth pada instance terisolasi
+      const { data: authData, error: authErr } = await tempAuthClient.auth.signUp({
+        email: data.email.trim(),
+        password: data.password,
+        options: {
+          data: {
+            full_name: data.fullName.trim(),
+            display_name: data.fullName.trim(),
+            role: 'member'
+          }
+        }
+      });
+
+      if (authErr) return { success: false, error: authErr.message };
+
+      if (authData.user) {
+        const now = new Date().toISOString();
+        const newProfile: Profile = {
+          id: authData.user.id,
+          email: data.email.trim(),
+          display_name: data.fullName.trim(),
+          avatar_path: null,
+          role: 'member',
+          created_at: now,
+          updated_at: now
+        };
+
+        const { error: profileErr } = await mainSupabase
+          .from('profiles')
+          .upsert(newProfile);
+
+        if (profileErr) {
+          console.warn('Catatan profil insert:', profileErr.message);
+        }
+
+        return { success: true, member: newProfile };
+      }
+
+      return { success: true };
+    } catch (err) {
+      return { success: false, error: err instanceof Error ? err.message : 'Gagal membuat akun pemustaka' };
+    }
+  },
+
+  async updateMemberProfile(memberId: string, displayName: string, email?: string | null): Promise<{
+    success: boolean;
+    error?: string;
+  }> {
+    const supabase = getSupabaseClient();
+    if (!supabase) return { success: false, error: 'Klien Supabase tidak tersedia' };
+
+    try {
+      const trimmed = displayName.trim();
+      const now = new Date().toISOString();
+
+      // 1. Jalankan update langsung pada tabel profiles
+      const { error } = await supabase
+        .from('profiles')
+        .update({
+          display_name: trimmed,
+          updated_at: now
+        })
+        .eq('id', memberId);
+
+      if (!error) {
+        return { success: true };
+      }
+
+      // 2. Fallback upsert jika baris belum pernah dibuat sebelumnya di public.profiles
+      const upsertPayload: Record<string, unknown> = {
+        id: memberId,
+        display_name: trimmed,
+        role: 'member',
+        updated_at: now
+      };
+      if (email) {
+        upsertPayload.email = email;
+      }
+
+      const { error: upsertErr } = await supabase
+        .from('profiles')
+        .upsert(upsertPayload, { onConflict: 'id' });
+
+      if (upsertErr) {
+        return { success: false, error: upsertErr.message };
+      }
+
+      return { success: true };
+    } catch (err) {
+      return { success: false, error: err instanceof Error ? err.message : 'Gagal memperbarui profil pemustaka' };
+    }
+  },
+
+  async deleteMemberProfile(memberId: string): Promise<{
+    success: boolean;
+    error?: string;
+  }> {
+    const supabase = getSupabaseClient();
+    if (!supabase) return { success: false, error: 'Klien Supabase tidak tersedia' };
+
+    try {
+      const { error } = await supabase
+        .from('profiles')
+        .delete()
+        .eq('id', memberId)
+        .eq('role', 'member');
+
+      if (error) return { success: false, error: error.message };
+      return { success: true };
+    } catch (err) {
+      return { success: false, error: err instanceof Error ? err.message : 'Gagal menghapus pemustaka' };
+    }
+  },
+
+  // ==========================================
+  // RIWAYAT AKTIVITAS & AUDIT DDC
+  // ==========================================
+
+  async getActivities(params: { page?: number; pageSize?: number; action?: string } = {}): Promise<{
+    activities: BookActivity[];
+    count: number;
+    error?: string;
+  }> {
+    const supabase = getSupabaseClient();
+    if (!supabase) return { activities: [], count: 0, error: 'Klien Supabase tidak tersedia' };
+
+    const page = Math.max(1, params.page || 1);
+    const pageSize = Math.max(1, params.pageSize || 15);
+    const from = (page - 1) * pageSize;
+    const to = from + pageSize - 1;
+
+    try {
+      // Helper untuk menerapkan filter aksi
+      const applyFilter = (q: any) => {
+        if (!params.action || params.action === 'all') return q;
+        if (params.action === 'book_created') {
+          return q.in('action', ['book_created', 'created']);
+        }
+        if (params.action === 'book_updated') {
+          return q.in('action', ['book_updated', 'metadata_updated', 'status_changed']);
+        }
+        if (params.action === 'book_archived') {
+          return q.in('action', ['book_archived', 'archived']);
+        }
+        if (params.action === 'book_restored') {
+          return q.in('action', ['book_restored', 'restored']);
+        }
+        if (params.action === 'ddc_verified') {
+          return q.in('action', ['ddc_verified', 'DDC verified', 'DDC verified', 'DDC rejected']);
+        }
+        return q.eq('action', params.action);
+      };
+
+      // 1. Coba query relasional dengan data buku & aktor
+      try {
+        let joinedQuery = supabase
+          .from('book_activity')
+          .select('*, book:books(id, title, author, cover_path, status), actor:profiles(id, display_name, email)', { count: 'exact' });
+
+        joinedQuery = applyFilter(joinedQuery);
+        joinedQuery = joinedQuery.order('created_at', { ascending: false }).range(from, to);
+
+        const res = await joinedQuery;
+        if (!res.error && res.data) {
+          return {
+            activities: res.data as BookActivity[],
+            count: res.count || 0
+          };
+        }
+      } catch {
+        // Fallback ke query sederhana jika join terkendala
+      }
+
+      // 2. Fallback query standar jika join ditolak
+      let simpleQuery = supabase
+        .from('book_activity')
+        .select('*', { count: 'exact' });
+
+      simpleQuery = applyFilter(simpleQuery);
+      simpleQuery = simpleQuery.order('created_at', { ascending: false }).range(from, to);
+
+      const { data, count, error } = await simpleQuery;
+      if (error) return { activities: [], count: 0, error: error.message };
+
+      return { activities: (data as BookActivity[]) || [], count: count || 0 };
+    } catch (err) {
+      return { activities: [], count: 0, error: err instanceof Error ? err.message : 'Gagal memuat riwayat aktivitas' };
+    }
+  },
+
+  async syncExistingBooksToActivity(): Promise<{ synced: number; error?: string }> {
+    const supabase = getSupabaseClient();
+    if (!supabase) return { synced: 0, error: 'Klien Supabase tidak tersedia' };
+
+    try {
+      // Periksa apakah tabel book_activity kosong
+      const { count } = await supabase.from('book_activity').select('*', { count: 'exact', head: true });
+      if (count && count > 0) {
+        return { synced: 0 };
+      }
+
+      // Ambil buku yang ada di database
+      const { data: books, error: bookErr } = await supabase.from('books').select('*');
+      if (bookErr || !books || books.length === 0) return { synced: 0 };
+
+      const { data: { user } } = await supabase.auth.getUser();
+
+      const rows = books.map((b) => ({
+        book_id: b.id,
+        actor_id: user?.id || b.created_by,
+        action: 'book_created',
+        summary: `Buku "${b.title}" tercatat di katalog perpustakaan (${b.status})`,
+        changed_fields: { title: b.title, author: b.author, status: b.status, ddc_number: b.ddc_number },
+        created_at: b.created_at || new Date().toISOString()
+      }));
+
+      const { error: insErr } = await supabase.from('book_activity').insert(rows);
+      if (insErr) return { synced: 0, error: insErr.message };
+
+      return { synced: rows.length };
+    } catch (err) {
+      return { synced: 0, error: err instanceof Error ? err.message : 'Gagal sinkronisasi aktivitas' };
+    }
+  },
+
+  async getDdcChangeHistory(bookId?: string): Promise<{ history: DdcChangeHistory[]; error?: string }> {
+    const supabase = getSupabaseClient();
+    if (!supabase) return { history: [], error: 'Klien Supabase tidak tersedia' };
+
+    try {
+      let query = supabase
+        .from('ddc_change_history')
+        .select('*')
+        .order('created_at', { ascending: false });
+
+      if (bookId) {
+        query = query.eq('book_id', bookId);
+      }
+
+      const { data, error } = await query.limit(50);
+      if (error) return { history: [], error: error.message };
+      return { history: (data as DdcChangeHistory[]) || [] };
+    } catch (err) {
+      return { history: [], error: err instanceof Error ? err.message : 'Gagal memuat riwayat audit DDC' };
+    }
+  },
+
+  // ==========================================
+  // MASTER REFERENSI DDC & OTORITAS
+  // ==========================================
+
+  async getDdcSources(): Promise<{ sources: DdcSource[]; error?: string }> {
+    const supabase = getSupabaseClient();
+    if (!supabase) return { sources: [], error: 'Klien Supabase tidak tersedia' };
+
+    try {
+      const { data, error } = await supabase
+        .from('ddc_sources')
+        .select('*')
+        .order('source_code');
+
+      if (error) return { sources: [], error: error.message };
+      return { sources: (data as DdcSource[]) || [] };
+    } catch (err) {
+      return { sources: [], error: err instanceof Error ? err.message : 'Gagal memuat sumber DDC' };
+    }
+  },
+
+  async createDdcSource(sourceData: Partial<DdcSource>): Promise<{ success: boolean; source?: DdcSource; error?: string }> {
+    const supabase = getSupabaseClient();
+    if (!supabase) return { success: false, error: 'Klien Supabase tidak tersedia' };
+
+    try {
+      const { data, error } = await supabase
+        .from('ddc_sources')
+        .insert({
+          source_code: sourceData.source_code?.trim(),
+          source_name: sourceData.source_name?.trim(),
+          document_title: sourceData.document_title?.trim(),
+          edition_or_version: sourceData.edition_or_version?.trim(),
+          authority_scope: sourceData.authority_scope || 'international_standard',
+          document_url: sourceData.document_url?.trim() || null,
+          location_info: sourceData.location_info?.trim() || null,
+          is_verified: sourceData.is_verified || false
+        })
+        .select()
+        .single();
+
+      if (error) return { success: false, error: error.message };
+      return { success: true, source: data as DdcSource };
+    } catch (err) {
+      return { success: false, error: err instanceof Error ? err.message : 'Gagal menambahkan sumber DDC' };
+    }
+  },
+
+  async updateDdcSource(id: string, updates: Partial<DdcSource>): Promise<{ success: boolean; error?: string }> {
+    const supabase = getSupabaseClient();
+    if (!supabase) return { success: false, error: 'Klien Supabase tidak tersedia' };
+
+    try {
+      const payload: Record<string, unknown> = {
+        updated_at: new Date().toISOString()
+      };
+      if (updates.source_name !== undefined) payload.source_name = updates.source_name.trim();
+      if (updates.document_title !== undefined) payload.document_title = updates.document_title.trim();
+      if (updates.edition_or_version !== undefined) payload.edition_or_version = updates.edition_or_version.trim();
+      if (updates.authority_scope !== undefined) payload.authority_scope = updates.authority_scope;
+      if (updates.document_url !== undefined) payload.document_url = updates.document_url?.trim() || null;
+      if (updates.location_info !== undefined) payload.location_info = updates.location_info?.trim() || null;
+      if (updates.is_verified !== undefined) payload.is_verified = updates.is_verified;
+
+      const { error } = await supabase
+        .from('ddc_sources')
+        .update(payload)
+        .eq('id', id);
+
+      if (error) return { success: false, error: error.message };
+      return { success: true };
+    } catch (err) {
+      return { success: false, error: err instanceof Error ? err.message : 'Gagal memperbarui sumber DDC' };
+    }
+  },
+
+  async getDdcMainClasses(): Promise<{ mainClasses: DdcMainClass[]; error?: string }> {
+    const supabase = getSupabaseClient();
+    if (supabase) {
+      try {
+        const { data, error } = await supabase
+          .from('ddc_main_classes')
+          .select('*, reference:ddc_references(*)')
+          .order('display_order');
+
+        if (!error && data && data.length > 0) {
+          return { mainClasses: (data as DdcMainClass[]) || [] };
+        }
+      } catch {
+        // Fall back to static
+      }
+    }
+
+    // Static fallback
+    const fallbackClasses: DdcMainClass[] = DDC_MAIN_CLASSES.map((mc, idx) => ({
+      reference_id: `main-${mc.code}`,
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+      class_number: mc.code,
+      class_range: mc.range,
+      title_id: mc.titleId,
+      title_en: mc.titleEn,
+      description: mc.description,
+      display_order: idx + 1,
+      reference: {
+        id: `main-${mc.code}`,
+        ddc_code: mc.code,
+        canonical_heading_id: mc.titleId,
+        canonical_heading_en: mc.titleEn,
+        raw_heading_pdf: `${mc.code} ${mc.titleId}`,
+        notation_level: 1,
+        parent_id: null,
+        authority_scope: 'international_standard',
+        edition_version: '23',
+        bibliographic_authority: 'oclc_international',
+        source_schema: 'oclc_ddc23_summary',
+        record_type: 'main_class',
+        reference_status: 'verified',
+        content_review_status: 'approved',
+        is_active: true,
+        is_classifiable: true,
+        notes: mc.description,
+        source: {
+          id: 'oclc-source',
+          source_code: 'OCLC_DDC23',
+          source_name: 'Dewey Decimal Classification Edition 23',
+          authority_scope: 'international_standard',
+          edition_version: '23',
+          is_active: true
+        }
+      } as unknown as DdcReference
+    }));
+
+    return { mainClasses: fallbackClasses };
+  },
+
+  async getDdcReferences(params: {
+    searchQuery?: string;
+    authorityScope?: string;
+    editionVersion?: string;
+    referenceStatus?: string;
+    isActive?: boolean;
+    parentId?: string | null;
+    notationLevel?: number;
+    classNumber?: string;
+    page?: number;
+    pageSize?: number;
+  } = {}): Promise<{ references: DdcReference[]; count: number; error?: string }> {
+    const page = Math.max(1, params.page || 1);
+    const pageSize = Math.max(1, params.pageSize || 100);
+    const from = (page - 1) * pageSize;
+    const to = from + pageSize - 1;
+
+    const supabase = getSupabaseClient();
+    if (supabase) {
+      try {
+        let query = supabase
+          .from('ddc_references')
+          .select('*, source:ddc_sources(*)', { count: 'exact' });
+
+        if (params.classNumber) {
+          const cNum = params.classNumber.trim();
+          if (cNum.startsWith('2X')) {
+            query = query.ilike('ddc_code', '2X%');
+          } else {
+            const firstChar = cNum.charAt(0);
+            query = query.ilike('ddc_code', `${firstChar}%`);
+          }
+        }
+
+        if (params.authorityScope && params.authorityScope !== 'all') {
+          query = query.eq('authority_scope', params.authorityScope);
+        }
+        if (params.editionVersion && params.editionVersion !== 'all') {
+          query = query.eq('edition_version', params.editionVersion);
+        }
+        if (params.referenceStatus && params.referenceStatus !== 'all') {
+          query = query.eq('reference_status', params.referenceStatus);
+        }
+        if (params.isActive !== undefined) {
+          query = query.eq('is_active', params.isActive);
+        }
+        if (params.notationLevel) {
+          query = query.eq('notation_level', params.notationLevel);
+        }
+        if (params.parentId !== undefined) {
+          if (params.parentId === null) {
+            query = query.is('parent_id', null);
+          } else {
+            query = query.eq('parent_id', params.parentId);
+          }
+        }
+        if (params.searchQuery?.trim()) {
+          const q = params.searchQuery.trim();
+          query = query.or(`ddc_code.ilike.%${q}%,canonical_heading_id.ilike.%${q}%,canonical_heading_en.ilike.%${q}%,raw_heading_pdf.ilike.%${q}%`);
+        }
+
+        query = query.order('ddc_code', { ascending: true }).range(from, to);
+
+        const { data, count, error } = await query;
+        if (!error && data && data.length > 0) {
+          return { references: (data as DdcReference[]) || [], count: count || 0 };
+        }
+      } catch {
+        // Fall back to staging
+      }
+    }
+
+    // Fallback ke staging entries dinamis per kelas
+    try {
+      let stagingList: DdcReference[] = [];
+      if (params.classNumber) {
+        const cNum = params.classNumber.trim();
+        const prefix = cNum.startsWith('2X') ? '2X' : cNum.charAt(0);
+        const entries = await getStagingEntriesForClass(prefix);
+        stagingList = (entries as DdcReference[]).filter(item => item.ddc_code && item.ddc_code.startsWith(prefix));
+      } else if (params.searchQuery?.trim()) {
+        const q = params.searchQuery.trim();
+        const firstChar = q.charAt(0);
+        if (/^[0-9]$/.test(firstChar)) {
+          const entries = await getStagingEntriesForClass(firstChar);
+          stagingList = entries as DdcReference[];
+        } else if (/^2[Xx]/i.test(q)) {
+          const entries = await getStagingEntriesForClass('2');
+          stagingList = entries as DdcReference[];
+        } else {
+          // Pencarian teks global lintas seluruh kelas saat Supabase offline
+          const allEntries = await getAllStagingEntries();
+          stagingList = allEntries as DdcReference[];
+        }
+      } else {
+        const entries = await getStagingEntriesForClass('0');
+        stagingList = entries as DdcReference[];
+      }
+
+      if (params.parentId !== undefined) {
+        if (params.parentId === null) {
+          stagingList = stagingList.filter(item => item.parent_id === null);
+        } else {
+          stagingList = stagingList.filter(item => item.parent_id === params.parentId || (item.parent_id && params.parentId && item.parent_id.endsWith(params.parentId)));
+        }
+      }
+      if (params.notationLevel) {
+        stagingList = stagingList.filter(item => item.notation_level === params.notationLevel);
+      }
+      if (params.authorityScope && params.authorityScope !== 'all') {
+        stagingList = stagingList.filter(item => item.authority_scope === params.authorityScope);
+      }
+      if (params.editionVersion && params.editionVersion !== 'all') {
+        stagingList = stagingList.filter(item => item.edition_version === params.editionVersion);
+      }
+      if (params.referenceStatus && params.referenceStatus !== 'all') {
+        stagingList = stagingList.filter(item => item.reference_status === params.referenceStatus);
+      }
+      if (params.searchQuery?.trim()) {
+        const q = params.searchQuery.trim().toLowerCase();
+        stagingList = stagingList.filter(item =>
+          item.ddc_code?.toLowerCase().includes(q) ||
+          item.canonical_heading_id?.toLowerCase().includes(q) ||
+          item.canonical_heading_en?.toLowerCase().includes(q) ||
+          item.raw_heading_pdf?.toLowerCase().includes(q) ||
+          item.notes?.toLowerCase().includes(q)
+        );
+      }
+      stagingList = [...stagingList].sort((a, b) => compareDdcCodes(a.ddc_code || '', b.ddc_code || ''));
+      const sliced = stagingList.slice(from, to + 1);
+      return { references: sliced, count: stagingList.length };
+    } catch (err) {
+      return { references: [], count: 0, error: err instanceof Error ? err.message : 'Gagal memuat referensi DDC' };
+    }
+  },
+
+  /**
+   * Mengambil SELURUH referensi dan subdivisi untuk satu kelas utama tertentu
+   * Disusun untuk sistem referensi bacaan tunggal scrollable tanpa pagination parsial.
+   * Menggunakan chunked loop (per 1.000 baris) agar mampu mengambil hingga 4.689+ entri tanpa terpotong limit Supabase/PostgREST.
+   */
+  async getDdcClassFullReferences(
+    classNumber: string,
+    options?: {
+      searchQuery?: string;
+      authorityScope?: string;
+      editionVersion?: string;
+      referenceStatus?: string;
+    }
+  ): Promise<{ references: DdcReference[]; count: number; error?: string }> {
+    const supabase = getSupabaseClient();
+    const cNum = classNumber.trim();
+    const prefix = cNum.startsWith('2X') ? '2X' : cNum.charAt(0);
+
+    if (supabase) {
+      try {
+        const CHUNK_SIZE = 1000;
+        let from = 0;
+        const allData: DdcReference[] = [];
+        let totalCount = 0;
+        let hasMore = true;
+
+        while (hasMore) {
+          let pageQuery = supabase
+            .from('ddc_references')
+            .select('*, source:ddc_sources(*)', { count: from === 0 ? 'exact' : undefined });
+
+          if (cNum.startsWith('2X')) {
+            pageQuery = pageQuery.ilike('ddc_code', '2X%');
+          } else {
+            pageQuery = pageQuery.ilike('ddc_code', `${prefix}%`);
+          }
+
+          if (options?.authorityScope && options.authorityScope !== 'all') {
+            pageQuery = pageQuery.eq('authority_scope', options.authorityScope);
+          }
+          if (options?.editionVersion && options.editionVersion !== 'all') {
+            pageQuery = pageQuery.eq('edition_version', options.editionVersion);
+          }
+          if (options?.referenceStatus && options.referenceStatus !== 'all') {
+            pageQuery = pageQuery.eq('reference_status', options.referenceStatus);
+          }
+          if (options?.searchQuery?.trim()) {
+            const q = options.searchQuery.trim();
+            pageQuery = pageQuery.or(`ddc_code.ilike.%${q}%,canonical_heading_id.ilike.%${q}%,canonical_heading_en.ilike.%${q}%,raw_heading_pdf.ilike.%${q}%,notes.ilike.%${q}%`);
+          }
+
+          pageQuery = pageQuery.order('ddc_code', { ascending: true }).range(from, from + CHUNK_SIZE - 1);
+
+          const { data, count, error } = await pageQuery;
+          if (error) {
+            throw error;
+          }
+
+          if (from === 0 && count !== null && count !== undefined) {
+            totalCount = count;
+          }
+
+          if (data && data.length > 0) {
+            allData.push(...(data as DdcReference[]));
+            if (data.length < CHUNK_SIZE) {
+              hasMore = false;
+            } else {
+              from += CHUNK_SIZE;
+              if (totalCount > 0 && allData.length >= totalCount) {
+                hasMore = false;
+              }
+            }
+          } else {
+            hasMore = false;
+          }
+        }
+
+        if (allData.length > 0) {
+          const sorted = allData.sort((a, b) => compareDdcCodes(a.ddc_code, b.ddc_code));
+          return { references: sorted, count: totalCount || sorted.length };
+        }
+      } catch {
+        // Fall back to dynamic staging
+      }
+    }
+
+    // Dynamic staging fallback: HANYA muat data kelas yang diminta
+    try {
+      const classStaging = await getStagingEntriesForClass(prefix);
+      let stagingList = (classStaging as DdcReference[]).filter(item =>
+        item.ddc_code && item.ddc_code.startsWith(prefix)
+      );
+
+      if (options?.authorityScope && options.authorityScope !== 'all') {
+        stagingList = stagingList.filter(item => item.authority_scope === options.authorityScope);
+      }
+      if (options?.editionVersion && options.editionVersion !== 'all') {
+        stagingList = stagingList.filter(item => item.edition_version === options.editionVersion);
+      }
+      if (options?.referenceStatus && options.referenceStatus !== 'all') {
+        stagingList = stagingList.filter(item => item.reference_status === options.referenceStatus);
+      }
+      if (options?.searchQuery?.trim()) {
+        const q = options.searchQuery.trim().toLowerCase();
+        stagingList = stagingList.filter(item =>
+          item.ddc_code?.toLowerCase().includes(q) ||
+          item.canonical_heading_id?.toLowerCase().includes(q) ||
+          item.canonical_heading_en?.toLowerCase().includes(q) ||
+          item.raw_heading_pdf?.toLowerCase().includes(q) ||
+          item.notes?.toLowerCase().includes(q)
+        );
+      }
+      const sorted = [...stagingList].sort((a, b) => compareDdcCodes(a.ddc_code, b.ddc_code));
+      return { references: sorted, count: sorted.length };
+    } catch (err) {
+      return { references: [], count: 0, error: err instanceof Error ? err.message : 'Gagal memuat seluruh referensi kelas DDC' };
+    }
+  },
+
+  async createDdcReference(refData: {
+    source_id?: string | null;
+    authority_scope: 'international_standard' | 'national_adaptation' | 'local_library';
+    edition_version: string;
+    ddc_code: string;
+    canonical_heading_id: string;
+    canonical_heading_en?: string | null;
+    notation_level: number;
+    parent_id?: string | null;
+    reference_status?: 'verified' | 'pending_human_verification' | 'deprecated';
+    is_active?: boolean;
+    notes?: string | null;
+  }): Promise<{ success: boolean; reference?: DdcReference; error?: string }> {
+    const supabase = getSupabaseClient();
+    if (!supabase) return { success: false, error: 'Klien Supabase tidak tersedia' };
+
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+
+      const insertPayload: Record<string, unknown> = {
+        source_id: refData.source_id || null,
+        authority_scope: refData.authority_scope,
+        edition_version: refData.edition_version.trim(),
+        ddc_code: refData.ddc_code.trim(),
+        canonical_heading_id: refData.canonical_heading_id.trim(),
+        canonical_heading_en: refData.canonical_heading_en?.trim() || null,
+        notation_level: refData.notation_level,
+        parent_id: refData.parent_id || null,
+        reference_status: refData.reference_status || 'pending_human_verification',
+        is_active: refData.is_active !== undefined ? refData.is_active : true,
+        notes: refData.notes?.trim() || null
+      };
+
+      if (insertPayload.reference_status === 'verified' && user) {
+        insertPayload.verified_by = user.id;
+        insertPayload.verified_at = new Date().toISOString();
+      }
+
+      const { data, error } = await supabase
+        .from('ddc_references')
+        .insert(insertPayload)
+        .select('*, source:ddc_sources(*)')
+        .single();
+
+      if (error) return { success: false, error: error.message };
+      return { success: true, reference: data as DdcReference };
+    } catch (err) {
+      return { success: false, error: err instanceof Error ? err.message : 'Gagal menambahkan referensi DDC' };
+    }
+  },
+
+  async updateDdcReference(
+    id: string,
+    refData: Partial<DdcReference>
+  ): Promise<{ success: boolean; error?: string }> {
+    const supabase = getSupabaseClient();
+    if (!supabase) return { success: false, error: 'Klien Supabase tidak tersedia' };
+
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      const updates: Record<string, unknown> = {
+        updated_at: new Date().toISOString()
+      };
+
+      if (refData.canonical_heading_id !== undefined) updates.canonical_heading_id = refData.canonical_heading_id.trim();
+      if (refData.canonical_heading_en !== undefined) updates.canonical_heading_en = refData.canonical_heading_en?.trim() || null;
+      if (refData.reference_status !== undefined) updates.reference_status = refData.reference_status;
+      if (refData.is_active !== undefined) updates.is_active = refData.is_active;
+      if (refData.notes !== undefined) updates.notes = refData.notes?.trim() || null;
+      if (refData.parent_id !== undefined) updates.parent_id = refData.parent_id || null;
+
+      if (refData.reference_status === 'verified') {
+        updates.verified_by = user?.id || null;
+        updates.verified_at = new Date().toISOString();
+      }
+
+      const { error } = await supabase
+        .from('ddc_references')
+        .update(updates)
+        .eq('id', id);
+
+      if (error) return { success: false, error: error.message };
+      return { success: true };
+    } catch (err) {
+      return { success: false, error: err instanceof Error ? err.message : 'Gagal memperbarui referensi DDC' };
+    }
+  },
+
+  async getDdcChildren(
+    parentId: string,
+    options?: {
+      parentDdcCode?: string;
+      authorityScope?: string;
+      editionVersion?: string;
+      referenceStatus?: string;
+      isActive?: boolean;
+    }
+  ): Promise<{ children: DdcReference[]; error?: string }> {
+    const supabase = getSupabaseClient();
+    if (supabase) {
+      try {
+        let resolvedParentId = parentId;
+        const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(parentId);
+
+        if (!isUuid || options?.parentDdcCode) {
+          const codeToLookup = (options?.parentDdcCode || parentId).replace(/^(main-|ref-pdf-|oclc-ddc23-)/, '').trim();
+          const { data: parentRecord } = await supabase
+            .from('ddc_references')
+            .select('id')
+            .eq('ddc_code', codeToLookup)
+            .limit(1)
+            .maybeSingle();
+          if (parentRecord?.id) {
+            resolvedParentId = parentRecord.id;
+          }
+        }
+
+        let query = supabase
+          .from('ddc_references')
+          .select('*, source:ddc_sources(*)')
+          .eq('parent_id', resolvedParentId);
+
+        if (options?.authorityScope && options.authorityScope !== 'all') {
+          query = query.eq('authority_scope', options.authorityScope);
+        }
+        if (options?.editionVersion && options.editionVersion !== 'all') {
+          query = query.eq('edition_version', options.editionVersion);
+        }
+        if (options?.referenceStatus && options.referenceStatus !== 'all') {
+          query = query.eq('reference_status', options.referenceStatus);
+        }
+        if (options?.isActive !== undefined) {
+          query = query.eq('is_active', options.isActive);
+        }
+
+        query = query.order('ddc_code', { ascending: true });
+
+        const { data, error } = await query;
+        if (!error && data && data.length > 0) {
+          const list = ((data as DdcReference[]) || []).sort((a, b) => compareDdcCodes(a.ddc_code, b.ddc_code));
+          return { children: list };
+        }
+      } catch {
+        // Fall back to staging
+      }
+    }
+
+    // Fallback: cari di data staging dinamis per kelas
+    try {
+      const targetCode = (options?.parentDdcCode || parentId).replace(/^(main-|ref-pdf-|oclc-ddc23-)/, '').trim();
+      const normalizedParentId = parentId.trim();
+      const classKey = targetCode.startsWith('2X') ? '2' : targetCode.charAt(0);
+      const stagingSource = /^[0-9]$/.test(classKey)
+        ? await getStagingEntriesForClass(classKey)
+        : await getAllStagingEntries();
+
+      let list = (stagingSource as DdcReference[]).filter(item => {
+        const itemRecord = item as unknown as { parent_ddc_code?: string; parent_id?: string | null };
+        if (itemRecord.parent_ddc_code && itemRecord.parent_ddc_code.trim() === targetCode) return true;
+        if (item.parent_id) {
+          if (item.parent_id === normalizedParentId || item.parent_id === targetCode) return true;
+          const stripped = item.parent_id.replace(/^(ref-pdf-|oclc-ddc23-)/, '');
+          if (stripped === targetCode) return true;
+        }
+        return false;
+      });
+
+      if (options?.authorityScope && options.authorityScope !== 'all') {
+        list = list.filter(item => item.authority_scope === options.authorityScope);
+      }
+      if (options?.editionVersion && options.editionVersion !== 'all') {
+        list = list.filter(item => item.edition_version === options.editionVersion);
+      }
+      if (options?.referenceStatus && options.referenceStatus !== 'all') {
+        list = list.filter(item => item.reference_status === options.referenceStatus);
+      }
+      if (options?.isActive !== undefined) {
+        list = list.filter(item => item.is_active === options.isActive);
+      }
+
+      list = [...list].sort((a, b) => compareDdcCodes(a.ddc_code, b.ddc_code));
+      return { children: list };
+    } catch (err) {
+      return { children: [], error: err instanceof Error ? err.message : 'Gagal memuat referensi turunan' };
+    }
+  },
+
+  async getDdcReferenceById(id: string): Promise<{ reference?: DdcReference; error?: string }> {
+    const supabase = getSupabaseClient();
+    if (!supabase) return { error: 'Klien Supabase tidak tersedia' };
+
+    try {
+      const { data, error } = await supabase
+        .from('ddc_references')
+        .select('*, source:ddc_sources(*), parent:ddc_references(*)')
+        .eq('id', id)
+        .single();
+
+      if (error) return { error: error.message };
+      return { reference: data as DdcReference };
+    } catch (err) {
+      return { error: err instanceof Error ? err.message : 'Gagal memuat detail referensi DDC' };
+    }
+  },
+
+  async getDdcBreadcrumbs(leafRef: DdcReference): Promise<DdcReference[]> {
+    const supabase = getSupabaseClient();
+    if (!supabase || !leafRef) return leafRef ? [leafRef] : [];
+
+    const breadcrumbs: DdcReference[] = [leafRef];
+    let current = leafRef;
+    let depth = 0;
+
+    try {
+      while (current.parent_id && depth < 10) {
+        depth++;
+        const { data } = await supabase
+          .from('ddc_references')
+          .select('*, source:ddc_sources(*)')
+          .eq('id', current.parent_id)
+          .single();
+
+        if (!data) break;
+        current = data as DdcReference;
+        breadcrumbs.unshift(current);
+      }
+    } catch {
+      // Abaikan error jaringan sekunder
+    }
+
+    return breadcrumbs;
+  },
+
+  async updateDdcVerification(
+    bookId: string,
+    ddcData: {
+      ddc_reference_id?: string | null;
+      ddc_number: string;
+      ddc_subject_label: string;
+      ddc_status: DdcStatus;
+      ddc_source_name: string;
+    }
+  ): Promise<{ success: boolean; error?: string }> {
+    const supabase = getSupabaseClient();
+    if (!supabase) return { success: false, error: 'Klien Supabase tidak tersedia' };
+
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      const updates: Record<string, unknown> = {
+        ddc_number: ddcData.ddc_number.trim(),
+        ddc_subject_label: ddcData.ddc_subject_label.trim(),
+        ddc_status: ddcData.ddc_status,
+        ddc_source_name: ddcData.ddc_source_name.trim(),
+        updated_at: new Date().toISOString()
+      };
+
+      if (ddcData.ddc_reference_id !== undefined) {
+        updates.ddc_reference_id = ddcData.ddc_reference_id || null;
+      }
+
+      const { error } = await supabase.from('books').update(updates).eq('id', bookId);
+      if (error) return { success: false, error: error.message };
+
+      return { success: true };
+    } catch (err) {
+      return { success: false, error: err instanceof Error ? err.message : 'Gagal memverifikasi DDC' };
+    }
+  },
+
+  // ==========================================
+  // MY LIBRARY & FAVOURITES (PEMUSTAKA)
+  // ==========================================
+
+  async getUserCollections(userId: string): Promise<{
+    libraryBookIds: string[];
+    favouriteBookIds: string[];
+  }> {
+    const supabase = getSupabaseClient();
+    if (!supabase || !userId) return { libraryBookIds: [], favouriteBookIds: [] };
+
+    try {
+      const [libRes, favRes] = await Promise.all([
+        supabase.from('my_library').select('book_id').eq('user_id', userId),
+        supabase.from('favourites').select('book_id').eq('user_id', userId)
+      ]);
+
+      const libraryBookIds = (libRes.data || []).map((row: { book_id: string }) => row.book_id);
+      const favouriteBookIds = (favRes.data || []).map((row: { book_id: string }) => row.book_id);
+
+      return { libraryBookIds, favouriteBookIds };
+    } catch {
+      return { libraryBookIds: [], favouriteBookIds: [] };
+    }
+  },
+
+  async getSavedLibraryBooks(userId: string): Promise<{ books: Book[]; error?: string }> {
+    const supabase = getSupabaseClient();
+    if (!supabase || !userId) return { books: [] };
+
+    try {
+      // 1. Ambil daftar book_id dari my_library milik user
+      const { data: rows, error: libErr } = await supabase
+        .from('my_library')
+        .select('book_id')
+        .eq('user_id', userId);
+
+      if (libErr) return { books: [], error: libErr.message };
+      if (!rows || rows.length === 0) return { books: [] };
+
+      const bookIds = rows.map((r: { book_id: string }) => r.book_id);
+
+      // 2. Ambil detail buku dari tabel books
+      const { data: books, error: bookErr } = await supabase
+        .from('books')
+        .select('*, category:categories(*)')
+        .in('id', bookIds)
+        .eq('status', 'published')
+        .is('deleted_at', null);
+
+      if (bookErr) return { books: [], error: bookErr.message };
+
+      return { books: (books as Book[]) || [] };
+    } catch (err) {
+      return { books: [], error: err instanceof Error ? err.message : 'Gagal memuat My Library' };
+    }
+  },
+
+  async getFavouriteBooks(userId: string): Promise<{ books: Book[]; error?: string }> {
+    const supabase = getSupabaseClient();
+    if (!supabase || !userId) return { books: [] };
+
+    try {
+      // 1. Ambil daftar book_id dari favourites milik user
+      const { data: rows, error: favErr } = await supabase
+        .from('favourites')
+        .select('book_id')
+        .eq('user_id', userId);
+
+      if (favErr) return { books: [], error: favErr.message };
+      if (!rows || rows.length === 0) return { books: [] };
+
+      const bookIds = rows.map((r: { book_id: string }) => r.book_id);
+
+      // 2. Ambil detail buku dari tabel books
+      const { data: books, error: bookErr } = await supabase
+        .from('books')
+        .select('*, category:categories(*)')
+        .in('id', bookIds)
+        .eq('status', 'published')
+        .is('deleted_at', null);
+
+      if (bookErr) return { books: [], error: bookErr.message };
+
+      return { books: (books as Book[]) || [] };
+    } catch (err) {
+      return { books: [], error: err instanceof Error ? err.message : 'Gagal memuat Favourites' };
+    }
+  },
+
+  async toggleMyLibrary(userId: string, bookId: string, isCurrentlyIn: boolean): Promise<{ success: boolean; error?: string }> {
+    const supabase = getSupabaseClient();
+    if (!supabase || !userId) return { success: false, error: 'User ID tidak valid' };
+
+    try {
+      // Pastikan baris profil pengguna tersedia di public.profiles untuk memenuhi Foreign Key tanpa menimpa display_name
+      const { data: { user } } = await supabase.auth.getUser();
+      const currentUserId = user?.id || userId;
+
+      if (user) {
+        const { data: existingProf } = await supabase
+          .from('profiles')
+          .select('id')
+          .eq('id', currentUserId)
+          .maybeSingle();
+
+        if (!existingProf) {
+          await supabase.from('profiles').insert({
+            id: user.id,
+            email: user.email,
+            display_name: user.user_metadata?.full_name || user.user_metadata?.display_name || user.email?.split('@')[0] || 'Pemustaka',
+            role: 'member'
+          });
+        }
+      }
+
+      if (isCurrentlyIn) {
+        const { error } = await supabase
+          .from('my_library')
+          .delete()
+          .eq('user_id', currentUserId)
+          .eq('book_id', bookId);
+
+        if (error) return { success: false, error: error.message };
+        return { success: true };
+      } else {
+        // Coba insert terlebih dahulu
+        const { error: insErr } = await supabase
+          .from('my_library')
+          .insert({ user_id: currentUserId, book_id: bookId });
+
+        if (!insErr) return { success: true };
+
+        // Jika duplikasi (23505), sudah tersimpan
+        if (insErr.code === '23505') return { success: true };
+
+        // Fallback ke upsert
+        const { error: upErr } = await supabase
+          .from('my_library')
+          .upsert({ user_id: currentUserId, book_id: bookId }, { onConflict: 'user_id,book_id' });
+
+        if (upErr) return { success: false, error: upErr.message };
+        return { success: true };
+      }
+    } catch (err) {
+      return { success: false, error: err instanceof Error ? err.message : 'Gagal memperbarui My Library' };
+    }
+  },
+
+  async toggleFavourite(userId: string, bookId: string, isCurrentlyFav: boolean): Promise<{ success: boolean; error?: string }> {
+    const supabase = getSupabaseClient();
+    if (!supabase || !userId) return { success: false, error: 'User ID tidak valid' };
+
+    try {
+      // Pastikan baris profil pengguna tersedia di public.profiles untuk memenuhi Foreign Key tanpa menimpa display_name
+      const { data: { user } } = await supabase.auth.getUser();
+      const currentUserId = user?.id || userId;
+
+      if (user) {
+        const { data: existingProf } = await supabase
+          .from('profiles')
+          .select('id')
+          .eq('id', currentUserId)
+          .maybeSingle();
+
+        if (!existingProf) {
+          await supabase.from('profiles').insert({
+            id: user.id,
+            email: user.email,
+            display_name: user.user_metadata?.full_name || user.user_metadata?.display_name || user.email?.split('@')[0] || 'Pemustaka',
+            role: 'member'
+          });
+        }
+      }
+
+      if (isCurrentlyFav) {
+        const { error } = await supabase
+          .from('favourites')
+          .delete()
+          .eq('user_id', currentUserId)
+          .eq('book_id', bookId);
+
+        if (error) return { success: false, error: error.message };
+        return { success: true };
+      } else {
+        // Coba insert terlebih dahulu
+        const { error: insErr } = await supabase
+          .from('favourites')
+          .insert({ user_id: currentUserId, book_id: bookId });
+
+        if (!insErr) return { success: true };
+
+        // Jika duplikasi (23505), sudah tersimpan
+        if (insErr.code === '23505') return { success: true };
+
+        // Fallback ke upsert
+        const { error: upErr } = await supabase
+          .from('favourites')
+          .upsert({ user_id: currentUserId, book_id: bookId }, { onConflict: 'user_id,book_id' });
+
+        if (upErr) return { success: false, error: upErr.message };
+        return { success: true };
+      }
+    } catch (err) {
+      return { success: false, error: err instanceof Error ? err.message : 'Gagal memperbarui Favourites' };
+    }
+  },
+
+  // ==========================================
+  // MEDIA ACCESS (SIGNED URL TEMPORER)
+  // ==========================================
+
+  async getSignedMediaUrl(bucket: 'book-covers' | 'ebooks-private' | 'avatars', path: string, expiresIn = 3600): Promise<string | null> {
+    const supabase = getSupabaseClient();
+    if (!supabase || !path) return null;
+
+    try {
+      const { data, error } = await supabase.storage
+        .from(bucket)
+        .createSignedUrl(path, expiresIn);
+
+      if (error || !data) return null;
+      return data.signedUrl;
+    } catch {
+      return null;
+    }
+  }
+};

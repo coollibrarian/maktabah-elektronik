@@ -1,0 +1,481 @@
+import React, { useState, useEffect, useMemo } from 'react';
+import { 
+  BookOpen, 
+  ArrowLeft, 
+  ArrowRight, 
+  Search, 
+  X, 
+  FileText, 
+  Loader2, 
+  AlertCircle, 
+  CheckCircle2,
+  Sparkles,
+  Bookmark,
+  Layers,
+  Info
+} from 'lucide-react';
+import { 
+  DDC_MAIN_CLASSES, 
+  DdcMainClassInfo, 
+  DdcPdfGroup, 
+  DdcPdfItem, 
+  getDdcClassDivisions 
+} from '../../services/ddcReaderService';
+import { DdcReference } from '../../types/database';
+
+interface DdcReaderViewProps {
+  /**
+   * Data referensi dari Supabase (misal hasil impor DDC 100 atau 10 kelas utama eksisting)
+   * untuk memberikan indikator database tanpa mengubah isi teks PDF asli.
+   */
+  dbReferences?: DdcReference[];
+}
+
+export function DdcReaderView({ dbReferences = [] }: DdcReaderViewProps) {
+  // State: Kelas utama yang sedang dibuka (null = halaman utama 10 kelas)
+  const [selectedClass, setSelectedClass] = useState<DdcMainClassInfo | null>(null);
+
+  // State: Data kelompok subdivisi yang dimuat untuk kelas yang dipilih
+  const [divisionGroups, setDivisionGroups] = useState<DdcPdfGroup[]>([]);
+  const [loadingDivisions, setLoadingDivisions] = useState(false);
+  const [errorLoading, setErrorLoading] = useState<string | null>(null);
+
+  // State: Pencarian sederhana di dalam kelas yang sedang dibuka
+  const [searchQuery, setSearchQuery] = useState('');
+
+  // Map untuk pengecekan cepat notasi yang ada di Supabase
+  const dbRefMap = useMemo(() => {
+    const map = new Map<string, DdcReference>();
+    dbReferences.forEach(r => {
+      map.set(r.ddc_code, r);
+    });
+    return map;
+  }, [dbReferences]);
+
+  // Efek ketika kelas utama dipilih: muat isi naskah PDF untuk kelas tersebut
+  useEffect(() => {
+    if (!selectedClass) {
+      setDivisionGroups([]);
+      setSearchQuery('');
+      setErrorLoading(null);
+      return;
+    }
+
+    let isMounted = true;
+    setLoadingDivisions(true);
+    setErrorLoading(null);
+
+    getDdcClassDivisions(selectedClass.code)
+      .then(groups => {
+        if (isMounted) {
+          setDivisionGroups(groups);
+          setLoadingDivisions(false);
+        }
+      })
+      .catch(err => {
+        if (isMounted) {
+          setErrorLoading(err instanceof Error ? err.message : 'Gagal memuat naskah DDC');
+          setLoadingDivisions(false);
+        }
+      });
+
+    return () => {
+      isMounted = false;
+    };
+  }, [selectedClass]);
+
+  // Filter pencarian sederhana di halaman bacaan subdivisi
+  const filteredGroups = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return divisionGroups;
+
+    return divisionGroups
+      .map(group => {
+        const groupTitleMatches = group.title.toLowerCase().includes(q) || group.range.toLowerCase().includes(q);
+        const matchingItems = group.items.filter(item => {
+          if (item.code.toLowerCase().includes(q)) return true;
+          if (item.title.toLowerCase().includes(q)) return true;
+          if (item.descriptions.some(d => d.toLowerCase().includes(q))) return true;
+          if (item.examples.some(e => e.toLowerCase().includes(q))) return true;
+          return false;
+        });
+
+        if (groupTitleMatches || matchingItems.length > 0) {
+          return {
+            ...group,
+            items: groupTitleMatches ? group.items : matchingItems
+          };
+        }
+        return null;
+      })
+      .filter((g): g is DdcPdfGroup => g !== null);
+  }, [divisionGroups, searchQuery]);
+
+  // Total butir yang cocok pada pencarian
+  const totalMatchingItems = useMemo(() => {
+    if (!searchQuery.trim()) return 0;
+    return filteredGroups.reduce((acc, g) => acc + g.items.length, 0);
+  }, [filteredGroups, searchQuery]);
+
+  // =========================================================================
+  // TAMPILAN 1: HALAMAN UTAMA 10 KELAS UTAMA DDC (000–099 s/d 900–999)
+  // =========================================================================
+  if (!selectedClass) {
+    return (
+      <div className="space-y-6">
+        {/* Banner Pengantar 10 Kelas Utama */}
+        <div className="bg-white rounded-3xl p-6 border border-[#D9B76A]/20 shadow-sm space-y-3">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-stone-100 pb-4">
+            <div>
+              <div className="flex items-center space-x-2 text-[#174B35] font-bold text-sm sm:text-base">
+                <BookOpen className="w-5 h-5 text-[#D9B76A]" />
+                <span>10 Kelas Utama Dewey Decimal Classification (DDC 000–900)</span>
+              </div>
+              <p className="text-xs text-[#594A3B] mt-1 max-w-2xl leading-relaxed">
+                Tampilan referensi bacaan sistem klasifikasi DDC Maktabah Elektronik berdasarkan naskah kompilasi 
+                lengkap <em>DDC 000–900</em>. Pilih kelas utama di bawah dan tekan <strong>Buka Divisi</strong> untuk membaca 
+                seluruh kelompok subdivisi, catatan cakupan, dan penjelasannya secara utuh.
+              </p>
+            </div>
+            <div className="flex items-center space-x-2 shrink-0 self-start md:self-auto bg-[#FAF7F2] px-3 py-1.5 rounded-xl border border-[#D9B76A]/20 text-[11px] text-[#594A3B] font-medium">
+              <FileText className="w-3.5 h-3.5 text-[#174B35]" />
+              <span>Sumber: Naskah Kompilasi 395 Halaman</span>
+            </div>
+          </div>
+
+          <div className="text-[11px] text-[#594A3B] flex items-center space-x-1.5 text-stone-500">
+            <Info className="w-3.5 h-3.5 text-[#D9B76A] shrink-0" />
+            <span>Setiap kelas utama memuat ringkasan 10 kelompok subdivisi standar dengan teks statis yang dapat digulir penuh.</span>
+          </div>
+        </div>
+
+        {/* Grid 10 Kelas Utama DDC */}
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-2 gap-4">
+          {DDC_MAIN_CLASSES.map((mc, idx) => (
+            <div
+              key={mc.code}
+              className="bg-white rounded-3xl p-5 border border-[#D9B76A]/25 hover:border-[#174B35] transition-all duration-200 shadow-2xs hover:shadow-sm flex flex-col justify-between space-y-4"
+            >
+              {/* Bagian Atas: Nomor Rentang & Judul */}
+              <div className="space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center space-x-2">
+                    <span className="font-mono font-bold text-xs sm:text-sm text-[#174B35] px-2.5 py-1 rounded-lg bg-[#FAF7F2] border border-[#D9B76A]/30">
+                      {mc.range}
+                    </span>
+                    <span className="text-[11px] font-semibold text-stone-400">
+                      Kelas Utama #{idx + 1}
+                    </span>
+                  </div>
+                  <span className="text-[10px] text-stone-400 font-medium bg-stone-50 px-2 py-0.5 rounded-md">
+                    Hlm. {mc.startPage}–{mc.endPage}
+                  </span>
+                </div>
+
+                <div>
+                  <h3 className="font-bold text-sm sm:text-base text-[#174B35] leading-snug">
+                    {mc.titleId}
+                  </h3>
+                  <p className="text-xs text-stone-400 italic">
+                    {mc.titleEn}
+                  </p>
+                </div>
+
+                <p className="text-xs text-[#594A3B] leading-relaxed line-clamp-3">
+                  {mc.description}
+                </p>
+
+                {/* Cuplikan Kelompok Divisi */}
+                <div className="pt-2 border-t border-stone-100">
+                  <span className="text-[10px] font-bold text-stone-400 uppercase tracking-wider block mb-1.5">
+                    Kelompok Subdivisi:
+                  </span>
+                  <div className="flex flex-wrap gap-1.5">
+                    {mc.divisionOverview.slice(0, 4).map((div, i) => (
+                      <span 
+                        key={i}
+                        className="text-[10px] px-2 py-0.5 rounded-md bg-[#FAF7F2] text-[#594A3B] border border-stone-200/60 truncate max-w-[200px]"
+                      >
+                        {div}
+                      </span>
+                    ))}
+                    {mc.divisionOverview.length > 4 && (
+                      <span className="text-[10px] px-1.5 py-0.5 text-stone-400 font-semibold self-center">
+                        +{mc.divisionOverview.length - 4} lainnya
+                      </span>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              {/* Bagian Bawah: Tombol Buka Divisi */}
+              <div className="pt-2">
+                <button
+                  type="button"
+                  onClick={() => setSelectedClass(mc)}
+                  className="w-full py-2.5 px-4 rounded-xl bg-[#174B35] hover:bg-[#123d2b] active:scale-[0.99] text-white text-xs sm:text-sm font-semibold flex items-center justify-center space-x-2 transition-all shadow-2xs group cursor-pointer"
+                >
+                  <span>Buka Divisi</span>
+                  <ArrowRight className="w-4 h-4 text-[#D9B76A] group-hover:translate-x-0.5 transition-transform" />
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  // =========================================================================
+  // TAMPILAN 2: HALAMAN REFERENSI BACAAN SUBDIVISI DARI KELAS UTAMA TERPILIH
+  // =========================================================================
+  return (
+    <div className="space-y-6">
+      {/* Bilah Atas: Tombol Kembali, Judul Divisi, & Pencarian */}
+      <div className="bg-white rounded-3xl p-5 border border-[#D9B76A]/20 shadow-sm space-y-4 sticky top-2 z-10">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          {/* Tombol Kembali ke Halaman 10 Kelas Utama */}
+          <button
+            type="button"
+            onClick={() => setSelectedClass(null)}
+            className="self-start py-2 px-3.5 rounded-xl bg-[#FAF7F2] hover:bg-stone-200/70 border border-[#D9B76A]/30 text-xs font-semibold text-[#174B35] flex items-center space-x-2 transition-all cursor-pointer"
+          >
+            <ArrowLeft className="w-4 h-4 text-[#D9B76A]" />
+            <span>Kembali ke 10 Kelas Utama</span>
+          </button>
+
+          {/* Indikator Halaman PDF Asal */}
+          <div className="flex items-center space-x-2 text-[11px] text-[#594A3B] bg-[#FAF7F2] px-3 py-1.5 rounded-xl border border-stone-200">
+            <Bookmark className="w-3.5 h-3.5 text-[#D9B76A]" />
+            <span>Sumber: Naskah PDF Halaman {selectedClass.startPage}–{selectedClass.endPage}</span>
+          </div>
+        </div>
+
+        {/* Judul Kelas Utama yang Terbuka */}
+        <div className="border-t border-stone-100 pt-3 flex flex-col md:flex-row md:items-end justify-between gap-3">
+          <div>
+            <div className="flex items-center space-x-2 mb-1">
+              <span className="font-mono font-bold text-xs sm:text-sm text-[#174B35] px-2.5 py-0.5 rounded-md bg-[#FAF7F2] border border-[#D9B76A]/30">
+                {selectedClass.range}
+              </span>
+              <span className="text-xs text-stone-400 font-semibold uppercase tracking-wider">
+                Daftar Subdivisi Referensi Lengkap
+              </span>
+            </div>
+            <h2 className="text-base sm:text-xl font-bold text-[#174B35] leading-snug">
+              {selectedClass.titleId}
+            </h2>
+            <p className="text-xs text-stone-400 italic">
+              {selectedClass.titleEn}
+            </p>
+          </div>
+
+          {/* Bilah Pencarian Sederhana di dalam Halaman */}
+          <div className="relative w-full md:w-72">
+            <Search className="w-4 h-4 text-stone-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Cari nomor notasi atau istilah..."
+              className="w-full pl-9 pr-8 py-2 rounded-xl border border-stone-200 bg-[#FAF7F2] text-xs text-[#211E19] placeholder:text-stone-400 focus:outline-none focus:border-[#174B35] focus:bg-white transition-all"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery('')}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-stone-400 hover:text-stone-600 p-0.5"
+                title="Bersihkan pencarian"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Notifikasi Ringkas Pencarian */}
+        {searchQuery.trim() && (
+          <div className="text-xs text-[#594A3B] flex items-center justify-between bg-stone-50 p-2.5 rounded-xl border border-stone-200/60">
+            <span>
+              Hasil pencarian untuk <strong>"{searchQuery}"</strong>: {totalMatchingItems} notasi / entri cocok ditemukan
+            </span>
+            <button
+              type="button"
+              onClick={() => setSearchQuery('')}
+              className="text-[#174B35] font-semibold hover:underline text-[11px]"
+            >
+              Tampilkan Semua
+            </button>
+          </div>
+        )}
+      </div>
+
+      {/* State Loading Naskah */}
+      {loadingDivisions && (
+        <div className="bg-white rounded-3xl p-12 text-center border border-[#D9B76A]/20 space-y-3">
+          <Loader2 className="w-7 h-7 animate-spin text-[#174B35] mx-auto" />
+          <p className="font-semibold text-sm text-[#174B35]">Memuat Naskah Subdivisi Kelas {selectedClass.range}...</p>
+          <p className="text-xs text-stone-400">Menyusun informasi, catatan, dan pengelompokan sesuai urutan PDF.</p>
+        </div>
+      )}
+
+      {/* State Error Loading */}
+      {errorLoading && (
+        <div className="bg-amber-50 rounded-3xl p-6 border border-amber-200 text-amber-900 space-y-2">
+          <div className="flex items-center space-x-2 font-bold text-sm">
+            <AlertCircle className="w-4 h-4 text-amber-700" />
+            <span>Gagal Memuat Naskah Kelas</span>
+          </div>
+          <p className="text-xs">{errorLoading}</p>
+        </div>
+      )}
+
+      {/* ===================================================================== */}
+      {/* DAFTAR KELOMPOK SUBDIVISI STATIS SATU HALAMAN YANG BISA DIGULIR        */}
+      {/* ===================================================================== */}
+      {!loadingDivisions && !errorLoading && (
+        <div className="space-y-6">
+          {filteredGroups.length === 0 ? (
+            <div className="bg-white rounded-3xl p-10 text-center border border-dashed border-[#D9B76A]/40 text-[#594A3B] space-y-2">
+              <Search className="w-8 h-8 text-[#D9B76A] mx-auto opacity-70" />
+              <p className="font-bold text-sm text-[#174B35]">Tidak ada notasi yang cocok</p>
+              <p className="text-xs text-stone-500">Coba gunakan kata kunci nomor notasi lain atau istilah yang lebih umum.</p>
+            </div>
+          ) : (
+            filteredGroups.map((group, grpIdx) => (
+              <div 
+                key={`${group.range}-${grpIdx}`}
+                className="bg-white rounded-3xl border border-[#D9B76A]/25 overflow-hidden shadow-2xs space-y-0"
+              >
+                {/* Header Kelompok Subdivisi (Sesuai Urutan PDF) */}
+                <div className="bg-[#FAF7F2] p-4 sm:p-5 border-b border-[#D9B76A]/20 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div className="flex items-center space-x-2.5">
+                    <span className="font-mono font-bold text-xs sm:text-sm text-white bg-[#174B35] px-2.5 py-0.5 rounded-lg shrink-0">
+                      {group.range}
+                    </span>
+                    <h3 className="font-bold text-sm sm:text-base text-[#174B35]">
+                      {group.title}
+                    </h3>
+                  </div>
+                  {group.page && (
+                    <span className="text-[11px] text-stone-400 font-medium bg-white px-2.5 py-1 rounded-md border border-stone-200/60 self-start sm:self-auto">
+                      Sumber PDF: Halaman {group.page}
+                    </span>
+                  )}
+                </div>
+
+                {/* Pengantar Kelompok (Jika Ada di Teks Asli) */}
+                {group.intro && group.intro.length > 0 && (
+                  <div className="p-4 sm:p-5 bg-stone-50/50 border-b border-stone-100 text-xs text-[#594A3B] leading-relaxed space-y-1.5 italic">
+                    {group.intro.map((txt, tIdx) => (
+                      <p key={tIdx}>{txt}</p>
+                    ))}
+                  </div>
+                )}
+
+                {/* Daftar Entri Notasi Teks Statis (Dapat Digulir Penuh) */}
+                <div className="divide-y divide-stone-100">
+                  {group.items.map((item, itemIdx) => {
+                    const isDbAvailable = dbRefMap.has(item.code);
+                    const dbRef = isDbAvailable ? dbRefMap.get(item.code) : null;
+
+                    return (
+                      <div 
+                        key={`${item.code}-${itemIdx}`}
+                        className={`p-4 sm:p-5 transition-colors ${
+                          item.isNotUsed ? 'bg-stone-50/40 text-stone-500' : 'hover:bg-[#FAF7F2]/40'
+                        }`}
+                      >
+                        {/* Baris Judul & Nomor Notasi */}
+                        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2">
+                          <div className="space-y-1 min-w-0">
+                            <div className="flex items-center flex-wrap gap-2">
+                              {/* Nomor DDC Monospace */}
+                              <span className="font-mono font-bold text-xs sm:text-sm text-[#174B35] px-2 py-0.5 rounded bg-[#FAF7F2] border border-[#D9B76A]/30">
+                                {item.code}
+                              </span>
+
+                              {/* Judul Notasi */}
+                              <span className={`font-bold text-xs sm:text-sm ${
+                                item.isNotUsed ? 'text-stone-400 italic' : 'text-[#211E19]'
+                              }`}>
+                                {item.title}
+                              </span>
+
+                              {/* Label Khusus "Tidak digunakan" */}
+                              {item.isNotUsed && (
+                                <span className="text-[10px] px-2 py-0.5 rounded-full bg-stone-200 text-stone-600 font-semibold">
+                                  Tidak digunakan
+                                </span>
+                              )}
+
+                              {/* Indikator Halus: Data Ada di Database Supabase */}
+                              {isDbAvailable && (
+                                <span 
+                                  className="text-[10px] px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 font-medium flex items-center space-x-1"
+                                  title={`Tersedia di database: ${dbRef?.authority_scope} (${dbRef?.reference_status})`}
+                                >
+                                  <CheckCircle2 className="w-2.5 h-2.5" />
+                                  <span>Tersimpan di DB</span>
+                                </span>
+                              )}
+                            </div>
+                          </div>
+
+                          {/* Halaman PDF jika tercatat */}
+                          {item.page && (
+                            <span className="text-[10px] text-stone-400 shrink-0 font-medium">
+                              Hlm. {item.page}
+                            </span>
+                          )}
+                        </div>
+
+                        {/* Penjelasan, Catatan Cakupan, & Rujukan Silang */}
+                        {item.descriptions && item.descriptions.length > 0 && (
+                          <div className="mt-2.5 space-y-1.5 pl-2 sm:pl-3 border-l-2 border-[#D9B76A]/40 text-xs text-[#594A3B] leading-relaxed">
+                            {item.descriptions.map((desc, dIdx) => (
+                              <p key={dIdx} className="leading-relaxed">
+                                {desc}
+                              </p>
+                            ))}
+                          </div>
+                        )}
+
+                        {/* Rincian Contoh / Sub-poin (? ...) */}
+                        {item.examples && item.examples.length > 0 && (
+                          <div className="mt-2 pl-4 sm:pl-6 space-y-1 text-xs text-[#594A3B]">
+                            {item.examples.map((ex, exIdx) => (
+                              <div key={exIdx} className="flex items-start space-x-1.5">
+                                <span className="text-[#D9B76A] font-bold shrink-0">•</span>
+                                <span className="leading-relaxed">{ex}</span>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+      )}
+
+      {/* Tombol Kembali di Bagian Bawah untuk Kemudahan Akses */}
+      <div className="pt-4 pb-6 flex justify-center">
+        <button
+          type="button"
+          onClick={() => {
+            setSelectedClass(null);
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          }}
+          className="py-2.5 px-6 rounded-xl bg-[#174B35] hover:bg-[#123d2b] text-white text-xs sm:text-sm font-semibold flex items-center space-x-2 transition-all shadow-sm cursor-pointer"
+        >
+          <ArrowLeft className="w-4 h-4 text-[#D9B76A]" />
+          <span>Kembali ke Halaman 10 Kelas Utama</span>
+        </button>
+      </div>
+    </div>
+  );
+}
