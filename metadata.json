@@ -1,0 +1,6 @@
+{
+  "name": "Maktabah Elektronik",
+  "description": "Aplikasi perpustakaan digital Maktabah Elektronik (مَكْتَبَةٌ إِلِكْتُرُونِيَّةٌ) dengan Supabase backend dan otorisasi katalog privat.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

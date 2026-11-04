@@ -1,0 +1,1172 @@
+{
+  "generated_at": "2026-11-04T11:23:44.567Z",
+  "summary": {
+    "total_staging_entries": 14360,
+    "total_database_entries": 14379,
+    "matched_count": 14360,
+    "staging_only_count": 0,
+    "database_only_count": 0,
+    "metadata_conflict_count": 0,
+    "root_main_classes_count": 10,
+    "legacy_manual_references_count": 9
+  },
+  "class_summary": {
+    "100": {
+      "stagingCount": 460,
+      "dbCount": 461,
+      "matched": 460,
+      "stagingOnly": 0,
+      "dbOnly": 0,
+      "conflict": 0
+    },
+    "200": {
+      "stagingCount": 724,
+      "dbCount": 725,
+      "matched": 724,
+      "stagingOnly": 0,
+      "dbOnly": 0,
+      "conflict": 0
+    },
+    "300": {
+      "stagingCount": 2051,
+      "dbCount": 2052,
+      "matched": 2051,
+      "stagingOnly": 0,
+      "dbOnly": 0,
+      "conflict": 0
+    },
+    "400": {
+      "stagingCount": 540,
+      "dbCount": 541,
+      "matched": 540,
+      "stagingOnly": 0,
+      "dbOnly": 0,
+      "conflict": 0
+    },
+    "500": {
+      "stagingCount": 1287,
+      "dbCount": 1288,
+      "matched": 1287,
+      "stagingOnly": 0,
+      "dbOnly": 0,
+      "conflict": 0
+    },
+    "600": {
+      "stagingCount": 2421,
+      "dbCount": 2422,
+      "matched": 2421,
+      "stagingOnly": 0,
+      "dbOnly": 0,
+      "conflict": 0
+    },
+    "700": {
+      "stagingCount": 1103,
+      "dbCount": 1104,
+      "matched": 1103,
+      "stagingOnly": 0,
+      "dbOnly": 0,
+      "conflict": 0
+    },
+    "800": {
+      "stagingCount": 400,
+      "dbCount": 401,
+      "matched": 400,
+      "stagingOnly": 0,
+      "dbOnly": 0,
+      "conflict": 0
+    },
+    "900": {
+      "stagingCount": 4689,
+      "dbCount": 4690,
+      "matched": 4689,
+      "stagingOnly": 0,
+      "dbOnly": 0,
+      "conflict": 0
+    },
+    "000": {
+      "stagingCount": 685,
+      "dbCount": 695,
+      "matched": 685,
+      "stagingOnly": 0,
+      "dbOnly": 0,
+      "conflict": 0
+    }
+  },
+  "groups": {
+    "matched_sample": [
+      {
+        "key": "international_standard:23:001.43",
+        "ddc_code": "001.43",
+        "class": "000",
+        "heading": "Metode Penelitian Deskriptif dan Eksperimental",
+        "level": 3,
+        "status": "pending_human_verification"
+      },
+      {
+        "key": "international_standard:23:001.433",
+        "ddc_code": "001.433",
+        "class": "000",
+        "heading": "Riset Penelitian Deskriptif",
+        "level": 4,
+        "status": "pending_human_verification"
+      },
+      {
+        "key": "international_standard:23:001.434",
+        "ddc_code": "001.434",
+        "class": "000",
+        "heading": "Riset Penelitian Eksperimental",
+        "level": 4,
+        "status": "pending_human_verification"
+      },
+      {
+        "key": "international_standard:23:001.9",
+        "ddc_code": "001.9",
+        "class": "000",
+        "heading": "Pengetahuan Kontroversial",
+        "level": 3,
+        "status": "pending_human_verification"
+      },
+      {
+        "key": "international_standard:23:001.94",
+        "ddc_code": "001.94",
+        "class": "000",
+        "heading": "Misteri",
+        "level": 3,
+        "status": "pending_human_verification"
+      },
+      {
+        "key": "international_standard:23:001.942",
+        "ddc_code": "001.942",
+        "class": "000",
+        "heading": "Benda Terbang Tidak Dikenal, Piring Terbang",
+        "level": 4,
+        "status": "pending_human_verification"
+      },
+      {
+        "key": "international_standard:23:001.944",
+        "ddc_code": "001.944",
+        "class": "000",
+        "heading": "Monster",
+        "level": 4,
+        "status": "pending_human_verification"
+      },
+      {
+        "key": "international_standard:23:001.95",
+        "ddc_code": "001.95",
+        "class": "000",
+        "heading": "Tipu Muslihat, Pengetahuan Palsu",
+        "level": 3,
+        "status": "pending_human_verification"
+      },
+      {
+        "key": "international_standard:23:001.96",
+        "ddc_code": "001.96",
+        "class": "000",
+        "heading": "Kesalahan dalam Pengetahuan, Khayalan, Ilusi, Takhayul",
+        "level": 3,
+        "status": "pending_human_verification"
+      },
+      {
+        "key": "international_standard:23:002",
+        "ddc_code": "002",
+        "class": "000",
+        "heading": "Buku",
+        "level": 2,
+        "status": "pending_human_verification"
+      },
+      {
+        "key": "international_standard:23:002.074",
+        "ddc_code": "002.074",
+        "class": "000",
+        "heading": "Pameran Buku",
+        "level": 4,
+        "status": "pending_human_verification"
+      },
+      {
+        "key": "international_standard:23:002.075",
+        "ddc_code": "002.075",
+        "class": "000",
+        "heading": "Koleksi Buku",
+        "level": 4,
+        "status": "pending_human_verification"
+      },
+      {
+        "key": "international_standard:23:003",
+        "ddc_code": "003",
+        "class": "000",
+        "heading": "Sistem-sistem, Riset Operasi",
+        "level": 2,
+        "status": "pending_human_verification"
+      },
+      {
+        "key": "international_standard:23:003.1",
+        "ddc_code": "003.1",
+        "class": "000",
+        "heading": "Identifikasi Sistem",
+        "level": 3,
+        "status": "pending_human_verification"
+      },
+      {
+        "key": "international_standard:23:003.2",
+        "ddc_code": "003.2",
+        "class": "000",
+        "heading": "Peramal dan Ramalan, Futurologi",
+        "level": 3,
+        "status": "pending_human_verification"
+      },
+      {
+        "key": "international_standard:23:003.3",
+        "ddc_code": "003.3",
+        "class": "000",
+        "heading": "Model dan Simulasi Komputer",
+        "level": 3,
+        "status": "pending_human_verification"
+      },
+      {
+        "key": "international_standard:23:003.5",
+        "ddc_code": "003.5",
+        "class": "000",
+        "heading": "Teori Komunikasi dan Kontrol, Bionik, Bionika",
+        "level": 3,
+        "status": "pending_human_verification"
+      },
+      {
+        "key": "international_standard:23:003.52",
+        "ddc_code": "003.52",
+        "class": "000",
+        "heading": "Teori Persepsi",
+        "level": 3,
+        "status": "pending_human_verification"
+      },
+      {
+        "key": "international_standard:23:003.54",
+        "ddc_code": "003.54",
+        "class": "000",
+        "heading": "Teori Informasi",
+        "level": 3,
+        "status": "pending_human_verification"
+      },
+      {
+        "key": "international_standard:23:003.56",
+        "ddc_code": "003.56",
+        "class": "000",
+        "heading": "Teori Pengambilan Keputusan",
+        "level": 3,
+        "status": "pending_human_verification"
+      },
+      {
+        "key": "international_standard:23:003.7",
+        "ddc_code": "003.7",
+        "class": "000",
+        "heading": "Macam-Macam System",
+        "level": 3,
+        "status": "pending_human_verification"
+      },
+      {
+        "key": "international_standard:23:003.72",
+        "ddc_code": "003.72",
+        "class": "000",
+        "heading": "Teori Jaringan",
+        "level": 3,
+        "status": "pending_human_verification"
+      },
+      {
+        "key": "international_standard:23:003.8",
+        "ddc_code": "003.8",
+        "class": "000",
+        "heading": "Sistem yang Dibedakan Menurut Waktu",
+        "level": 3,
+        "status": "pending_human_verification"
+      },
+      {
+        "key": "international_standard:23:004",
+        "ddc_code": "004",
+        "class": "000",
+        "heading": "Pemrosesan Data, Ilmu Komputer, Teknologi Informasi, Teknik Informatika",
+        "level": 2,
+        "status": "pending_human_verification"
+      },
+      {
+        "key": "international_standard:23:004.01 - 004.09",
+        "ddc_code": "004.01 - 004.09",
+        "class": "000",
+        "heading": "Standard Subdivisions of Computer Science ( Tabel 1 Subdivisi Standar dari Ilmu Komputer)",
+        "level": 3,
+        "status": "pending_human_verification"
+      },
+      {
+        "key": "international_standard:23:004.01",
+        "ddc_code": "004.01",
+        "class": "000",
+        "heading": "Filsafat dan Teori Ilmu Komputer",
+        "level": 3,
+        "status": "pending_human_verification"
+      },
+      {
+        "key": "international_standard:23:004.0151",
+        "ddc_code": "004.0151",
+        "class": "000",
+        "heading": "Prinsip Matematika dalam Ilmu Komputer",
+        "level": 5,
+        "status": "pending_human_verification"
+      },
+      {
+        "key": "international_standard:23:004.019",
+        "ddc_code": "004.019",
+        "class": "000",
+        "heading": "Prinsip Psikologis dalam Ilmu Komputer",
+        "level": 4,
+        "status": "pending_human_verification"
+      },
+      {
+        "key": "international_standard:23:004.021",
+        "ddc_code": "004.021",
+        "class": "000",
+        "heading": "Statistik Komputer",
+        "level": 4,
+        "status": "pending_human_verification"
+      },
+      {
+        "key": "international_standard:23:004.025",
+        "ddc_code": "004.025",
+        "class": "000",
+        "heading": "Direktori Komputer",
+        "level": 4,
+        "status": "pending_human_verification"
+      },
+      {
+        "key": "international_standard:23:004.028",
+        "ddc_code": "004.028",
+        "class": "000",
+        "heading": "Teknik, Prosedur, Alat-alat, Perlengkapan, Bahan-bahan dalam Ilmu Komputer",
+        "level": 4,
+        "status": "pending_human_verification"
+      },
+      {
+        "key": "international_standard:23:004.0288",
+        "ddc_code": "004.0288",
+        "class": "000",
+        "heading": "Perawatan Komputer, Reparasi Komputer",
+        "level": 5,
+        "status": "pending_human_verification"
+      },
+      {
+        "key": "international_standard:23:004.03",
+        "ddc_code": "004.03",
+        "class": "000",
+        "heading": "Kamus Komputer, Ensiklopedia Komputer, Konkordans Komputer",
+        "level": 3,
+        "status": "pending_human_verification"
+      },
+      {
+        "key": "international_standard:23:004.05",
+        "ddc_code": "004.05",
+        "class": "000",
+        "heading": "Terbitan Berseri Ilmu Komputer dan Teknik Informatika, Terbitan Berkala Ilmu Komputer dan",
+        "level": 3,
+        "status": "pending_human_verification"
+      },
+      {
+        "key": "international_standard:23:004.066",
+        "ddc_code": "004.066",
+        "class": "000",
+        "heading": "Organisasi Komputer",
+        "level": 4,
+        "status": "pending_human_verification"
+      },
+      {
+        "key": "international_standard:23:004.068",
+        "ddc_code": "004.068",
+        "class": "000",
+        "heading": "Manajemen Komputer",
+        "level": 4,
+        "status": "pending_human_verification"
+      },
+      {
+        "key": "international_standard:23:004.07",
+        "ddc_code": "004.07",
+        "class": "000",
+        "heading": "Pendidikan Ilmu Komputer, Pelatihan Ilmu Komputer",
+        "level": 3,
+        "status": "pending_human_verification"
+      },
+      {
+        "key": "international_standard:23:004.072",
+        "ddc_code": "004.072",
+        "class": "000",
+        "heading": "Riset Penelitian Ilmu Komputer, Riset Penelitian Teknik Informatika",
+        "level": 4,
+        "status": "pending_human_verification"
+      },
+      {
+        "key": "international_standard:23:004.08",
+        "ddc_code": "004.08",
+        "class": "000",
+        "heading": "Komputer dan Manusia, Komputer untuk Kelompok Orang Tertentu",
+        "level": 3,
+        "status": "pending_human_verification"
+      },
+      {
+        "key": "international_standard:23:004.082",
+        "ddc_code": "004.082",
+        "class": "000",
+        "heading": "Komputer untuk Wanita, Komputer untuk Perempuan",
+        "level": 4,
+        "status": "pending_human_verification"
+      },
+      {
+        "key": "international_standard:23:004.083",
+        "ddc_code": "004.083",
+        "class": "000",
+        "heading": "Komputer untuk Remaja, Komputer untuk Anak-Anak",
+        "level": 4,
+        "status": "pending_human_verification"
+      },
+      {
+        "key": "international_standard:23:004.087",
+        "ddc_code": "004.087",
+        "class": "000",
+        "heading": "Komputer untuk Disabilitas, Komputer untuk Difabel",
+        "level": 4,
+        "status": "pending_human_verification"
+      },
+      {
+        "key": "international_standard:23:004.09",
+        "ddc_code": "004.09",
+        "class": "000",
+        "heading": "Sejarah Ilmu Komputer, Lokasi Geografis Tertentu Ilmu Komputer",
+        "level": 3,
+        "status": "pending_human_verification"
+      },
+      {
+        "key": "international_standard:23:004.092",
+        "ddc_code": "004.092",
+        "class": "000",
+        "heading": "Ahli Komputer",
+        "level": 4,
+        "status": "pending_human_verification"
+      },
+      {
+        "key": "international_standard:23:004.1",
+        "ddc_code": "004.1",
+        "class": "000",
+        "heading": "Karya Umum tentang Tipe-tipe Khusus Komputer",
+        "level": 3,
+        "status": "pending_human_verification"
+      },
+      {
+        "key": "international_standard:23:004.11",
+        "ddc_code": "004.11",
+        "class": "000",
+        "heading": "Superkomputer, Super Komputer",
+        "level": 3,
+        "status": "pending_human_verification"
+      },
+      {
+        "key": "international_standard:23:004.12",
+        "ddc_code": "004.12",
+        "class": "000",
+        "heading": "Komputer Mainframe",
+        "level": 3,
+        "status": "pending_human_verification"
+      },
+      {
+        "key": "international_standard:23:004.14",
+        "ddc_code": "004.14",
+        "class": "000",
+        "heading": "Komputer Midrange, Komputer Mini",
+        "level": 3,
+        "status": "pending_human_verification"
+      },
+      {
+        "key": "international_standard:23:004.16",
+        "ddc_code": "004.16",
+        "class": "000",
+        "heading": "PC, Komputer Personal, Komputer Mikro, Mikroprosesor",
+        "level": 3,
+        "status": "pending_human_verification"
+      },
+      {
+        "key": "international_standard:23:004.19",
+        "ddc_code": "004.19",
+        "class": "000",
+        "heading": "Komputer Hibrida dan Komputer Analog",
+        "level": 3,
+        "status": "pending_human_verification"
+      },
+      {
+        "key": "international_standard:23:004.2",
+        "ddc_code": "004.2",
+        "class": "000",
+        "heading": "Sistem Analisis dan Desain Komputer, Arsitektur Komputer",
+        "level": 3,
+        "status": "pending_human_verification"
+      },
+      {
+        "key": "international_standard:23:004.21",
+        "ddc_code": "004.21",
+        "class": "000",
+        "heading": "Sistem Analisis Komputer, Desain Komputer",
+        "level": 3,
+        "status": "pending_human_verification"
+      },
+      {
+        "key": "international_standard:23:004.22",
+        "ddc_code": "004.22",
+        "class": "000",
+        "heading": "Arsitektur Komputer",
+        "level": 3,
+        "status": "pending_human_verification"
+      },
+      {
+        "key": "international_standard:23:004.24",
+        "ddc_code": "004.24",
+        "class": "000",
+        "heading": "Evaluasi Daya Guna Komputer, Performa Komputer",
+        "level": 3,
+        "status": "pending_human_verification"
+      },
+      {
+        "key": "international_standard:23:004.3",
+        "ddc_code": "004.3",
+        "class": "000",
+        "heading": "Prosessing Mode, Pengolahan Data Elektronis",
+        "level": 3,
+        "status": "pending_human_verification"
+      },
+      {
+        "key": "international_standard:23:004.33",
+        "ddc_code": "004.33",
+        "class": "000",
+        "heading": "Proses Waktu Sebenarnya",
+        "level": 3,
+        "status": "pending_human_verification"
+      },
+      {
+        "key": "international_standard:23:004.35",
+        "ddc_code": "004.35",
+        "class": "000",
+        "heading": "Komputer Multiproses",
+        "level": 3,
+        "status": "pending_human_verification"
+      },
+      {
+        "key": "international_standard:23:004.36",
+        "ddc_code": "004.36",
+        "class": "000",
+        "heading": "Proses Terdistribusi",
+        "level": 3,
+        "status": "pending_human_verification"
+      },
+      {
+        "key": "international_standard:23:004.5",
+        "ddc_code": "004.5",
+        "class": "000",
+        "heading": "Penyimpanan",
+        "level": 3,
+        "status": "pending_human_verification"
+      },
+      {
+        "key": "international_standard:23:004.53",
+        "ddc_code": "004.53",
+        "class": "000",
+        "heading": "Penyimpanan Internal",
+        "level": 3,
+        "status": "pending_human_verification"
+      },
+      {
+        "key": "international_standard:23:004.56",
+        "ddc_code": "004.56",
+        "class": "000",
+        "heading": "Penyimpanan Eksternal",
+        "level": 3,
+        "status": "pending_human_verification"
+      },
+      {
+        "key": "international_standard:23:004.6",
+        "ddc_code": "004.6",
+        "class": "000",
+        "heading": "Antarmuka Komputer dan Komunikasi Antarmuka Komputer",
+        "level": 3,
+        "status": "pending_human_verification"
+      },
+      {
+        "key": "international_standard:23:004.64",
+        "ddc_code": "004.64",
+        "class": "000",
+        "heading": "Komputer Kontrol Unit",
+        "level": 3,
+        "status": "pending_human_verification"
+      },
+      {
+        "key": "international_standard:23:004.65",
+        "ddc_code": "004.65",
+        "class": "000",
+        "heading": "Jaringan Komunikasi Komputer",
+        "level": 3,
+        "status": "pending_human_verification"
+      },
+      {
+        "key": "international_standard:23:004.652",
+        "ddc_code": "004.652",
+        "class": "000",
+        "heading": "Jaringan Peer to Peer",
+        "level": 4,
+        "status": "pending_human_verification"
+      },
+      {
+        "key": "international_standard:23:004.66",
+        "ddc_code": "004.66",
+        "class": "000",
+        "heading": "Metode Transmisi Data",
+        "level": 3,
+        "status": "pending_human_verification"
+      },
+      {
+        "key": "international_standard:23:004.67",
+        "ddc_code": "004.67",
+        "class": "000",
+        "heading": "Wide Area Network",
+        "level": 3,
+        "status": "pending_human_verification"
+      },
+      {
+        "key": "international_standard:23:004.678",
+        "ddc_code": "004.678",
+        "class": "000",
+        "heading": "Internet",
+        "level": 4,
+        "status": "pending_human_verification"
+      },
+      {
+        "key": "international_standard:23:004.6782",
+        "ddc_code": "004.6782",
+        "class": "000",
+        "heading": "Komputasi Awan, Teknik Komputasi Awan",
+        "level": 5,
+        "status": "pending_human_verification"
+      },
+      {
+        "key": "international_standard:23:004.68",
+        "ddc_code": "004.68",
+        "class": "000",
+        "heading": "Local Area Network",
+        "level": 3,
+        "status": "pending_human_verification"
+      },
+      {
+        "key": "international_standard:23:004.682",
+        "ddc_code": "004.682",
+        "class": "000",
+        "heading": "Intranet",
+        "level": 4,
+        "status": "pending_human_verification"
+      },
+      {
+        "key": "international_standard:23:004.692",
+        "ddc_code": "004.692",
+        "class": "000",
+        "heading": "Surat Elektronik, Surel",
+        "level": 4,
+        "status": "pending_human_verification"
+      },
+      {
+        "key": "international_standard:23:004.693",
+        "ddc_code": "004.693",
+        "class": "000",
+        "heading": "Grup Diskusi di Internet",
+        "level": 4,
+        "status": "pending_human_verification"
+      },
+      {
+        "key": "international_standard:23:004.695",
+        "ddc_code": "004.695",
+        "class": "000",
+        "heading": "Telepon Internet",
+        "level": 4,
+        "status": "pending_human_verification"
+      },
+      {
+        "key": "international_standard:23:004.7",
+        "ddc_code": "004.7",
+        "class": "000",
+        "heading": "Periferal",
+        "level": 3,
+        "status": "pending_human_verification"
+      },
+      {
+        "key": "international_standard:23:004.75",
+        "ddc_code": "004.75",
+        "class": "000",
+        "heading": "Terminal Komputer",
+        "level": 3,
+        "status": "pending_human_verification"
+      },
+      {
+        "key": "international_standard:23:004.76",
+        "ddc_code": "004.76",
+        "class": "000",
+        "heading": "Periferal Input",
+        "level": 3,
+        "status": "pending_human_verification"
+      },
+      {
+        "key": "international_standard:23:004.77",
+        "ddc_code": "004.77",
+        "class": "000",
+        "heading": "Periferal Output",
+        "level": 3,
+        "status": "pending_human_verification"
+      },
+      {
+        "key": "international_standard:23:004.9",
+        "ddc_code": "004.9",
+        "class": "000",
+        "heading": "Pemrosesan Data Non Elektronik",
+        "level": 3,
+        "status": "pending_human_verification"
+      },
+      {
+        "key": "international_standard:23:005",
+        "ddc_code": "005",
+        "class": "000",
+        "heading": "Pemrograman Komputer, Program Komputer, Data Komputer",
+        "level": 2,
+        "status": "pending_human_verification"
+      },
+      {
+        "key": "international_standard:23:005.019",
+        "ddc_code": "005.019",
+        "class": "000",
+        "heading": "Prinsip Psikologi Program Komputer, Kegunaan Program Komputer",
+        "level": 4,
+        "status": "pending_human_verification"
+      },
+      {
+        "key": "international_standard:23:005.1",
+        "ddc_code": "005.1",
+        "class": "000",
+        "heading": "Pemrograman",
+        "level": 3,
+        "status": "pending_human_verification"
+      },
+      {
+        "key": "international_standard:23:005.101 - 005.109",
+        "ddc_code": "005.101 - 005.109",
+        "class": "000",
+        "heading": "Standard Subdivisions of Computer Programming ( Tabel 1 Subdivisi Standar dari Pemrograman Komputer)",
+        "level": 3,
+        "status": "pending_human_verification"
+      },
+      {
+        "key": "international_standard:23:005.101",
+        "ddc_code": "005.101",
+        "class": "000",
+        "heading": "Filsafat dan Teori Pemrograman Komputer",
+        "level": 4,
+        "status": "pending_human_verification"
+      },
+      {
+        "key": "international_standard:23:005.102",
+        "ddc_code": "005.102",
+        "class": "000",
+        "heading": "Aneka Ragam Pemrograman Komputer",
+        "level": 4,
+        "status": "pending_human_verification"
+      },
+      {
+        "key": "international_standard:23:005.103",
+        "ddc_code": "005.103",
+        "class": "000",
+        "heading": "Kamus Pemrograman Komputer, Ensiklopedia Pemrograman",
+        "level": 4,
+        "status": "pending_human_verification"
+      },
+      {
+        "key": "international_standard:23:005.105",
+        "ddc_code": "005.105",
+        "class": "000",
+        "heading": "Terbitan Berseri Pemrograman Komputer, Terbitan Berkala Pemrograman Komputer",
+        "level": 4,
+        "status": "pending_human_verification"
+      },
+      {
+        "key": "international_standard:23:005.1068",
+        "ddc_code": "005.1068",
+        "class": "000",
+        "heading": "Manajemen Pemrograman Komputer",
+        "level": 5,
+        "status": "pending_human_verification"
+      },
+      {
+        "key": "international_standard:23:005.107",
+        "ddc_code": "005.107",
+        "class": "000",
+        "heading": "Pendidikan Pemrograman Komputer, Pelatihan Pemrograman Komputer",
+        "level": 4,
+        "status": "pending_human_verification"
+      },
+      {
+        "key": "international_standard:23:005.1072",
+        "ddc_code": "005.1072",
+        "class": "000",
+        "heading": "Riset Penelitian Pemrograman Komputer",
+        "level": 5,
+        "status": "pending_human_verification"
+      },
+      {
+        "key": "international_standard:23:005.109",
+        "ddc_code": "005.109",
+        "class": "000",
+        "heading": "Sejarah Pemrograman Komputer, Lokasi Geografis Tertentu Pemrograman",
+        "level": 4,
+        "status": "pending_human_verification"
+      },
+      {
+        "key": "international_standard:23:005.1092",
+        "ddc_code": "005.1092",
+        "class": "000",
+        "heading": "Programmer Komputer",
+        "level": 5,
+        "status": "pending_human_verification"
+      },
+      {
+        "key": "international_standard:23:005.11",
+        "ddc_code": "005.11",
+        "class": "000",
+        "heading": "Pemrograman Khusus",
+        "level": 3,
+        "status": "pending_human_verification"
+      },
+      {
+        "key": "international_standard:23:005.112",
+        "ddc_code": "005.112",
+        "class": "000",
+        "heading": "Pemrograman Modular",
+        "level": 4,
+        "status": "pending_human_verification"
+      },
+      {
+        "key": "international_standard:23:005.113",
+        "ddc_code": "005.113",
+        "class": "000",
+        "heading": "Pemrograman Terstruktur",
+        "level": 4,
+        "status": "pending_human_verification"
+      },
+      {
+        "key": "international_standard:23:005.114",
+        "ddc_code": "005.114",
+        "class": "000",
+        "heading": "Pemrograman Fungsional",
+        "level": 4,
+        "status": "pending_human_verification"
+      },
+      {
+        "key": "international_standard:23:005.116",
+        "ddc_code": "005.116",
+        "class": "000",
+        "heading": "Pemrograman Terbatas",
+        "level": 4,
+        "status": "pending_human_verification"
+      },
+      {
+        "key": "international_standard:23:005.117",
+        "ddc_code": "005.117",
+        "class": "000",
+        "heading": "Pemrograman Berbasis Objek",
+        "level": 4,
+        "status": "pending_human_verification"
+      },
+      {
+        "key": "international_standard:23:005.118",
+        "ddc_code": "005.118",
+        "class": "000",
+        "heading": "Pemrograman Visual",
+        "level": 4,
+        "status": "pending_human_verification"
+      },
+      {
+        "key": "international_standard:23:005.12",
+        "ddc_code": "005.12",
+        "class": "000",
+        "heading": "Sistem Analisis Perangkat Lunak, Desain Perangkat Lunak",
+        "level": 3,
+        "status": "pending_human_verification"
+      }
+    ],
+    "staging_only": [],
+    "database_only": [],
+    "metadata_conflicts": [],
+    "root_main_classes": [
+      {
+        "source_file": "20261101000013_ddc_management_system.sql",
+        "authority_scope": "international_standard",
+        "edition_version": "23",
+        "ddc_code": "000",
+        "canonical_heading_id": "Komputer, informasi & karya umum",
+        "canonical_heading_en": "Computer science, information & general works",
+        "notation_level": 1,
+        "parent_code": null,
+        "record_type": "main_class",
+        "reference_status": "verified",
+        "is_classifiable": true,
+        "notes": null
+      },
+      {
+        "source_file": "20261101000013_ddc_management_system.sql",
+        "authority_scope": "international_standard",
+        "edition_version": "23",
+        "ddc_code": "100",
+        "canonical_heading_id": "Filsafat & psikologi",
+        "canonical_heading_en": "Philosophy & psychology",
+        "notation_level": 1,
+        "parent_code": null,
+        "record_type": "main_class",
+        "reference_status": "verified",
+        "is_classifiable": true,
+        "notes": null
+      },
+      {
+        "source_file": "20261101000013_ddc_management_system.sql",
+        "authority_scope": "international_standard",
+        "edition_version": "23",
+        "ddc_code": "200",
+        "canonical_heading_id": "Agama",
+        "canonical_heading_en": "Religion",
+        "notation_level": 1,
+        "parent_code": null,
+        "record_type": "main_class",
+        "reference_status": "verified",
+        "is_classifiable": true,
+        "notes": null
+      },
+      {
+        "source_file": "20261101000013_ddc_management_system.sql",
+        "authority_scope": "international_standard",
+        "edition_version": "23",
+        "ddc_code": "300",
+        "canonical_heading_id": "Ilmu-ilmu sosial",
+        "canonical_heading_en": "Social sciences",
+        "notation_level": 1,
+        "parent_code": null,
+        "record_type": "main_class",
+        "reference_status": "verified",
+        "is_classifiable": true,
+        "notes": null
+      },
+      {
+        "source_file": "20261101000013_ddc_management_system.sql",
+        "authority_scope": "international_standard",
+        "edition_version": "23",
+        "ddc_code": "400",
+        "canonical_heading_id": "Bahasa",
+        "canonical_heading_en": "Language",
+        "notation_level": 1,
+        "parent_code": null,
+        "record_type": "main_class",
+        "reference_status": "verified",
+        "is_classifiable": true,
+        "notes": null
+      },
+      {
+        "source_file": "20261101000013_ddc_management_system.sql",
+        "authority_scope": "international_standard",
+        "edition_version": "23",
+        "ddc_code": "500",
+        "canonical_heading_id": "Sains",
+        "canonical_heading_en": "Science",
+        "notation_level": 1,
+        "parent_code": null,
+        "record_type": "main_class",
+        "reference_status": "verified",
+        "is_classifiable": true,
+        "notes": null
+      },
+      {
+        "source_file": "20261101000013_ddc_management_system.sql",
+        "authority_scope": "international_standard",
+        "edition_version": "23",
+        "ddc_code": "600",
+        "canonical_heading_id": "Teknologi",
+        "canonical_heading_en": "Technology",
+        "notation_level": 1,
+        "parent_code": null,
+        "record_type": "main_class",
+        "reference_status": "verified",
+        "is_classifiable": true,
+        "notes": null
+      },
+      {
+        "source_file": "20261101000013_ddc_management_system.sql",
+        "authority_scope": "international_standard",
+        "edition_version": "23",
+        "ddc_code": "700",
+        "canonical_heading_id": "Kesenian & rekreasi",
+        "canonical_heading_en": "Arts & recreation",
+        "notation_level": 1,
+        "parent_code": null,
+        "record_type": "main_class",
+        "reference_status": "verified",
+        "is_classifiable": true,
+        "notes": null
+      },
+      {
+        "source_file": "20261101000013_ddc_management_system.sql",
+        "authority_scope": "international_standard",
+        "edition_version": "23",
+        "ddc_code": "800",
+        "canonical_heading_id": "Kesusastraan",
+        "canonical_heading_en": "Literature",
+        "notation_level": 1,
+        "parent_code": null,
+        "record_type": "main_class",
+        "reference_status": "verified",
+        "is_classifiable": true,
+        "notes": null
+      },
+      {
+        "source_file": "20261101000013_ddc_management_system.sql",
+        "authority_scope": "international_standard",
+        "edition_version": "23",
+        "ddc_code": "900",
+        "canonical_heading_id": "Sejarah & geografi",
+        "canonical_heading_en": "History & geography",
+        "notation_level": 1,
+        "parent_code": null,
+        "record_type": "main_class",
+        "reference_status": "verified",
+        "is_classifiable": true,
+        "notes": null
+      }
+    ],
+    "legacy_manual_references": [
+      {
+        "source_file": "legacy_manual_seed",
+        "authority_scope": "international_standard",
+        "edition_version": "23",
+        "ddc_code": "001",
+        "canonical_heading_id": "Legacy Manual Ref 001",
+        "canonical_heading_en": null,
+        "notation_level": 3,
+        "parent_code": "000",
+        "record_type": "single_notation",
+        "reference_status": "verified",
+        "is_classifiable": true,
+        "notes": "Entri manual terdahulu (tanpa document_source_id)"
+      },
+      {
+        "source_file": "legacy_manual_seed",
+        "authority_scope": "international_standard",
+        "edition_version": "23",
+        "ddc_code": "001.01",
+        "canonical_heading_id": "Legacy Manual Ref 001.01",
+        "canonical_heading_en": null,
+        "notation_level": 4,
+        "parent_code": "001",
+        "record_type": "single_notation",
+        "reference_status": "verified",
+        "is_classifiable": true,
+        "notes": "Entri manual terdahulu (tanpa document_source_id)"
+      },
+      {
+        "source_file": "legacy_manual_seed",
+        "authority_scope": "international_standard",
+        "edition_version": "23",
+        "ddc_code": "001.0601",
+        "canonical_heading_id": "Legacy Manual Ref 001.0601",
+        "canonical_heading_en": null,
+        "notation_level": 5,
+        "parent_code": "001",
+        "record_type": "single_notation",
+        "reference_status": "verified",
+        "is_classifiable": true,
+        "notes": "Entri manual terdahulu (tanpa document_source_id)"
+      },
+      {
+        "source_file": "legacy_manual_seed",
+        "authority_scope": "international_standard",
+        "edition_version": "23",
+        "ddc_code": "001.1",
+        "canonical_heading_id": "Legacy Manual Ref 001.1",
+        "canonical_heading_en": null,
+        "notation_level": 4,
+        "parent_code": "001",
+        "record_type": "single_notation",
+        "reference_status": "verified",
+        "is_classifiable": true,
+        "notes": "Entri manual terdahulu (tanpa document_source_id)"
+      },
+      {
+        "source_file": "legacy_manual_seed",
+        "authority_scope": "international_standard",
+        "edition_version": "23",
+        "ddc_code": "001.2",
+        "canonical_heading_id": "Legacy Manual Ref 001.2",
+        "canonical_heading_en": null,
+        "notation_level": 4,
+        "parent_code": "001",
+        "record_type": "single_notation",
+        "reference_status": "verified",
+        "is_classifiable": true,
+        "notes": "Entri manual terdahulu (tanpa document_source_id)"
+      },
+      {
+        "source_file": "legacy_manual_seed",
+        "authority_scope": "international_standard",
+        "edition_version": "23",
+        "ddc_code": "001.3",
+        "canonical_heading_id": "Legacy Manual Ref 001.3",
+        "canonical_heading_en": null,
+        "notation_level": 4,
+        "parent_code": "001",
+        "record_type": "single_notation",
+        "reference_status": "verified",
+        "is_classifiable": true,
+        "notes": "Entri manual terdahulu (tanpa document_source_id)"
+      },
+      {
+        "source_file": "legacy_manual_seed",
+        "authority_scope": "international_standard",
+        "edition_version": "23",
+        "ddc_code": "001.4",
+        "canonical_heading_id": "Legacy Manual Ref 001.4",
+        "canonical_heading_en": null,
+        "notation_level": 4,
+        "parent_code": "001",
+        "record_type": "single_notation",
+        "reference_status": "verified",
+        "is_classifiable": true,
+        "notes": "Entri manual terdahulu (tanpa document_source_id)"
+      },
+      {
+        "source_file": "legacy_manual_seed",
+        "authority_scope": "international_standard",
+        "edition_version": "23",
+        "ddc_code": "001.42",
+        "canonical_heading_id": "Legacy Manual Ref 001.42",
+        "canonical_heading_en": null,
+        "notation_level": 4,
+        "parent_code": "001",
+        "record_type": "single_notation",
+        "reference_status": "verified",
+        "is_classifiable": true,
+        "notes": "Entri manual terdahulu (tanpa document_source_id)"
+      },
+      {
+        "source_file": "legacy_manual_seed",
+        "authority_scope": "international_standard",
+        "edition_version": "23",
+        "ddc_code": "001.422",
+        "canonical_heading_id": "Legacy Manual Ref 001.422",
+        "canonical_heading_en": null,
+        "notation_level": 5,
+        "parent_code": "001",
+        "record_type": "single_notation",
+        "reference_status": "verified",
+        "is_classifiable": true,
+        "notes": "Entri manual terdahulu (tanpa document_source_id)"
+      }
+    ]
+  }
+}

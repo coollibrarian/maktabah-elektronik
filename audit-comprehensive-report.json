@@ -1,0 +1,1214 @@
+{
+  "summary": {
+    "totalWordPages": 263,
+    "totalPdfPagesTracked": 395,
+    "totalRawNotationsFound": 7423,
+    "totalUniqueCodes": 6366,
+    "totalDuplicateCodes": 979,
+    "totalMissingParents": 904,
+    "totalUnusedExplicitlyMarked": 67
+  },
+  "classBreakdown": {
+    "100": {
+      "count": 449,
+      "unique": 359,
+      "minPage": 28,
+      "maxPage": 47
+    },
+    "200": {
+      "count": 1034,
+      "unique": 841,
+      "minPage": 48,
+      "maxPage": 84
+    },
+    "300": {
+      "count": 1033,
+      "unique": 943,
+      "minPage": 91,
+      "maxPage": 127
+    },
+    "400": {
+      "count": 721,
+      "unique": 641,
+      "minPage": 128,
+      "maxPage": 164
+    },
+    "500": {
+      "count": 831,
+      "unique": 738,
+      "minPage": 165,
+      "maxPage": 362
+    },
+    "600": {
+      "count": 785,
+      "unique": 688,
+      "minPage": 212,
+      "maxPage": 254
+    },
+    "700": {
+      "count": 671,
+      "unique": 485,
+      "minPage": 255,
+      "maxPage": 352
+    },
+    "800": {
+      "count": 334,
+      "unique": 258,
+      "minPage": 299,
+      "maxPage": 339
+    },
+    "900": {
+      "count": 605,
+      "unique": 526,
+      "minPage": 340,
+      "maxPage": 395
+    },
+    "000": {
+      "count": 775,
+      "unique": 711,
+      "minPage": 1,
+      "maxPage": 26
+    },
+    "2X": {
+      "count": 185,
+      "unique": 176,
+      "minPage": 84,
+      "maxPage": 90
+    }
+  },
+  "levelCounts": {
+    "Level 1 (Main Classes 000-900 / 2X0)": 10,
+    "Level 2 (Divisions 010, 020, ..., 2X1)": 96,
+    "Level 3 (Sections 001, 002, ..., 2X1.1)": 854,
+    "Level 4+ (Subdivisions desimal)": 5406,
+    "Rentang / Spans (misal 012-019)": 0
+  },
+  "duplicatesSample": [
+    {
+      "code": "000",
+      "count": 2,
+      "occurrences": [
+        {
+          "pdfPage": 1,
+          "wordPage": 3,
+          "title": "Ilmu Komputer, Informasi, Karya Umum",
+          "scope": "oclc_standard"
+        },
+        {
+          "pdfPage": 1,
+          "wordPage": 3,
+          "title": "Ilmu Komputer, Informasi, Karya Umum",
+          "scope": "oclc_standard"
+        }
+      ]
+    },
+    {
+      "code": "001",
+      "count": 2,
+      "occurrences": [
+        {
+          "pdfPage": 1,
+          "wordPage": 3,
+          "title": "Pengetahuan, Ilmu Pengetahuan",
+          "scope": "oclc_standard"
+        },
+        {
+          "pdfPage": 1,
+          "wordPage": 3,
+          "title": "Pengetahuan, Ilmu Pengetahuan",
+          "scope": "oclc_standard"
+        }
+      ]
+    },
+    {
+      "code": "002",
+      "count": 2,
+      "occurrences": [
+        {
+          "pdfPage": 1,
+          "wordPage": 3,
+          "title": "Buku",
+          "scope": "oclc_standard"
+        },
+        {
+          "pdfPage": 1,
+          "wordPage": 3,
+          "title": "Buku",
+          "scope": "oclc_standard"
+        }
+      ]
+    },
+    {
+      "code": "003",
+      "count": 2,
+      "occurrences": [
+        {
+          "pdfPage": 1,
+          "wordPage": 3,
+          "title": "Sistem-sistem, Riset Operasi",
+          "scope": "oclc_standard"
+        },
+        {
+          "pdfPage": 1,
+          "wordPage": 3,
+          "title": "Sistem-sistem, Riset Operasi",
+          "scope": "oclc_standard"
+        }
+      ]
+    },
+    {
+      "code": "004",
+      "count": 2,
+      "occurrences": [
+        {
+          "pdfPage": 2,
+          "wordPage": 3,
+          "title": "Pemrosesan Data, Ilmu Komputer, Teknologi Informasi, Teknik Informatika",
+          "scope": "oclc_standard"
+        },
+        {
+          "pdfPage": 2,
+          "wordPage": 3,
+          "title": "Pemrosesan Data, Ilmu Komputer, Teknologi Informasi, Teknik Informatika",
+          "scope": "oclc_standard"
+        }
+      ]
+    },
+    {
+      "code": "004.01",
+      "count": 2,
+      "occurrences": [
+        {
+          "pdfPage": 2,
+          "wordPage": 3,
+          "title": "- 004.09 Subdivisi Standar dari Ilmu Komputer",
+          "scope": "oclc_standard"
+        },
+        {
+          "pdfPage": 2,
+          "wordPage": 3,
+          "title": "Filsafat dan Teori Ilmu Komputer",
+          "scope": "oclc_standard"
+        }
+      ]
+    },
+    {
+      "code": "005",
+      "count": 2,
+      "occurrences": [
+        {
+          "pdfPage": 3,
+          "wordPage": 4,
+          "title": "Pemrograman Komputer, Program Komputer, Data Komputer",
+          "scope": "oclc_standard"
+        },
+        {
+          "pdfPage": 3,
+          "wordPage": 4,
+          "title": "Pemrograman Komputer, Program Komputer, Data Komputer",
+          "scope": "oclc_standard"
+        }
+      ]
+    },
+    {
+      "code": "005.101",
+      "count": 2,
+      "occurrences": [
+        {
+          "pdfPage": 3,
+          "wordPage": 4,
+          "title": "- 005.109 Subdivisi Standar dari Pemrograman Komputer",
+          "scope": "oclc_standard"
+        },
+        {
+          "pdfPage": 3,
+          "wordPage": 4,
+          "title": "Filsafat dan Teori Pemrograman Komputer",
+          "scope": "oclc_standard"
+        }
+      ]
+    },
+    {
+      "code": "006",
+      "count": 2,
+      "occurrences": [
+        {
+          "pdfPage": 5,
+          "wordPage": 6,
+          "title": "Metode Komputer Khusus",
+          "scope": "oclc_standard"
+        },
+        {
+          "pdfPage": 5,
+          "wordPage": 6,
+          "title": "Metode Komputer Khusus",
+          "scope": "oclc_standard"
+        }
+      ]
+    },
+    {
+      "code": "010",
+      "count": 2,
+      "occurrences": [
+        {
+          "pdfPage": 6,
+          "wordPage": 7,
+          "title": "Bibliografi",
+          "scope": "oclc_standard"
+        },
+        {
+          "pdfPage": 6,
+          "wordPage": 7,
+          "title": "Bibliografi",
+          "scope": "oclc_standard"
+        }
+      ]
+    },
+    {
+      "code": "011",
+      "count": 2,
+      "occurrences": [
+        {
+          "pdfPage": 6,
+          "wordPage": 7,
+          "title": "Bibliografi Umum dan Katalog Umum",
+          "scope": "oclc_standard"
+        },
+        {
+          "pdfPage": 6,
+          "wordPage": 7,
+          "title": "Bibliografi dan Katalog (Jangan digunakan untuk katalog perpustakaan; kelaskan di 025.31)",
+          "scope": "oclc_standard"
+        }
+      ]
+    },
+    {
+      "code": "020",
+      "count": 2,
+      "occurrences": [
+        {
+          "pdfPage": 8,
+          "wordPage": 8,
+          "title": "Perpustakaan dan Ilmu Informasi",
+          "scope": "oclc_standard"
+        },
+        {
+          "pdfPage": 8,
+          "wordPage": 8,
+          "title": "Perpustakaan dan Ilmu Informasi (Ilmu perpustakaan, ilmu kepustakawanan, ilmu arsip, dan ilmu kearsipan masuk ke",
+          "scope": "oclc_standard"
+        }
+      ]
+    },
+    {
+      "code": "020.1",
+      "count": 2,
+      "occurrences": [
+        {
+          "pdfPage": 8,
+          "wordPage": 8,
+          "title": "- 020.9 Subdivisi Standar Perpustakaan dan Ilmu Informasi",
+          "scope": "oclc_standard"
+        },
+        {
+          "pdfPage": 8,
+          "wordPage": 8,
+          "title": "Filsafat dan Teori Perpustakaan dan Ilmu Informasi (Psikologi perpustakaan masuk ke kelas ini)",
+          "scope": "oclc_standard"
+        }
+      ]
+    },
+    {
+      "code": "021",
+      "count": 2,
+      "occurrences": [
+        {
+          "pdfPage": 9,
+          "wordPage": 8,
+          "title": "Hubungan Perpustakaan, Kearsipan, Pusat Informasi",
+          "scope": "oclc_standard"
+        },
+        {
+          "pdfPage": 9,
+          "wordPage": 8,
+          "title": "Hubungan Perpustakaan, Arsip dan Kearsipan, Pusat Informasi",
+          "scope": "oclc_standard"
+        }
+      ]
+    },
+    {
+      "code": "022",
+      "count": 2,
+      "occurrences": [
+        {
+          "pdfPage": 9,
+          "wordPage": 9,
+          "title": "Administrasi Fisik Perpustakaan",
+          "scope": "oclc_standard"
+        },
+        {
+          "pdfPage": 9,
+          "wordPage": 9,
+          "title": "Administrasi Fisik Perpustakaan, Manajemen Gedung dan Bangunan Perpustakaan (Perawatan fisik gedung; jangan",
+          "scope": "oclc_standard"
+        }
+      ]
+    },
+    {
+      "code": "023",
+      "count": 2,
+      "occurrences": [
+        {
+          "pdfPage": 9,
+          "wordPage": 9,
+          "title": "Manajemen Personalia Perpustakaan",
+          "scope": "oclc_standard"
+        },
+        {
+          "pdfPage": 9,
+          "wordPage": 9,
+          "title": "Manajemen Personalia Perpustakaan, Manajemen Sumber Daya Manusia Perpustakaan (Jangan untuk karya",
+          "scope": "oclc_standard"
+        }
+      ]
+    },
+    {
+      "code": "025",
+      "count": 2,
+      "occurrences": [
+        {
+          "pdfPage": 10,
+          "wordPage": 9,
+          "title": "Operasional Perpustakaan, Kearsipan dan Pusat Informasi",
+          "scope": "oclc_standard"
+        },
+        {
+          "pdfPage": 10,
+          "wordPage": 9,
+          "title": "Operasional Perpustakaan, Operasional Kearsipan, Operasional Pusat Informasi (Dokumentasi, arsip statis, arsip",
+          "scope": "oclc_standard"
+        }
+      ]
+    },
+    {
+      "code": "026",
+      "count": 2,
+      "occurrences": [
+        {
+          "pdfPage": 11,
+          "wordPage": 10,
+          "title": "Perpustakaan Khusus, Kearsipan Khusus, Pusat Informasi Khusus",
+          "scope": "oclc_standard"
+        },
+        {
+          "pdfPage": 11,
+          "wordPage": 10,
+          "title": "Perpustakaan Khusus, Kearsipan Khusus, Pusat Informasi Khusus (Tambahkan notasi subjek 001 - 999)",
+          "scope": "oclc_standard"
+        }
+      ]
+    },
+    {
+      "code": "027",
+      "count": 2,
+      "occurrences": [
+        {
+          "pdfPage": 11,
+          "wordPage": 10,
+          "title": "Perpustakaan Umum, Kearsipan Umum, Pusat Informasi Umum",
+          "scope": "oclc_standard"
+        },
+        {
+          "pdfPage": 11,
+          "wordPage": 10,
+          "title": "Perpustakaan Umum, Kearsipan Umum, Pusat Informasi Umum (Karya komprehensif)",
+          "scope": "oclc_standard"
+        }
+      ]
+    },
+    {
+      "code": "028",
+      "count": 2,
+      "occurrences": [
+        {
+          "pdfPage": 12,
+          "wordPage": 11,
+          "title": "Membaca dan Penggunaan Media Informasi Lain",
+          "scope": "oclc_standard"
+        },
+        {
+          "pdfPage": 12,
+          "wordPage": 11,
+          "title": "Membaca dan Penggunaan Media Informasi Lain",
+          "scope": "oclc_standard"
+        }
+      ]
+    },
+    {
+      "code": "030",
+      "count": 2,
+      "occurrences": [
+        {
+          "pdfPage": 12,
+          "wordPage": 11,
+          "title": "Karya Ensiklopedia Umum",
+          "scope": "oclc_standard"
+        },
+        {
+          "pdfPage": 12,
+          "wordPage": 11,
+          "title": "Karya Ensiklopedia Umum (Ensiklopedia umum, almanak umum, ensiklopedia tahunan umum, buku catatan rekor, dan",
+          "scope": "oclc_standard"
+        }
+      ]
+    },
+    {
+      "code": "031",
+      "count": 2,
+      "occurrences": [
+        {
+          "pdfPage": 13,
+          "wordPage": 11,
+          "title": "Ensiklopedia Umum Berbahasa Inggris Amerika",
+          "scope": "oclc_standard"
+        },
+        {
+          "pdfPage": 13,
+          "wordPage": 11,
+          "title": "Ensiklopedia Umum Berbahasa Inggris Amerika (Nomor opsional: dapat digunakan untuk ensiklopedia berbahasa",
+          "scope": "oclc_standard"
+        }
+      ]
+    },
+    {
+      "code": "032",
+      "count": 2,
+      "occurrences": [
+        {
+          "pdfPage": 13,
+          "wordPage": 11,
+          "title": "Ensiklopedia Umum Berbahasa Inggris",
+          "scope": "oclc_standard"
+        },
+        {
+          "pdfPage": 13,
+          "wordPage": 11,
+          "title": "Ensiklopedia Umum Berbahasa Inggris (Digunakan juga untuk ensiklopedia Inggris Amerika bila nomor 031",
+          "scope": "oclc_standard"
+        }
+      ]
+    },
+    {
+      "code": "033",
+      "count": 2,
+      "occurrences": [
+        {
+          "pdfPage": 13,
+          "wordPage": 11,
+          "title": "Ensiklopedia Umum Berbahasa Jermanik",
+          "scope": "oclc_standard"
+        },
+        {
+          "pdfPage": 13,
+          "wordPage": 11,
+          "title": "Ensiklopedia Umum Berbahasa Jermanik (Karya komprehensif)",
+          "scope": "oclc_standard"
+        }
+      ]
+    },
+    {
+      "code": "034",
+      "count": 2,
+      "occurrences": [
+        {
+          "pdfPage": 13,
+          "wordPage": 12,
+          "title": "Ensiklopedia Umum Berbahasa Prancis, Oksitan, Katalan",
+          "scope": "oclc_standard"
+        },
+        {
+          "pdfPage": 13,
+          "wordPage": 12,
+          "title": "Ensiklopedia Umum Berbahasa Prancis, Oksitan, Katalan",
+          "scope": "oclc_standard"
+        }
+      ]
+    },
+    {
+      "code": "035",
+      "count": 2,
+      "occurrences": [
+        {
+          "pdfPage": 13,
+          "wordPage": 12,
+          "title": "Ensiklopedia Umum Berbahasa Italia, Dalmantia, Romania, Rhaetia, Sardinia, Korsika",
+          "scope": "oclc_standard"
+        },
+        {
+          "pdfPage": 13,
+          "wordPage": 12,
+          "title": "Ensiklopedia Umum Berbahasa Italia, Dalmantia, Romania, Rhaetia, Sardinia, Korsica",
+          "scope": "oclc_standard"
+        }
+      ]
+    },
+    {
+      "code": "036",
+      "count": 2,
+      "occurrences": [
+        {
+          "pdfPage": 14,
+          "wordPage": 12,
+          "title": "Ensiklopedia Umum Berbahasa Spanyol, Portugis, Galisia",
+          "scope": "oclc_standard"
+        },
+        {
+          "pdfPage": 14,
+          "wordPage": 12,
+          "title": "Ensiklopedia Umum Berbahasa Spanyol, Portugis, Galisia",
+          "scope": "oclc_standard"
+        }
+      ]
+    },
+    {
+      "code": "037",
+      "count": 2,
+      "occurrences": [
+        {
+          "pdfPage": 14,
+          "wordPage": 12,
+          "title": "Ensiklopedia Umum Berbahasa Slavia",
+          "scope": "oclc_standard"
+        },
+        {
+          "pdfPage": 14,
+          "wordPage": 12,
+          "title": "Ensiklopedia Umum Berbahasa Slavia",
+          "scope": "oclc_standard"
+        }
+      ]
+    },
+    {
+      "code": "038",
+      "count": 2,
+      "occurrences": [
+        {
+          "pdfPage": 14,
+          "wordPage": 12,
+          "title": "Ensiklopedia Umum Berbahasa Skandinavia",
+          "scope": "oclc_standard"
+        },
+        {
+          "pdfPage": 14,
+          "wordPage": 12,
+          "title": "Ensiklopedia Umum Berbahasa Skandinavia",
+          "scope": "oclc_standard"
+        }
+      ]
+    },
+    {
+      "code": "039",
+      "count": 2,
+      "occurrences": [
+        {
+          "pdfPage": 15,
+          "wordPage": 13,
+          "title": "Ensiklopedia Umum dalam Bahasa-bahasa Lain",
+          "scope": "oclc_standard"
+        },
+        {
+          "pdfPage": 15,
+          "wordPage": 13,
+          "title": "Ensiklopedia Umum dalam Bahasa-bahasa Lain (Tambahkan notasi 7 - 9 dari Tabel 6, contoh: Arab 039.927, Mandarin",
+          "scope": "oclc_standard"
+        }
+      ]
+    }
+  ],
+  "missingParentsSample": [
+    {
+      "childCode": "001.01",
+      "expectedParent": "001.0",
+      "title": "Teori Pengetahuan",
+      "pdfPage": 1
+    },
+    {
+      "childCode": "001.0601",
+      "expectedParent": "001.060",
+      "title": "UNESCO",
+      "pdfPage": 1
+    },
+    {
+      "childCode": "002.074",
+      "expectedParent": "002.07",
+      "title": "Pameran Buku",
+      "pdfPage": 1
+    },
+    {
+      "childCode": "002.075",
+      "expectedParent": "002.07",
+      "title": "Koleksi Buku",
+      "pdfPage": 1
+    },
+    {
+      "childCode": "004.01",
+      "expectedParent": "004.0",
+      "title": "- 004.09 Subdivisi Standar dari Ilmu Komputer",
+      "pdfPage": 2
+    },
+    {
+      "childCode": "004.0151",
+      "expectedParent": "004.015",
+      "title": "Prinsip Matematika dalam Ilmu Komputer",
+      "pdfPage": 2
+    },
+    {
+      "childCode": "004.021",
+      "expectedParent": "004.02",
+      "title": "Statistik Komputer",
+      "pdfPage": 2
+    },
+    {
+      "childCode": "004.025",
+      "expectedParent": "004.02",
+      "title": "Direktori Komputer",
+      "pdfPage": 2
+    },
+    {
+      "childCode": "004.028",
+      "expectedParent": "004.02",
+      "title": "Teknik, Prosedur, Alat-alat, Perlengkapan, Bahan-bahan dalam Ilmu Komputer",
+      "pdfPage": 2
+    },
+    {
+      "childCode": "004.03",
+      "expectedParent": "004.0",
+      "title": "Kamus Komputer, Ensiklopedia Komputer, Konkordans Komputer",
+      "pdfPage": 2
+    },
+    {
+      "childCode": "004.05",
+      "expectedParent": "004.0",
+      "title": "Terbitan Berseri Ilmu Komputer dan Teknik Informatika, Terbitan Berkala Ilmu Komputer dan Teknik Informatika",
+      "pdfPage": 2
+    },
+    {
+      "childCode": "004.066",
+      "expectedParent": "004.06",
+      "title": "Organisasi Komputer",
+      "pdfPage": 2
+    },
+    {
+      "childCode": "004.068",
+      "expectedParent": "004.06",
+      "title": "Manajemen Komputer",
+      "pdfPage": 2
+    },
+    {
+      "childCode": "004.07",
+      "expectedParent": "004.0",
+      "title": "Pendidikan Ilmu Komputer, Pelatihan Ilmu Komputer",
+      "pdfPage": 2
+    },
+    {
+      "childCode": "004.08",
+      "expectedParent": "004.0",
+      "title": "Komputer dan Manusia, Komputer untuk Kelompok Orang Tertentu",
+      "pdfPage": 2
+    },
+    {
+      "childCode": "004.09",
+      "expectedParent": "004.0",
+      "title": "Sejarah Ilmu Komputer, Lokasi Geografis Tertentu Ilmu Komputer",
+      "pdfPage": 2
+    },
+    {
+      "childCode": "004.692",
+      "expectedParent": "004.69",
+      "title": "Surat Elektronik, Surel",
+      "pdfPage": 3
+    },
+    {
+      "childCode": "004.693",
+      "expectedParent": "004.69",
+      "title": "Grup Diskusi di Internet",
+      "pdfPage": 3
+    },
+    {
+      "childCode": "004.695",
+      "expectedParent": "004.69",
+      "title": "Telepon Internet",
+      "pdfPage": 3
+    },
+    {
+      "childCode": "005.019",
+      "expectedParent": "005.01",
+      "title": "Prinsip Psikologi Program Komputer, Kegunaan Program Komputer",
+      "pdfPage": 3
+    },
+    {
+      "childCode": "005.101",
+      "expectedParent": "005.10",
+      "title": "- 005.109 Subdivisi Standar dari Pemrograman Komputer",
+      "pdfPage": 3
+    },
+    {
+      "childCode": "005.102",
+      "expectedParent": "005.10",
+      "title": "Aneka Ragam Pemrograman Komputer",
+      "pdfPage": 3
+    },
+    {
+      "childCode": "005.103",
+      "expectedParent": "005.10",
+      "title": "Kamus Pemrograman Komputer, Ensiklopedia Pemrograman Komputer, Konkordans Pemrograman Komputer",
+      "pdfPage": 3
+    },
+    {
+      "childCode": "005.105",
+      "expectedParent": "005.10",
+      "title": "Terbitan Berseri Pemrograman Komputer, Terbitan Berkala Pemrograman Komputer",
+      "pdfPage": 3
+    },
+    {
+      "childCode": "005.1068",
+      "expectedParent": "005.106",
+      "title": "Manajemen Pemrograman Komputer",
+      "pdfPage": 3
+    },
+    {
+      "childCode": "005.107",
+      "expectedParent": "005.10",
+      "title": "Pendidikan Pemrograman Komputer, Pelatihan Pemrograman Komputer",
+      "pdfPage": 3
+    },
+    {
+      "childCode": "005.109",
+      "expectedParent": "005.10",
+      "title": "Sejarah Pemrograman Komputer, Lokasi Geografis Tertentu Pemrograman Komputer",
+      "pdfPage": 3
+    },
+    {
+      "childCode": "005.30218",
+      "expectedParent": "005.3021",
+      "title": "Standar Pemrograman",
+      "pdfPage": 4
+    },
+    {
+      "childCode": "005.30287",
+      "expectedParent": "005.3028",
+      "title": "Evaluasi Perangkat Lunak",
+      "pdfPage": 4
+    },
+    {
+      "childCode": "005.3029",
+      "expectedParent": "005.302",
+      "title": "Perangkat Lunak Komersial",
+      "pdfPage": 4
+    }
+  ],
+  "unusedSample": [
+    {
+      "code": "007",
+      "cleanCode": "007",
+      "title": "Tidak digunakan",
+      "level": 3,
+      "pdfPage": 6,
+      "wordPage": 7,
+      "markerType": "bullet_dot",
+      "categoryType": "section",
+      "authorityScope": "oclc_standard"
+    },
+    {
+      "code": "008",
+      "cleanCode": "008",
+      "title": "Tidak digunakan",
+      "level": 3,
+      "pdfPage": 6,
+      "wordPage": 7,
+      "markerType": "bullet_dot",
+      "categoryType": "section",
+      "authorityScope": "oclc_standard"
+    },
+    {
+      "code": "009",
+      "cleanCode": "009",
+      "title": "Tidak digunakan",
+      "level": 3,
+      "pdfPage": 6,
+      "wordPage": 7,
+      "markerType": "bullet_dot",
+      "categoryType": "section",
+      "authorityScope": "oclc_standard"
+    },
+    {
+      "code": "013",
+      "cleanCode": "013",
+      "title": "Tidak digunakan",
+      "level": 3,
+      "pdfPage": 7,
+      "wordPage": 8,
+      "markerType": "bullet_dot",
+      "categoryType": "section",
+      "authorityScope": "oclc_standard"
+    },
+    {
+      "code": "018",
+      "cleanCode": "018",
+      "title": "Tidak digunakan",
+      "level": 3,
+      "pdfPage": 8,
+      "wordPage": 8,
+      "markerType": "bullet_dot",
+      "categoryType": "section",
+      "authorityScope": "oclc_standard"
+    },
+    {
+      "code": "019",
+      "cleanCode": "019",
+      "title": "Tidak digunakan",
+      "level": 3,
+      "pdfPage": 8,
+      "wordPage": 8,
+      "markerType": "bullet_dot",
+      "categoryType": "section",
+      "authorityScope": "oclc_standard"
+    },
+    {
+      "code": "024",
+      "cleanCode": "024",
+      "title": "Tidak digunakan",
+      "level": 3,
+      "pdfPage": 9,
+      "wordPage": 9,
+      "markerType": "bullet_dot",
+      "categoryType": "section",
+      "authorityScope": "oclc_standard"
+    },
+    {
+      "code": "029",
+      "cleanCode": "029",
+      "title": "Tidak digunakan",
+      "level": 3,
+      "pdfPage": 12,
+      "wordPage": 11,
+      "markerType": "bullet_dot",
+      "categoryType": "section",
+      "authorityScope": "oclc_standard"
+    },
+    {
+      "code": "104",
+      "cleanCode": "104",
+      "title": "Tidak digunakan",
+      "level": 3,
+      "pdfPage": 28,
+      "wordPage": 21,
+      "markerType": "bullet_dot",
+      "categoryType": "section",
+      "authorityScope": "oclc_standard"
+    },
+    {
+      "code": "112",
+      "cleanCode": "112",
+      "title": "Tidak digunakan",
+      "level": 3,
+      "pdfPage": 30,
+      "wordPage": 22,
+      "markerType": "bullet_dot",
+      "categoryType": "section",
+      "authorityScope": "oclc_standard"
+    },
+    {
+      "code": "125",
+      "cleanCode": "125",
+      "title": "Tidak digunakan",
+      "level": 3,
+      "pdfPage": 32,
+      "wordPage": 23,
+      "markerType": "bullet_dot",
+      "categoryType": "section",
+      "authorityScope": "oclc_standard"
+    },
+    {
+      "code": "132",
+      "cleanCode": "132",
+      "title": "Tidak digunakan",
+      "level": 3,
+      "pdfPage": 33,
+      "wordPage": 24,
+      "markerType": "bullet_dot",
+      "categoryType": "section",
+      "authorityScope": "oclc_standard"
+    },
+    {
+      "code": "134",
+      "cleanCode": "134",
+      "title": "Tidak digunakan (Dahulu mencakup mesmerisme/hipnotis okult; sekarang dipindah ke 154.7 atau 615.8512)",
+      "level": 3,
+      "pdfPage": 34,
+      "wordPage": 25,
+      "markerType": "bullet_dot",
+      "categoryType": "section",
+      "authorityScope": "oclc_standard"
+    },
+    {
+      "code": "136",
+      "cleanCode": "136",
+      "title": "Tidak digunakan",
+      "level": 3,
+      "pdfPage": 34,
+      "wordPage": 25,
+      "markerType": "bullet_dot",
+      "categoryType": "section",
+      "authorityScope": "oclc_standard"
+    },
+    {
+      "code": "151",
+      "cleanCode": "151",
+      "title": "Tidak digunakan",
+      "level": 3,
+      "pdfPage": 37,
+      "wordPage": 27,
+      "markerType": "bullet_dot",
+      "categoryType": "section",
+      "authorityScope": "oclc_standard"
+    },
+    {
+      "code": "157",
+      "cleanCode": "157",
+      "title": "Tidak digunakan (Dahulu mencakup gangguan afektif/neurosis; kini dipindahkan ke kelas psikiatri kedokteran 616.85)",
+      "level": 3,
+      "pdfPage": 39,
+      "wordPage": 28,
+      "markerType": "bullet_dot",
+      "categoryType": "section",
+      "authorityScope": "oclc_standard"
+    },
+    {
+      "code": "159",
+      "cleanCode": "159",
+      "title": "Tidak digunakan",
+      "level": 3,
+      "pdfPage": 39,
+      "wordPage": 28,
+      "markerType": "bullet_dot",
+      "categoryType": "section",
+      "authorityScope": "oclc_standard"
+    },
+    {
+      "code": "163",
+      "cleanCode": "163",
+      "title": "Tidak digunakan",
+      "level": 3,
+      "pdfPage": 40,
+      "wordPage": 29,
+      "markerType": "bullet_dot",
+      "categoryType": "section",
+      "authorityScope": "oclc_standard"
+    },
+    {
+      "code": "164",
+      "cleanCode": "164",
+      "title": "Tidak digunakan (Dahulu mencakup logika simbolik; dialihkan ke 511.3)",
+      "level": 3,
+      "pdfPage": 40,
+      "wordPage": 29,
+      "markerType": "bullet_dot",
+      "categoryType": "section",
+      "authorityScope": "oclc_standard"
+    },
+    {
+      "code": "216",
+      "cleanCode": "216",
+      "title": "Tidak digunakan",
+      "level": 3,
+      "pdfPage": 51,
+      "wordPage": 36,
+      "markerType": "bullet_dot",
+      "categoryType": "section",
+      "authorityScope": "oclc_standard"
+    }
+  ],
+  "rawAnomaliesSample": [
+    {
+      "description": "Catatan: dokumen ini merupakan transkripsi teks dari file sumber. Notasi, istilah, dan isi dipertahankan; tidak dilakukan koreksi",
+      "pdfPage": 1,
+      "wordPage": 1,
+      "context": "Catatan: dokumen ini merupakan transkripsi teks dari file sumber. Notasi, istilah, dan isi dipertahankan; tidak dilakukan koreksi"
+    },
+    {
+      "description": "339 menyatakan bahwa 320 – 329 terlewati. Kedua hal tersebut saling bertentangan dan dipertahankan apa adanya dalam",
+      "pdfPage": 1,
+      "wordPage": 2,
+      "context": "339 menyatakan bahwa 320 – 329 terlewati. Kedua hal tersebut saling bertentangan dan dipertahankan apa adanya dalam"
+    },
+    {
+      "description": "•  010.92  Bibliografer, Biografi Ahli Bibliografi (Nomor opsional: 920.1 biografi ahli bibliografi)",
+      "pdfPage": 6,
+      "wordPage": 7,
+      "context": "•  010.92  Bibliografer, Biografi Ahli Bibliografi (Nomor opsional: 920.1 biografi ahli bibliografi)"
+    },
+    {
+      "description": "•  011  Bibliografi dan Katalog (Jangan digunakan untuk katalog perpustakaan; kelaskan di 025.31)",
+      "pdfPage": 6,
+      "wordPage": 7,
+      "context": "•  011  Bibliografi dan Katalog (Jangan digunakan untuk katalog perpustakaan; kelaskan di 025.31)"
+    },
+    {
+      "description": "•  011.1  Bibliografi Universal, Katalog Universal (Jangan digunakan untuk katalog induk perpustakaan; kelaskan di 021.642)",
+      "pdfPage": 6,
+      "wordPage": 7,
+      "context": "•  011.1  Bibliografi Universal, Katalog Universal (Jangan digunakan untuk katalog induk perpustakaan; kelaskan di 021.642)"
+    },
+    {
+      "description": "•  011.299221  Bibliografi Umum Berbahasa Indonesia, Katalog Umum Berbahasa Indonesia (Nomor opsional: 011.21; lebih",
+      "pdfPage": 7,
+      "wordPage": 7,
+      "context": "•  011.299221  Bibliografi Umum Berbahasa Indonesia, Katalog Umum Berbahasa Indonesia (Nomor opsional: 011.21; lebih"
+    },
+    {
+      "description": "•  011.38  Diskografi Umum (Jangan digunakan untuk diskografi musik; kelaskan di 016.780266)",
+      "pdfPage": 7,
+      "wordPage": 7,
+      "context": "•  011.38  Diskografi Umum (Jangan digunakan untuk diskografi musik; kelaskan di 016.780266)"
+    },
+    {
+      "description": "o  014.99221  Bibliografi Anonim dan Pseudonim di Indonesia, Katalog Anonim dan Pseudonim di Indonesia (Nomor opsional:",
+      "pdfPage": 7,
+      "wordPage": 8,
+      "context": "o  014.99221  Bibliografi Anonim dan Pseudonim di Indonesia, Katalog Anonim dan Pseudonim di Indonesia (Nomor opsional:"
+    },
+    {
+      "description": "kelas ini. Jangan digunakan untuk karya komprehensif tentang perpustakaan, lembaga arsip, atau pusat informasi; kelaskan di",
+      "pdfPage": 8,
+      "wordPage": 8,
+      "context": "kelas ini. Jangan digunakan untuk karya komprehensif tentang perpustakaan, lembaga arsip, atau pusat informasi; kelaskan di"
+    },
+    {
+      "description": "•  031  Ensiklopedia Umum Berbahasa Inggris Amerika (Nomor opsional: dapat digunakan untuk ensiklopedia berbahasa",
+      "pdfPage": 13,
+      "wordPage": 11,
+      "context": "•  031  Ensiklopedia Umum Berbahasa Inggris Amerika (Nomor opsional: dapat digunakan untuk ensiklopedia berbahasa"
+    },
+    {
+      "description": "o Catatan: Jangan digunakan untuk majalah umum berbahasa Indonesia (kelaskan di 051 atau 059.99221). Jangan digunakan",
+      "pdfPage": 15,
+      "wordPage": 13,
+      "context": "o Catatan: Jangan digunakan untuk majalah umum berbahasa Indonesia (kelaskan di 051 atau 059.99221). Jangan digunakan"
+    },
+    {
+      "description": "o Nomor opsional: Dapat digunakan untuk terbitan berseri/berkala umum, majalah umum, dan indeks umum berbahasa",
+      "pdfPage": 16,
+      "wordPage": 13,
+      "context": "o Nomor opsional: Dapat digunakan untuk terbitan berseri/berkala umum, majalah umum, dan indeks umum berbahasa"
+    },
+    {
+      "description": "o  Catatan: Jangan digunakan untuk asosiasi dan perkumpulan (kelaskan di 369) atau manajemen organisasi (kelaskan di",
+      "pdfPage": 19,
+      "wordPage": 15,
+      "context": "o  Catatan: Jangan digunakan untuk asosiasi dan perkumpulan (kelaskan di 369) atau manajemen organisasi (kelaskan di"
+    },
+    {
+      "description": "•  069.08  Manajemen Museum (Jangan digunakan untuk manajemen personalia museum; kelaskan di 069.6)",
+      "pdfPage": 19,
+      "wordPage": 16,
+      "context": "•  069.08  Manajemen Museum (Jangan digunakan untuk manajemen personalia museum; kelaskan di 069.6)"
+    },
+    {
+      "description": "•  069.5  Koleksi Museum, Pameran Museum (Jangan digunakan untuk museum seni, kelaskan di 708; galeri dan museum seni",
+      "pdfPage": 20,
+      "wordPage": 16,
+      "context": "•  069.5  Koleksi Museum, Pameran Museum (Jangan digunakan untuk museum seni, kelaskan di 708; galeri dan museum seni"
+    },
+    {
+      "description": "o Catatan: Untuk kumpulan karya atau bunga rampai dengan subjek spesifik, kelaskan pada nomor disiplin ilmunya masing-",
+      "pdfPage": 22,
+      "wordPage": 18,
+      "context": "o Catatan: Untuk kumpulan karya atau bunga rampai dengan subjek spesifik, kelaskan pada nomor disiplin ilmunya masing-"
+    },
+    {
+      "description": "o Nomor opsional: Dapat digunakan untuk kumpulan karya umum dan antologi umum berbahasa Indonesia (berdasarkan",
+      "pdfPage": 22,
+      "wordPage": 18,
+      "context": "o Nomor opsional: Dapat digunakan untuk kumpulan karya umum dan antologi umum berbahasa Indonesia (berdasarkan"
+    },
+    {
+      "description": "o Catatan: Tambahkan notasi bahasa dari Tabel 6 atau wilayah geografis dari Tabel 2 jika diperlukan spesifikasi naskah",
+      "pdfPage": 25,
+      "wordPage": 20,
+      "context": "o Catatan: Tambahkan notasi bahasa dari Tabel 6 atau wilayah geografis dari Tabel 2 jika diperlukan spesifikasi naskah"
+    },
+    {
+      "description": "o Catatan: Untuk karya khusus psikologi tanpa pembahasan filsafat umum, kelaskan di 150.",
+      "pdfPage": 28,
+      "wordPage": 21,
+      "context": "o Catatan: Untuk karya khusus psikologi tanpa pembahasan filsafat umum, kelaskan di 150."
+    },
+    {
+      "description": "o Catatan: Untuk teologi natural / filsafat ketuhanan, kelaskan di 210; untuk kosmologi fisik dan astronomi teoritis, kelaskan di",
+      "pdfPage": 29,
+      "wordPage": 22,
+      "context": "o Catatan: Untuk teologi natural / filsafat ketuhanan, kelaskan di 210; untuk kosmologi fisik dan astronomi teoritis, kelaskan di"
+    },
+    {
+      "description": "o Catatan: Untuk pengetahuan kontroversial/misteri umum seperti piring terbang (UFO) atau monster legendaris, kelaskan di",
+      "pdfPage": 33,
+      "wordPage": 24,
+      "context": "o Catatan: Untuk pengetahuan kontroversial/misteri umum seperti piring terbang (UFO) atau monster legendaris, kelaskan di"
+    },
+    {
+      "description": "o Catatan: Untuk analisis mimpi dalam psikologi ilmiah / psikoanalisis, kelaskan di 154.63.",
+      "pdfPage": 34,
+      "wordPage": 25,
+      "context": "o Catatan: Untuk analisis mimpi dalam psikologi ilmiah / psikoanalisis, kelaskan di 154.63."
+    },
+    {
+      "description": "o Catatan: Untuk grafologi psikologi deskriptif ilmiah, kelaskan di 155.282.",
+      "pdfPage": 34,
+      "wordPage": 25,
+      "context": "o Catatan: Untuk grafologi psikologi deskriptif ilmiah, kelaskan di 155.282."
+    },
+    {
+      "description": "o Catatan: Untuk sejarah pemikiran filsafat tokoh atau wilayah tertentu tanpa batasan mazhab khusus, kelaskan di 109 atau 180",
+      "pdfPage": 35,
+      "wordPage": 25,
+      "context": "o Catatan: Untuk sejarah pemikiran filsafat tokoh atau wilayah tertentu tanpa batasan mazhab khusus, kelaskan di 109 atau 180"
+    },
+    {
+      "description": "o Catatan: Untuk gangguan kejiwaan klinis, psikiatri, dan psikoterapi medis, kelaskan di 616.89. Untuk psikologi pendidikan,",
+      "pdfPage": 37,
+      "wordPage": 27,
+      "context": "o Catatan: Untuk gangguan kejiwaan klinis, psikiatri, dan psikoterapi medis, kelaskan di 616.89. Untuk psikologi pendidikan,"
+    },
+    {
+      "description": "o Catatan: Untuk logika matematika dan logika simbolik modern, kelaskan di 511.3. Untuk logika pemrograman komputer,",
+      "pdfPage": 39,
+      "wordPage": 29,
+      "context": "o Catatan: Untuk logika matematika dan logika simbolik modern, kelaskan di 511.3. Untuk logika pemrograman komputer,"
+    },
+    {
+      "description": "o Catatan: Untuk etika keagamaan tertentu, kelaskan pada disiplin agama masing- masing (misal: Etika Islam di 297.5, Etika",
+      "pdfPage": 41,
+      "wordPage": 29,
+      "context": "o Catatan: Untuk etika keagamaan tertentu, kelaskan pada disiplin agama masing- masing (misal: Etika Islam di 297.5, Etika"
+    },
+    {
+      "description": "o Catatan: Untuk filsafat Barat modern (Eropa dan Amerika pasca-Renaisans/sejak abad ke-17), kelaskan di 190 - 199.",
+      "pdfPage": 43,
+      "wordPage": 31,
+      "context": "o Catatan: Untuk filsafat Barat modern (Eropa dan Amerika pasca-Renaisans/sejak abad ke-17), kelaskan di 190 - 199."
+    },
+    {
+      "description": "o  Catatan: Untuk sistem atau aliran filsafat tertentu secara doktrinal tanpa batasan wilayah geografis (seperti eksistensialisme,",
+      "pdfPage": 46,
+      "wordPage": 33,
+      "context": "o  Catatan: Untuk sistem atau aliran filsafat tertentu secara doktrinal tanpa batasan wilayah geografis (seperti eksistensialisme,"
+    },
+    {
+      "description": "o Catatan: Untuk etika filosofis sekuler, kelaskan di 170. Untuk etika spesifik agama Kristen kelaskan di 241, Islam di 297.5.",
+      "pdfPage": 49,
+      "wordPage": 35,
+      "context": "o Catatan: Untuk etika filosofis sekuler, kelaskan di 170. Untuk etika spesifik agama Kristen kelaskan di 241, Islam di 297.5."
+    }
+  ]
+}
