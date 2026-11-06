@@ -1,7 +1,6 @@
 import React, { useState, useRef } from 'react';
 import { 
   X, 
-  Printer, 
   Download, 
   Copy, 
   Check, 
@@ -42,8 +41,24 @@ export function MemberCardModal({ isOpen, onClose, profile }: MemberCardModalPro
   };
 
   const handleDownload = async () => {
-    const cardEl = document.getElementById('digital-member-card-render');
-    if (!cardEl) return;
+    const readyState = typeof window !== 'undefined' ? window.document.readyState : 'unknown';
+    const elementById = document.getElementById('digital-member-card-render');
+    const cardEl = elementById || cardRef.current;
+
+    console.log('[MemberCardModal] Verifikasi elemen target unduh PNG:', {
+      documentReadyState: readyState,
+      isDomReady: readyState === 'complete' || readyState === 'interactive',
+      cardElementById: elementById,
+      cardElementByRef: cardRef.current,
+      resolvedTargetElement: cardEl,
+      foundInDOM: Boolean(elementById),
+      foundInRef: Boolean(cardRef.current)
+    });
+
+    if (!cardEl) {
+      console.error('[MemberCardModal] ERROR KRITIS: Elemen target #digital-member-card-render tidak ditemukan di DOM saat unduh!');
+      return;
+    }
 
     setIsDownloading(true);
     try {
@@ -52,10 +67,6 @@ export function MemberCardModal({ isOpen, onClose, profile }: MemberCardModalPro
     } finally {
       setIsDownloading(false);
     }
-  };
-
-  const handlePrint = () => {
-    window.print();
   };
 
   return (
@@ -126,13 +137,13 @@ export function MemberCardModal({ isOpen, onClose, profile }: MemberCardModalPro
             <ul className="list-disc list-inside space-y-0.5 pl-1 text-[11px] leading-relaxed text-gray-600">
               <li>Kartu ini adalah identitas resmi anggota digital <strong>Maktabah Elektronik</strong>.</li>
               <li>QR Code memuat data otentikasi status aktif dan dapat dipindai untuk verifikasi.</li>
-              <li>Gunakan tombol <strong>Cetak Kartu</strong> untuk mencetak ukuran standar ID Card (CR80) atau <strong>Unduh Gambar</strong> untuk menyimpannya di ponsel pintar.</li>
+              <li>Gunakan tombol <strong>Unduh Gambar (PNG)</strong> untuk menyimpan Kartu Anggota Digital di perangkat Anda.</li>
             </ul>
           </div>
         </div>
 
-        {/* Footer Aksi Modal: Tombol Cetak & Unduh */}
-        <div className="px-5 py-3.5 bg-white border-t border-gray-200 flex flex-wrap items-center justify-between gap-3 shrink-0">
+        {/* Footer Aksi Modal: Unduh PNG & Tutup */}
+        <div className="px-5 py-3.5 bg-white border-t border-gray-200 flex items-center justify-between gap-3 shrink-0">
           <button
             type="button"
             onClick={onClose}
@@ -141,37 +152,27 @@ export function MemberCardModal({ isOpen, onClose, profile }: MemberCardModalPro
             Tutup
           </button>
 
-          <div className="flex items-center space-x-2.5">
-            <button
-              type="button"
-              onClick={handlePrint}
-              className="py-2.5 px-4 rounded-xl border border-[#174B35] text-[#174B35] hover:bg-[#174B35]/10 text-xs font-semibold flex items-center space-x-1.5 transition-all shadow-xs"
-            >
-              <Printer className="w-4 h-4 text-[#D9B76A]" />
-              <span>Cetak Kartu (Print)</span>
-            </button>
-
-            <button
-              type="button"
-              disabled={isDownloading}
-              onClick={handleDownload}
-              className="py-2.5 px-5 rounded-xl bg-[#174B35] hover:bg-[#123d2b] text-white text-xs font-bold flex items-center space-x-2 transition-all shadow-md disabled:opacity-50"
-            >
-              {isDownloading ? (
-                <>
-                  <Loader2 className="w-4 h-4 animate-spin text-[#D9B76A]" />
-                  <span>Menyiapkan PNG...</span>
-                </>
-              ) : (
-                <>
-                  <Download className="w-4 h-4 text-[#D9B76A]" />
-                  <span>Unduh Gambar (PNG)</span>
-                </>
-              )}
-            </button>
-          </div>
+          <button
+            type="button"
+            disabled={isDownloading}
+            onClick={handleDownload}
+            className="py-2.5 px-5 rounded-xl bg-[#174B35] hover:bg-[#123d2b] text-white text-xs font-bold flex items-center space-x-2 transition-all shadow-md disabled:opacity-50"
+          >
+            {isDownloading ? (
+              <>
+                <Loader2 className="w-4 h-4 animate-spin text-[#D9B76A]" />
+                <span>Menyiapkan PNG...</span>
+              </>
+            ) : (
+              <>
+                <Download className="w-4 h-4 text-[#D9B76A]" />
+                <span>Unduh Gambar (PNG)</span>
+              </>
+            )}
+          </button>
         </div>
       </div>
     </div>
   );
 }
+

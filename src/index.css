@@ -123,12 +123,20 @@
     color: #000000 !important;
   }
   
-  /* Sembunyikan sidebar, header navigasi, dan kontrol UI saat mencetak */
+  /* Sembunyikan sidebar, header navigasi, tombol UI, dan backdrop modal saat mencetak */
   aside, nav, header, button, .print\:hidden {
     display: none !important;
   }
 
-  /* Pastikan kontainer cetak mengambil lebar penuh A4 */
+  /* Hilangkan backdrop gelap dan border modal saat mencetak kartu anggota */
+  .fixed.inset-0.bg-black\/60 {
+    position: static !important;
+    background: transparent !important;
+    backdrop-filter: none !important;
+    padding: 0 !important;
+  }
+
+  /* Pastikan kontainer cetak mengambil lebar penuh */
   #printable-report {
     width: 100% !important;
     max-width: 100% !important;
@@ -137,12 +145,12 @@
     overflow: visible !important;
   }
 
-  /* Gaya Khusus Cetak Kartu Anggota Digital CR80 */
+  /* Gaya Khusus Cetak Kartu Anggota Digital CR80 (85.6mm x 54mm) */
   #digital-member-card-render {
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;
     box-shadow: none !important;
-    margin: 20mm auto !important;
+    margin: 15mm auto !important;
     max-width: 85.6mm !important;
     width: 85.6mm !important;
     page-break-inside: avoid !important;
@@ -154,4 +162,5 @@
     break-inside: avoid !important;
   }
 }
+
 

@@ -161,6 +161,67 @@ export async function generateMemberQrCode(verificationData: {
   });
 }
 
+let tempColorCtx: CanvasRenderingContext2D | null = null;
+
+export function normalizeCssColor(colorStr: string): string {
+  if (!colorStr || colorStr === 'transparent' || colorStr === 'none') return colorStr;
+  if (!tempColorCtx && typeof document !== 'undefined') {
+    const canvas = document.createElement('canvas');
+    canvas.width = 1;
+    canvas.height = 1;
+    tempColorCtx = canvas.getContext('2d', { willReadFrequently: true });
+  }
+  if (!tempColorCtx) return colorStr;
+  try {
+    tempColorCtx.fillStyle = '#000000';
+    tempColorCtx.fillStyle = colorStr;
+    return tempColorCtx.fillStyle || colorStr;
+  } catch {
+    return colorStr;
+  }
+}
+
+/**
+ * Pindai tunggal cepat O(N) untuk menghapus/mengonversi seluruh fungsi warna oklab(), oklch(), color()
+ * dari teks CSS (termasuk yang memiliki kurung bersarang seperti var() atau calc())
+ */
+export function sanitizeAllCssColors(cssText: string): string {
+  if (!cssText || (!cssText.includes('oklab') && !cssText.includes('oklch') && !cssText.includes('color('))) {
+    return cssText;
+  }
+
+  let out = '';
+  let i = 0;
+  const len = cssText.length;
+
+  while (i < len) {
+    if (
+      (cssText[i] === 'o' && (cssText.startsWith('oklab(', i) || cssText.startsWith('oklch(', i))) ||
+      (cssText[i] === 'c' && cssText.startsWith('color(', i))
+    ) {
+      const startKw = cssText.startsWith('oklab(', i) ? 'oklab(' : cssText.startsWith('oklch(', i) ? 'oklch(' : 'color(';
+      let depth = 1;
+      let j = i + startKw.length;
+      while (j < len && depth > 0) {
+        if (cssText[j] === '(') depth++;
+        else if (cssText[j] === ')') depth--;
+        j++;
+      }
+      const rawColor = cssText.substring(i, j);
+      const normalized = normalizeCssColor(rawColor);
+      out += (normalized && normalized !== rawColor && !normalized.includes('oklab') && !normalized.includes('oklch')) 
+        ? normalized 
+        : 'rgba(0, 0, 0, 0)';
+      i = j;
+    } else {
+      out += cssText[i];
+      i++;
+    }
+  }
+
+  return out;
+}
+
 /**
  * Mengunduh elemen kartu sebagai file gambar PNG beresolusi tinggi.
  */
@@ -171,7 +232,49 @@ export async function downloadCardImage(element: HTMLElement, filename = 'kartu-
       useCORS: true,
       allowTaint: true,
       backgroundColor: null,
-      logging: false
+      logging: false,
+      onclone: (clonedDoc, clonedEl) => {
+        // 1. Sanitasi seluruh elemen <style> pada dokumen kloning agar html2canvas tidak error pada oklab/oklch
+        const styleElements = clonedDoc.querySelectorAll('style');
+        styleElements.forEach((styleEl) => {
+          if (styleEl.textContent && (styleEl.textContent.includes('oklab') || styleEl.textContent.includes('oklch') || styleEl.textContent.includes('color('))) {
+            styleEl.textContent = sanitizeAllCssColors(styleEl.textContent);
+          }
+        });
+
+        // 2. Normalisasi computed color ke Hex/RGB murni tanpa mengubah rona warna aslinya
+        const origNodes = element.querySelectorAll('*');
+        const cloneNodes = clonedEl.querySelectorAll('*');
+
+        const applyRgbStyles = (orig: Element, clone: HTMLElement) => {
+          const computed = window.getComputedStyle(orig);
+          const styleProps = [
+            'background-color',
+            'color',
+            'border-top-color',
+            'border-right-color',
+            'border-bottom-color',
+            'border-left-color',
+            'outline-color'
+          ];
+
+          styleProps.forEach((prop) => {
+            const val = computed.getPropertyValue(prop);
+            if (val && (val.includes('oklab') || val.includes('oklch') || val.includes('color('))) {
+              const normalized = sanitizeAllCssColors(val);
+              clone.style.setProperty(prop, normalized);
+            }
+          });
+        };
+
+        applyRgbStyles(element, clonedEl);
+        origNodes.forEach((origNode, idx) => {
+          const cloneNode = cloneNodes[idx] as HTMLElement;
+          if (cloneNode && origNode instanceof Element) {
+            applyRgbStyles(origNode, cloneNode);
+          }
+        });
+      }
     });
 
     const dataUrl = canvas.toDataURL('image/png');
@@ -187,3 +290,7 @@ export async function downloadCardImage(element: HTMLElement, filename = 'kartu-
     return false;
   }
 }
+
+
+
+

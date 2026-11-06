@@ -103,9 +103,13 @@ export function DigitalMemberCard({ profile, cardId = 'digital-member-card', cla
 
             {/* Logo Arab Resmi: مَكْتَبَةٌ إِلِكْتُرُونِيَّةٌ */}
             <span
-              className="text-[#E5C378] font-bold text-base md:text-xl tracking-wide truncate drop-shadow-sm font-serif"
+              className="text-[#E5C378] font-bold text-base md:text-xl font-serif drop-shadow-sm"
               dir="rtl"
-              style={{ fontFamily: "'Traditional Arabic', 'Amiri', 'Noto Naskh Arabic', serif" }}
+              style={{
+                fontFamily: "'Amiri', 'Traditional Arabic', 'Noto Naskh Arabic', serif",
+                letterSpacing: 'normal',
+                lineHeight: '1.2'
+              }}
             >
               مَكْتَبَةٌ إِلِكْتُرُونِيَّةٌ
             </span>
@@ -115,10 +119,16 @@ export function DigitalMemberCard({ profile, cardId = 'digital-member-card', cla
           <div className="flex items-center space-x-2 md:space-x-2.5 shrink-0 pl-2">
             <div className="h-5 md:h-6 w-[1.5px] bg-[#D9B76A]/50 shrink-0" />
             <div className="text-right">
-              <div className="text-[11px] md:text-xs font-black tracking-wider text-white uppercase leading-none">
+              <div 
+                className="text-[11px] md:text-xs font-black tracking-wider text-white uppercase leading-none"
+                style={{ lineHeight: '1.2' }}
+              >
                 KARTU ANGGOTA
               </div>
-              <div className="text-[8px] md:text-[9.5px] font-bold tracking-widest text-[#E5C378] uppercase mt-0.5 leading-none">
+              <div 
+                className="text-[8px] md:text-[9.5px] font-bold tracking-widest text-[#E5C378] uppercase mt-0.5 leading-none"
+                style={{ lineHeight: '1.2' }}
+              >
                 PERPUSTAKAAN DIGITAL
               </div>
             </div>
@@ -132,7 +142,7 @@ export function DigitalMemberCard({ profile, cardId = 'digital-member-card', cla
       {/* ============================================================== */}
       {/* 2. BODY KARTU: Foto + Identitas Lengkap + QR Code               */}
       {/* ============================================================== */}
-      <div className="relative flex-1 px-4 md:px-6 py-2 md:py-3 flex items-center justify-between gap-3 md:gap-4 overflow-hidden bg-gradient-to-br from-[#FAF7F0] via-[#F8F4EA] to-[#F1ECE0]">
+      <div className="relative flex-1 px-4 md:px-6 py-2.5 md:py-3 flex items-center justify-between gap-3 md:gap-4 overflow-hidden bg-gradient-to-br from-[#FAF7F0] via-[#F8F4EA] to-[#F1ECE0]">
         {/* Watermark Faint Open Book di Tengah Kartu */}
         <div className="absolute inset-0 flex items-center justify-center opacity-[0.045] pointer-events-none">
           <BookOpen className="w-64 h-64 text-[#174B35]" />
@@ -145,6 +155,7 @@ export function DigitalMemberCard({ profile, cardId = 'digital-member-card', cla
               <img
                 src={avatarUrl}
                 alt={displayName}
+                crossOrigin="anonymous"
                 className="w-full h-full object-cover"
               />
             ) : (
@@ -173,7 +184,15 @@ export function DigitalMemberCard({ profile, cardId = 'digital-member-card', cla
             <div className="text-[9px] md:text-[11px] font-bold text-[#174B35] leading-none mb-0.5">
               Nama Anggota
             </div>
-            <div className="text-sm md:text-base font-black text-[#1A202C] truncate leading-tight tracking-tight">
+            <div 
+              className="text-sm md:text-base font-extrabold text-[#1A202C]"
+              style={{
+                color: '#1A202C',
+                letterSpacing: 'normal',
+                lineHeight: '1.3',
+                wordBreak: 'break-word'
+              }}
+            >
               {displayName}
             </div>
             {/* Garis Pembatas Emas Halus */}
@@ -185,7 +204,14 @@ export function DigitalMemberCard({ profile, cardId = 'digital-member-card', cla
             <div className="text-[9px] md:text-[11px] font-bold text-[#174B35] leading-none mb-0.5">
               No. Anggota
             </div>
-            <div className="text-xs md:text-sm font-black font-mono tracking-wide text-[#1A202C] leading-tight">
+            <div 
+              className="text-xs md:text-sm font-extrabold font-mono text-[#174B35]"
+              style={{
+                color: '#174B35',
+                letterSpacing: '0.04em',
+                lineHeight: '1.3'
+              }}
+            >
               {memberNumber}
             </div>
           </div>
@@ -195,7 +221,15 @@ export function DigitalMemberCard({ profile, cardId = 'digital-member-card', cla
             <div className="text-[9px] md:text-[11px] font-bold text-[#174B35] leading-none mb-0.5">
               Email
             </div>
-            <div className="text-[10px] md:text-xs font-medium text-[#4A5568] truncate font-sans">
+            <div 
+              className="text-[10px] md:text-xs font-medium text-[#4A5568] font-sans"
+              style={{
+                color: '#4A5568',
+                letterSpacing: 'normal',
+                lineHeight: '1.3',
+                wordBreak: 'break-all'
+              }}
+            >
               {email}
             </div>
           </div>
@@ -235,7 +269,10 @@ export function DigitalMemberCard({ profile, cardId = 'digital-member-card', cla
           {/* Sisi Kiri: Ikon Buku Emas & Motto */}
           <div className="flex items-center space-x-2">
             <BookOpen className="w-3.5 h-3.5 md:w-4 md:h-4 text-[#E5C378]" />
-            <span className="text-[10px] md:text-xs font-serif italic text-[#E5C378] tracking-wide">
+            <span 
+              className="text-[10px] md:text-xs font-serif italic text-[#E5C378]"
+              style={{ letterSpacing: 'normal', lineHeight: '1.2' }}
+            >
               Membaca Hari Ini, Membangun Masa Depan
             </span>
           </div>
@@ -255,3 +292,4 @@ export function DigitalMemberCard({ profile, cardId = 'digital-member-card', cla
     </div>
   );
 }
+
