@@ -10,10 +10,14 @@ import {
   Binary, 
   Building2, 
   Loader2,
-  Check
+  Check,
+  BookmarkCheck,
+  Quote
 } from 'lucide-react';
 import { Book } from '../../types/database';
 import { catalogService } from '../../services/catalogService';
+import { readingProgressService, BookReadingProgress } from '../../services/readingProgressService';
+import { CitationModal } from '../common/CitationModal';
 
 interface BookDetailModalProps {
   book: Book;
@@ -23,7 +27,7 @@ interface BookDetailModalProps {
   onClose: () => void;
   onToggleLibrary: (bookId: string) => Promise<void> | void;
   onToggleFavourite: (bookId: string) => Promise<void> | void;
-  onReadBook: (book: Book) => void;
+  onReadBook: (book: Book, startPage?: number) => void;
 }
 
 export function BookDetailModal({
@@ -40,6 +44,14 @@ export function BookDetailModal({
   const [loadingCover, setLoadingCover] = useState(false);
   const [loadingLibrary, setLoadingLibrary] = useState(false);
   const [loadingFavourite, setLoadingFavourite] = useState(false);
+  const [showCitationModal, setShowCitationModal] = useState(false);
+  const [readingProgress, setReadingProgress] = useState<BookReadingProgress | null>(() =>
+    readingProgressService.getProgress(book.id, userId)
+  );
+
+  useEffect(() => {
+    setReadingProgress(readingProgressService.getProgress(book.id, userId));
+  }, [book.id, userId]);
 
   useEffect(() => {
     async function loadCover() {
@@ -156,6 +168,30 @@ export function BookDetailModal({
                 </div>
               )}
 
+              {/* Indikator Memori Terakhir Dibaca (Resume Reading Memory) */}
+              {readingProgress && readingProgress.page > 1 && (
+                <div 
+                  data-testid="detail-reading-progress"
+                  className="p-3 rounded-2xl bg-gradient-to-r from-[#174B35]/10 via-[#D9B76A]/10 to-[#F5F0E6] border border-[#174B35]/25 space-y-1.5"
+                >
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="font-bold text-[#174B35] flex items-center gap-1.5">
+                      <BookmarkCheck className="w-4 h-4 text-[#D9B76A]" />
+                      <span>Terakhir Dibaca</span>
+                    </span>
+                    <span className="font-mono font-bold text-[#174B35]">
+                      Hal. {readingProgress.page} dari {readingProgress.totalPages || book.page_count || '-'} ({readingProgress.progressPercent}%)
+                    </span>
+                  </div>
+                  <div className="w-full bg-stone-200/80 h-1.5 rounded-full overflow-hidden">
+                    <div 
+                      className="bg-gradient-to-r from-[#174B35] to-[#D9B76A] h-1.5 rounded-full transition-all duration-300"
+                      style={{ width: `${readingProgress.progressPercent}%` }} 
+                    />
+                  </div>
+                </div>
+              )}
+
               {/* Deskripsi / Sinopsis */}
               <div>
                 <h4 className="font-bold text-[#174B35] mb-1">Sinopsis Buku</h4>
@@ -205,23 +241,72 @@ export function BookDetailModal({
               )}
               <span>{isFavourite ? 'Buku Favorit Saya' : 'Tambah Favorit'}</span>
             </button>
+
+            <button
+              onClick={() => setShowCitationModal(true)}
+              data-testid="detail-citation-btn"
+              className="flex-1 sm:flex-initial py-2.5 px-3.5 rounded-xl text-xs font-bold flex items-center justify-center space-x-1.5 transition-all shadow-xs border bg-white text-[#594A3B] border-gray-200 hover:border-[#174B35] hover:text-[#174B35] active:bg-gray-100 cursor-pointer"
+              title="Salin kutipan & sitasi ilmiah buku ini (APA, Chicago, MLA, Turats, BibTeX)"
+            >
+              <Quote className="w-4 h-4 text-[#D9B76A]" />
+              <span className="hidden sm:inline">Kutip / Sitasi</span>
+              <span className="sm:hidden">Sitasi</span>
+            </button>
           </div>
 
-          <button
-            onClick={() => onReadBook(book)}
-            disabled={!book.pdf_path}
-            title={book.pdf_path ? 'Baca naskah buku digital' : 'Naskah PDF belum diunggah ke repositori privat'}
-            className={`w-full sm:w-auto py-2.5 px-6 rounded-xl text-xs font-bold flex items-center justify-center space-x-2 shadow-sm transition-all ${
-              book.pdf_path
-                ? 'bg-[#174B35] hover:bg-[#123d2b] active:bg-[#0d2a1e] text-white cursor-pointer'
-                : 'bg-stone-200 text-stone-400 border border-stone-300 cursor-not-allowed'
-            }`}
-          >
-            <BookOpen className={`w-4 h-4 ${book.pdf_path ? 'text-[#D9B76A]' : 'text-stone-400'}`} />
-            <span>{book.pdf_path ? 'Baca Sekarang' : 'Naskah Belum Tersedia'}</span>
-          </button>
+          {/* Tombol Baca: Prioritaskan Lanjutkan Membaca jika ada memori tersimpan */}
+          {readingProgress && readingProgress.page > 1 ? (
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full sm:w-auto">
+              <button
+                onClick={() => onReadBook(book, readingProgress.page)}
+                disabled={!book.pdf_path}
+                data-testid="detail-resume-btn"
+                className={`py-2.5 px-5 rounded-xl text-xs font-bold flex items-center justify-center space-x-2 shadow-sm transition-all ${
+                  book.pdf_path
+                    ? 'bg-[#174B35] hover:bg-[#123d2b] active:bg-[#0d2a1e] text-[#D9B76A] border border-[#D9B76A]/40 cursor-pointer'
+                    : 'bg-stone-200 text-stone-400 border border-stone-300 cursor-not-allowed'
+                }`}
+              >
+                <BookmarkCheck className={`w-4 h-4 ${book.pdf_path ? 'text-[#D9B76A]' : 'text-stone-400'}`} />
+                <span>Lanjutkan ke Hal. {readingProgress.page}</span>
+              </button>
+              {book.pdf_path && (
+                <button
+                  onClick={() => onReadBook(book, 1)}
+                  data-testid="detail-read-start-btn"
+                  className="text-[11px] text-[#594A3B] hover:text-[#174B35] hover:underline font-medium text-center px-2 py-1 cursor-pointer"
+                >
+                  Mulai dari Hal. 1
+                </button>
+              )}
+            </div>
+          ) : (
+            <button
+              onClick={() => onReadBook(book, 1)}
+              disabled={!book.pdf_path}
+              title={book.pdf_path ? 'Baca naskah buku digital' : 'Naskah PDF belum diunggah ke repositori privat'}
+              data-testid="detail-read-start-btn"
+              className={`w-full sm:w-auto py-2.5 px-6 rounded-xl text-xs font-bold flex items-center justify-center space-x-2 shadow-sm transition-all ${
+                book.pdf_path
+                  ? 'bg-[#174B35] hover:bg-[#123d2b] active:bg-[#0d2a1e] text-white cursor-pointer'
+                  : 'bg-stone-200 text-stone-400 border border-stone-300 cursor-not-allowed'
+              }`}
+            >
+              <BookOpen className={`w-4 h-4 ${book.pdf_path ? 'text-[#D9B76A]' : 'text-stone-400'}`} />
+              <span>{book.pdf_path ? 'Baca Sekarang' : 'Naskah Belum Tersedia'}</span>
+            </button>
+          )}
         </div>
       </div>
+
+      {/* Modal Sitasi & Kutipan Ilmiah */}
+      {showCitationModal && (
+        <CitationModal
+          book={book}
+          page={readingProgress?.page}
+          onClose={() => setShowCitationModal(false)}
+        />
+      )}
     </div>
   );
 }

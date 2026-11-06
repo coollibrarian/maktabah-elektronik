@@ -19,13 +19,17 @@ import {
   VolumeX,
   Layers,
   WifiOff,
-  RefreshCw
+  RefreshCw,
+  BookmarkCheck,
+  Quote
 } from 'lucide-react';
 import * as pdfjsLib from 'pdfjs-dist';
 import { useTheme } from '../../contexts/ThemeContext';
 import { Book } from '../../types/database';
 import { catalogService } from '../../services/catalogService';
 import { getSupabaseClient } from '../../lib/supabase';
+import { readingProgressService } from '../../services/readingProgressService';
+import { CitationModal } from '../common/CitationModal';
 import { 
   calculateNextPage, 
   calculatePrevPage, 
@@ -60,12 +64,14 @@ if (typeof window !== 'undefined') {
 interface PdfReaderModalProps {
   book: Book;
   onClose: () => void;
+  userId?: string;
+  initialPage?: number;
 }
 
 type ReaderTheme = 'sepia' | 'light' | 'dark';
 type ViewMode = 'flipbook' | 'single';
 
-export function PdfReaderModal({ book, onClose }: PdfReaderModalProps) {
+export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReaderModalProps) {
   const { theme: appTheme } = useTheme();
   const initialReaderTheme: ReaderTheme = appTheme === 'brown' ? 'sepia' : appTheme === 'dark' ? 'dark' : 'light';
   
@@ -84,6 +90,12 @@ export function PdfReaderModal({ book, onClose }: PdfReaderModalProps) {
   const [loading, setLoading] = useState<boolean>(true);
   const [rendering, setRendering] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  // Resume Reading State
+  const [resumePrompt, setResumePrompt] = useState<{ page: number; progressPercent: number } | null>(null);
+
+  // Citation Modal State
+  const [showCitationModal, setShowCitationModal] = useState(false);
 
   // Network State
   const [isOnline, setIsOnline] = useState<boolean>(isOnlineStatus());
@@ -117,10 +129,10 @@ export function PdfReaderModal({ book, onClose }: PdfReaderModalProps) {
   const touchStartXRef = useRef<number | null>(null);
   const renderCountRef = useRef<number>(0);
 
-  // Signed URL Lifetime Tracking
   const activeSignedUrlRef = useRef<string | null>(null);
   const tokenIssuedAtRef = useRef<number>(0);
   const renewalTimerRef = useRef<any>(null);
+  const hasUserInteractedRef = useRef<boolean>(false);
 
   // Sinkronkan ref pdfDoc agar aman dipanggil saat unmount
   useEffect(() => {
@@ -217,15 +229,43 @@ export function PdfReaderModal({ book, onClose }: PdfReaderModalProps) {
       pdfDocRef.current = doc;
       setPdfDoc(doc);
       setTotalPages(doc.numPages);
-      setCurrentPage(1);
-      setPageInput('1');
+
+      // Cek apakah ada parameter initialPage atau riwayat memori bacaan tersimpan
+      const savedProgress = readingProgressService.getProgress(book.id, userId);
+      if (initialPage && initialPage >= 1 && initialPage <= doc.numPages) {
+        hasUserInteractedRef.current = true;
+        setCurrentPage(initialPage);
+        setPageInput(initialPage.toString());
+      } else if (savedProgress && savedProgress.page > 1 && savedProgress.page <= doc.numPages) {
+        hasUserInteractedRef.current = false;
+        setResumePrompt({ page: savedProgress.page, progressPercent: savedProgress.progressPercent });
+        setCurrentPage(1);
+        setPageInput('1');
+      } else {
+        hasUserInteractedRef.current = false;
+        setCurrentPage(1);
+        setPageInput('1');
+      }
     } catch (err) {
       console.error('Error memuat PDF:', err);
       setErrorMessage(formatReaderError(err));
     } finally {
       setLoading(false);
     }
-  }, [book.pdf_path]);
+  }, [book.pdf_path, book.id, userId, initialPage]);
+
+  // Simpan progres membaca secara persisten ke LocalStorage dan Supabase (debounced 350ms)
+  useEffect(() => {
+    // Jangan overwrite memori tersimpan jika pengguna belum berinteraksi atau jika banner resume sedang aktif
+    if (!hasUserInteractedRef.current || resumePrompt) return;
+
+    if (pdfDoc && !loading && totalPages > 0 && currentPage >= 1) {
+      const timer = setTimeout(() => {
+        readingProgressService.saveProgress(book.id, currentPage, totalPages, userId);
+      }, 350);
+      return () => clearTimeout(timer);
+    }
+  }, [book.id, currentPage, totalPages, loading, pdfDoc, userId, resumePrompt]);
 
   // 2. Background Auto-Renewal untuk Tiket Baca Signed URL (mencegah expired jika dibaca lama)
   useEffect(() => {
@@ -515,6 +555,7 @@ export function PdfReaderModal({ book, onClose }: PdfReaderModalProps) {
   // 6. Navigasi Halaman dengan Animasi Balik Halaman Flipbook
   const triggerPageFlip = (direction: 'next' | 'prev', targetPage: number) => {
     if (isFlipping || targetPage === currentPage) return;
+    hasUserInteractedRef.current = true;
 
     if (soundEnabled) {
       playPaperRustleSound(0.2);
@@ -804,6 +845,17 @@ export function PdfReaderModal({ book, onClose }: PdfReaderModalProps) {
             </button>
           </div>
 
+          {/* Tombol Kutip Naskah Akademik (Halaman Aktif) */}
+          <button
+            onClick={() => setShowCitationModal(true)}
+            data-testid="reader-citation-btn"
+            className={`p-2 rounded-xl transition-all ${themeConfig.btnHover} flex items-center space-x-1`}
+            title="Kutip naskah ilmiah / salin sitasi halaman ini (APA, Chicago, MLA, Turats, BibTeX)"
+          >
+            <Quote className="w-4 h-4 text-[#D9B76A]" />
+            <span className="hidden xl:inline text-[11px] font-semibold text-[#D9B76A]">Kutip</span>
+          </button>
+
           {/* Fullscreen Toggle */}
           <button
             onClick={toggleFullscreen}
@@ -843,6 +895,63 @@ export function PdfReaderModal({ book, onClose }: PdfReaderModalProps) {
             <RefreshCw className="w-3 h-3" />
             <span>Periksa Jaringan</span>
           </button>
+        </div>
+      )}
+
+      {/* Banner Lanjutkan Membaca (Resume Reading Memory) */}
+      {resumePrompt && !loading && (
+        <div 
+          data-testid="resume-reading-banner"
+          className="bg-gradient-to-r from-[#174B35] via-[#1b3b2b] to-[#122b1f] border-b border-[#D9B76A]/40 px-4 py-2 flex flex-wrap items-center justify-between text-white text-xs shrink-0 z-30 shadow-md"
+        >
+          <div className="flex items-center space-x-2">
+            <div className="w-6 h-6 rounded-lg bg-[#D9B76A]/20 border border-[#D9B76A]/40 flex items-center justify-center text-[#D9B76A] shrink-0">
+              <BookmarkCheck className="w-3.5 h-3.5" />
+            </div>
+            <div>
+              <span className="font-bold text-[#D9B76A]">Lanjutkan Membaca:</span>
+              <span className="text-stone-200 ml-1.5 hidden sm:inline">
+                Sesi sebelumnya tersimpan di <strong>Halaman {resumePrompt.page}</strong> ({resumePrompt.progressPercent}% naskah).
+              </span>
+              <span className="text-stone-200 ml-1 sm:hidden">
+                Hal. {resumePrompt.page} ({resumePrompt.progressPercent}%)
+              </span>
+            </div>
+          </div>
+          <div className="flex items-center space-x-2 mt-1 sm:mt-0">
+            <button
+              onClick={() => {
+                hasUserInteractedRef.current = true;
+                triggerPageFlip('next', resumePrompt.page);
+                setResumePrompt(null);
+              }}
+              data-testid="resume-reading-jump-btn"
+              className="px-3 py-1 rounded-lg bg-[#D9B76A] hover:bg-[#c9a759] text-[#174B35] text-[11px] font-bold flex items-center space-x-1 shadow-sm transition-all active:scale-95 cursor-pointer"
+            >
+              <span>Lompat ke Hal. {resumePrompt.page}</span>
+            </button>
+            <button
+              onClick={() => {
+                hasUserInteractedRef.current = true;
+                readingProgressService.saveProgress(book.id, 1, totalPages, userId);
+                setResumePrompt(null);
+              }}
+              data-testid="resume-reading-start-btn"
+              className="px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-stone-300 text-[11px] transition-all cursor-pointer"
+            >
+              Awal
+            </button>
+            <button
+              onClick={() => {
+                hasUserInteractedRef.current = false;
+                setResumePrompt(null);
+              }}
+              className="p-1 rounded-md text-stone-400 hover:text-white transition-all cursor-pointer"
+              title="Tutup pemberitahuan"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
         </div>
       )}
 
@@ -1200,6 +1309,15 @@ export function PdfReaderModal({ book, onClose }: PdfReaderModalProps) {
           <span>{progressPercentage}% Telah Dibaca</span>
         </div>
       </footer>
+
+      {/* Modal Sitasi Akademik Otomatis */}
+      {showCitationModal && (
+        <CitationModal
+          book={book}
+          page={currentPage}
+          onClose={() => setShowCitationModal(false)}
+        />
+      )}
     </div>
   );
 }

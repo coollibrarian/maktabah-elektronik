@@ -17,12 +17,16 @@ import {
   Mail, 
   Lock, 
   UserPlus, 
-  ShieldCheck 
+  ShieldCheck,
+  CreditCard
 } from 'lucide-react';
 import { catalogService } from '../../services/catalogService';
 import { Profile } from '../../types/database';
 import { UserAvatar } from '../common/UserAvatar';
 import { validateEmail, validatePassword } from '../../lib/auth-validation';
+import { MemberCardModal } from '../common/MemberCardModal';
+import { formatMemberNumber } from '../../services/memberCardService';
+
 
 export function MemberManagement() {
   const [members, setMembers] = useState<Profile[]>([]);
@@ -58,6 +62,9 @@ export function MemberManagement() {
   // Modal State: Konfirmasi Hapus Pemustaka
   const [deletingMember, setDeletingMember] = useState<Profile | null>(null);
   const [deleteSubmitting, setDeleteSubmitting] = useState(false);
+
+  // Modal State: Cetak Kartu Anggota
+  const [cardModalMember, setCardModalMember] = useState<Profile | null>(null);
 
   const loadMembers = async () => {
     setLoading(true);
@@ -297,6 +304,9 @@ export function MemberManagement() {
                         </span>
                       </div>
                       <div className="text-[11px] text-[#594A3B] truncate font-mono">{m.email || '-'}</div>
+                      <div className="text-[10px] font-mono font-bold text-[#174B35] bg-[#174B35]/10 px-1.5 py-0.5 rounded-md inline-block">
+                        {formatMemberNumber({ role: m.role, createdAt: m.created_at, id: m.id })}
+                      </div>
                       <div className="text-[10px] text-gray-400 flex items-center space-x-1 pt-0.5">
                         <Calendar className="w-3 h-3 text-gray-400" />
                         <span>
@@ -318,6 +328,13 @@ export function MemberManagement() {
                     </span>
 
                     <div className="flex items-center space-x-1.5">
+                      <button
+                        onClick={() => setCardModalMember(m)}
+                        className="p-1.5 rounded-lg text-[#174B35] bg-[#174B35]/10 hover:bg-[#174B35]/20 transition-colors"
+                        title="Cetak Kartu Anggota Digital"
+                      >
+                        <CreditCard className="w-4 h-4 text-[#D9B76A]" />
+                      </button>
                       <button
                         onClick={() => setViewingMember(m)}
                         className="p-1.5 rounded-lg text-emerald-700 bg-emerald-50 hover:bg-emerald-100 transition-colors"
@@ -341,6 +358,7 @@ export function MemberManagement() {
                       </button>
                     </div>
                   </div>
+
                 </div>
               ))}
             </div>
@@ -388,7 +406,9 @@ export function MemberManagement() {
                         />
                         <div>
                           <div className="font-bold text-[#211E19]">{m.display_name || 'Tanpa Nama'}</div>
-                          <div className="text-[10px] text-gray-400 font-mono">{m.id.substring(0, 8)}...</div>
+                          <div className="text-[10px] text-[#174B35] font-mono font-bold">
+                            {formatMemberNumber({ role: m.role, createdAt: m.created_at, id: m.id })}
+                          </div>
                         </div>
                       </div>
                     </td>
@@ -420,6 +440,13 @@ export function MemberManagement() {
                     </td>
                     <td className="py-3 px-4 text-right">
                       <div className="flex items-center justify-end space-x-1.5">
+                        <button
+                          onClick={() => setCardModalMember(m)}
+                          className="p-1.5 rounded-lg text-[#174B35] hover:bg-[#174B35]/10 transition-colors"
+                          title="Cetak Kartu Anggota Digital"
+                        >
+                          <CreditCard className="w-4 h-4 text-[#D9B76A]" />
+                        </button>
                         <button
                           onClick={() => setViewingMember(m)}
                           className="p-1.5 rounded-lg text-emerald-700 hover:bg-emerald-50 transition-colors"
@@ -778,6 +805,14 @@ export function MemberManagement() {
           </div>
         </div>
       )}
+
+      {/* Modal Cetak Kartu Anggota Digital untuk Pustakawan */}
+      <MemberCardModal
+        isOpen={Boolean(cardModalMember)}
+        onClose={() => setCardModalMember(null)}
+        profile={cardModalMember}
+      />
     </div>
   );
 }
+

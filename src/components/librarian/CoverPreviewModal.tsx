@@ -10,10 +10,12 @@ import {
   Bookmark,
   Calendar,
   Layers,
-  FileText
+  FileText,
+  Quote
 } from 'lucide-react';
 import { Book } from '../../types/database';
 import { catalogService } from '../../services/catalogService';
+import { CitationModal } from '../common/CitationModal';
 
 interface CoverPreviewModalProps {
   book: Book | null;
@@ -29,6 +31,7 @@ export function CoverPreviewModal({
   const [signedUrl, setSignedUrl] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [showCitationModal, setShowCitationModal] = useState(false);
 
   useEffect(() => {
     if (!book) {
@@ -231,12 +234,21 @@ export function CoverPreviewModal({
                       onClose();
                       onOpenPdfReader(book);
                     }}
-                    className="w-full py-2.5 px-4 rounded-xl bg-[#F5F0E6] text-[#174B35] border border-[#D9B76A]/40 font-semibold text-xs flex items-center justify-center space-x-2 hover:bg-[#EDE5D8] transition-colors"
+                    className="w-full py-2.5 px-4 rounded-xl bg-[#F5F0E6] text-[#174B35] border border-[#D9B76A]/40 font-semibold text-xs flex items-center justify-center space-x-2 hover:bg-[#EDE5D8] transition-colors cursor-pointer"
                   >
                     <BookOpen className="w-3.5 h-3.5 text-[#D9B76A]" />
                     <span>Buka Pembaca Flipbook Naskah PDF</span>
                   </button>
                 )}
+
+                <button
+                  onClick={() => setShowCitationModal(true)}
+                  data-testid="librarian-citation-btn"
+                  className="w-full py-2.5 px-4 rounded-xl bg-white text-[#594A3B] border border-stone-300 font-semibold text-xs flex items-center justify-center space-x-2 hover:border-[#174B35] hover:text-[#174B35] transition-colors cursor-pointer"
+                >
+                  <Quote className="w-3.5 h-3.5 text-[#D9B76A]" />
+                  <span>Kutip / Salin Sitasi Resmi Naskah</span>
+                </button>
               </div>
             </div>
           </div>
@@ -249,12 +261,20 @@ export function CoverPreviewModal({
           </span>
           <button
             onClick={onClose}
-            className="px-4 py-1.5 rounded-xl border border-gray-300 font-semibold text-gray-700 hover:bg-gray-100 transition-colors"
+            className="px-4 py-1.5 rounded-xl border border-gray-300 font-semibold text-gray-700 hover:bg-gray-100 transition-colors cursor-pointer"
           >
             Tutup
           </button>
         </div>
       </div>
+
+      {/* Modal Sitasi Akademik */}
+      {showCitationModal && (
+        <CitationModal
+          book={book}
+          onClose={() => setShowCitationModal(false)}
+        />
+      )}
     </div>
   );
 }

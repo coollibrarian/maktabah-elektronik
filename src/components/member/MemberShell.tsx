@@ -19,7 +19,8 @@ import {
   Sun,
   Moon,
   Palette,
-  RotateCcw
+  RotateCcw,
+  BookmarkCheck
 } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { useTheme } from '../../contexts/ThemeContext';
@@ -28,6 +29,7 @@ import { UserAvatar } from '../common/UserAvatar';
 import { BookDetailModal } from './BookDetailModal';
 import { PdfReaderModal } from '../reader/PdfReaderModal';
 import { catalogService } from '../../services/catalogService';
+import { readingProgressService, BookReadingProgress } from '../../services/readingProgressService';
 import { Book, Category } from '../../types/database';
 
 export function MemberShell() {
@@ -63,8 +65,27 @@ export function MemberShell() {
   // Modal Detail Buku
   const [selectedBookForDetail, setSelectedBookForDetail] = useState<Book | null>(null);
 
-  // Modal Pembaca In-App PDF
+  // Modal Pembaca In-App PDF & Memori Halaman Terakhir
   const [readingBook, setReadingBook] = useState<Book | null>(null);
+  const [readingStartPage, setReadingStartPage] = useState<number | undefined>(undefined);
+  const [readingProgressMap, setReadingProgressMap] = useState<Record<string, BookReadingProgress>>({});
+
+  // Muat memori bacaan dan sinkronkan secara reaktif
+  useEffect(() => {
+    setReadingProgressMap(readingProgressService.getAllProgress(user?.id));
+
+    const handleProgressUpdated = (e: any) => {
+      if (e.detail?.bookId) {
+        setReadingProgressMap(prev => ({
+          ...prev,
+          [e.detail.bookId]: e.detail
+        }));
+      }
+    };
+
+    window.addEventListener('maktabah:reading_progress_updated', handleProgressUpdated);
+    return () => window.removeEventListener('maktabah:reading_progress_updated', handleProgressUpdated);
+  }, [user?.id]);
 
   // Signed URL Cache untuk Covers
   const [coverUrls, setCoverUrls] = useState<Record<string, string>>({});
@@ -209,9 +230,10 @@ export function MemberShell() {
     }
   };
 
-  const handleReadBook = (book: Book) => {
+  const handleReadBook = (book: Book, startPage?: number) => {
     // Buka modal pembaca PDF Flipbook HTML5 in-app dengan akses privat
     setSelectedBookForDetail(null);
+    setReadingStartPage(startPage);
     setReadingBook(book);
   };
 
@@ -574,6 +596,7 @@ export function MemberShell() {
                 {books.map((b) => {
                   const isLib = libraryBookIds.includes(b.id);
                   const isFav = favouriteBookIds.includes(b.id);
+                  const progress = readingProgressMap[b.id];
                   return (
                     <div 
                       key={b.id} 
@@ -623,6 +646,17 @@ export function MemberShell() {
                             <Heart className={`w-3.5 h-3.5 ${isFav ? 'fill-white text-white' : ''}`} />
                           </button>
                         </div>
+
+                        {/* Indikator Memori Terakhir Dibaca */}
+                        {progress && progress.page > 1 && (
+                          <div className="absolute bottom-0 inset-x-0 bg-gradient-to-t from-black/85 via-black/50 to-transparent p-1.5 pt-4 text-[9px] text-[#D9B76A] font-bold flex items-center justify-between z-10 pointer-events-none">
+                            <span className="flex items-center gap-1 font-mono">
+                              <BookmarkCheck className="w-3 h-3 text-[#D9B76A]" />
+                              Hal. {progress.page}
+                            </span>
+                            <span className="font-mono text-stone-200">{progress.progressPercent}%</span>
+                          </div>
+                        )}
                       </div>
                       <div className="min-w-0">
                         <span className="text-[10px] font-bold text-[#D9B76A] uppercase block truncate">
@@ -739,28 +773,42 @@ export function MemberShell() {
 
               return (
                 <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3 sm:gap-4">
-                  {displayedLib.map((b) => (
-                    <div 
-                      key={b.id} 
-                      onClick={() => setSelectedBookForDetail(b)}
-                      className="p-2.5 sm:p-3 rounded-2xl bg-white border border-[#D9B76A]/20 hover:shadow-lg active:scale-[0.98] transition-all flex flex-col justify-between cursor-pointer group min-w-0 w-full"
-                    >
-                      <div className="aspect-[3/4] rounded-xl bg-[#F5F0E6] mb-2.5 sm:mb-3 flex items-center justify-center text-[#174B35] overflow-hidden relative shadow-2xs">
-                        {coverUrls[b.id] ? (
-                          <img src={coverUrls[b.id]} alt={b.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
-                        ) : (
-                          <BookOpen className="w-8 h-8 text-[#D9B76A]" />
-                        )}
-                        <span className="absolute top-2 right-2 p-1.5 rounded-full bg-[#174B35] text-[#D9B76A] shadow-md" title="Tersimpan di My Library">
-                          <Check className="w-3.5 h-3.5 text-[#D9B76A]" />
-                        </span>
+                  {displayedLib.map((b) => {
+                    const progress = readingProgressMap[b.id];
+                    return (
+                      <div 
+                        key={b.id} 
+                        onClick={() => setSelectedBookForDetail(b)}
+                        className="p-2.5 sm:p-3 rounded-2xl bg-white border border-[#D9B76A]/20 hover:shadow-lg active:scale-[0.98] transition-all flex flex-col justify-between cursor-pointer group min-w-0 w-full"
+                      >
+                        <div className="aspect-[3/4] rounded-xl bg-[#F5F0E6] mb-2.5 sm:mb-3 flex items-center justify-center text-[#174B35] overflow-hidden relative shadow-2xs">
+                          {coverUrls[b.id] ? (
+                            <img src={coverUrls[b.id]} alt={b.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
+                          ) : (
+                            <BookOpen className="w-8 h-8 text-[#D9B76A]" />
+                          )}
+                          <span className="absolute top-2 right-2 p-1.5 rounded-full bg-[#174B35] text-[#D9B76A] shadow-md" title="Tersimpan di My Library">
+                            <Check className="w-3.5 h-3.5 text-[#D9B76A]" />
+                          </span>
+
+                          {/* Indikator Memori Terakhir Dibaca */}
+                          {progress && progress.page > 1 && (
+                            <div className="absolute bottom-0 inset-x-0 bg-gradient-to-t from-black/85 via-black/50 to-transparent p-1.5 pt-4 text-[9px] text-[#D9B76A] font-bold flex items-center justify-between z-10 pointer-events-none">
+                              <span className="flex items-center gap-1 font-mono">
+                                <BookmarkCheck className="w-3 h-3 text-[#D9B76A]" />
+                                Hal. {progress.page}
+                              </span>
+                              <span className="font-mono text-stone-200">{progress.progressPercent}%</span>
+                            </div>
+                          )}
+                        </div>
+                        <div className="min-w-0">
+                          <h4 className="text-xs font-bold text-[#211E19] line-clamp-1 group-hover:text-[#174B35] transition-colors">{b.title}</h4>
+                          <p className="text-[11px] text-[#594A3B] line-clamp-1 mt-0.5">{b.author}</p>
+                        </div>
                       </div>
-                      <div className="min-w-0">
-                        <h4 className="text-xs font-bold text-[#211E19] line-clamp-1 group-hover:text-[#174B35] transition-colors">{b.title}</h4>
-                        <p className="text-[11px] text-[#594A3B] line-clamp-1 mt-0.5">{b.author}</p>
-                      </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               );
             })()}
@@ -796,28 +844,42 @@ export function MemberShell() {
 
               return (
                 <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3 sm:gap-4">
-                  {displayedFav.map((b) => (
-                    <div 
-                      key={b.id} 
-                      onClick={() => setSelectedBookForDetail(b)}
-                      className="p-2.5 sm:p-3 rounded-2xl bg-white border border-[#D9B76A]/20 hover:shadow-lg active:scale-[0.98] transition-all flex flex-col justify-between cursor-pointer group min-w-0 w-full"
-                    >
-                      <div className="aspect-[3/4] rounded-xl bg-[#F5F0E6] mb-2.5 sm:mb-3 flex items-center justify-center text-[#174B35] overflow-hidden relative shadow-2xs">
-                        {coverUrls[b.id] ? (
-                          <img src={coverUrls[b.id]} alt={b.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
-                        ) : (
-                          <BookOpen className="w-8 h-8 text-[#D9B76A]" />
-                        )}
-                        <span className="absolute top-2 right-2 p-1.5 rounded-full bg-rose-600 text-white shadow-md" title="Buku Favorit Saya">
-                          <Heart className="w-3.5 h-3.5 fill-white text-white" />
-                        </span>
+                  {displayedFav.map((b) => {
+                    const progress = readingProgressMap[b.id];
+                    return (
+                      <div 
+                        key={b.id} 
+                        onClick={() => setSelectedBookForDetail(b)}
+                        className="p-2.5 sm:p-3 rounded-2xl bg-white border border-[#D9B76A]/20 hover:shadow-lg active:scale-[0.98] transition-all flex flex-col justify-between cursor-pointer group min-w-0 w-full"
+                      >
+                        <div className="aspect-[3/4] rounded-xl bg-[#F5F0E6] mb-2.5 sm:mb-3 flex items-center justify-center text-[#174B35] overflow-hidden relative shadow-2xs">
+                          {coverUrls[b.id] ? (
+                            <img src={coverUrls[b.id]} alt={b.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
+                          ) : (
+                            <BookOpen className="w-8 h-8 text-[#D9B76A]" />
+                          )}
+                          <span className="absolute top-2 right-2 p-1.5 rounded-full bg-rose-600 text-white shadow-md" title="Buku Favorit Saya">
+                            <Heart className="w-3.5 h-3.5 fill-white text-white" />
+                          </span>
+
+                          {/* Indikator Memori Terakhir Dibaca */}
+                          {progress && progress.page > 1 && (
+                            <div className="absolute bottom-0 inset-x-0 bg-gradient-to-t from-black/85 via-black/50 to-transparent p-1.5 pt-4 text-[9px] text-[#D9B76A] font-bold flex items-center justify-between z-10 pointer-events-none">
+                              <span className="flex items-center gap-1 font-mono">
+                                <BookmarkCheck className="w-3 h-3 text-[#D9B76A]" />
+                                Hal. {progress.page}
+                              </span>
+                              <span className="font-mono text-stone-200">{progress.progressPercent}%</span>
+                            </div>
+                          )}
+                        </div>
+                        <div className="min-w-0">
+                          <h4 className="text-xs font-bold text-[#211E19] line-clamp-1 group-hover:text-[#174B35] transition-colors">{b.title}</h4>
+                          <p className="text-[11px] text-[#594A3B] line-clamp-1 mt-0.5">{b.author}</p>
+                        </div>
                       </div>
-                      <div className="min-w-0">
-                        <h4 className="text-xs font-bold text-[#211E19] line-clamp-1 group-hover:text-[#174B35] transition-colors">{b.title}</h4>
-                        <p className="text-[11px] text-[#594A3B] line-clamp-1 mt-0.5">{b.author}</p>
-                      </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               );
             })()}
@@ -843,7 +905,12 @@ export function MemberShell() {
       {readingBook && (
         <PdfReaderModal
           book={readingBook}
-          onClose={() => setReadingBook(null)}
+          userId={user?.id}
+          initialPage={readingStartPage}
+          onClose={() => {
+            setReadingBook(null);
+            setReadingStartPage(undefined);
+          }}
         />
       )}
     </div>

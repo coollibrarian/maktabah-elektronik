@@ -11,13 +11,17 @@ import {
   Sun,
   Moon,
   Palette,
-  Check
+  Check,
+  CreditCard
 } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { useTheme, ThemeMode } from '../../contexts/ThemeContext';
 import { validatePassword } from '../../lib/auth-validation';
 import { getSupabaseClient } from '../../lib/supabase';
 import { UserAvatar } from './UserAvatar';
+import { MemberCardModal } from './MemberCardModal';
+import { formatMemberNumber } from '../../services/memberCardService';
+
 
 export function SettingsView() {
   const { user, profile, role, updateProfile, updatePassword } = useAuth();
@@ -36,6 +40,7 @@ export function SettingsView() {
   const [isUploadingAvatar, setIsUploadingAvatar] = useState(false);
   const [localPreviewUrl, setLocalPreviewUrl] = useState<string | null>(null);
   const [avatarMsg, setAvatarMsg] = useState<{ text: string; error?: boolean } | null>(null);
+  const [showCardModal, setShowCardModal] = useState(false);
 
   const handleProfileSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -199,6 +204,31 @@ export function SettingsView() {
             </span>
           </div>
 
+          {/* Nomor Anggota Resmi & Tombol Cetak Kartu Digital */}
+          <div className="w-full pt-2 border-t border-gray-100 flex flex-col items-center space-y-3">
+            <div className="text-center">
+              <span className="text-[10px] uppercase font-bold text-[#594A3B] tracking-wider block mb-1">
+                Nomor Anggota Resmi
+              </span>
+              <span className="font-mono font-bold text-xs text-[#174B35] bg-[#174B35]/10 py-1 px-3 rounded-xl border border-[#174B35]/20 inline-block">
+                {formatMemberNumber({
+                  role: profile?.role,
+                  createdAt: profile?.created_at,
+                  id: profile?.id
+                })}
+              </span>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setShowCardModal(true)}
+              className="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-[#174B35] to-[#0E3825] hover:from-[#123d2b] hover:to-[#0a271a] text-white text-xs font-bold flex items-center justify-center space-x-2 transition-all shadow-md border border-[#D9B76A]/40 group cursor-pointer"
+            >
+              <CreditCard className="w-4 h-4 text-[#D9B76A] group-hover:scale-110 transition-transform" />
+              <span>Cetak Kartu Anggota Digital</span>
+            </button>
+          </div>
+
           {avatarMsg && (
             <div className={`p-2 rounded-xl text-xs flex items-center space-x-1.5 ${
               avatarMsg.error ? 'bg-red-50 text-red-700' : 'bg-emerald-50 text-emerald-800'
@@ -215,6 +245,14 @@ export function SettingsView() {
             </div>
           )}
         </div>
+
+        {/* Modal Cetak Kartu Anggota Digital */}
+        <MemberCardModal
+          isOpen={showCardModal}
+          onClose={() => setShowCardModal(false)}
+          profile={profile}
+        />
+
 
         {/* Kolom Kanan: Formulir Pembaruan Nama & Kata Sandi & Mode Tampilan */}
         <div className="md:col-span-2 space-y-6">

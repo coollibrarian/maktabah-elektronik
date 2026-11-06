@@ -11,7 +11,11 @@ import { MemberShell } from './components/member/MemberShell';
 import { LibrarianShell } from './components/librarian/LibrarianShell';
 import { BookOpen, Loader2, Database, X } from 'lucide-react';
 import { PdfReaderModal } from './components/reader/PdfReaderModal';
-import { Book } from './types/database';
+import { MemberCardModal } from './components/common/MemberCardModal';
+import { Book, Profile } from './types/database';
+
+
+
 
 type PublicRoute = 'welcome' | 'login' | 'register' | 'forgot-password';
 
@@ -76,12 +80,40 @@ function MainApp() {
     return (
       <PdfReaderModal
         book={sampleBook}
+        userId="test-reader-user"
         onClose={() => {
           window.location.href = '/';
         }}
       />
     );
   }
+
+  // Jalur Pengujian Visual Kartu Anggota
+  if (typeof window !== 'undefined' && window.location.search.includes('test_card=1')) {
+    const isLib = window.location.search.includes('role=librarian');
+
+    const sampleProfile: Profile = {
+      id: '4f8b9b2c-6a1e-4512-a1f2-89b5c3e80abc',
+      email: isLib ? 'pustakawan@maktabah.id' : 'ahmad.rizki@email.id',
+      display_name: isLib ? 'Ustadz Abdullah Faqih' : 'Ahmad Rizki Pratama',
+      avatar_path: null,
+      role: isLib ? 'librarian' : 'member',
+      created_at: '2026-11-04T08:30:00Z',
+      updated_at: '2026-11-04T08:30:00Z'
+    };
+    return (
+      <div className="min-h-screen bg-[#F5F0E6] p-6 flex flex-col items-center justify-center">
+        <MemberCardModal
+          isOpen={true}
+          onClose={() => {
+            window.location.href = '/';
+          }}
+          profile={sampleProfile}
+        />
+      </div>
+    );
+  }
+
 
   // 1. Loading Screen selama status sesi & role diperiksa (Mencegah kedipan katalog privat)
   if (isLoading) {

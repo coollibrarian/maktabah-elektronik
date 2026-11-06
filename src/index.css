@@ -137,9 +137,21 @@
     overflow: visible !important;
   }
 
+  /* Gaya Khusus Cetak Kartu Anggota Digital CR80 */
+  #digital-member-card-render {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+    box-shadow: none !important;
+    margin: 20mm auto !important;
+    max-width: 85.6mm !important;
+    width: 85.6mm !important;
+    page-break-inside: avoid !important;
+  }
+
   /* Hindari pemotongan baris tabel di tengah halaman cetak */
   tr, .print-avoid-break {
     page-break-inside: avoid !important;
     break-inside: avoid !important;
   }
 }
+
