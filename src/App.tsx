@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { ThemeProvider } from './contexts/ThemeContext';
 import { WelcomeView } from './components/auth/WelcomeView';
@@ -10,13 +10,78 @@ import { ResetPasswordForm } from './components/auth/ResetPasswordForm';
 import { MemberShell } from './components/member/MemberShell';
 import { LibrarianShell } from './components/librarian/LibrarianShell';
 import { BookOpen, Loader2, Database, X } from 'lucide-react';
+import { PdfReaderModal } from './components/reader/PdfReaderModal';
+import { Book } from './types/database';
 
 type PublicRoute = 'welcome' | 'login' | 'register' | 'forgot-password';
 
 function MainApp() {
   const { user, role, isLoading, isRecoveryMode } = useAuth();
-  const [publicRoute, setPublicRoute] = useState<PublicRoute>('welcome');
+  const [publicRoute, setPublicRoute] = useState<PublicRoute>(() => {
+    try {
+      if (sessionStorage.getItem('maktabah_session_locked')) {
+        return 'login';
+      }
+    } catch {}
+    return 'welcome';
+  });
   const [showSqlMigrationModal, setShowSqlMigrationModal] = useState(false);
+
+  // Pantau transisi logout / auto-lock: jika user sebelumnya masuk lalu sesi terkunci/keluar, arahkan ke login
+  const prevUserRef = useRef(user);
+  useEffect(() => {
+    if (prevUserRef.current && !user) {
+      try {
+        const isLocked = sessionStorage.getItem('maktabah_session_locked');
+        if (isLocked) {
+          setPublicRoute('login');
+        } else {
+          setPublicRoute('welcome');
+        }
+      } catch {
+        setPublicRoute('login');
+      }
+    }
+    prevUserRef.current = user;
+  }, [user]);
+
+  // Jalur Pengujian Visual PDF Reader (Hanya Mode Pengembang)
+  if (import.meta.env.DEV && typeof window !== 'undefined' && window.location.search.includes('test_reader=1')) {
+    const sampleBook: Book = {
+      id: 'test-sample-book',
+      title: 'Tafsir Jalalain (Naskah Uji)',
+      author: 'Imam Jalaluddin al-Mahalli & as-Suyuthi',
+      publisher: 'Maktabah Heritage',
+      publication_year: 1505,
+      isbn: '978-602-0001',
+      description: 'Naskah uji pembaca flipbook',
+      language: 'id',
+      page_count: 24,
+      category_id: 'test-cat',
+      cover_path: null,
+      pdf_path: 'https://raw.githubusercontent.com/mozilla/pdf.js/ba2edeae/web/compressed.tracemonkey-pldi-09.pdf',
+      ddc_number: '297.122',
+      ddc_subject_label: 'Islam — Al-Qur\'an dan Tafsir',
+      ddc_status: 'verified',
+      ddc_source_name: 'DDC 23 Summary',
+      ddc_verified_by: 'system',
+      ddc_verified_at: new Date().toISOString(),
+      status: 'published',
+      created_by: 'system',
+      updated_by: 'system',
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+      deleted_at: null,
+    };
+    return (
+      <PdfReaderModal
+        book={sampleBook}
+        onClose={() => {
+          window.location.href = '/';
+        }}
+      />
+    );
+  }
 
   // 1. Loading Screen selama status sesi & role diperiksa (Mencegah kedipan katalog privat)
   if (isLoading) {

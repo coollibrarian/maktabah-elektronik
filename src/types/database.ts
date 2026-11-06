@@ -62,19 +62,24 @@ export type DdcRecordType = 'single_notation' | 'number_range' | 'table_notation
 export type DdcContentReviewStatus = 'pending' | 'reviewed' | 'verified' | 'flagged';
 
 export interface DdcContentBlock {
-  type: 'scope_note' | 'instruction' | 'example' | 'hierarchy_note' | 'general_text' | 'class_elsewhere';
-  content: string;
+  type: 'scope_note' | 'instruction' | 'example' | 'hierarchy_note' | 'general_text' | 'class_elsewhere' | 'group_header' | 'note' | (string & {});
+  content?: string;
+  text?: string;
   pdf_page?: number;
   word_page?: number;
   sub_heading?: string;
 }
 
 export interface DdcSourceOccurrence {
-  pdf_page: number;
+  pdf_page?: number;
+  page?: number;
   word_page?: number;
+  file?: string;
+  pdf_file?: string;
   raw_title?: string;
   context?: string;
   marker_type?: string;
+  [key: string]: any;
 }
 
 export interface DdcSource {

@@ -92,10 +92,17 @@ export function PdfReaderModal({ book, onClose }: PdfReaderModalProps) {
   const [scale, setScale] = useState<number>(1.0);
   const [theme, setTheme] = useState<ReaderTheme>(initialReaderTheme);
   const isMobileInitial = typeof window !== 'undefined' && window.innerWidth < 768;
-  const [viewMode, setViewMode] = useState<ViewMode>(isMobileInitial ? 'single' : 'flipbook');
+  const [isMobile, setIsMobile] = useState<boolean>(isMobileInitial);
+  const [viewMode, setViewMode] = useState<ViewMode>('flipbook');
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
   const [pageInput, setPageInput] = useState<string>('1');
   const [soundEnabled, setSoundEnabled] = useState<boolean>(true);
+
+  useEffect(() => {
+    const handleResize = () => setIsMobile(window.innerWidth < 768);
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
+  }, []);
   
   // Flip Animation State
   const [isFlipping, setIsFlipping] = useState<boolean>(false);
@@ -315,21 +322,33 @@ export function PdfReaderModal({ book, onClose }: PdfReaderModalProps) {
   // Otomatis sesuaikan ukuran bentangan buku dengan layar
   const autoFitBookScale = useCallback(() => {
     if (!bookStageRef.current) return;
-    const availableWidth = bookStageRef.current.clientWidth - 48;
-    const availableHeight = bookStageRef.current.clientHeight - 48;
+    const isMobileViewport = window.innerWidth < 768;
+    const paddingX = isMobileViewport ? 10 : 48;
+    const paddingY = isMobileViewport ? 16 : 48;
+    const availableWidth = bookStageRef.current.clientWidth - paddingX;
+    const availableHeight = bookStageRef.current.clientHeight - paddingY;
     if (availableWidth <= 0 || availableHeight <= 0) return;
 
     if (viewMode === 'flipbook') {
-      // Dua halaman berdampingan (masing-masing rasio ~1:1.41)
-      const targetWidthPerPage = Math.min((availableWidth / 2) - 16, 520);
-      const targetHeight = Math.min(availableHeight, targetWidthPerPage * 1.42);
-      const computedScale = targetHeight / 842; // standard A4 pt
-      setScale(Math.max(0.65, Math.min(1.8, Number(computedScale.toFixed(2)))));
+      if (isMobileViewport) {
+        // Di mobile: dua halaman berdampingan harus pas 100% tanpa terpotong
+        // Lebar per halaman = (availableWidth - celah tulang buku 10px) / 2
+        const targetWidthPerPage = Math.max(80, (availableWidth - 12) / 2);
+        const targetHeight = Math.min(availableHeight, targetWidthPerPage * 1.42);
+        const computedScale = Math.min(targetWidthPerPage / 595, targetHeight / 842);
+        setScale(Math.max(0.18, Math.min(1.8, Number(computedScale.toFixed(2)))));
+      } else {
+        // Dua halaman berdampingan di layar desktop (masing-masing rasio ~1:1.41)
+        const targetWidthPerPage = Math.min((availableWidth / 2) - 16, 520);
+        const targetHeight = Math.min(availableHeight, targetWidthPerPage * 1.42);
+        const computedScale = targetHeight / 842; // standard A4 pt
+        setScale(Math.max(0.55, Math.min(1.8, Number(computedScale.toFixed(2)))));
+      }
     } else {
       // Halaman tunggal
       const targetWidth = Math.min(availableWidth, 750);
       const computedScale = targetWidth / 595;
-      setScale(Math.max(0.7, Math.min(2.0, Number(computedScale.toFixed(2)))));
+      setScale(Math.max(0.35, Math.min(2.0, Number(computedScale.toFixed(2)))));
     }
   }, [viewMode]);
 
@@ -563,8 +582,8 @@ export function PdfReaderModal({ book, onClose }: PdfReaderModalProps) {
   };
 
   // Zoom Controls
-  const handleZoomIn = () => setScale(prev => calculateZoom(prev, 0.15));
-  const handleZoomOut = () => setScale(prev => calculateZoom(prev, -0.15));
+  const handleZoomIn = () => setScale(prev => calculateZoom(prev, 0.15, isMobile ? 0.18 : 0.55));
+  const handleZoomOut = () => setScale(prev => calculateZoom(prev, -0.15, isMobile ? 0.18 : 0.55));
 
   // Fullscreen Handler
   const toggleFullscreen = () => {
@@ -838,7 +857,7 @@ export function PdfReaderModal({ book, onClose }: PdfReaderModalProps) {
       {/* 2. Panggung Flipbook HTML5 Interaktif */}
       <div 
         ref={bookStageRef}
-        className={`flex-1 overflow-hidden p-2 sm:p-6 flex items-center justify-center relative ${themeConfig.stageBg}`}
+        className={`flex-1 overflow-hidden p-1 sm:p-6 flex items-center justify-center relative ${themeConfig.stageBg}`}
         style={{ perspective: '2000px' }}
       >
         {/* Loading Spinner */}
@@ -886,12 +905,12 @@ export function PdfReaderModal({ book, onClose }: PdfReaderModalProps) {
         {/* ========================================================================= */}
         {!loading && !errorMessage && viewMode === 'flipbook' && (
           <div 
-            className="relative flex items-center justify-center transition-transform duration-300"
+            className="relative flex items-center justify-center transition-transform duration-300 max-w-full"
             style={{ transformStyle: 'preserve-3d' }}
           >
             {/* Hardcover Casing & Tebal Buku (Book Spine & Page Edge Stacks) */}
             <div 
-              className={`relative flex items-stretch p-2.5 sm:p-4 rounded-2xl ${themeConfig.bookHardcover} border shadow-[0_30px_70px_rgba(0,0,0,0.65)] transition-all`}
+              className={`relative flex items-stretch p-1 sm:p-3.5 rounded-xl sm:rounded-2xl max-w-full ${themeConfig.bookHardcover} border shadow-[0_30px_70px_rgba(0,0,0,0.65)] transition-all`}
               style={{
                 boxShadow: '0 25px 60px -15px rgba(0,0,0,0.7), 0 0 0 1px rgba(217,183,106,0.2)',
               }}
@@ -903,7 +922,7 @@ export function PdfReaderModal({ book, onClose }: PdfReaderModalProps) {
 
               {/* Bentangan Dua Halaman Buku */}
               <div 
-                className="relative flex items-stretch overflow-hidden rounded-lg shadow-2xl"
+                className="relative flex items-stretch overflow-hidden rounded-lg shadow-2xl max-w-full"
                 style={{ transformStyle: 'preserve-3d' }}
               >
                 {/* ----------------- HALAMAN KIRI ----------------- */}
@@ -912,36 +931,36 @@ export function PdfReaderModal({ book, onClose }: PdfReaderModalProps) {
                   title="Klik untuk membalik ke halaman sebelumnya"
                   className={`relative flex flex-col items-center justify-center cursor-pointer group transition-all duration-300 ${themeConfig.pageBg} ${themeConfig.pageShadow} border-r ${themeConfig.pageBorder}`}
                   style={{
-                    minWidth: isCoverSpread ? '140px' : '260px',
-                    minHeight: '360px',
+                    minWidth: 0,
+                    width: isCoverSpread ? (isMobile ? '100px' : '220px') : 'auto',
                   }}
                 >
                   {isCoverSpread ? (
                     // Halaman Dalam Sampul Depan (Tekstur Belakang Hardcover)
-                    <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center bg-gradient-to-br from-[#122b1f] to-[#0c1c14] text-[#D9B76A]/80 border-r border-[#D9B76A]/20">
-                      <div className="w-16 h-16 rounded-full border border-[#D9B76A]/30 flex items-center justify-center mb-4">
-                        <BookOpen className="w-8 h-8 text-[#D9B76A]" />
+                    <div className="w-full h-full flex flex-col items-center justify-center p-2 sm:p-6 text-center bg-gradient-to-br from-[#122b1f] to-[#0c1c14] text-[#D9B76A]/80 border-r border-[#D9B76A]/20">
+                      <div className="w-10 h-10 sm:w-16 sm:h-16 rounded-full border border-[#D9B76A]/30 flex items-center justify-center mb-2 sm:mb-4">
+                        <BookOpen className="w-5 h-5 sm:w-8 sm:h-8 text-[#D9B76A]" />
                       </div>
-                      <p className="font-arabic text-xl text-[#D9B76A] mb-1">مَكْتَبَةٌ إِلِكْتُرُونِيَّةٌ</p>
-                      <p className="text-[11px] uppercase tracking-widest text-[#D9B76A]/60 font-semibold">Maktabah Elektronik</p>
-                      <span className="text-[9px] text-stone-400 mt-6 font-mono">Sampul Depan</span>
+                      <p className="font-arabic text-sm sm:text-xl text-[#D9B76A] mb-0.5 sm:mb-1">مَكْتَبَةٌ إِلِكْتُرُونِيَّةٌ</p>
+                      <p className="text-[8px] sm:text-[11px] uppercase tracking-widest text-[#D9B76A]/60 font-semibold">Maktabah</p>
+                      <span className="text-[8px] sm:text-[9px] text-stone-400 mt-2 sm:mt-6 font-mono">Sampul Depan</span>
                     </div>
                   ) : (
                     // Halaman Konten Kiri (Nomor Genap)
-                    <div className="relative flex flex-col items-center justify-center p-1 sm:p-2">
+                    <div className="relative flex flex-col items-center justify-center p-0.5 sm:p-2">
                       <canvas 
                         ref={canvasLeftRef} 
                         className="rounded max-w-full block bg-white" 
                         style={{ backgroundColor: '#ffffff' }}
                       />
-                      <div className="w-full flex justify-between items-center px-3 pt-1.5 text-[10px] text-stone-400 font-mono">
+                      <div className="w-full flex justify-between items-center px-1.5 sm:px-3 pt-1 text-[9px] sm:text-[10px] text-stone-400 font-mono">
                         <span>Hal. {currentSpread.leftPage}</span>
                         <span className="hidden sm:inline text-[9px] uppercase tracking-wider">{book.title}</span>
                       </div>
 
                       {/* Dog-ear Page Curl Hint Kiri Bawah */}
                       <div 
-                        className="absolute bottom-0 left-0 w-8 h-8 pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity"
+                        className="absolute bottom-0 left-0 w-6 h-6 sm:w-8 sm:h-8 pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity"
                         style={{
                           background: 'linear-gradient(135deg, rgba(217,183,106,0.3) 0%, rgba(217,183,106,0.05) 50%, transparent 50%)',
                         }}
@@ -951,7 +970,7 @@ export function PdfReaderModal({ book, onClose }: PdfReaderModalProps) {
 
                   {/* Shading Lengkungan Lipatan Tulang Belakang (Spine Crease Shadow Kiri) */}
                   <div 
-                    className="absolute inset-y-0 right-0 w-8 sm:w-12 pointer-events-none"
+                    className="absolute inset-y-0 right-0 w-4 sm:w-12 pointer-events-none"
                     style={{
                       background: 'linear-gradient(to left, rgba(0,0,0,0.22) 0%, rgba(0,0,0,0.08) 40%, transparent 100%)',
                     }}
@@ -960,7 +979,7 @@ export function PdfReaderModal({ book, onClose }: PdfReaderModalProps) {
 
                 {/* ----------------- TULANG BUKU TENGAH (CENTRAL SPINE CREASE) ----------------- */}
                 <div 
-                  className="w-2.5 sm:w-3.5 relative shrink-0 z-10"
+                  className="w-2 sm:w-3.5 relative shrink-0 z-10"
                   style={{
                     background: 'linear-gradient(to right, #0d1e16, #2d4536 20%, #173325 50%, #2d4536 80%, #0d1e16)',
                     boxShadow: 'inset 0 0 8px rgba(0,0,0,0.8)',
@@ -976,24 +995,23 @@ export function PdfReaderModal({ book, onClose }: PdfReaderModalProps) {
                   title="Klik untuk membalik ke halaman berikutnya"
                   className={`relative flex flex-col items-center justify-center cursor-pointer group transition-all duration-300 ${themeConfig.pageBg} ${themeConfig.pageShadow}`}
                   style={{
-                    minWidth: isCoverSpread ? '260px' : '260px',
-                    minHeight: '360px',
+                    minWidth: 0,
                   }}
                 >
-                  <div className="relative flex flex-col items-center justify-center p-1 sm:p-2">
+                  <div className="relative flex flex-col items-center justify-center p-0.5 sm:p-2">
                     <canvas 
                       ref={canvasRightRef} 
                       className="rounded max-w-full block bg-white" 
                       style={{ backgroundColor: '#ffffff' }}
                     />
-                    <div className="w-full flex justify-between items-center px-3 pt-1.5 text-[10px] text-stone-400 font-mono">
+                    <div className="w-full flex justify-between items-center px-1.5 sm:px-3 pt-1 text-[9px] sm:text-[10px] text-stone-400 font-mono">
                       <span className="hidden sm:inline text-[9px] uppercase tracking-wider">{book.author}</span>
                       <span>Hal. {currentSpread.rightPage || '-'}</span>
                     </div>
 
                     {/* Dog-ear Page Curl Hint Kanan Bawah */}
                     <div 
-                      className="absolute bottom-0 right-0 w-8 h-8 pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity"
+                      className="absolute bottom-0 right-0 w-6 h-6 sm:w-8 sm:h-8 pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity"
                       style={{
                         background: 'linear-gradient(315deg, rgba(217,183,106,0.3) 0%, rgba(217,183,106,0.05) 50%, transparent 50%)',
                       }}
@@ -1002,7 +1020,7 @@ export function PdfReaderModal({ book, onClose }: PdfReaderModalProps) {
 
                   {/* Shading Lengkungan Lipatan Tulang Belakang (Spine Crease Shadow Kanan) */}
                   <div 
-                    className="absolute inset-y-0 left-0 w-8 sm:w-12 pointer-events-none"
+                    className="absolute inset-y-0 left-0 w-4 sm:w-12 pointer-events-none"
                     style={{
                       background: 'linear-gradient(to right, rgba(0,0,0,0.22) 0%, rgba(0,0,0,0.08) 40%, transparent 100%)',
                     }}
@@ -1055,19 +1073,19 @@ export function PdfReaderModal({ book, onClose }: PdfReaderModalProps) {
             <button
               onClick={handlePrevPage}
               disabled={currentPage <= 1 || isFlipping}
-              className="absolute -left-4 sm:-left-12 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-black/60 hover:bg-[#174B35] text-white border border-[#D9B76A]/30 flex items-center justify-center shadow-xl disabled:opacity-20 transition-all hover:scale-105 z-20"
+              className="absolute left-0.5 sm:-left-12 top-1/2 -translate-y-1/2 w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-black/75 hover:bg-[#174B35] text-white border border-[#D9B76A]/40 flex items-center justify-center shadow-xl disabled:opacity-20 transition-all hover:scale-105 z-20"
               title="Balik ke Halaman Sebelumnya (Panah Kiri)"
             >
-              <ChevronLeft className="w-5 h-5 text-[#D9B76A]" />
+              <ChevronLeft className="w-4 h-4 sm:w-5 sm:h-5 text-[#D9B76A]" />
             </button>
 
             <button
               onClick={handleNextPage}
               disabled={currentPage >= totalPages || isFlipping}
-              className="absolute -right-4 sm:-right-12 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-black/60 hover:bg-[#174B35] text-white border border-[#D9B76A]/30 flex items-center justify-center shadow-xl disabled:opacity-20 transition-all hover:scale-105 z-20"
+              className="absolute right-0.5 sm:-right-12 top-1/2 -translate-y-1/2 w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-black/75 hover:bg-[#174B35] text-white border border-[#D9B76A]/40 flex items-center justify-center shadow-xl disabled:opacity-20 transition-all hover:scale-105 z-20"
               title="Balik ke Halaman Berikutnya (Panah Kanan)"
             >
-              <ChevronRight className="w-5 h-5 text-[#D9B76A]" />
+              <ChevronRight className="w-4 h-4 sm:w-5 sm:h-5 text-[#D9B76A]" />
             </button>
           </div>
         )}
@@ -1099,7 +1117,7 @@ export function PdfReaderModal({ book, onClose }: PdfReaderModalProps) {
         <div className="flex items-center space-x-1.5">
           <button
             onClick={handleZoomOut}
-            disabled={scale <= 0.65}
+            disabled={scale <= 0.20}
             className={`p-1.5 rounded-xl border border-white/10 disabled:opacity-40 transition-all ${themeConfig.btnHover}`}
             title="Perkecil (-15%) [Tekan -]"
           >

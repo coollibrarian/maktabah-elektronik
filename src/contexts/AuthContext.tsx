@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useState, useMemo } from 'react';
+import React, { createContext, useContext, useEffect, useState, useMemo, useRef } from 'react';
 import { User, Session } from '@supabase/supabase-js';
 import { getSupabaseClient } from '../lib/supabase';
 import { Profile, UserRole } from '../types/database';
@@ -15,7 +15,7 @@ interface AuthContextType {
   signIn: (email: string, password: string) => Promise<{ success: boolean; error?: string }>;
   signUp: (fullName: string, email: string, password: string) => Promise<{ success: boolean; error?: string; message?: string }>;
   signInWithGoogle: () => Promise<{ success: boolean; error?: string }>;
-  signOut: () => Promise<void>;
+  signOut: (options?: { isAutoLock?: boolean }) => Promise<void>;
   resetPassword: (email: string) => Promise<{ success: boolean; error?: string }>;
   updatePassword: (newPassword: string) => Promise<{ success: boolean; error?: string }>;
   updateProfile: (displayName: string, avatarPath?: string | null) => Promise<{ success: boolean; error?: string }>;
@@ -95,6 +95,42 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
     }
   };
+
+  // Referensi mutable user aktif agar event listener di luar render tree selalu mendapatkan nilai terbaru
+  const activeUserRef = useRef(user);
+  useEffect(() => {
+    activeUserRef.current = user;
+  }, [user]);
+
+  // Kunci sesi otomatis saat user meninggalkan tab atau berpindah aplikasi
+  useEffect(() => {
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'hidden' && activeUserRef.current) {
+        try {
+          sessionStorage.setItem('maktabah_session_locked', 'true');
+          sessionStorage.setItem('maktabah_lock_reason', 'tab_left');
+        } catch {}
+        signOut({ isAutoLock: true });
+      }
+    };
+
+    const handlePageHide = () => {
+      if (activeUserRef.current) {
+        try {
+          sessionStorage.setItem('maktabah_session_locked', 'true');
+          sessionStorage.setItem('maktabah_lock_reason', 'tab_left');
+        } catch {}
+        signOut({ isAutoLock: true });
+      }
+    };
+
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    window.addEventListener('pagehide', handlePageHide);
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      window.removeEventListener('pagehide', handlePageHide);
+    };
+  }, []);
 
   useEffect(() => {
     const handleFocus = () => {
@@ -268,7 +304,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
-  const signOut = async () => {
+  const signOut = async (options?: { isAutoLock?: boolean }) => {
+    if (!options?.isAutoLock) {
+      try {
+        sessionStorage.removeItem('maktabah_session_locked');
+        sessionStorage.removeItem('maktabah_lock_reason');
+      } catch {}
+    }
     if (!supabase) return;
     try {
       await supabase.auth.signOut();

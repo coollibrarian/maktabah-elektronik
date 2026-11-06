@@ -29,6 +29,8 @@ test('calculateZoom: clamps zoom between min and max bounds', () => {
   assert.equal(calculateZoom(1.0, 0.15), 1.15);
   assert.equal(calculateZoom(2.4, 0.2), 2.5); // max clamp
   assert.equal(calculateZoom(0.65, -0.2), 0.6); // min clamp
+  assert.equal(calculateZoom(0.25, -0.15, 0.18), 0.18); // mobile min clamp
+  assert.equal(calculateZoom(0.30, 0.15, 0.18), 0.45); // mobile scale increment
 });
 
 test('calculateReadingProgress: returns accurate integer percentage between 0 and 100', () => {
