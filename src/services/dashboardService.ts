@@ -7,6 +7,7 @@
 import { getSupabaseClient } from '../lib/supabase';
 import { Book, Profile } from '../types/database';
 import { readingProgressService } from './readingProgressService';
+import { readingStreakService } from './readingStreakService';
 
 export interface JoinedReadingSession {
   id?: string;
@@ -39,14 +40,7 @@ export interface DashboardUserStats {
  * Format tanggal hari ini dalam zona waktu Indonesia Barat (WIB / Asia/Jakarta: YYYY-MM-DD)
  */
 export function getWibTodayDateStr(): string {
-  const now = new Date();
-  const options: Intl.DateTimeFormatOptions = {
-    timeZone: 'Asia/Jakarta',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit'
-  };
-  return new Intl.DateTimeFormat('en-CA', options).format(now);
+  return readingStreakService.getTodayDateStr();
 }
 
 class DashboardService {
@@ -60,8 +54,10 @@ class DashboardService {
 
     let completedBooksCount = 0;
     let totalPagesSum = 0;
+    let totalSecondsSum = 0;
     let totalMinutesSum = 0;
     let todayPagesSum = 0;
+    let todaySecondsSum = 0;
     let todayMinutesSum = 0;
     let libraryCount = 0;
     const activeDatesSet = new Set<string>();
@@ -100,16 +96,21 @@ class DashboardService {
         if (!sessionErr && sessionRows && sessionRows.length > 0) {
           sessionRows.forEach((row: any) => {
             const pages = Number(row.pages_read) || 0;
-            const mins = Number(row.duration_minutes) || (row.duration_seconds ? Math.round(row.duration_seconds / 60) : 0);
-            const dateStr = row.created_at ? row.created_at.split('T')[0] : '';
+            const rawSecs = Number(row.duration_seconds) || 0;
+            const rawMins = Number(row.duration_minutes) || 0;
+            const secs = rawSecs > 0 ? rawSecs : rawMins * 60;
+            const mins = rawMins > 0 ? rawMins : Math.round(secs / 60);
+            const dateStr = row.created_at ? readingStreakService.toWibDateStr(row.created_at) : '';
 
             totalPagesSum += pages;
+            totalSecondsSum += secs;
             totalMinutesSum += mins;
 
             if (dateStr) {
               activeDatesSet.add(dateStr);
               if (dateStr === todayStr) {
                 todayPagesSum += pages;
+                todaySecondsSum += secs;
                 todayMinutesSum += mins;
               }
             }
@@ -125,7 +126,7 @@ class DashboardService {
               book_id: row.book_id,
               pages_read: pages,
               duration_minutes: mins,
-              duration_seconds: Number(row.duration_seconds) || mins * 60,
+              duration_seconds: secs,
               is_completed: Boolean(isDone),
               created_at: row.created_at,
               book: row.book as Book,
@@ -166,31 +167,63 @@ class DashboardService {
             }
 
             if (row.last_read_at) {
-              activeDatesSet.add(row.last_read_at.split('T')[0]);
+              const dStr = readingStreakService.toWibDateStr(row.last_read_at);
+              if (dStr) activeDatesSet.add(dStr);
             }
           });
 
           completedBooksCount = Math.max(completedBooksCount, libCompletedCount);
           totalPagesSum = Math.max(totalPagesSum, libPagesSum);
         }
+
+        // 3. Sinkronkan seluruh riwayat reading_sessions & my_library ke readingStreakService
+        // agar dailySummaries, loginDates, dan currentStreak (+1 setiap hari obor menyala) terbarui akurat
+        readingStreakService.syncSessionsFromSupabaseRows(
+          userId,
+          !sessionErr && sessionRows ? sessionRows : [],
+          !libErr && libraryRows ? libraryRows : []
+        );
       } catch (err) {
         console.warn('Gagal memuat statistik dashboard dari Supabase:', err);
       }
     }
 
+    const syncedSummaries = readingStreakService.getDailySummaries(userId);
+    Object.keys(syncedSummaries).forEach(d => {
+      const s = syncedSummaries[d];
+      if (s && ((s.totalSeconds ?? 0) > 0 || (s.totalMinutes ?? 0) > 0 || s.isQualified)) {
+        activeDatesSet.add(d);
+      }
+    });
+
+    const todayLocalSummary = syncedSummaries[todayStr];
+    const effectiveTodayMinutes = Math.max(
+      todayLocalSummary?.totalMinutes || 0,
+      Math.floor((todayLocalSummary?.totalSeconds || 0) / 60),
+      Math.floor(todaySecondsSum / 60),
+      todayMinutesSum
+    );
+    const effectiveTodayPages = Math.max(todayLocalSummary?.totalPages || 0, todayPagesSum);
+
+    const effectiveTotalMinutes = Math.max(
+      totalMinutesSum,
+      Math.floor(totalSecondsSum / 60),
+      Object.values(syncedSummaries).reduce((acc, s) => acc + (s.totalMinutes || 0), 0)
+    );
+
     const finalCompleted = Math.max(completedBooksCount, localCompleted);
     const finalPages = Math.max(totalPagesSum, localPages);
     const totalActiveDays = Math.max(1, activeDatesSet.size);
-    const totalHoursRead = Number((totalMinutesSum / 60).toFixed(1));
-    const avgMinutesPerDay = Math.round(totalMinutesSum > 0 ? totalMinutesSum / totalActiveDays : 0);
+    const totalHoursRead = Number((effectiveTotalMinutes / 60).toFixed(1));
+    const avgMinutesPerDay = Math.round(effectiveTotalMinutes > 0 ? effectiveTotalMinutes / totalActiveDays : 0);
 
     return {
       userId,
       totalCompletedBooks: finalCompleted,
       totalPageCount: finalPages,
       totalHoursRead,
-      todayPages: todayPagesSum,
-      todayMinutes: todayMinutesSum,
+      todayPages: effectiveTodayPages,
+      todayMinutes: effectiveTodayMinutes,
       avgMinutesPerDay,
       totalActiveDays,
       userLibraryCount: libraryCount,

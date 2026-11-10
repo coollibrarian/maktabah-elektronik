@@ -113,70 +113,97 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     };
   }, [user]);
 
-  // 5-Minute Background Inactivity Timer (Keluar web > 5 menit kembali ke login)
+  // 1. Sistem Keamanan Sesi:
+  // - Pindah tab dan tidak kembali dalam waktu <= 2 menit (120.000 ms) -> Otomatis kunci sesi & kembali ke halaman Login.
+  // - Keluar dari browser atau aplikasi -> Wajib mulai dari halaman Login tanpa terkecuali (walaupun kembali < 2 menit).
+  // - Refresh halaman melalui logo Arab (مَكْتَبَةٌ إِلِكْتُرُونِيَّةٌ) -> Sesi tetap terjaga.
   useEffect(() => {
-    let backgroundTimer: NodeJS.Timeout | null = null;
-    const INACTIVITY_LIMIT_MS = 5 * 60 * 1000; // 5 Menit
+    let backgroundTimer: ReturnType<typeof setTimeout> | null = null;
+    const TAB_INACTIVITY_LIMIT_MS = 2 * 60 * 1000; // 2 Menit (120.000 ms)
+
+    const lockAndSignOut = (reason: 'tab_timeout_2m' | 'browser_closed') => {
+      try {
+        sessionStorage.setItem('maktabah_session_locked', 'true');
+        sessionStorage.setItem('maktabah_lock_reason', reason);
+        sessionStorage.removeItem('maktabah_active_tab_session');
+        localStorage.removeItem('maktabah_tab_hidden_at');
+      } catch {}
+      signOut({ isAutoLock: true });
+    };
 
     const handleVisibilityChange = () => {
       if (document.visibilityState === 'hidden') {
         if (activeUserRef.current) {
-          // Mulai hitung mundur 5 menit saat tab ditinggalkan / diminimize / pindah aplikasi
+          const leaveTime = Date.now();
+          try {
+            localStorage.setItem('maktabah_tab_hidden_at', leaveTime.toString());
+          } catch {}
+
+          if (backgroundTimer) clearTimeout(backgroundTimer);
           backgroundTimer = setTimeout(() => {
-            try {
-              sessionStorage.setItem('maktabah_session_locked', 'true');
-              sessionStorage.setItem('maktabah_lock_reason', 'inactivity_5m');
-            } catch {}
-            signOut({ isAutoLock: true });
-          }, INACTIVITY_LIMIT_MS);
+            lockAndSignOut('tab_timeout_2m');
+          }, TAB_INACTIVITY_LIMIT_MS);
         }
-      } else {
-        // Jika pengguna kembali ke web sebelum 5 menit, batalkan timer background
+      } else if (document.visibilityState === 'visible') {
         if (backgroundTimer) {
           clearTimeout(backgroundTimer);
           backgroundTimer = null;
         }
-      }
-    };
-
-    const handlePageHide = () => {
-      if (activeUserRef.current) {
         try {
-          const leaveTime = Date.now();
-          localStorage.setItem('maktabah_last_leave_time', leaveTime.toString());
+          const hiddenAtStr = localStorage.getItem('maktabah_tab_hidden_at');
+          if (hiddenAtStr && activeUserRef.current) {
+            const elapsedMs = Date.now() - Number(hiddenAtStr);
+            if (elapsedMs >= TAB_INACTIVITY_LIMIT_MS) {
+              lockAndSignOut('tab_timeout_2m');
+              return;
+            }
+          }
+          localStorage.removeItem('maktabah_tab_hidden_at');
         } catch {}
       }
     };
 
-    const handlePageShow = () => {
+    const handleBeforeUnloadOrPageHide = () => {
       try {
-        const lastLeaveStr = localStorage.getItem('maktabah_last_leave_time');
-        if (lastLeaveStr && activeUserRef.current) {
-          const leaveTime = Number(lastLeaveStr);
-          const elapsedMs = Date.now() - leaveTime;
-          if (elapsedMs >= INACTIVITY_LIMIT_MS) {
-            sessionStorage.setItem('maktabah_session_locked', 'true');
-            sessionStorage.setItem('maktabah_lock_reason', 'inactivity_5m');
-            signOut({ isAutoLock: true });
+        const isManualRefresh = sessionStorage.getItem('maktabah_manual_refresh') === '1';
+        if (!isManualRefresh) {
+          // Tandai bahwa tab/browser/aplikasi ditutup agar saat dibuka kembali wajib mulai dari Login
+          sessionStorage.removeItem('maktabah_active_tab_session');
+          if (activeUserRef.current) {
+            localStorage.setItem('maktabah_browser_closed', 'true');
+            localStorage.setItem('maktabah_had_prior_login', 'true');
           }
         }
-        localStorage.removeItem('maktabah_last_leave_time');
+      } catch {}
+    };
+
+    const handlePageShow = () => {
+      try {
+        const hiddenAtStr = localStorage.getItem('maktabah_tab_hidden_at');
+        if (hiddenAtStr && activeUserRef.current) {
+          const elapsedMs = Date.now() - Number(hiddenAtStr);
+          if (elapsedMs >= TAB_INACTIVITY_LIMIT_MS) {
+            lockAndSignOut('tab_timeout_2m');
+            return;
+          }
+        }
+        localStorage.removeItem('maktabah_tab_hidden_at');
       } catch {}
     };
 
     document.addEventListener('visibilitychange', handleVisibilityChange);
-    window.addEventListener('pagehide', handlePageHide);
+    window.addEventListener('pagehide', handleBeforeUnloadOrPageHide);
+    window.addEventListener('beforeunload', handleBeforeUnloadOrPageHide);
     window.addEventListener('pageshow', handlePageShow);
 
     return () => {
       if (backgroundTimer) clearTimeout(backgroundTimer);
       document.removeEventListener('visibilitychange', handleVisibilityChange);
-      window.removeEventListener('pagehide', handlePageHide);
+      window.removeEventListener('pagehide', handleBeforeUnloadOrPageHide);
+      window.removeEventListener('beforeunload', handleBeforeUnloadOrPageHide);
       window.removeEventListener('pageshow', handlePageShow);
     };
   }, []);
-
-
 
   useEffect(() => {
     if (!supabase) {
@@ -185,18 +212,85 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
 
     // Periksa apakah URL memuat token recovery Supabase (#access_token=...&type=recovery)
+    const isAuthHashCallback =
+      window.location.hash.includes('type=recovery') ||
+      window.location.hash.includes('access_token=');
+
     if (window.location.hash.includes('type=recovery')) {
       setIsRecoveryMode(true);
     }
 
-    // Ambil sesi awal
+    // Cek apakah ini hasil refresh resmi dari logo Arab (مَكْتَبَةٌ إِلِكْتُرُونِيَّةٌ)
+    let isWhitelistedRefresh = false;
+    try {
+      if (sessionStorage.getItem('maktabah_manual_refresh') === '1') {
+        isWhitelistedRefresh = true;
+        sessionStorage.removeItem('maktabah_manual_refresh');
+        sessionStorage.setItem('maktabah_active_tab_session', '1');
+        localStorage.removeItem('maktabah_browser_closed');
+      } else if (isAuthHashCallback) {
+        sessionStorage.setItem('maktabah_active_tab_session', '1');
+        localStorage.removeItem('maktabah_browser_closed');
+      }
+    } catch {}
+
+    // Ambil sesi awal dan periksa gerbang penutupan browser/aplikasi
     supabase.auth.getSession().then(async ({ data: { session: initialSession }, error: sessionError }) => {
       if (sessionError) {
         setError(sessionError.message);
       }
+
+      let hasActiveTabSession = false;
+      let wasBrowserClosed = false;
+      let exceededTabTimeout = false;
+
+      try {
+        hasActiveTabSession = sessionStorage.getItem('maktabah_active_tab_session') === '1';
+        wasBrowserClosed = localStorage.getItem('maktabah_browser_closed') === 'true';
+        const hiddenAtStr = localStorage.getItem('maktabah_tab_hidden_at');
+        if (hiddenAtStr) {
+          const elapsed = Date.now() - Number(hiddenAtStr);
+          if (elapsed >= 2 * 60 * 1000) {
+            exceededTabTimeout = true;
+          }
+          localStorage.removeItem('maktabah_tab_hidden_at');
+        }
+      } catch {}
+
+      // Jika pengguna keluar dari browser/app (walaupun < 2 menit) atau melewati batas 2 menit pindah tab:
+      // wajib mulai kembali dari halaman Login tanpa terkecuali
+      if (
+        initialSession?.user &&
+        !isWhitelistedRefresh &&
+        !isAuthHashCallback &&
+        (!hasActiveTabSession || wasBrowserClosed || exceededTabTimeout)
+      ) {
+        try {
+          sessionStorage.setItem('maktabah_session_locked', 'true');
+          sessionStorage.setItem(
+            'maktabah_lock_reason',
+            exceededTabTimeout ? 'tab_timeout_2m' : 'browser_closed'
+          );
+          sessionStorage.removeItem('maktabah_active_tab_session');
+          localStorage.removeItem('maktabah_browser_closed');
+          localStorage.setItem('maktabah_had_prior_login', 'true');
+          await supabase.auth.signOut();
+        } catch {}
+        setSession(null);
+        setUser(null);
+        setProfile(null);
+        setIsLoading(false);
+        return;
+      }
+
       setSession(initialSession);
       setUser(initialSession?.user ?? null);
       if (initialSession?.user) {
+        try {
+          sessionStorage.setItem('maktabah_active_tab_session', '1');
+          localStorage.setItem('maktabah_had_prior_login', 'true');
+          localStorage.removeItem('maktabah_browser_closed');
+        } catch {}
         const p = await fetchProfile(
           initialSession.user.id, 
           initialSession.user.email, 
@@ -219,6 +313,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
         if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED' || event === 'USER_UPDATED') {
           if (currentSession?.user) {
+            try {
+              sessionStorage.setItem('maktabah_active_tab_session', '1');
+              localStorage.setItem('maktabah_had_prior_login', 'true');
+              localStorage.removeItem('maktabah_browser_closed');
+            } catch {}
             const p = await fetchProfile(
               currentSession.user.id, 
               currentSession.user.email, 
@@ -256,6 +355,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
 
       if (data.user) {
+        try {
+          sessionStorage.setItem('maktabah_active_tab_session', '1');
+          sessionStorage.removeItem('maktabah_session_locked');
+          sessionStorage.removeItem('maktabah_lock_reason');
+          localStorage.setItem('maktabah_had_prior_login', 'true');
+          localStorage.removeItem('maktabah_browser_closed');
+          localStorage.removeItem('maktabah_tab_hidden_at');
+        } catch {}
         setUser(data.user);
         setSession(data.session);
         const p = await fetchProfile(data.user.id, data.user.email, data.user.user_metadata);
@@ -297,6 +404,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
       // Jika auto-confirm aktif dan user langsung tersedia
       if (data.user) {
+        if (data.session) {
+          try {
+            sessionStorage.setItem('maktabah_active_tab_session', '1');
+            localStorage.setItem('maktabah_had_prior_login', 'true');
+            localStorage.removeItem('maktabah_browser_closed');
+          } catch {}
+        }
         setUser(data.user);
         setSession(data.session);
         const p = await fetchProfile(data.user.id, data.user.email, data.user.user_metadata);
@@ -341,12 +455,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   const signOut = async (options?: { isAutoLock?: boolean }) => {
-    if (!options?.isAutoLock) {
-      try {
+    try {
+      sessionStorage.removeItem('maktabah_active_tab_session');
+      if (!options?.isAutoLock) {
         sessionStorage.removeItem('maktabah_session_locked');
         sessionStorage.removeItem('maktabah_lock_reason');
-      } catch {}
-    }
+        localStorage.removeItem('maktabah_browser_closed');
+        localStorage.removeItem('maktabah_tab_hidden_at');
+      }
+    } catch {}
     if (!supabase) return;
     try {
       await supabase.auth.signOut();

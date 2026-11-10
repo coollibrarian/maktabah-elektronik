@@ -1,6 +1,7 @@
 import React from 'react';
 import { BookOpen, Layers, ShieldCheck } from 'lucide-react';
 import { useLanguage } from '../../contexts/LanguageContext';
+import { triggerMaktabahRefresh } from '../../lib/navigation-helpers';
 
 interface AuthCardLayoutProps {
   children: React.ReactNode;
@@ -35,15 +36,26 @@ export function AuthCardLayout({
         {/* Panel Kiri: Formulir Autentikasi */}
         <section aria-label="Formulir Autentikasi" className="w-full md:w-7/12 p-6 sm:p-8 md:p-10 flex flex-col justify-between bg-white">
           <div>
-            {/* Header: Logo Arab saja sesuai pedoman merek */}
+            {/* Header: Logo Arab saja sesuai pedoman merek (Klik untuk Refresh Halaman) */}
             <div className="flex items-center space-x-3 mb-6">
-              <div className="w-10 h-10 rounded-2xl bg-[#174B35] flex items-center justify-center shadow-md border border-[#D9B76A]/30 shrink-0">
+              <button
+                type="button"
+                onClick={triggerMaktabahRefresh}
+                title="Klik untuk memuat ulang halaman (Refresh)"
+                className="w-10 h-10 rounded-2xl bg-[#174B35] flex items-center justify-center shadow-md border border-[#D9B76A]/30 shrink-0 cursor-pointer hover:opacity-90 active:scale-95 transition-all"
+              >
                 <BookOpen className="w-5 h-5 text-[#D9B76A]" />
-              </div>
+              </button>
               <div>
-                <h1 className="font-arabic text-2xl font-bold text-[#174B35] tracking-wide" dir="rtl">
+                <button
+                  type="button"
+                  onClick={triggerMaktabahRefresh}
+                  title="Klik untuk memuat ulang halaman (Refresh)"
+                  className="font-arabic text-2xl font-bold text-[#174B35] tracking-wide cursor-pointer hover:text-[#123d2b] active:scale-95 transition-all block text-left"
+                  dir="rtl"
+                >
                   مَكْتَبَةٌ إِلِكْتُرُونِيَّةٌ
-                </h1>
+                </button>
                 <p className="text-[10px] text-[#594A3B] tracking-wider uppercase font-semibold">
                   {isIndonesian ? 'Perpustakaan Digital' : 'Digital Library'}
                 </p>
@@ -108,9 +120,15 @@ export function AuthCardLayout({
 
             {/* Logo Arab Kaligrafi di Kanan Bawah */}
             <div className="relative z-10 text-right border-t border-white/10 pt-3">
-              <p className="font-arabic text-xl font-bold text-[#D9B76A] tracking-wider" dir="rtl">
+              <button
+                type="button"
+                onClick={triggerMaktabahRefresh}
+                title="Klik untuk memuat ulang halaman (Refresh)"
+                className="font-arabic text-xl font-bold text-[#D9B76A] tracking-wider cursor-pointer hover:opacity-80 active:scale-95 transition-all ml-auto block"
+                dir="rtl"
+              >
                 مَكْتَبَةٌ إِلِكْتُرُونِيَّةٌ
-              </p>
+              </button>
               <p className="text-[10px] text-white/50">
                 {isIndonesian ? 'Hak Cipta' : 'Copyright'} &copy; 2026
               </p>

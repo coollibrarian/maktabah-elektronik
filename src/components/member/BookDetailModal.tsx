@@ -298,62 +298,62 @@ export function BookDetailModal({
                 {loadingCover ? (
                   <Loader2 className="w-8 h-8 animate-spin text-[#174B35]" />
                 ) : (
-                  <div className="relative flex items-center justify-center w-full h-full">
+                  <div className="relative flex items-center justify-center w-full h-full scale-[0.88] sm:scale-[0.92]">
                     {/* Objek Buku 3D */}
                     <div
                       className="relative transform-style-3d transition-transform duration-300 ease-out"
                       style={{
-                        transform: `rotateY(${currentRotateY}deg) rotateX(${currentRotateX}deg) translateY(${currentTranslateY}px) scale(${isHovered ? 1.05 : 1})`,
-                        width: '135px',
-                        height: '180px'
+                        transform: `rotateY(${currentRotateY}deg) rotateX(${currentRotateX}deg) translateY(${currentTranslateY}px) scale(${isHovered ? 1.04 : 1})`,
+                        width: '112px',
+                        height: '154px'
                       }}
                     >
                       {/* 1. MUKA COVER DEPAN */}
                       <div
                         className="absolute inset-0 rounded-r-md rounded-l-xs overflow-hidden shadow-md transform-style-3d"
                         style={{
-                          transform: 'translateZ(11px)',
+                          transform: 'translateZ(9px)',
                           background: '#174B35'
                         }}
                       >
                         {coverUrl && !imageError ? (
-                          <div className="relative w-full h-full">
+                          <div className="relative w-full h-full bg-[#0E3825]">
                             <img
                               src={coverUrl}
                               alt={book.title}
                               onError={() => setImageError(true)}
-                              className="w-full h-full object-cover rounded-r-md"
+                              className="w-full h-full object-fill rounded-r-md"
                             />
                             <div 
                               className="absolute inset-0 pointer-events-none" 
                               style={{
-                                background: 'linear-gradient(to right, rgba(0,0,0,0.45) 0%, rgba(0,0,0,0.1) 4%, transparent 12%, rgba(255,255,255,0.08) 85%, transparent 100%)'
+                                background: 'linear-gradient(to right, rgba(0,0,0,0.42) 0%, rgba(0,0,0,0.08) 4%, transparent 12%, rgba(255,255,255,0.08) 85%, transparent 100%)'
                               }}
                             />
                           </div>
                         ) : (
                           /* Hardcover Klasik Bertema Maktabah */
                           <div 
-                            className="w-full h-full p-3 flex flex-col justify-between text-white relative"
+                            className="w-full h-full p-2.5 flex flex-col justify-between text-white relative"
                             style={{
                               background: 'linear-gradient(135deg, #2B2118 0%, #174B35 50%, #0E3825 100%)'
                             }}
                           >
                             <div className="absolute inset-1.5 border border-[#D9B76A]/40 rounded-sm pointer-events-none" />
                             <div className="flex items-center justify-between z-10">
-                              <span className="text-[7px] font-bold tracking-widest text-[#D9B76A] uppercase truncate max-w-[60px]">
+                              <span className="text-[7px] font-bold tracking-widest text-[#D9B76A] uppercase truncate max-w-[55px]">
                                 {book.author?.split(' ')[0] || 'MAKTABAH'}
                               </span>
-                              <span className="text-[8px] font-mono font-bold bg-[#D9B76A]/20 text-[#D9B76A] px-1.5 py-0.5 rounded border border-[#D9B76A]/40">
+                              <span className="text-[7.5px] font-mono font-bold bg-[#D9B76A]/20 text-[#D9B76A] px-1.5 py-0.5 rounded border border-[#D9B76A]/40">
                                 {ddcCode}
                               </span>
                             </div>
                             <div className="my-auto text-center z-10 px-1 space-y-1">
-                              <div className="w-6 h-0.5 bg-[#D9B76A] mx-auto rounded-full" />
-                              <h3 className="text-xs font-bold text-white leading-tight line-clamp-3 drop-shadow-sm font-serif">
+                              <div className="w-5 h-0.5 bg-[#D9B76A] mx-auto rounded-full" />
+                              <h3 className="text-[11px] font-bold text-white leading-tight line-clamp-3 drop-shadow-sm font-serif">
                                 {book.title}
                               </h3>
-                              <p className="text-[9px] text-[#D9B76A]/90 italic truncate">
+                              <p className="text-[8.5px] text-[#D9B76A]/90 italic truncate">
                                 {book.author}
                               </p>
                             </div>
@@ -375,15 +375,15 @@ export function BookDetailModal({
                       <div
                         className="absolute top-0 bottom-0 left-0 bg-[#0E3825] border-r border-black/30 flex items-center justify-center overflow-hidden transform-style-3d"
                         style={{
-                          width: '22px',
+                          width: '18px',
                           transform: 'rotateY(-90deg) translateZ(0px)',
                           transformOrigin: 'left center',
                           background: 'linear-gradient(to bottom, #113626 0%, #0A2419 100%)'
                         }}
                       >
-                        <div className="flex items-center space-x-1 rotate-90 whitespace-nowrap text-[8px] font-bold text-[#D9B76A] tracking-wider uppercase opacity-90">
+                        <div className="flex items-center space-x-1 rotate-90 whitespace-nowrap text-[7.5px] font-bold text-[#D9B76A] tracking-wider uppercase opacity-90">
                           <BookOpen className="w-2.5 h-2.5 text-[#D9B76A] -rotate-90 shrink-0" />
-                          <span className="truncate max-w-[120px]">{book.title}</span>
+                          <span className="truncate max-w-[110px]">{book.title}</span>
                         </div>
                       </div>
 
@@ -391,8 +391,8 @@ export function BookDetailModal({
                       <div
                         className="absolute top-1 bottom-1 right-0 border-l border-amber-900/20 shadow-inner transform-style-3d"
                         style={{
-                          width: '22px',
-                          transform: 'rotateY(90deg) translateZ(135px)',
+                          width: '18px',
+                          transform: 'rotateY(90deg) translateZ(112px)',
                           transformOrigin: 'right center',
                           background: 'repeating-linear-gradient(to right, #FAF7F0 0px, #FAF7F0 1.5px, #E5DFC8 2px, #E5DFC8 3px)',
                           boxShadow: 'inset 0 0 6px rgba(0,0,0,0.15)'
@@ -411,7 +411,7 @@ export function BookDetailModal({
                       <div
                         className="absolute top-0 left-0 right-0 transform-style-3d"
                         style={{
-                          height: '22px',
+                          height: '18px',
                           transform: 'rotateX(90deg) translateZ(0px)',
                           transformOrigin: 'top center',
                           background: 'repeating-linear-gradient(to bottom, #FAF7F0 0px, #FAF7F0 1.5px, #E5DFC8 2px, #E5DFC8 3px)'
@@ -422,8 +422,8 @@ export function BookDetailModal({
                       <div
                         className="absolute bottom-0 left-0 right-0 transform-style-3d"
                         style={{
-                          height: '22px',
-                          transform: 'rotateX(-90deg) translateZ(180px)',
+                          height: '18px',
+                          transform: 'rotateX(-90deg) translateZ(154px)',
                           transformOrigin: 'bottom center',
                           background: 'repeating-linear-gradient(to top, #FAF7F0 0px, #FAF7F0 1.5px, #E5DFC8 2px, #E5DFC8 3px)'
                         }}
@@ -431,13 +431,13 @@ export function BookDetailModal({
 
                       {/* 6. MUKA COVER BELAKANG */}
                       <div
-                        className="absolute inset-0 bg-[#0E3825] rounded-l-md rounded-r-xs p-3 text-white/60 flex flex-col justify-between transform-style-3d border border-stone-800"
+                        className="absolute inset-0 bg-[#0E3825] rounded-l-md rounded-r-xs p-2.5 text-white/60 flex flex-col justify-between transform-style-3d border border-stone-800"
                         style={{
-                          transform: 'translateZ(-11px) rotateY(180deg)',
+                          transform: 'translateZ(-9px) rotateY(180deg)',
                           background: 'linear-gradient(135deg, #123324 0%, #091F16 100%)'
                         }}
                       >
-                        <div className="border border-[#D9B76A]/30 p-2 rounded h-full flex flex-col justify-between text-[7px] font-mono">
+                        <div className="border border-[#D9B76A]/30 p-2 rounded h-full flex flex-col justify-between text-[6.5px] font-mono">
                           <div className="flex justify-between text-[#D9B76A]">
                             <span>CATALOG ID</span>
                             <span>{book.id.slice(0, 6)}</span>

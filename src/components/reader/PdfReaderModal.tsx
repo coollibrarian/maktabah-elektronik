@@ -446,10 +446,12 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
     };
   }, [loadPdfDocument]);
 
-  // Otomatis sesuaikan ukuran bentangan buku dengan layar (responsif presisi tanpa terpotong / terlalu lebar)
+  // Otomatis sesuaikan ukuran bentangan buku dengan layar (responsif presisi mengikuti ukuran device Desktop, Tablet, Mobile)
   const autoFitBookScale = useCallback(async () => {
     if (!bookStageRef.current) return;
-    const isMobileViewport = window.innerWidth < 768;
+    const viewportWidth = window.innerWidth;
+    const isMobileViewport = viewportWidth < 640;
+    const isTabletViewport = viewportWidth >= 640 && viewportWidth < 1024;
     const availableWidth = bookStageRef.current.clientWidth;
     const availableHeight = bookStageRef.current.clientHeight;
     if (availableWidth <= 0 || availableHeight <= 0) return;
@@ -460,8 +462,9 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
 
     if (pdfDocRef.current) {
       try {
-        const page1 = await pdfDocRef.current.getPage(1);
-        const vp = page1.getViewport({ scale: 1.0 });
+        const pageToMeasure = currentPage >= 1 ? currentPage : 1;
+        const pageObj = await pdfDocRef.current.getPage(pageToMeasure);
+        const vp = pageObj.getViewport({ scale: 1.0 });
         if (vp.width > 0 && vp.height > 0) {
           pdfPageWidth = vp.width;
           pdfPageHeight = vp.height;
@@ -471,52 +474,46 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
       }
     }
 
-    const pageAspectRatio = pdfPageWidth / pdfPageHeight;
+    const isSingleCoverView = viewMode === 'flipbook' && currentPage <= 1;
 
-    if (viewMode === 'flipbook') {
-      // Kelonggaran chrome vertikal & horizontal di dalam panggung
-      const vertChrome = isMobileViewport ? 36 : 64;
-      const horizChrome = isMobileViewport ? 24 : 64;
+    if (viewMode === 'flipbook' && !isSingleCoverView) {
+      // Bentangan 2 halaman terbuka (Halaman 2-3 dst.) tanpa bingkai hijau tebal
+      const vertChrome = isMobileViewport ? 28 : isTabletViewport ? 40 : 48;
+      const horizChrome = isMobileViewport ? 18 : isTabletViewport ? 44 : 72;
 
-      const maxCanvasHeight = Math.max(100, availableHeight - vertChrome);
-      // Untuk 2 halaman side-by-side, tentukan batas lebar per halaman yang ideal dengan rasio tinggi
-      const maxCanvasWidthPerPageFromStage = (availableWidth - horizChrome) / 2;
-      const idealWidthFromHeight = maxCanvasHeight * pageAspectRatio;
-
-      const maxCanvasWidthPerPage = isMobileViewport 
-        ? Math.max(80, maxCanvasWidthPerPageFromStage)
-        : Math.min(maxCanvasWidthPerPageFromStage, Math.max(260, idealWidthFromHeight));
+      const maxCanvasHeight = Math.max(120, availableHeight - vertChrome);
+      const maxCanvasWidthPerPage = Math.max(90, (availableWidth - horizChrome) / 2);
 
       const scaleFromHeight = maxCanvasHeight / pdfPageHeight;
       const scaleFromWidth = maxCanvasWidthPerPage / pdfPageWidth;
 
       const computedScale = Math.min(scaleFromHeight, scaleFromWidth);
-      const minScale = isMobileViewport ? 0.18 : 0.35;
-      const maxScale = isMobileViewport ? 1.4 : 1.6;
+      const minScale = isMobileViewport ? 0.22 : 0.32;
+      const maxScale = isMobileViewport ? 1.5 : 1.75;
 
-      setScale(Math.max(minScale, Math.min(maxScale, Number(computedScale.toFixed(2)))));
+      setScale(Math.max(minScale, Math.min(maxScale, Number(computedScale.toFixed(3)))));
     } else {
-      // Mode halaman tunggal
-      const vertChrome = isMobileViewport ? 44 : 70;
-      const horizChrome = isMobileViewport ? 24 : 48;
+      // Mode halaman tunggal ATAU Sampul Depan (Halaman 1 berdiri sendiri di tengah panggung)
+      const vertChrome = isMobileViewport ? 28 : isTabletViewport ? 40 : 48;
+      const horizChrome = isMobileViewport ? 20 : isTabletViewport ? 48 : 80;
 
-      const maxCanvasHeight = Math.max(100, availableHeight - vertChrome);
-      const maxCanvasWidth = Math.max(100, availableWidth - horizChrome);
+      const maxCanvasHeight = Math.max(120, availableHeight - vertChrome);
+      const maxCanvasWidth = Math.max(120, availableWidth - horizChrome);
 
       const scaleFromHeight = maxCanvasHeight / pdfPageHeight;
       const scaleFromWidth = maxCanvasWidth / pdfPageWidth;
 
       const computedScale = Math.min(scaleFromHeight, scaleFromWidth);
-      const minScale = isMobileViewport ? 0.25 : 0.35;
-      const maxScale = isMobileViewport ? 2.0 : 2.2;
+      const minScale = isMobileViewport ? 0.28 : 0.35;
+      const maxScale = isMobileViewport ? 2.0 : 2.25;
 
-      setScale(Math.max(minScale, Math.min(maxScale, Number(computedScale.toFixed(2)))));
+      setScale(Math.max(minScale, Math.min(maxScale, Number(computedScale.toFixed(3)))));
     }
-  }, [viewMode]);
+  }, [viewMode, currentPage]);
 
   useEffect(() => {
     autoFitBookScale();
-    const timer = setTimeout(autoFitBookScale, 100);
+    const timer = setTimeout(autoFitBookScale, 80);
     const handleResize = () => { autoFitBookScale(); };
     window.addEventListener('resize', handleResize);
 
@@ -551,7 +548,7 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
     }
   };
 
-  // 5. Render Halaman ke Canvas dengan pembatalan aman & isolasi sesi render
+  // 5. Render Halaman ke Canvas dengan High-DPI Supersampling agar teks PDF tajam di semua device (Mobile, Tablet, Desktop)
   const renderPageToCanvas = async (
     pageNum: number | null, 
     canvasRef: React.RefObject<HTMLCanvasElement | null>, 
@@ -577,7 +574,7 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
     let canvas = canvasRef.current;
     if (!canvas) {
       for (let attempt = 0; attempt < 8 && !canvas; attempt++) {
-        await new Promise(resolve => setTimeout(resolve, 30));
+        await new Promise(resolve => setTimeout(resolve, 25));
         canvas = canvasRef.current;
       }
     }
@@ -589,14 +586,22 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
       if (renderSessionRef.current !== sessionId) return;
 
       const viewport = page.getViewport({ scale });
-      const context = canvas.getContext('2d');
+      const context = canvas.getContext('2d', { alpha: false });
       if (!context) return;
 
-      const outputScale = window.devicePixelRatio || 1;
+      // Supersampling High-DPI: pastikan resolusi internal kanvas selalu tinggi
+      // walaupun ukuran visual halaman diperkecil di layar mobile/tablet agar huruf PDF tetap tajam
+      const baseDpr = typeof window !== 'undefined' ? (window.devicePixelRatio || 1) : 1;
+      const lowScaleBoost = scale < 0.85 ? (0.85 / Math.max(0.22, scale)) : 1;
+      const outputScale = Math.min(3.5, Math.max(baseDpr * lowScaleBoost, 2.25));
+
       canvas.width = Math.floor(viewport.width * outputScale);
       canvas.height = Math.floor(viewport.height * outputScale);
       canvas.style.width = `${Math.floor(viewport.width)}px`;
       canvas.style.height = `${Math.floor(viewport.height)}px`;
+
+      context.imageSmoothingEnabled = true;
+      context.imageSmoothingQuality = 'high';
 
       // Selalu inisialisasi kanvas dengan latar belakang putih bersih
       // sebelum PDF.js menggambar agar naskah transparan / peta pindaian tidak menjadi kotak hitam pekat
@@ -635,7 +640,6 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
         !err?.message?.includes('startCleanup')
       ) {
         console.warn(`Gagal merender halaman ${pageNum}:`, err);
-        // Fallback proteksi visual: pastikan kanvas tidak tertinggal hitam pekat
         if (canvasRef.current) {
           const fallbackCtx = canvasRef.current.getContext('2d');
           if (fallbackCtx) {
@@ -663,9 +667,9 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
     try {
       if (viewMode === 'flipbook') {
         const spread = getFlipbookSpread(currentPage, totalPages);
-        // Render berurutan (kiri lalu kanan) untuk mencegah perebutan memori worker
-        // pada naskah dengan pindaian resolusi tinggi / peta berukuran besar
-        await renderPageToCanvas(spread.leftPage, canvasLeftRef, renderTaskLeftRef, sessionId);
+        if (spread.leftPage) {
+          await renderPageToCanvas(spread.leftPage, canvasLeftRef, renderTaskLeftRef, sessionId);
+        }
         if (renderSessionRef.current === sessionId) {
           await renderPageToCanvas(spread.rightPage, canvasRightRef, renderTaskRightRef, sessionId);
         }
@@ -686,7 +690,7 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
     }
   }, [renderActivePages, currentPage, scale, viewMode, pdfDoc, loading]);
 
-  // 6. Navigasi Halaman dengan Animasi Balik Halaman Flipbook
+  // 6. Navigasi Halaman dengan Animasi Balik Halaman Flipbook GPU-Accelerated (Smooth & Bebas Lag)
   const triggerPageFlip = (direction: 'next' | 'prev', targetPage: number) => {
     if (isFlipping || targetPage === currentPage) return;
     hasUserInteractedRef.current = true;
@@ -699,14 +703,18 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
       setIsFlipping(true);
       setFlipDirection(direction);
 
-      // Selesaikan animasi CSS 3D sebelum memperbarui nomor halaman
+      // Animasi balik halaman GPU 260ms yang ringan & responsif
       setTimeout(() => {
         setCurrentPage(targetPage);
         setIsFlipping(false);
         setFlipDirection(null);
-      }, 420);
+      }, 260);
     } else {
+      setFlipDirection(direction);
       setCurrentPage(targetPage);
+      setTimeout(() => {
+        setFlipDirection(null);
+      }, 220);
     }
   };
 
@@ -757,8 +765,8 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
   };
 
   // Zoom Controls
-  const handleZoomIn = () => setScale(prev => calculateZoom(prev, 0.15, isMobile ? 0.18 : 0.55));
-  const handleZoomOut = () => setScale(prev => calculateZoom(prev, -0.15, isMobile ? 0.18 : 0.55));
+  const handleZoomIn = () => setScale(prev => calculateZoom(prev, 0.15, isMobile ? 0.22 : 0.45));
+  const handleZoomOut = () => setScale(prev => calculateZoom(prev, -0.15, isMobile ? 0.22 : 0.45));
 
   // Fullscreen Handler
   const toggleFullscreen = () => {
@@ -823,60 +831,61 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
   const handleTouchEnd = (e: React.TouchEvent) => {
     if (touchStartXRef.current === null) return;
     const deltaX = e.changedTouches[0].clientX - touchStartXRef.current;
-    if (deltaX < -50) {
+    if (deltaX < -42) {
       handleNextPage();
-    } else if (deltaX > 50) {
+    } else if (deltaX > 42) {
       handlePrevPage();
     }
     touchStartXRef.current = null;
   };
 
-  // Palet & Tema Visual Pembaca
+  // Palet & Tema Visual Pembaca (Sesuai Referensi Buku Tanpa Pembatas Hijau Tebal)
   const currentSpread = getFlipbookSpread(currentPage, totalPages);
   const isCoverSpread = currentPage <= 1;
 
   const themeConfig = {
     sepia: {
-      appBg: 'bg-[#1C1814]',
-      stageBg: 'bg-stone-900/60',
-      bookHardcover: 'bg-[#1b3b2b] border-[#C9A84C]/40',
-      pageBg: 'bg-[#FAF5E8]',
-      pageBorder: 'border-[#E2D5BA]',
-      pageShadow: 'shadow-[inset_0_0_20px_rgba(122,88,53,0.06)]',
-      spineShadow: 'from-black/35 via-black/10 to-transparent',
-      textMuted: 'text-[#8A7968]',
-      headerBg: 'bg-[#181512] border-stone-800 text-[#EADFCB]',
-      toolbarBg: 'bg-[#181512]/95 border-stone-800 text-[#EADFCB]',
+      appBg: 'bg-[#2B2520]',
+      stageBg: 'bg-[#36302A]',
+      pageBg: 'bg-[#FAF4E4]',
+      pageBorder: 'border-[#DFD2B8]',
+      pageFilter: 'sepia(0.18) brightness(0.99) contrast(1.02)',
+      headerBg: 'bg-[#1D1915] border-stone-800 text-[#EADFCB]',
+      toolbarBg: 'bg-[#1D1915]/95 border-stone-800 text-[#EADFCB]',
       btnActive: 'bg-[#174B35] text-[#D9B76A] border border-[#D9B76A]/40 font-semibold',
       btnHover: 'hover:bg-white/10 text-stone-300',
+      timerCard: 'bg-gradient-to-b from-[#1A1A1A] via-[#111111] to-[#050505] border border-[#D9B76A]/65 shadow-[0_2px_10px_rgba(0,0,0,0.4)]',
+      timerIcon: 'text-[#F5D77F]',
+      timerText: 'bg-gradient-to-r from-[#FFF2B2] via-[#E5C158] to-[#B8860B] bg-clip-text text-transparent font-extrabold',
     },
     light: {
-      appBg: 'bg-stone-200',
-      stageBg: 'bg-stone-300/60',
-      bookHardcover: 'bg-[#174B35] border-[#D9B76A]/50',
+      appBg: 'bg-[#484848]',
+      stageBg: 'bg-[#484848]',
       pageBg: 'bg-[#FFFFFF]',
-      pageBorder: 'border-stone-200',
-      pageShadow: 'shadow-[inset_0_0_18px_rgba(0,0,0,0.04)]',
-      spineShadow: 'from-black/25 via-black/5 to-transparent',
-      textMuted: 'text-stone-500',
-      headerBg: 'bg-white border-stone-300 text-stone-900',
-      toolbarBg: 'bg-white/95 border-stone-300 text-stone-900',
+      pageBorder: 'border-stone-300',
+      pageFilter: 'none',
+      headerBg: 'bg-[#FAFAFA] border-stone-300 text-stone-900',
+      toolbarBg: 'bg-[#FAFAFA]/95 border-stone-300 text-stone-900',
       btnActive: 'bg-[#174B35] text-white font-semibold',
-      btnHover: 'hover:bg-stone-100 text-stone-700',
+      btnHover: 'hover:bg-stone-200/70 text-stone-700',
+      timerCard: 'bg-gradient-to-b from-[#1C1C1C] via-[#111111] to-[#050505] border border-[#D9B76A]/75 shadow-[0_2px_10px_rgba(0,0,0,0.28)]',
+      timerIcon: 'text-[#F5D77F]',
+      timerText: 'bg-gradient-to-r from-[#FFF2B2] via-[#E5C158] to-[#B8860B] bg-clip-text text-transparent font-extrabold',
     },
     dark: {
-      appBg: 'bg-[#0F1012]',
-      stageBg: 'bg-black/70',
-      bookHardcover: 'bg-[#13221b] border-emerald-900/50',
-      pageBg: 'bg-[#1A1C1E]',
-      pageBorder: 'border-neutral-800',
-      pageShadow: 'shadow-[inset_0_0_25px_rgba(0,0,0,0.6)]',
-      spineShadow: 'from-black/60 via-black/20 to-transparent',
-      textMuted: 'text-neutral-500',
-      headerBg: 'bg-[#141517] border-neutral-800 text-neutral-200',
-      toolbarBg: 'bg-[#141517]/95 border-neutral-800 text-neutral-200',
+      appBg: 'bg-[#111215]',
+      stageBg: 'bg-[#16181C]',
+      pageBg: 'bg-[#FFFFFF]',
+      pageBorder: 'border-neutral-700',
+      pageFilter: 'brightness(0.95) contrast(1.03)',
+      headerBg: 'bg-[#141518] border-neutral-800 text-neutral-100',
+      toolbarBg: 'bg-[#141518]/95 border-neutral-800 text-neutral-100',
       btnActive: 'bg-[#D9B76A] text-[#174B35] font-bold',
       btnHover: 'hover:bg-neutral-800 text-neutral-300',
+      // Mode Gelap menggunakan warna sebaliknya: Card Gradasi Emas dengan Angka Waktu Hitam Pekat
+      timerCard: 'bg-gradient-to-r from-[#FFE89E] via-[#D9B76A] to-[#B8860B] border border-[#FFF6D6]/90 shadow-[0_2px_12px_rgba(217,183,106,0.35)]',
+      timerIcon: 'text-[#111111]',
+      timerText: 'text-[#111111] font-extrabold',
     },
   }[theme];
 
@@ -892,92 +901,193 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
       onTouchEnd={handleTouchEnd}
       className={`fixed inset-0 z-50 flex flex-col select-none ${themeConfig.appBg} transition-colors duration-200`}
     >
-      {/* 1. Header Pembaca Flipbook HTML5 */}
-      <header className={`px-4 py-2.5 flex items-center justify-between shrink-0 ${themeConfig.headerBg} border-b shadow-sm z-20`}>
-        <div className="flex items-center space-x-3 overflow-hidden">
-          <div className="w-8 h-8 rounded-xl bg-[#174B35] flex items-center justify-center text-[#D9B76A] shrink-0 border border-[#D9B76A]/30 shadow-sm">
-            <BookOpen className="w-4 h-4" />
+      {/* 1. Header Pembaca Flipbook HTML5 (Responsif Mobile, Tablet, Desktop — Tombol X Selalu Terlihat) */}
+      <header className={`${themeConfig.headerBg} border-b shadow-sm z-20 shrink-0`}>
+        {/* Baris Utama Header */}
+        <div className="px-2.5 sm:px-4 py-2 flex items-center justify-between gap-2">
+          {/* Kiri: Judul & Penulis Buku */}
+          <div className="flex items-center space-x-2 sm:space-x-3 min-w-0 flex-1">
+            <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-[#174B35] flex items-center justify-center text-[#D9B76A] shrink-0 border border-[#D9B76A]/30 shadow-xs">
+              <BookOpen className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <h2 className="text-xs sm:text-sm font-bold truncate leading-tight">{book.title}</h2>
+              <div className="flex items-center space-x-1.5 text-[10px] opacity-75 truncate">
+                <span className="truncate">{book.author}</span>
+                <span className="hidden sm:inline">&bull;</span>
+                <span className="hidden sm:inline-flex text-[#D9B76A] font-semibold items-center gap-1 shrink-0">
+                  <Layers className="w-3 h-3" />
+                  Flipbook HTML5
+                </span>
+              </div>
+            </div>
           </div>
-          <div className="truncate">
-            <h2 className="text-xs sm:text-sm font-bold truncate">{book.title}</h2>
-            <div className="flex items-center space-x-2 text-[10px] text-stone-400">
-              <span className="truncate">{book.author}</span>
-              <span>&bull;</span>
-              <span className="text-[#D9B76A] font-medium flex items-center gap-1">
-                <Layers className="w-3 h-3" />
-                Flipbook HTML5
+
+          {/* Kanan: Timer Card, Kontrol Desktop, & Tombol Tutup (X) yang Selalu Terlihat di Semua Ukuran Layar */}
+          <div className="flex items-center space-x-1.5 sm:space-x-2 shrink-0">
+            {/* Mode Switcher Desktop/Tablet */}
+            <div className="hidden md:flex items-center bg-black/15 p-0.5 rounded-lg border border-current/10">
+              <button
+                onClick={() => setViewMode('flipbook')}
+                title="Mode Flipbook 3D (Buku Terbuka & Efek Balik Halaman) [Tekan M]"
+                className={`px-2 py-1 rounded-md text-[10px] font-semibold flex items-center gap-1 transition-all cursor-pointer ${
+                  viewMode === 'flipbook' ? themeConfig.btnActive : themeConfig.btnHover
+                }`}
+              >
+                <BookText className="w-3 h-3" />
+                <span>Flipbook 3D</span>
+              </button>
+              <button
+                onClick={() => setViewMode('single')}
+                title="Mode Halaman Tunggal (Fokus Baca) [Tekan M]"
+                className={`px-2 py-1 rounded-md text-[10px] font-semibold flex items-center gap-1 transition-all cursor-pointer ${
+                  viewMode === 'single' ? themeConfig.btnActive : themeConfig.btnHover
+                }`}
+              >
+                <Square className="w-3 h-3" />
+                <span>Tunggal</span>
+              </button>
+            </div>
+
+            {/* Active Reading Session Timer Card (Hitam Gradasi Emas di Sepia/Terang, Emas Teks Hitam di Gelap) */}
+            <div
+              data-testid="reader-timer-card"
+              className={`flex items-center space-x-1.5 px-2.5 sm:px-3 py-1 rounded-xl font-mono text-[11px] sm:text-xs transition-all duration-300 shrink-0 ${themeConfig.timerCard}`}
+              title="Waktu sesi baca aktif (Reset saat keluar)"
+            >
+              <Clock className={`w-3.5 h-3.5 shrink-0 animate-pulse ${themeConfig.timerIcon}`} />
+              <span className={`tracking-wider ${themeConfig.timerText}`}>
+                {formatTimerDisplay(readingTimerSeconds)}
               </span>
             </div>
+
+            {/* Audio Effect Toggle (Desktop/Tablet) */}
+            <button
+              onClick={() => setSoundEnabled(prev => !prev)}
+              title={soundEnabled ? 'Suara Desiran Kertas Aktif [Tekan S]' : 'Suara Desiran Kertas Senyap [Tekan S]'}
+              className={`hidden md:flex p-1.5 rounded-lg border border-current/10 transition-all cursor-pointer ${
+                soundEnabled ? 'text-[#D9B76A] bg-[#174B35]' : themeConfig.btnHover
+              }`}
+            >
+              {soundEnabled ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
+            </button>
+
+            {/* Theme Selector (Desktop/Tablet) */}
+            <div className="hidden md:flex items-center bg-black/15 p-0.5 rounded-lg border border-current/10">
+              <button
+                onClick={() => setTheme('sepia')}
+                title="Kertas Klasik Sepia"
+                className={`px-2 py-1 rounded-md text-[10px] font-semibold transition-all cursor-pointer ${
+                  theme === 'sepia' ? themeConfig.btnActive : themeConfig.btnHover
+                }`}
+              >
+                Sepia
+              </button>
+              <button
+                onClick={() => setTheme('light')}
+                title="Kertas Putih Terang"
+                className={`px-2 py-1 rounded-md text-[10px] font-semibold transition-all cursor-pointer ${
+                  theme === 'light' ? themeConfig.btnActive : themeConfig.btnHover
+                }`}
+              >
+                Terang
+              </button>
+              <button
+                onClick={() => setTheme('dark')}
+                title="Kertas Malam Gelap"
+                className={`px-2 py-1 rounded-md text-[10px] font-semibold transition-all cursor-pointer ${
+                  theme === 'dark' ? themeConfig.btnActive : themeConfig.btnHover
+                }`}
+              >
+                Gelap
+              </button>
+            </div>
+
+            {/* Tombol Kutip Naskah Akademik (Desktop/Tablet) */}
+            <button
+              onClick={() => setShowCitationModal(true)}
+              data-testid="reader-citation-btn"
+              className={`hidden md:flex p-1.5 sm:p-2 rounded-xl transition-all cursor-pointer ${themeConfig.btnHover} items-center space-x-1`}
+              title="Kutip naskah ilmiah / salin sitasi halaman ini (APA, Chicago, MLA, Turats, BibTeX)"
+            >
+              <Quote className="w-4 h-4 text-[#D9B76A]" />
+              <span className="hidden xl:inline text-[11px] font-semibold text-[#D9B76A]">Kutip</span>
+            </button>
+
+            {/* Fullscreen Toggle (Desktop/Tablet) */}
+            <button
+              onClick={toggleFullscreen}
+              className={`hidden sm:flex p-1.5 sm:p-2 rounded-xl transition-all cursor-pointer ${themeConfig.btnHover}`}
+              title={isFullscreen ? 'Keluar Layar Penuh [Tekan F]' : 'Layar Penuh [Tekan F]'}
+            >
+              {isFullscreen ? <Minimize className="w-4 h-4" /> : <Maximize className="w-4 h-4" />}
+            </button>
+
+            {/* Tombol Tutup (X) — Selalu Terlihat Jelas di Mobile, Tablet, & Desktop */}
+            <button
+              type="button"
+              onClick={onClose}
+              data-testid="reader-close-btn"
+              aria-label="Tutup Pembaca"
+              className="flex items-center space-x-1 px-2.5 py-1.5 sm:p-2 rounded-xl bg-red-500/15 hover:bg-red-500/25 border border-red-500/40 text-red-500 dark:text-red-400 hover:text-red-600 transition-all shrink-0 cursor-pointer shadow-2xs active:scale-95"
+              title="Tutup Pembaca [Esc]"
+            >
+              <X className="w-4 h-4 sm:w-5 sm:h-5 stroke-[2.5]" />
+              <span className="text-[11px] font-bold sm:hidden">Tutup</span>
+            </button>
           </div>
         </div>
 
-        {/* Pilihan Mode, Audio & Tema */}
-        <div className="flex items-center space-x-1.5 sm:space-x-2 shrink-0">
-          {/* Mode Switcher: Flipbook 3D vs Halaman Tunggal */}
-          <div className="flex items-center bg-black/20 p-0.5 rounded-lg border border-white/10">
+        {/* Baris Kontrol Ringkas Khusus Mobile (< 768px) agar Mode, Tema, Audio & Kutipan Mudah Diakses Tanpa Menutupi Tombol X */}
+        <div className="md:hidden px-2.5 py-1.5 border-t border-current/10 flex items-center justify-between gap-1.5 text-[10px]">
+          {/* Mode Flipbook vs Tunggal */}
+          <div className="flex items-center bg-black/15 p-0.5 rounded-lg border border-current/10 shrink-0">
             <button
+              type="button"
               onClick={() => setViewMode('flipbook')}
-              title="Mode Flipbook 3D (Buku Terbuka & Efek Balik Halaman) [Tekan M]"
-              className={`px-2 py-1 rounded-md text-[10px] font-semibold flex items-center gap-1 transition-all ${
+              className={`px-2 py-0.5 rounded-md font-semibold flex items-center gap-1 transition-all cursor-pointer ${
                 viewMode === 'flipbook' ? themeConfig.btnActive : themeConfig.btnHover
               }`}
             >
               <BookText className="w-3 h-3" />
-              <span className="hidden sm:inline">Flipbook 3D</span>
+              <span>Flipbook</span>
             </button>
             <button
+              type="button"
               onClick={() => setViewMode('single')}
-              title="Mode Halaman Tunggal (Fokus Baca) [Tekan M]"
-              className={`px-2 py-1 rounded-md text-[10px] font-semibold flex items-center gap-1 transition-all ${
+              className={`px-2 py-0.5 rounded-md font-semibold flex items-center gap-1 transition-all cursor-pointer ${
                 viewMode === 'single' ? themeConfig.btnActive : themeConfig.btnHover
               }`}
             >
               <Square className="w-3 h-3" />
-              <span className="hidden sm:inline">Tunggal</span>
+              <span>Tunggal</span>
             </button>
           </div>
 
-          {/* Active Reading Session Timer Badge */}
-          <div className="flex items-center space-x-1.5 px-2.5 py-1 rounded-lg bg-black/30 border border-[#D9B76A]/40 text-[#D9B76A] font-mono text-xs font-bold shadow-inner" title="Waktu sesi baca aktif (Reset saat keluar)">
-            <Clock className="w-3.5 h-3.5 text-amber-400 animate-pulse" />
-            <span>{formatTimerDisplay(readingTimerSeconds)}</span>
-          </div>
-
-          {/* Audio Effect Toggle */}
-          <button
-            onClick={() => setSoundEnabled(prev => !prev)}
-            title={soundEnabled ? 'Suara Desiran Kertas Aktif [Tekan S]' : 'Suara Desiran Kertas Senyap [Tekan S]'}
-            className={`p-1.5 rounded-lg border border-white/10 transition-all ${
-              soundEnabled ? 'text-[#D9B76A] bg-black/20' : 'text-stone-400 hover:text-stone-200'
-            }`}
-          >
-            {soundEnabled ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
-          </button>
-
-          {/* Theme Selector */}
-          <div className="flex items-center bg-black/20 p-0.5 rounded-lg border border-white/10">
+          {/* Pilihan Tema Sepia / Terang / Gelap */}
+          <div className="flex items-center bg-black/15 p-0.5 rounded-lg border border-current/10 shrink-0">
             <button
+              type="button"
               onClick={() => setTheme('sepia')}
-              title="Kertas Klasik Sepia"
-              className={`px-2 py-1 rounded-md text-[10px] font-semibold transition-all ${
+              className={`px-2 py-0.5 rounded-md font-semibold transition-all cursor-pointer ${
                 theme === 'sepia' ? themeConfig.btnActive : themeConfig.btnHover
               }`}
             >
               Sepia
             </button>
             <button
+              type="button"
               onClick={() => setTheme('light')}
-              title="Kertas Putih Terang"
-              className={`px-2 py-1 rounded-md text-[10px] font-semibold transition-all ${
+              className={`px-2 py-0.5 rounded-md font-semibold transition-all cursor-pointer ${
                 theme === 'light' ? themeConfig.btnActive : themeConfig.btnHover
               }`}
             >
               Terang
             </button>
             <button
+              type="button"
               onClick={() => setTheme('dark')}
-              title="Kertas Malam Gelap"
-              className={`px-2 py-1 rounded-md text-[10px] font-semibold transition-all ${
+              className={`px-2 py-0.5 rounded-md font-semibold transition-all cursor-pointer ${
                 theme === 'dark' ? themeConfig.btnActive : themeConfig.btnHover
               }`}
             >
@@ -985,34 +1095,27 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
             </button>
           </div>
 
-          {/* Tombol Kutip Naskah Akademik (Halaman Aktif) */}
-          <button
-            onClick={() => setShowCitationModal(true)}
-            data-testid="reader-citation-btn"
-            className={`p-2 rounded-xl transition-all ${themeConfig.btnHover} flex items-center space-x-1`}
-            title="Kutip naskah ilmiah / salin sitasi halaman ini (APA, Chicago, MLA, Turats, BibTeX)"
-          >
-            <Quote className="w-4 h-4 text-[#D9B76A]" />
-            <span className="hidden xl:inline text-[11px] font-semibold text-[#D9B76A]">Kutip</span>
-          </button>
-
-          {/* Fullscreen Toggle */}
-          <button
-            onClick={toggleFullscreen}
-            className={`p-2 rounded-xl transition-all ${themeConfig.btnHover}`}
-            title={isFullscreen ? 'Keluar Layar Penuh [Tekan F]' : 'Layar Penuh [Tekan F]'}
-          >
-            {isFullscreen ? <Minimize className="w-4 h-4" /> : <Maximize className="w-4 h-4" />}
-          </button>
-
-          {/* Tombol Tutup */}
-          <button
-            onClick={onClose}
-            className="p-2 rounded-xl text-red-400 hover:bg-red-500/10 hover:text-red-300 transition-all ml-1"
-            title="Tutup Pembaca [Esc]"
-          >
-            <X className="w-5 h-5" />
-          </button>
+          {/* Audio & Sitasi Mobile */}
+          <div className="flex items-center space-x-1 shrink-0">
+            <button
+              type="button"
+              onClick={() => setSoundEnabled(prev => !prev)}
+              className={`p-1 rounded-lg border border-current/10 cursor-pointer ${
+                soundEnabled ? 'text-[#D9B76A] bg-[#174B35]' : themeConfig.btnHover
+              }`}
+              title="Suara Lembaran"
+            >
+              {soundEnabled ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowCitationModal(true)}
+              className={`p-1 rounded-lg border border-current/10 cursor-pointer ${themeConfig.btnHover}`}
+              title="Kutip Naskah"
+            >
+              <Quote className="w-3.5 h-3.5 text-[#D9B76A]" />
+            </button>
+          </div>
         </div>
       </header>
 
@@ -1096,18 +1199,18 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
       )}
 
       {/* Progress Bar Baca */}
-      <div className="w-full bg-black/30 h-1 relative">
+      <div className="w-full bg-black/30 h-1 relative shrink-0">
         <div 
           className="bg-gradient-to-r from-[#174B35] to-[#D9B76A] h-1 transition-all duration-300" 
           style={{ width: `${progressPercentage}%` }} 
         />
       </div>
 
-      {/* 2. Panggung Flipbook HTML5 Interaktif */}
+      {/* 2. Panggung Flipbook HTML5 Interaktif (Tanpa Bingkai Hijau Tebal — Sesuai Referensi Buku Asli) */}
       <div 
         ref={bookStageRef}
-        className={`flex-1 overflow-hidden p-1 sm:p-6 flex items-center justify-center relative ${themeConfig.stageBg}`}
-        style={{ perspective: '2000px' }}
+        className={`flex-1 min-h-0 overflow-hidden p-1.5 sm:p-4 lg:p-6 flex items-center justify-center relative ${themeConfig.stageBg}`}
+        style={{ perspective: '2200px' }}
       >
         {/* Loading Spinner */}
         {loading && (
@@ -1150,188 +1253,209 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
         )}
 
         {/* ========================================================================= */}
-        {/* MODE 1: FLIPBOOK 3D (Buku Terbuka Dua Halaman dengan Animasi Halaman)     */}
+        {/* MODE 1: FLIPBOOK 3D REALISTIS (Tanpa Pembatas Hijau Tebal)                */}
         {/* ========================================================================= */}
         {!loading && !errorMessage && viewMode === 'flipbook' && (
           <div 
-            className="relative flex items-center justify-center transition-transform duration-300 max-w-full"
+            className="relative flex items-center justify-center max-w-full max-h-full gpu-smooth"
             style={{ transformStyle: 'preserve-3d' }}
           >
-            {/* Hardcover Casing & Tebal Buku (Book Spine & Page Edge Stacks) */}
-            <div 
-              className={`relative flex items-stretch p-1 sm:p-3.5 rounded-xl sm:rounded-2xl max-w-full ${themeConfig.bookHardcover} border shadow-[0_30px_70px_rgba(0,0,0,0.65)] transition-all`}
-              style={{
-                boxShadow: '0 25px 60px -15px rgba(0,0,0,0.7), 0 0 0 1px rgba(217,183,106,0.2)',
-              }}
-            >
-              {/* Efek Garis Tumpukan Kertas Samping Kiri (Page Edge Thickness) */}
-              <div className="absolute -left-2 top-4 bottom-4 w-2 rounded-l-sm bg-gradient-to-r from-stone-400 via-stone-200 to-stone-400 opacity-60 shadow-[-3px_0_6px_rgba(0,0,0,0.4)] hidden md:block" />
-              {/* Efek Garis Tumpukan Kertas Samping Kanan */}
-              <div className="absolute -right-2 top-4 bottom-4 w-2 rounded-r-sm bg-gradient-to-l from-stone-400 via-stone-200 to-stone-400 opacity-60 shadow-[3px_0_6px_rgba(0,0,0,0.4)] hidden md:block" />
-
-              {/* Bentangan Dua Halaman Buku */}
-              <div 
-                className="relative flex items-stretch overflow-hidden rounded-lg shadow-2xl max-w-full"
-                style={{ transformStyle: 'preserve-3d' }}
+            {isCoverSpread ? (
+              /* ---- SAMPUL DEPAN (HALAMAN 1): Tampil Berdiri Sendiri di Tengah Sesuai Referensi 1 ---- */
+              <div
+                onClick={handleNextPage}
+                title="Klik untuk membuka halaman buku"
+                className="relative flex items-stretch cursor-pointer group select-none animate-slide-smooth"
+                style={{
+                  boxShadow: '0 24px 60px -12px rgba(0, 0, 0, 0.7), 0 4px 16px rgba(0, 0, 0, 0.35)',
+                }}
               >
-                {/* ----------------- HALAMAN KIRI ----------------- */}
-                <div 
-                  onClick={handlePrevPage}
-                  title="Klik untuk membalik ke halaman sebelumnya"
-                  className={`relative flex flex-col items-center justify-center cursor-pointer group transition-all duration-300 ${themeConfig.pageBg} ${themeConfig.pageShadow} border-r ${themeConfig.pageBorder}`}
-                  style={{
-                    minWidth: 0,
-                    width: isCoverSpread ? (isMobile ? '100px' : '220px') : 'auto',
-                  }}
-                >
-                  {isCoverSpread ? (
-                    // Halaman Dalam Sampul Depan (Tekstur Belakang Hardcover)
-                    <div className="w-full h-full flex flex-col items-center justify-center p-2 sm:p-6 text-center bg-gradient-to-br from-[#122b1f] to-[#0c1c14] text-[#D9B76A]/80 border-r border-[#D9B76A]/20">
-                      <div className="w-10 h-10 sm:w-16 sm:h-16 rounded-full border border-[#D9B76A]/30 flex items-center justify-center mb-2 sm:mb-4">
-                        <BookOpen className="w-5 h-5 sm:w-8 sm:h-8 text-[#D9B76A]" />
-                      </div>
-                      <p className="font-arabic text-sm sm:text-xl text-[#D9B76A] mb-0.5 sm:mb-1">مَكْتَبَةٌ إِلِكْتُرُونِيَّةٌ</p>
-                      <p className="text-[8px] sm:text-[11px] uppercase tracking-widest text-[#D9B76A]/60 font-semibold">Maktabah</p>
-                      <span className="text-[8px] sm:text-[9px] text-stone-400 mt-2 sm:mt-6 font-mono">Sampul Depan</span>
-                    </div>
-                  ) : (
-                    // Halaman Konten Kiri (Nomor Genap)
-                    <div className="relative flex flex-col items-center justify-center p-0.5 sm:p-2">
-                      <canvas 
-                        ref={canvasLeftRef} 
-                        className="rounded max-w-full block bg-white" 
-                        style={{ backgroundColor: '#ffffff' }}
-                      />
-                      <div className="w-full flex justify-between items-center px-1.5 sm:px-3 pt-1 text-[9px] sm:text-[10px] text-stone-400 font-mono">
-                        <span>Hal. {currentSpread.leftPage}</span>
-                        <span className="hidden sm:inline text-[9px] uppercase tracking-wider">{book.title}</span>
-                      </div>
+                {/* Kertas Sampul Depan */}
+                <div className={`relative ${themeConfig.pageBg} overflow-hidden`}>
+                  <canvas
+                    ref={canvasRightRef}
+                    className="block max-w-full bg-white"
+                    style={{
+                      backgroundColor: '#ffffff',
+                      filter: themeConfig.pageFilter,
+                    }}
+                  />
+                  {/* Lipatan Engsel Sampul Kiri Halus */}
+                  <div
+                    className="absolute inset-y-0 left-0 w-3 sm:w-4 pointer-events-none"
+                    style={{
+                      background: 'linear-gradient(to right, rgba(0,0,0,0.16) 0%, rgba(255,255,255,0.28) 35%, rgba(0,0,0,0.05) 70%, transparent 100%)',
+                    }}
+                  />
+                </div>
 
-                      {/* Dog-ear Page Curl Hint Kiri Bawah */}
-                      <div 
-                        className="absolute bottom-0 left-0 w-6 h-6 sm:w-8 sm:h-8 pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity"
+                {/* Ketebalan Tumpukan Kertas Samping Kanan (3D Page Block Edge) */}
+                <div
+                  className="w-1.5 sm:w-2.5 shrink-0 rounded-r-[2px]"
+                  style={{
+                    background: 'repeating-linear-gradient(to right, #f5f5f4 0px, #ffffff 1px, #d6d3d1 2px, #e7e5e4 3px)',
+                    boxShadow: 'inset 1px 0 2px rgba(0,0,0,0.18), 2px 0 6px rgba(0,0,0,0.35)',
+                  }}
+                />
+
+                {/* Daun Lembar Animasi Balik Halaman 3D saat membuka sampul */}
+                {isFlipping && flipDirection === 'next' && (
+                  <div
+                    className="absolute inset-0 pointer-events-none z-30 origin-left animate-page-flip-next"
+                    style={{
+                      background: theme === 'sepia' ? '#FAF4E4' : '#FFFFFF',
+                      boxShadow: '-12px 0 32px rgba(0,0,0,0.4)',
+                    }}
+                  />
+                )}
+              </div>
+            ) : (
+              /* ---- BENTANGAN DUA HALAMAN TERBUKA (HALAMAN 2-3 DST.): Sesuai Referensi 2 ---- */
+              <div
+                className="relative flex items-stretch max-w-full select-none animate-slide-smooth"
+                style={{
+                  transformStyle: 'preserve-3d',
+                  boxShadow: '0 26px 65px -12px rgba(0, 0, 0, 0.72), 0 4px 18px rgba(0, 0, 0, 0.4)',
+                }}
+              >
+                {/* Ketebalan Tumpukan Kertas Samping Kiri */}
+                <div
+                  className="w-1 sm:w-2 shrink-0 rounded-l-[2px]"
+                  style={{
+                    background: 'repeating-linear-gradient(to left, #f5f5f4 0px, #ffffff 1px, #d6d3d1 2px, #e7e5e4 3px)',
+                    boxShadow: 'inset -1px 0 2px rgba(0,0,0,0.18), -2px 0 6px rgba(0,0,0,0.35)',
+                  }}
+                />
+
+                {/* Bentangan Kertas Kiri & Kanan Menyatu Tanpa Pembatas Hijau */}
+                <div
+                  className="relative flex items-stretch overflow-hidden max-w-full"
+                  style={{ transformStyle: 'preserve-3d' }}
+                >
+                  {/* ----------------- HALAMAN KIRI ----------------- */}
+                  <div
+                    onClick={handlePrevPage}
+                    title="Klik untuk membalik ke halaman sebelumnya"
+                    className={`relative flex flex-col items-center justify-center cursor-pointer group ${themeConfig.pageBg}`}
+                    style={{ minWidth: 0 }}
+                  >
+                    <canvas
+                      ref={canvasLeftRef}
+                      className="block max-w-full bg-white"
+                      style={{
+                        backgroundColor: '#ffffff',
+                        filter: themeConfig.pageFilter,
+                      }}
+                    />
+
+                    {/* Bayangan Sudut Kiri Atas & Lipatan Tengah Kiri (Sesuai Referensi 2) */}
+                    <div
+                      className="absolute inset-0 pointer-events-none"
+                      style={{
+                        background:
+                          'radial-gradient(circle at top left, rgba(0,0,0,0.10) 0%, transparent 32%), linear-gradient(to left, rgba(0,0,0,0.20) 0%, rgba(0,0,0,0.07) 8%, rgba(0,0,0,0.015) 20%, transparent 45%)',
+                      }}
+                    />
+                  </div>
+
+                  {/* ----------------- GARIS LIPATAN TENGAH KERTAS HALUS (REALISTIC PAPER CREASE) ----------------- */}
+                  <div
+                    className="w-[1px] shrink-0 z-10 pointer-events-none"
+                    style={{
+                      background: 'rgba(0, 0, 0, 0.22)',
+                      boxShadow: '0 0 12px 1px rgba(0, 0, 0, 0.28)',
+                    }}
+                  />
+
+                  {/* ----------------- HALAMAN KANAN ----------------- */}
+                  <div
+                    onClick={handleNextPage}
+                    title="Klik untuk membalik ke halaman berikutnya"
+                    className={`relative flex flex-col items-center justify-center cursor-pointer group ${themeConfig.pageBg}`}
+                    style={{ minWidth: 0 }}
+                  >
+                    <canvas
+                      ref={canvasRightRef}
+                      className="block max-w-full bg-white"
+                      style={{
+                        backgroundColor: '#ffffff',
+                        filter: themeConfig.pageFilter,
+                      }}
+                    />
+
+                    {/* Bayangan Lipatan Tengah Kanan & Highlight Kertas Melengkung (Sesuai Referensi 2) */}
+                    <div
+                      className="absolute inset-0 pointer-events-none"
+                      style={{
+                        background:
+                          'linear-gradient(to right, rgba(0,0,0,0.20) 0%, rgba(0,0,0,0.06) 6%, rgba(255,255,255,0.35) 12%, rgba(0,0,0,0.01) 24%, transparent 50%)',
+                      }}
+                    />
+                  </div>
+
+                  {/* ----------------- DAUN LEMBAR ANIMASI BALIK HALAMAN 3D SMOOTH ----------------- */}
+                  {isFlipping && flipDirection === 'next' && (
+                    <div
+                      className="absolute inset-y-0 right-0 w-1/2 pointer-events-none z-30 origin-left animate-page-flip-next"
+                      style={{
+                        boxShadow: '-12px 0 30px rgba(0,0,0,0.32)',
+                        background: theme === 'sepia' ? '#FAF4E4' : '#FFFFFF',
+                      }}
+                    >
+                      <div
+                        className="absolute inset-0"
                         style={{
-                          background: 'linear-gradient(135deg, rgba(217,183,106,0.3) 0%, rgba(217,183,106,0.05) 50%, transparent 50%)',
+                          background: 'linear-gradient(to right, rgba(0,0,0,0.28) 0%, rgba(0,0,0,0.04) 40%, transparent 100%)',
                         }}
                       />
                     </div>
                   )}
 
-                  {/* Shading Lengkungan Lipatan Tulang Belakang (Spine Crease Shadow Kiri) */}
-                  <div 
-                    className="absolute inset-y-0 right-0 w-4 sm:w-12 pointer-events-none"
-                    style={{
-                      background: 'linear-gradient(to left, rgba(0,0,0,0.22) 0%, rgba(0,0,0,0.08) 40%, transparent 100%)',
-                    }}
-                  />
-                </div>
-
-                {/* ----------------- TULANG BUKU TENGAH (CENTRAL SPINE CREASE) ----------------- */}
-                <div 
-                  className="w-2 sm:w-3.5 relative shrink-0 z-10"
-                  style={{
-                    background: 'linear-gradient(to right, #0d1e16, #2d4536 20%, #173325 50%, #2d4536 80%, #0d1e16)',
-                    boxShadow: 'inset 0 0 8px rgba(0,0,0,0.8)',
-                  }}
-                >
-                  {/* Benang Jahitan Emas Halus (Bookbinding Stitch) */}
-                  <div className="absolute inset-y-0 left-1/2 -translate-x-1/2 w-0.5 border-r border-dashed border-[#D9B76A]/40" />
-                </div>
-
-                {/* ----------------- HALAMAN KANAN ----------------- */}
-                <div 
-                  onClick={handleNextPage}
-                  title="Klik untuk membalik ke halaman berikutnya"
-                  className={`relative flex flex-col items-center justify-center cursor-pointer group transition-all duration-300 ${themeConfig.pageBg} ${themeConfig.pageShadow}`}
-                  style={{
-                    minWidth: 0,
-                  }}
-                >
-                  <div className="relative flex flex-col items-center justify-center p-0.5 sm:p-2">
-                    <canvas 
-                      ref={canvasRightRef} 
-                      className="rounded max-w-full block bg-white" 
-                      style={{ backgroundColor: '#ffffff' }}
-                    />
-                    <div className="w-full flex justify-between items-center px-1.5 sm:px-3 pt-1 text-[9px] sm:text-[10px] text-stone-400 font-mono">
-                      <span className="hidden sm:inline text-[9px] uppercase tracking-wider">{book.author}</span>
-                      <span>Hal. {currentSpread.rightPage || '-'}</span>
+                  {isFlipping && flipDirection === 'prev' && (
+                    <div
+                      className="absolute inset-y-0 left-0 w-1/2 pointer-events-none z-30 origin-right animate-page-flip-prev"
+                      style={{
+                        boxShadow: '12px 0 30px rgba(0,0,0,0.32)',
+                        background: theme === 'sepia' ? '#FAF4E4' : '#FFFFFF',
+                      }}
+                    >
+                      <div
+                        className="absolute inset-0"
+                        style={{
+                          background: 'linear-gradient(to left, rgba(0,0,0,0.28) 0%, rgba(0,0,0,0.04) 40%, transparent 100%)',
+                        }}
+                      />
                     </div>
-
-                    {/* Dog-ear Page Curl Hint Kanan Bawah */}
-                    <div 
-                      className="absolute bottom-0 right-0 w-6 h-6 sm:w-8 sm:h-8 pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity"
-                      style={{
-                        background: 'linear-gradient(315deg, rgba(217,183,106,0.3) 0%, rgba(217,183,106,0.05) 50%, transparent 50%)',
-                      }}
-                    />
-                  </div>
-
-                  {/* Shading Lengkungan Lipatan Tulang Belakang (Spine Crease Shadow Kanan) */}
-                  <div 
-                    className="absolute inset-y-0 left-0 w-4 sm:w-12 pointer-events-none"
-                    style={{
-                      background: 'linear-gradient(to right, rgba(0,0,0,0.22) 0%, rgba(0,0,0,0.08) 40%, transparent 100%)',
-                    }}
-                  />
+                  )}
                 </div>
 
-                {/* ----------------- DAUN LEMBAR ANIMASI BALIK HALAMAN 3D ----------------- */}
-                {isFlipping && flipDirection === 'next' && (
-                  <div 
-                    className="absolute inset-y-0 right-0 w-1/2 pointer-events-none z-30 transition-transform ease-in-out duration-500 origin-left"
-                    style={{
-                      transform: 'rotateY(-180deg)',
-                      transformStyle: 'preserve-3d',
-                      boxShadow: '-10px 0 30px rgba(0,0,0,0.35)',
-                      background: theme === 'sepia' ? '#FAF5E8' : theme === 'dark' ? '#1A1C1E' : '#FFFFFF',
-                    }}
-                  >
-                    {/* Shadow Sweep Gradient saat membalik */}
-                    <div 
-                      className="absolute inset-0"
-                      style={{
-                        background: 'linear-gradient(to right, rgba(0,0,0,0.35) 0%, rgba(0,0,0,0.05) 40%, transparent 100%)',
-                      }}
-                    />
-                  </div>
-                )}
-
-                {isFlipping && flipDirection === 'prev' && (
-                  <div 
-                    className="absolute inset-y-0 left-0 w-1/2 pointer-events-none z-30 transition-transform ease-in-out duration-500 origin-right"
-                    style={{
-                      transform: 'rotateY(180deg)',
-                      transformStyle: 'preserve-3d',
-                      boxShadow: '10px 0 30px rgba(0,0,0,0.35)',
-                      background: theme === 'sepia' ? '#FAF5E8' : theme === 'dark' ? '#1A1C1E' : '#FFFFFF',
-                    }}
-                  >
-                    <div 
-                      className="absolute inset-0"
-                      style={{
-                        background: 'linear-gradient(to left, rgba(0,0,0,0.35) 0%, rgba(0,0,0,0.05) 40%, transparent 100%)',
-                      }}
-                    />
-                  </div>
-                )}
+                {/* Ketebalan Tumpukan Lembaran Kertas Samping Kanan (Sesuai Referensi 2) */}
+                <div
+                  className="w-2 sm:w-3.5 shrink-0 rounded-r-[2px]"
+                  style={{
+                    background: 'repeating-linear-gradient(to right, #f5f5f4 0px, #ffffff 1.2px, #c7c4c1 2.2px, #e7e5e4 3.2px)',
+                    boxShadow: 'inset 1px 0 3px rgba(0,0,0,0.22), 3px 0 8px rgba(0,0,0,0.4)',
+                  }}
+                />
               </div>
-            </div>
+            )}
 
             {/* Tombol Panah Mengambang Kiri & Kanan di Samping Buku */}
             <button
+              type="button"
               onClick={handlePrevPage}
               disabled={currentPage <= 1 || isFlipping}
-              className="absolute left-0.5 sm:-left-12 top-1/2 -translate-y-1/2 w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-black/75 hover:bg-[#174B35] text-white border border-[#D9B76A]/40 flex items-center justify-center shadow-xl disabled:opacity-20 transition-all hover:scale-105 z-20"
+              className="absolute left-1 sm:-left-11 top-1/2 -translate-y-1/2 w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-black/70 hover:bg-[#174B35] text-white border border-[#D9B76A]/45 flex items-center justify-center shadow-xl disabled:opacity-20 transition-all hover:scale-105 active:scale-95 z-20 cursor-pointer"
               title="Balik ke Halaman Sebelumnya (Panah Kiri)"
             >
               <ChevronLeft className="w-4 h-4 sm:w-5 sm:h-5 text-[#D9B76A]" />
             </button>
 
             <button
+              type="button"
               onClick={handleNextPage}
               disabled={currentPage >= totalPages || isFlipping}
-              className="absolute right-0.5 sm:-right-12 top-1/2 -translate-y-1/2 w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-black/75 hover:bg-[#174B35] text-white border border-[#D9B76A]/40 flex items-center justify-center shadow-xl disabled:opacity-20 transition-all hover:scale-105 z-20"
+              className="absolute right-1 sm:-right-11 top-1/2 -translate-y-1/2 w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-black/70 hover:bg-[#174B35] text-white border border-[#D9B76A]/45 flex items-center justify-center shadow-xl disabled:opacity-20 transition-all hover:scale-105 active:scale-95 z-20 cursor-pointer"
               title="Balik ke Halaman Berikutnya (Panah Kanan)"
             >
               <ChevronRight className="w-4 h-4 sm:w-5 sm:h-5 text-[#D9B76A]" />
@@ -1340,42 +1464,82 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
         )}
 
         {/* ========================================================================= */}
-        {/* MODE 2: HALAMAN TUNGGAL (Mode Fokus Baca & Zoom Fleksibel)               */}
+        {/* MODE 2: HALAMAN TUNGGAL (Tanpa Pembatas Hijau Tebal — Sesuai Referensi 1) */}
         {/* ========================================================================= */}
         {!loading && !errorMessage && viewMode === 'single' && (
-          <div className="flex flex-col items-center justify-center max-w-full max-h-full overflow-auto p-4">
-            <div className={`p-3 rounded-2xl ${themeConfig.bookHardcover} border shadow-2xl`}>
-              <div className={`rounded-lg overflow-hidden ${themeConfig.pageBg} ${themeConfig.pageShadow} border ${themeConfig.pageBorder}`}>
+          <div className="relative flex flex-col items-center justify-center max-w-full max-h-full overflow-auto p-1.5 sm:p-3">
+            <div
+              className={`relative flex items-stretch ${ flipDirection ? 'animate-slide-smooth' : '' }`}
+              style={{
+                boxShadow: '0 24px 60px -12px rgba(0, 0, 0, 0.7), 0 4px 16px rgba(0, 0, 0, 0.35)',
+              }}
+            >
+              <div className={`relative overflow-hidden ${themeConfig.pageBg}`}>
                 <canvas 
                   ref={canvasSingleRef} 
-                  className="rounded block max-w-full bg-white" 
-                  style={{ backgroundColor: '#ffffff' }}
+                  className="block max-w-full bg-white" 
+                  style={{
+                    backgroundColor: '#ffffff',
+                    filter: themeConfig.pageFilter,
+                  }}
+                />
+                {/* Shading halus tepi kiri buku */}
+                <div
+                  className="absolute inset-y-0 left-0 w-3 pointer-events-none"
+                  style={{
+                    background: 'linear-gradient(to right, rgba(0,0,0,0.14) 0%, rgba(255,255,255,0.22) 40%, transparent 100%)',
+                  }}
                 />
               </div>
+              {/* Ketebalan Tumpukan Kertas Kanan */}
+              <div
+                className="w-1.5 sm:w-2.5 shrink-0 rounded-r-[2px]"
+                style={{
+                  background: 'repeating-linear-gradient(to right, #f5f5f4 0px, #ffffff 1px, #d6d3d1 2px, #e7e5e4 3px)',
+                  boxShadow: 'inset 1px 0 2px rgba(0,0,0,0.18), 2px 0 6px rgba(0,0,0,0.35)',
+                }}
+              />
             </div>
-            <span className="text-[11px] text-stone-400 mt-3 font-mono">
-              Halaman {currentPage} dari {totalPages}
-            </span>
+
+            {/* Tombol Panah Kiri & Kanan untuk Mode Halaman Tunggal */}
+            <button
+              type="button"
+              onClick={handlePrevPage}
+              disabled={currentPage <= 1}
+              className="absolute left-2 sm:left-6 top-1/2 -translate-y-1/2 w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-black/70 hover:bg-[#174B35] text-white border border-[#D9B76A]/45 flex items-center justify-center shadow-xl disabled:opacity-20 transition-all hover:scale-105 active:scale-95 z-20 cursor-pointer"
+              title="Halaman Sebelumnya"
+            >
+              <ChevronLeft className="w-4 h-4 sm:w-5 sm:h-5 text-[#D9B76A]" />
+            </button>
+            <button
+              type="button"
+              onClick={handleNextPage}
+              disabled={currentPage >= totalPages}
+              className="absolute right-2 sm:right-6 top-1/2 -translate-y-1/2 w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-black/70 hover:bg-[#174B35] text-white border border-[#D9B76A]/45 flex items-center justify-center shadow-xl disabled:opacity-20 transition-all hover:scale-105 active:scale-95 z-20 cursor-pointer"
+              title="Halaman Berikutnya"
+            >
+              <ChevronRight className="w-4 h-4 sm:w-5 sm:h-5 text-[#D9B76A]" />
+            </button>
           </div>
         )}
       </div>
 
-      {/* 3. Toolbar Bawah Navigasi & Zoom Lengkap */}
-      <footer className={`px-4 py-2.5 shrink-0 ${themeConfig.toolbarBg} border-t flex flex-wrap items-center justify-between gap-3 shadow-lg z-20`}>
+      {/* 3. Toolbar Bawah Navigasi & Zoom Lengkap (Responsif Mobile, Tablet, Desktop) */}
+      <footer className={`px-2.5 sm:px-4 py-2 shrink-0 ${themeConfig.toolbarBg} border-t flex items-center justify-between gap-2 shadow-lg z-20`}>
         {/* Kontrol Zoom & Fit */}
-        <div className="flex items-center space-x-1.5">
+        <div className="flex items-center space-x-1 sm:space-x-1.5 shrink-0">
           <button
             onClick={handleZoomOut}
-            disabled={scale <= 0.20}
-            className={`p-1.5 rounded-xl border border-white/10 disabled:opacity-40 transition-all ${themeConfig.btnHover}`}
+            disabled={scale <= 0.22}
+            className={`p-1 sm:p-1.5 rounded-xl border border-current/15 disabled:opacity-40 transition-all cursor-pointer ${themeConfig.btnHover}`}
             title="Perkecil (-15%) [Tekan -]"
           >
-            <ZoomOut className="w-4 h-4" />
+            <ZoomOut className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
           </button>
           
           <button
             onClick={autoFitBookScale}
-            className={`px-2.5 py-1 rounded-xl border border-white/10 text-xs font-semibold ${themeConfig.btnHover}`}
+            className={`px-2 sm:px-2.5 py-1 rounded-xl border border-current/15 text-[11px] sm:text-xs font-mono font-bold cursor-pointer ${themeConfig.btnHover}`}
             title="Sesuaikan Ukuran Buku Otomatis [Tekan 0]"
           >
             {Math.round(scale * 100)}%
@@ -1383,11 +1547,11 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
 
           <button
             onClick={handleZoomIn}
-            disabled={scale >= 2.0}
-            className={`p-1.5 rounded-xl border border-white/10 disabled:opacity-40 transition-all ${themeConfig.btnHover}`}
+            disabled={scale >= 2.2}
+            className={`p-1 sm:p-1.5 rounded-xl border border-current/15 disabled:opacity-40 transition-all cursor-pointer ${themeConfig.btnHover}`}
             title="Perbesar (+15%) [Tekan +]"
           >
-            <ZoomIn className="w-4 h-4" />
+            <ZoomIn className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
           </button>
         </div>
 
@@ -1396,63 +1560,63 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
           <button
             onClick={handleFirstPage}
             disabled={currentPage <= 1 || loading || isFlipping}
-            className={`p-1.5 rounded-xl border border-white/10 disabled:opacity-30 ${themeConfig.btnHover}`}
+            className={`p-1 sm:p-1.5 rounded-xl border border-current/15 disabled:opacity-30 cursor-pointer ${themeConfig.btnHover}`}
             title="Sampul Depan [Home]"
           >
-            <ChevronsLeft className="w-4 h-4" />
+            <ChevronsLeft className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
           </button>
 
           <button
             onClick={handlePrevPage}
             disabled={currentPage <= 1 || loading || isFlipping}
-            className={`px-3 py-1.5 rounded-xl border border-white/10 text-xs font-semibold flex items-center space-x-1 disabled:opacity-30 ${themeConfig.btnHover}`}
+            className={`px-2 sm:px-3 py-1 sm:py-1.5 rounded-xl border border-current/15 text-xs font-semibold flex items-center space-x-1 disabled:opacity-30 cursor-pointer ${themeConfig.btnHover}`}
             title="Balik Halaman Sebelumnya [Panah Kiri]"
           >
-            <ChevronLeft className="w-4 h-4" />
+            <ChevronLeft className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
             <span className="hidden sm:inline">Sebelumnya</span>
           </button>
 
           {/* Form Lompat ke Halaman */}
-          <form onSubmit={handlePageSubmit} className="flex items-center space-x-1.5 text-xs font-medium">
-            <span>Hal.</span>
+          <form onSubmit={handlePageSubmit} className="flex items-center space-x-1 text-[11px] sm:text-xs font-medium">
+            <span className="hidden xs:inline">Hal.</span>
             <input
               type="text"
               value={pageInput}
               onChange={(e) => setPageInput(e.target.value)}
-              className="w-12 px-1.5 py-1 rounded-lg text-center font-mono font-bold bg-black/30 border border-white/10 text-xs text-stone-100 focus:outline-none focus:border-[#D9B76A]"
+              className="w-10 sm:w-12 px-1 py-0.5 sm:py-1 rounded-lg text-center font-mono font-bold bg-black/20 border border-current/20 text-[11px] sm:text-xs focus:outline-none focus:border-[#D9B76A]"
             />
-            <span className="text-stone-400">dari {totalPages || '-'}</span>
+            <span className="opacity-70">/ {totalPages || '-'}</span>
           </form>
 
           <button
             onClick={handleNextPage}
             disabled={currentPage >= totalPages || loading || isFlipping}
-            className={`px-3 py-1.5 rounded-xl border border-white/10 text-xs font-semibold flex items-center space-x-1 disabled:opacity-30 ${themeConfig.btnHover}`}
+            className={`px-2 sm:px-3 py-1 sm:py-1.5 rounded-xl border border-current/15 text-xs font-semibold flex items-center space-x-1 disabled:opacity-30 cursor-pointer ${themeConfig.btnHover}`}
             title="Balik Halaman Berikutnya [Panah Kanan / Spasi]"
           >
             <span className="hidden sm:inline">Berikutnya</span>
-            <ChevronRight className="w-4 h-4" />
+            <ChevronRight className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
           </button>
 
           <button
             onClick={handleLastPage}
             disabled={currentPage >= totalPages || loading || isFlipping}
-            className={`p-1.5 rounded-xl border border-white/10 disabled:opacity-30 ${themeConfig.btnHover}`}
+            className={`p-1 sm:p-1.5 rounded-xl border border-current/15 disabled:opacity-30 cursor-pointer ${themeConfig.btnHover}`}
             title="Halaman Terakhir [End]"
           >
-            <ChevronsRight className="w-4 h-4" />
+            <ChevronsRight className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
           </button>
         </div>
 
         {/* Indikator Posisi Baca Persentase */}
         <div className="hidden lg:flex items-center text-xs font-mono">
           {currentPage >= totalPages && totalPages > 0 ? (
-            <span className="text-amber-300 font-bold flex items-center gap-1.5 bg-amber-500/20 px-3 py-1 rounded-full border border-amber-400/50 shadow-xs">
+            <span className="text-amber-400 font-bold flex items-center gap-1.5 bg-amber-500/20 px-3 py-1 rounded-full border border-amber-400/50 shadow-xs">
               <span>📜</span>
               <span>100% Naskah Tamat Sempurna</span>
             </span>
           ) : (
-            <span className="text-stone-400">{progressPercentage}% Telah Dibaca</span>
+            <span className="opacity-75">{progressPercentage}% Telah Dibaca</span>
           )}
         </div>
       </footer>

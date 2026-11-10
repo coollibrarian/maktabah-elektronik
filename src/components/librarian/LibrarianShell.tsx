@@ -27,6 +27,7 @@ import { CategoryManagement } from './CategoryManagement';
 import { MemberManagement } from './MemberManagement';
 import { DdcManagement } from './DdcManagement';
 import { ActivityManagement } from './ActivityManagement';
+import { triggerMaktabahRefresh } from '../../lib/navigation-helpers';
 
 export function LibrarianShell() {
   const { user, profile, signOut } = useAuth();
@@ -44,7 +45,7 @@ export function LibrarianShell() {
   };
 
   return (
-    <div className="h-screen overflow-hidden bg-[#F5F0E6] flex flex-col md:flex-row text-[#211E19] font-sans">
+    <div className="h-[100dvh] max-h-[100dvh] overflow-hidden bg-[#F5F0E6] flex flex-col md:flex-row text-[#211E19] font-sans">
       {/* Mobile Drawer Backdrop */}
       {mobileMenuOpen && (
         <div 
@@ -55,30 +56,35 @@ export function LibrarianShell() {
       )}
 
       {/* Header Mobile */}
-      <header className="md:hidden flex items-center justify-between p-4 bg-[#211E19] text-white shrink-0 z-30">
-        <div className="flex items-center space-x-2">
-          <div className="w-8 h-8 rounded-xl bg-[#174B35] flex items-center justify-center text-[#D9B76A]">
-            <BookOpen className="w-4 h-4" />
+      <header className="md:hidden flex items-center justify-between px-3 py-1.5 h-12 bg-[#211E19] text-white shrink-0 z-30">
+        <button
+          type="button"
+          onClick={triggerMaktabahRefresh}
+          title="Klik untuk memuat ulang halaman (Refresh)"
+          className="flex items-center space-x-2 cursor-pointer hover:opacity-85 active:scale-95 transition-all"
+        >
+          <div className="w-7 h-7 rounded-xl bg-[#174B35] flex items-center justify-center text-[#D9B76A]">
+            <BookOpen className="w-3.5 h-3.5" />
           </div>
-          <span className="font-arabic text-lg font-bold text-[#D9B76A]" dir="rtl">
+          <span className="font-arabic text-base font-bold text-[#D9B76A]" dir="rtl">
             مَكْتَبَةٌ إِلِكْتُرُونِيَّةٌ
           </span>
-        </div>
+        </button>
         <div className="flex items-center space-x-2">
           <button
             onClick={cycleTheme}
-            className="p-2 rounded-xl bg-white/10 text-[#D9B76A] border border-[#D9B76A]/30 flex items-center space-x-1 text-xs font-semibold cursor-pointer"
+            className="p-1.5 rounded-xl bg-white/10 text-[#D9B76A] border border-[#D9B76A]/30 flex items-center space-x-1 text-xs font-semibold cursor-pointer"
             title={`Mode saat ini: ${theme}. Klik untuk mengganti tema.`}
           >
-            {theme === 'light' ? <Sun className="w-4 h-4 text-amber-400" /> : theme === 'brown' ? <Palette className="w-4 h-4 text-amber-600" /> : <Moon className="w-4 h-4 text-indigo-300" />}
-            <span className="capitalize text-[11px] hidden sm:inline">{theme}</span>
+            {theme === 'light' ? <Sun className="w-3.5 h-3.5 text-amber-400" /> : theme === 'brown' ? <Palette className="w-3.5 h-3.5 text-amber-600" /> : <Moon className="w-3.5 h-3.5 text-indigo-300" />}
+            <span className="capitalize text-[10px] hidden sm:inline">{theme}</span>
           </button>
           <button
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-            className="p-2 rounded-xl text-white hover:bg-white/10 cursor-pointer"
+            className="p-1.5 rounded-xl text-white hover:bg-white/10 cursor-pointer"
             aria-label="Buka Menu"
           >
-            {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+            {mobileMenuOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
           </button>
         </div>
       </header>
@@ -96,17 +102,22 @@ export function LibrarianShell() {
         <div className="space-y-6">
           {/* Logo Arab & Tombol Hamburger Buka-Tutup Sidebar */}
           <div className="flex items-center justify-between px-1 pt-1">
-            <div className="flex items-center space-x-3">
+            <button
+              type="button"
+              onClick={triggerMaktabahRefresh}
+              title="Klik untuk memuat ulang halaman (Refresh)"
+              className="flex items-center space-x-3 text-left cursor-pointer hover:opacity-85 active:scale-95 transition-all"
+            >
               <div className="w-9 h-9 rounded-2xl bg-[#174B35] flex items-center justify-center shadow-sm border border-[#D9B76A]/40 shrink-0">
                 <BookOpen className="w-5 h-5 text-[#D9B76A]" />
               </div>
               <div>
-                <span className="font-arabic text-xl font-bold text-[#D9B76A]" dir="rtl">
+                <span className="font-arabic text-xl font-bold text-[#D9B76A] block" dir="rtl">
                   مَكْتَبَةٌ إِلِكْتُرُونِيَّةٌ
                 </span>
                 <p className="text-[10px] text-gray-400 uppercase font-semibold tracking-wider">{t('librarianRole')}</p>
               </div>
-            </div>
+            </button>
 
             {/* Tombol Hamburger di Header Sidebar Pustakawan */}
             <button

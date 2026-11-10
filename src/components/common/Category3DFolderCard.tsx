@@ -68,12 +68,26 @@ export function Category3DFolderCard({
     };
   }, []);
 
+  const rafRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (rafRef.current) cancelAnimationFrame(rafRef.current);
+    };
+  }, []);
+
   const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
     if (!cardRef.current) return;
-    const rect = cardRef.current.getBoundingClientRect();
-    const x = (e.clientX - rect.left) / rect.width - 0.5;
-    const y = (e.clientY - rect.top) / rect.height - 0.5;
-    setMouseOffset({ x, y });
+    const clientX = e.clientX;
+    const clientY = e.clientY;
+    if (rafRef.current) cancelAnimationFrame(rafRef.current);
+    rafRef.current = requestAnimationFrame(() => {
+      if (!cardRef.current) return;
+      const rect = cardRef.current.getBoundingClientRect();
+      const x = (clientX - rect.left) / rect.width - 0.5;
+      const y = (clientY - rect.top) / rect.height - 0.5;
+      setMouseOffset({ x, y });
+    });
   };
 
   const handleMouseEnter = () => {
@@ -81,6 +95,7 @@ export function Category3DFolderCard({
   };
 
   const handleMouseLeave = () => {
+    if (rafRef.current) cancelAnimationFrame(rafRef.current);
     setIsHovered(false);
     setMouseOffset({ x: 0, y: 0 });
   };
@@ -102,22 +117,28 @@ export function Category3DFolderCard({
 
   const handleTouchMove = (e: React.TouchEvent<HTMLDivElement>) => {
     if (e.touches.length > 0 && cardRef.current) {
-      const touch = e.touches[0];
-      const dx = touch.clientX - touchStartX;
-      const dy = touch.clientY - touchStartY;
+      const clientX = e.touches[0].clientX;
+      const clientY = e.touches[0].clientY;
+      if (rafRef.current) cancelAnimationFrame(rafRef.current);
+      rafRef.current = requestAnimationFrame(() => {
+        if (!cardRef.current) return;
+        const dx = clientX - touchStartX;
+        const dy = clientY - touchStartY;
 
-      if (Math.abs(dx) > Math.abs(dy)) {
-        setSwipeDeltaX(dx);
-      }
+        if (Math.abs(dx) > Math.abs(dy)) {
+          setSwipeDeltaX(dx);
+        }
 
-      const rect = cardRef.current.getBoundingClientRect();
-      const x = (touch.clientX - rect.left) / rect.width - 0.5;
-      const y = (touch.clientY - rect.top) / rect.height - 0.5;
-      setMouseOffset({ x, y });
+        const rect = cardRef.current.getBoundingClientRect();
+        const x = (clientX - rect.left) / rect.width - 0.5;
+        const y = (clientY - rect.top) / rect.height - 0.5;
+        setMouseOffset({ x, y });
+      });
     }
   };
 
   const handleTouchEnd = () => {
+    if (rafRef.current) cancelAnimationFrame(rafRef.current);
     const threshold = 40;
     if (swipeDeltaX < -threshold && onSwipeLeft) {
       onSwipeLeft();
@@ -129,7 +150,7 @@ export function Category3DFolderCard({
     setTimeout(() => {
       setIsHovered(false);
       setMouseOffset({ x: 0, y: 0 });
-    }, 200);
+    }, 180);
   };
 
   // Sudut rotasi 3D dinamis
@@ -153,9 +174,9 @@ export function Category3DFolderCard({
     >
       {/* Kontainer Objek Folder 3D dengan Ukuran & Tinggi Identik */}
       <div
-        className="relative transform-style-3d transition-transform duration-300 ease-out flex flex-col justify-end pt-5 lg:pt-7 w-full"
+        className="relative transform-style-3d transition-transform duration-200 flex flex-col justify-end pt-5 lg:pt-7 w-full gpu-smooth"
         style={{
-          transform: `rotateY(${rotateY}deg) rotateX(${rotateX}deg) translateY(${translateY}px)`
+          transform: `translate3d(0, ${translateY}px, 0) rotateY(${rotateY}deg) rotateX(${rotateX}deg)`
         }}
       >
         {/* 1. TAB INDEX ATAS FOLDER (Top Folder Tab - DDC Notation) */}

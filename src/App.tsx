@@ -16,6 +16,7 @@ import { PdfReaderModal } from './components/reader/PdfReaderModal';
 import { MemberCardModal } from './components/common/MemberCardModal';
 import { BookOpeningTransition } from './components/common/BookOpeningTransition';
 import { Book, Profile } from './types/database';
+import { triggerMaktabahRefresh } from './lib/navigation-helpers';
 
 
 
@@ -27,11 +28,15 @@ function MainApp() {
   const { t, isIndonesian } = useLanguage();
   const [publicRoute, setPublicRoute] = useState<PublicRoute>(() => {
     try {
-      if (sessionStorage.getItem('maktabah_session_locked')) {
+      if (
+        sessionStorage.getItem('maktabah_session_locked') === 'true' ||
+        localStorage.getItem('maktabah_browser_closed') === 'true' ||
+        localStorage.getItem('maktabah_had_prior_login') === 'true'
+      ) {
         return 'login';
       }
     } catch {}
-    return 'welcome';
+    return 'login';
   });
   const [showSqlMigrationModal, setShowSqlMigrationModal] = useState(false);
   const [isBookOpening, setIsBookOpening] = useState(() => {
@@ -59,7 +64,7 @@ function MainApp() {
         if (isLocked) {
           setPublicRoute('login');
         } else {
-          setPublicRoute('welcome');
+          setPublicRoute('login');
         }
       } catch {
         setPublicRoute('login');
@@ -67,6 +72,20 @@ function MainApp() {
     }
     prevUserRef.current = user;
   }, [user]);
+
+  // Pastikan setiap kali sesi terkunci saat inisialisasi selesai, arahkan langsung ke halaman Login
+  useEffect(() => {
+    if (!isLoading && !user) {
+      try {
+        if (
+          sessionStorage.getItem('maktabah_session_locked') === 'true' ||
+          localStorage.getItem('maktabah_had_prior_login') === 'true'
+        ) {
+          setPublicRoute('login');
+        }
+      } catch {}
+    }
+  }, [isLoading, user]);
 
   // Jalur Pengujian Visual PDF Reader (Hanya Mode Pengembang)
   if (import.meta.env.DEV && typeof window !== 'undefined' && window.location.search.includes('test_reader=1')) {
@@ -155,9 +174,15 @@ function MainApp() {
         <div className="w-14 h-14 rounded-3xl bg-[#174B35] flex items-center justify-center shadow-lg border border-[#D9B76A]/40 mb-4 animate-pulse">
           <BookOpen className="w-7 h-7 text-[#D9B76A]" />
         </div>
-        <h1 className="font-arabic text-2xl font-bold text-[#174B35] tracking-wide" dir="rtl">
+        <button
+          type="button"
+          onClick={triggerMaktabahRefresh}
+          title="Klik untuk memuat ulang halaman (Refresh)"
+          className="font-arabic text-2xl font-bold text-[#174B35] tracking-wide cursor-pointer hover:opacity-80 active:scale-95 transition-all"
+          dir="rtl"
+        >
           مَكْتَبَةٌ إِلِكْتُرُونِيَّةٌ
-        </h1>
+        </button>
         <div className="flex items-center space-x-2 text-xs text-[#594A3B] mt-3 font-medium">
           <Loader2 className="w-4 h-4 animate-spin text-[#174B35]" />
           <span>{t('checkingSession')}</span>

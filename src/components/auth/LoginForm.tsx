@@ -44,6 +44,13 @@ export function LoginForm({
       return false;
     }
   });
+  const [lockReason] = useState(() => {
+    try {
+      return sessionStorage.getItem('maktabah_lock_reason') || 'browser_closed';
+    } catch {
+      return 'browser_closed';
+    }
+  });
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -163,9 +170,13 @@ export function LoginForm({
                 {isIndonesian ? 'Kunci Keamanan Sesi Aktif' : 'Active Session Lock'}
               </p>
               <p className="text-[11px] text-emerald-800 leading-snug">
-                {isIndonesian 
-                  ? 'Anda telah meninggalkan tab atau aplikasi sebelumnya. Silakan masuk kembali dengan akun Anda untuk memulihkan akses.'
-                  : 'You previously navigated away. Please sign back in with your credentials to restore access.'}
+                {lockReason === 'tab_timeout_2m'
+                  ? (isIndonesian
+                      ? 'Anda berpindah tab selama 2 menit atau lebih. Demi keamanan akun, silakan masuk kembali.'
+                      : 'You switched tabs for 2 minutes or longer. For account security, please sign back in.')
+                  : (isIndonesian 
+                      ? 'Sesi ditutup saat keluar dari browser atau aplikasi. Silakan masuk kembali untuk memulihkan akses.'
+                      : 'Your session ended when exiting the browser or app. Please sign back in to restore access.')}
               </p>
             </div>
           </div>

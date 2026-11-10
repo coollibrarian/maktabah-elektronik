@@ -1,6 +1,7 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef } from 'react';
 import { ShieldCheck, Award, BookMarked, Sparkles } from 'lucide-react';
 import { useLanguage } from '../../contexts/LanguageContext';
+import { triggerMaktabahRefresh } from '../../lib/navigation-helpers';
 
 export interface VisualBadgeItem {
   id: number;
@@ -328,15 +329,21 @@ export function Login3DVisual({
           })}
         </div>
 
-        {/* Footer Brand Panel Kanan: Logo Arab Resmi */}
+        {/* Footer Brand Panel Kanan: Logo Arab Resmi (Klik untuk Refresh Halaman) */}
         <div className="flex items-center justify-between border-t border-white/10 pt-3 text-[10px] text-white/60">
           <span className="tracking-wide">
             {isIndonesian ? 'Koleksi Terverifikasi' : 'Verified Collection'}
           </span>
           <div className="text-right">
-            <span className="font-arabic text-base font-bold text-[#D9B76A] tracking-wider block" dir="rtl">
+            <button
+              type="button"
+              onClick={triggerMaktabahRefresh}
+              title="Klik untuk memuat ulang halaman (Refresh)"
+              className="font-arabic text-base font-bold text-[#D9B76A] tracking-wider block ml-auto cursor-pointer hover:opacity-80 active:scale-95 transition-all"
+              dir="rtl"
+            >
               مَكْتَبَةٌ إِلِكْتُرُونِيَّةٌ
-            </span>
+            </button>
             <span className="text-[9px] text-white/40">
               {isIndonesian ? 'Hak Cipta' : 'Copyright'} &copy; 2026
             </span>

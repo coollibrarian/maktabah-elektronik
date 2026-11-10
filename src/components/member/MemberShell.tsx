@@ -36,6 +36,7 @@ import { MemberDashboardView } from './MemberDashboardView';
 import { catalogService } from '../../services/catalogService';
 import { readingProgressService, BookReadingProgress } from '../../services/readingProgressService';
 import { Book, Category } from '../../types/database';
+import { triggerMaktabahRefresh } from '../../lib/navigation-helpers';
 
 export function MemberShell() {
   const { user, profile, signOut, refreshProfile } = useAuth();
@@ -277,14 +278,19 @@ export function MemberShell() {
 
       {/* Mobile Header (Compact Single Bar) */}
       <header className="md:hidden flex items-center justify-between px-3 py-1.5 h-12 bg-white border-b border-[#D9B76A]/20 shrink-0 z-30">
-        <div className="flex items-center space-x-2">
+        <button
+          type="button"
+          onClick={triggerMaktabahRefresh}
+          title="Klik untuk memuat ulang halaman (Refresh)"
+          className="flex items-center space-x-2 cursor-pointer hover:opacity-85 active:scale-95 transition-all"
+        >
           <div className="w-7 h-7 rounded-lg bg-[#174B35] flex items-center justify-center text-[#D9B76A]">
             <BookOpen className="w-3.5 h-3.5" />
           </div>
           <span className="font-arabic text-base font-bold text-[#174B35]" dir="rtl">
             مَكْتَبَةٌ إِلِكْتُرُونِيَّةٌ
           </span>
-        </div>
+        </button>
         <div className="flex items-center space-x-1.5">
           <button
             onClick={cycleTheme}
@@ -317,17 +323,22 @@ export function MemberShell() {
         <div className="space-y-6">
           {/* Logo Arab & Tombol Hamburger Buka-Tutup Sidebar */}
           <div className="flex items-center justify-between px-1 pt-1">
-            <div className="flex items-center space-x-3">
+            <button
+              type="button"
+              onClick={triggerMaktabahRefresh}
+              title="Klik untuk memuat ulang halaman (Refresh)"
+              className="flex items-center space-x-3 text-left cursor-pointer hover:opacity-85 active:scale-95 transition-all"
+            >
               <div className="w-9 h-9 rounded-2xl bg-[#174B35] flex items-center justify-center shadow-sm border border-[#D9B76A]/30 shrink-0">
                 <BookOpen className="w-5 h-5 text-[#D9B76A]" />
               </div>
               <div>
-                <span className="font-arabic text-xl font-bold text-[#174B35]" dir="rtl">
+                <span className="font-arabic text-xl font-bold text-[#174B35] block" dir="rtl">
                   مَكْتَبَةٌ إِلِكْتُرُونِيَّةٌ
                 </span>
                 <p className="text-[10px] text-[#594A3B] uppercase font-semibold tracking-wider">{t('memberRole')}</p>
               </div>
-            </div>
+            </button>
 
             {/* Tombol Hamburger di Header Sidebar */}
             <button
@@ -708,7 +719,7 @@ export function MemberShell() {
               {books.length > 0 && (
                 <>
                   {/* Mobile & Tablet (< 1024px) Non-Scrolling Grid */}
-                  <div className="lg:hidden flex-1 min-h-0 grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-3 content-start">
+                  <div key={`discover-page-${safeDiscoverPage}`} className="lg:hidden flex-1 min-h-0 overflow-y-auto no-scrollbar pb-1 grid grid-cols-2 sm:grid-cols-3 gap-2 sm:gap-3 content-start animate-slide-smooth">
                     {mobileBooks.map((b) => (
                       <Book3DCard
                         key={b.id}
@@ -727,7 +738,7 @@ export function MemberShell() {
 
                   {/* Mobile & Tablet Pagination Bar */}
                   {totalMobilePages > 1 && (
-                    <div className="lg:hidden flex items-center justify-between px-3 py-1.5 bg-white rounded-xl border border-[#D9B76A]/30 shadow-2xs shrink-0 mt-2">
+                    <div className="lg:hidden relative z-20 flex items-center justify-between px-3 py-1.5 bg-white rounded-xl border border-[#D9B76A]/30 shadow-2xs shrink-0 mt-1.5">
                       <button
                         type="button"
                         onClick={() => setDiscoverPage(p => Math.max(1, p - 1))}
@@ -795,7 +806,7 @@ export function MemberShell() {
               </div>
 
               {/* Mobile & Tablet (< 1024px) Paginated Categories */}
-              <div className="lg:hidden flex-1 min-h-0 grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-4 content-start pt-1">
+              <div key={`cat-page-${safeCatPage}`} className="lg:hidden flex-1 min-h-0 overflow-y-auto no-scrollbar pb-1 grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-4 content-start pt-1 animate-slide-smooth">
                 {mobileCategories.map((c, index) => (
                   <Category3DFolderCard
                     key={c.id}
@@ -828,7 +839,7 @@ export function MemberShell() {
               </div>
 
               {totalCatPages > 1 && (
-                <div className="lg:hidden flex items-center justify-between px-3 py-1.5 bg-white rounded-xl border border-[#D9B76A]/30 shadow-2xs shrink-0 mt-2">
+                <div className="lg:hidden relative z-20 flex items-center justify-between px-3 py-1.5 bg-white rounded-xl border border-[#D9B76A]/30 shadow-2xs shrink-0 mt-1.5">
                   <button
                     type="button"
                     onClick={() => setCategoriesPage(p => Math.max(1, p - 1))}
@@ -916,7 +927,7 @@ export function MemberShell() {
                 </div>
               ) : (
                 <>
-                  <div className="lg:hidden flex-1 min-h-0 grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-3 content-start">
+                  <div className="lg:hidden flex-1 min-h-0 overflow-y-auto no-scrollbar pb-1 grid grid-cols-2 sm:grid-cols-3 gap-2 sm:gap-3 content-start">
                     {mobileLibBooks.map((b) => (
                       <Book3DCard
                         key={b.id}
@@ -934,7 +945,7 @@ export function MemberShell() {
                   </div>
 
                   {totalLibPages > 1 && (
-                    <div className="lg:hidden flex items-center justify-between px-3 py-1.5 bg-white rounded-xl border border-[#D9B76A]/30 shadow-2xs shrink-0 mt-2">
+                    <div className="lg:hidden relative z-20 flex items-center justify-between px-3 py-1.5 bg-white rounded-xl border border-[#D9B76A]/30 shadow-2xs shrink-0 mt-1.5">
                       <button
                         type="button"
                         onClick={() => setLibraryPage(p => Math.max(1, p - 1))}
@@ -1008,7 +1019,7 @@ export function MemberShell() {
                 </div>
               ) : (
                 <>
-                  <div className="lg:hidden flex-1 min-h-0 grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-3 content-start">
+                  <div className="lg:hidden flex-1 min-h-0 overflow-y-auto no-scrollbar pb-1 grid grid-cols-2 sm:grid-cols-3 gap-2 sm:gap-3 content-start">
                     {mobileFavBooks.map((b) => (
                       <Book3DCard
                         key={b.id}
@@ -1026,7 +1037,7 @@ export function MemberShell() {
                   </div>
 
                   {totalFavPages > 1 && (
-                    <div className="lg:hidden flex items-center justify-between px-3 py-1.5 bg-white rounded-xl border border-[#D9B76A]/30 shadow-2xs shrink-0 mt-2">
+                    <div className="lg:hidden relative z-20 flex items-center justify-between px-3 py-1.5 bg-white rounded-xl border border-[#D9B76A]/30 shadow-2xs shrink-0 mt-1.5">
                       <button
                         type="button"
                         onClick={() => setFavouritesPage(p => Math.max(1, p - 1))}

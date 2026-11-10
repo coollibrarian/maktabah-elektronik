@@ -192,16 +192,45 @@ class ReadingStreakService {
    * Mengambil tanggal kalender hari ini dalam format WIB / Asia/Jakarta (YYYY-MM-DD)
    */
   public getTodayDateStr(): string {
-    const now = new Date();
-    // Konversi ke Waktu Indonesia Barat (WIB / UTC+7)
-    const options: Intl.DateTimeFormatOptions = {
+    return this.toWibDateStr(new Date());
+  }
+
+  /**
+   * Mengonversi ISO timestamp atau objek Date ke format tanggal kalender WIB / Asia/Jakarta (YYYY-MM-DD).
+   * Jika input sudah berformat YYYY-MM-DD, dikembalikan apa adanya.
+   */
+  public toWibDateStr(isoOrDate?: string | Date | null): string {
+    if (!isoOrDate) return '';
+    if (typeof isoOrDate === 'string') {
+      const trimmed = isoOrDate.trim();
+      if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+        return trimmed;
+      }
+    }
+    const parsedDate = isoOrDate instanceof Date ? isoOrDate : new Date(isoOrDate);
+    if (Number.isNaN(parsedDate.getTime())) {
+      return typeof isoOrDate === 'string' ? isoOrDate.split('T')[0] : '';
+    }
+    const formatter = new Intl.DateTimeFormat('en-CA', {
       timeZone: 'Asia/Jakarta',
       year: 'numeric',
       month: '2-digit',
       day: '2-digit'
-    };
-    const formatter = new Intl.DateTimeFormat('en-CA', options); // Format YYYY-MM-DD
-    return formatter.format(now);
+    });
+    return formatter.format(parsedDate);
+  }
+
+  /**
+   * Memeriksa apakah obor streak pada suatu hari dinyatakan menyala (qualified):
+   * minimal 5 menit (300 detik) membaca aktif atau telah ditandai isQualified.
+   */
+  public isDayStreakIgnited(summary?: ReadingDailySummary | null): boolean {
+    if (!summary) return false;
+    return Boolean(
+      summary.isQualified ||
+      (summary.totalSeconds ?? 0) >= 300 ||
+      (summary.totalMinutes ?? 0) >= 5
+    );
   }
 
   /**
@@ -211,20 +240,25 @@ class ReadingStreakService {
     const key = `${STORAGE_PREFIX}profile_${userId}`;
     const today = this.getTodayDateStr();
     const summaries = this.getDailySummaries(userId);
-    const qualifiedDays = Object.values(summaries).filter(s => (s.totalMinutes || 0) >= 5).length;
+    const ignitedDates = Object.keys(summaries).filter(d => this.isDayStreakIgnited(summaries[d]));
+    const qualifiedDays = ignitedDates.length;
 
     try {
       const saved = localStorage.getItem(key);
       if (saved) {
         const parsed: UserStreakProfile = JSON.parse(saved);
 
-        // Pastikan field login terdefinisi
-        if (!Array.isArray(parsed.loginDates)) {
-          parsed.loginDates = [today];
-          parsed.totalLoginDays = 1;
-          parsed.consecutiveLoginDays = 1;
-          parsed.lastLoginDate = today;
-        }
+        // Pastikan field login terdefinisi dan mencakup seluruh hari aktif membaca
+        const loginSet = new Set<string>(Array.isArray(parsed.loginDates) ? parsed.loginDates : []);
+        loginSet.add(today);
+        Object.keys(summaries).forEach(dateKey => {
+          const s = summaries[dateKey];
+          if (s && ((s.totalSeconds ?? 0) > 0 || (s.totalMinutes ?? 0) > 0 || s.isQualified)) {
+            loginSet.add(dateKey);
+          }
+        });
+        parsed.loginDates = Array.from(loginSet).sort();
+        parsed.totalLoginDays = Math.max(1, parsed.loginDates.length);
 
         // Sanitasi ketat: Jika pengguna belum memiliki hari kualifikasi (>= 5 menit) di database/summaries,
         // maka currentStreak dan totalReadingDays WAJIB 0! Bersihkan angka 14 mock legacy apapun kondisinya.
@@ -234,11 +268,13 @@ class ReadingStreakService {
           parsed.totalReadingDays = 0;
           parsed.lastQualifiedDate = null;
         } else {
-          // Sinkronkan streak secara deterministik dari riwayat nyata
+          // Sinkronkan streak secara deterministik dari seluruh hari di mana obor streak menyala (+1 per hari menyala)
           const calculatedStreak = this.calculateDeterministicStreak(userId, summaries);
           parsed.currentStreak = calculatedStreak.currentStreak;
           parsed.longestStreak = Math.max(parsed.longestStreak || 0, calculatedStreak.currentStreak);
           parsed.totalReadingDays = qualifiedDays;
+          const sortedIgnited = [...ignitedDates].sort();
+          parsed.lastQualifiedDate = sortedIgnited[sortedIgnited.length - 1] || parsed.lastQualifiedDate;
         }
 
         // Validasi apakah hari ini sudah berganti untuk status klaim & streak freeze
@@ -247,11 +283,6 @@ class ReadingStreakService {
           if (daysDiff > 1 && parsed.streakFreezeCount > 0) {
             parsed.streakFreezeCount = Math.max(0, parsed.streakFreezeCount - 1);
             parsed.lastQualifiedDate = this.getPreviousDateStr(today, 1);
-          } else if (daysDiff > 1) {
-            // Streak terputus jika terlewat lebih dari 1 hari tanpa membaca
-            if (qualifiedDays === 0) {
-              parsed.currentStreak = 0;
-            }
           }
           parsed.isClaimedToday = false;
         }
@@ -264,16 +295,17 @@ class ReadingStreakService {
     }
 
     // Default Profil Pemustaka Baru (Mulai murni dari 0 tanpa data palsu/hardcode)
+    const initialCalculated = this.calculateDeterministicStreak(userId, summaries);
     const initialProfile: UserStreakProfile = {
       userId,
-      currentStreak: 0,
-      longestStreak: 0,
-      totalReadingDays: 0,
-      totalLoginDays: 1,
-      consecutiveLoginDays: 1,
+      currentStreak: initialCalculated.currentStreak,
+      longestStreak: initialCalculated.currentStreak,
+      totalReadingDays: qualifiedDays,
+      totalLoginDays: Math.max(1, qualifiedDays),
+      consecutiveLoginDays: Math.max(1, qualifiedDays),
       lastLoginDate: today,
-      loginDates: [today],
-      lastQualifiedDate: null,
+      loginDates: Array.from(new Set([today, ...ignitedDates])).sort(),
+      lastQualifiedDate: ignitedDates.length > 0 ? [...ignitedDates].sort()[ignitedDates.length - 1] : null,
       xpPoints: 0,
       streakFreezeCount: 2,
       dailyTargetMinutes: 15,
@@ -311,6 +343,7 @@ class ReadingStreakService {
 
     if (!profile.loginDates.includes(today)) {
       profile.loginDates.push(today);
+      profile.loginDates.sort();
       profile.totalLoginDays = profile.loginDates.length;
 
       const yesterdayStr = this.getPreviousDateStr(today, 1);
@@ -320,6 +353,9 @@ class ReadingStreakService {
         profile.consecutiveLoginDays = 1;
       }
       profile.lastLoginDate = today;
+      this.saveStreakProfile(profile);
+    } else {
+      profile.totalLoginDays = Math.max(profile.totalLoginDays || 1, profile.loginDates.length);
       this.saveStreakProfile(profile);
     }
 
@@ -331,9 +367,11 @@ class ReadingStreakService {
 
   /**
    * Menghitung streak deterministik:
-   * - Menghitung hari-hari membaca qualified berturut-turut yang telah selesai sampai kemarin.
-   * - Jika hari ini obor api sudah menyala (>= 5 menit), dihitung +1 hari.
-   * - Jika belum menyala, streak hari ini masih sama dengan streak kemarin.
+   * - Setiap hari sebelum hari ini di mana obor streak pengguna menyala (qualified >= 5 menit / 300 detik)
+   *   terhitung +1 ke dalam yesterdayStreak.
+   * - Jika hari ini obor api sudah menyala (>= 5 menit / 300 detik), maka currentStreak bertambah +1 hari
+   *   (yesterdayStreak + 1), sesuai dengan jumlah hari streak yang dinyalakan pengguna.
+   * - Jika hari ini obor belum menyala, currentStreak mempertahankan jumlah hari streak yang telah dinyalakan sebelumnya.
    */
   public calculateDeterministicStreak(
     userId: string = 'default_user', 
@@ -341,25 +379,17 @@ class ReadingStreakService {
   ): { currentStreak: number; yesterdayStreak: number; isTodayQualified: boolean } {
     const summaries = customSummaries || this.getDailySummaries(userId);
     const todayStr = this.getTodayDateStr();
-    const yesterdayStr = this.getPreviousDateStr(todayStr, 1);
 
     const todaySummary = summaries[todayStr];
-    const isTodayQualified = Boolean(todaySummary && (todaySummary.totalMinutes || 0) >= 5);
+    const isTodayQualified = this.isDayStreakIgnited(todaySummary);
 
-    // Hitung streak hari kemarin (consecutive qualified days berakhir di kemarin)
-    let yesterdayStreak = 0;
-    let checkDateStr = yesterdayStr;
-    while (true) {
-      const summary = summaries[checkDateStr];
-      if (summary && (summary.totalMinutes || 0) >= 5) {
-        yesterdayStreak++;
-        checkDateStr = this.getPreviousDateStr(checkDateStr, 1);
-      } else {
-        break;
-      }
-    }
+    // Hitung seluruh hari sebelum hari ini di mana obor streak pengguna menyala (+1 setiap hari menyala)
+    const pastIgnitedDates = Object.keys(summaries).filter(
+      dateStr => dateStr < todayStr && this.isDayStreakIgnited(summaries[dateStr])
+    );
+    const yesterdayStreak = pastIgnitedDates.length;
 
-    // Jika obor api hari ini menyala (>= 5 menit) maka dihitung +1 hari!
+    // Apabila streak hari ini menyala (>= 5 menit / 300 detik) maka angka tersebut +1!
     const currentStreak = isTodayQualified ? yesterdayStreak + 1 : yesterdayStreak;
 
     return {
@@ -383,10 +413,14 @@ class ReadingStreakService {
     profile.longestStreak = Math.max(profile.longestStreak || 0, currentStreak);
     if (isTodayQualified) {
       profile.lastQualifiedDate = todayStr;
+      if (!profile.loginDates.includes(todayStr)) {
+        profile.loginDates.push(todayStr);
+      }
     }
 
-    const qualifiedDays = Object.values(summaries).filter(s => (s.totalMinutes || 0) >= 5).length;
+    const qualifiedDays = Object.keys(summaries).filter(d => this.isDayStreakIgnited(summaries[d])).length;
     profile.totalReadingDays = qualifiedDays;
+    profile.totalLoginDays = Math.max(profile.totalLoginDays || 1, profile.loginDates.length, qualifiedDays);
 
     this.saveStreakProfile(profile);
     return profile;
@@ -515,9 +549,9 @@ class ReadingStreakService {
       currentDaily.ddcCodes.push(params.ddcCode);
     }
 
-    // Validasi 5 menit durasi aktif harian
-    const wasQualified = currentDaily.isQualified;
-    currentDaily.isQualified = currentDaily.totalMinutes >= 5;
+    // Validasi 5 menit (300 detik) durasi aktif harian
+    const wasQualified = this.isDayStreakIgnited(currentDaily);
+    currentDaily.isQualified = currentDaily.totalSeconds >= 300 || currentDaily.totalMinutes >= 5;
     currentDaily.isTargetMet = currentDaily.totalMinutes >= (profile.dailyTargetMinutes || 15);
 
     summaries[today] = currentDaily;
@@ -528,15 +562,14 @@ class ReadingStreakService {
     profile.totalPageCount += addedPages;
 
     let xpEarned = Math.max(1, Math.round(addedSeconds / 30));
-
-    // Jika hari ini baru memenuhi syarat 5 menit, update streak
     if (!wasQualified && currentDaily.isQualified) {
-      this.recalculateStreak(userId);
-      xpEarned += 50; // Bonus XP kualifikasi harian
-    } else {
-      profile.xpPoints += xpEarned;
-      this.saveStreakProfile(profile);
+      xpEarned += 50; // Bonus XP kualifikasi harian saat obor hari ini menyala
     }
+    profile.xpPoints += xpEarned;
+    this.saveStreakProfile(profile);
+
+    // Selalu sinkronkan ulang profil streak agar currentStreak (+1 saat menyala) langsung terbarui
+    const updatedProfile = this.recalculateStreak(userId);
 
     // Sync ke Supabase reading_sessions & my_library hanya jika tidak di-skip (misal saat batch flush/closing reader)
     if (!params.skipSupabaseSync && userId && userId !== 'default_user' && userId !== 'demo_user') {
@@ -567,7 +600,7 @@ class ReadingStreakService {
     }
 
     if (typeof window !== 'undefined') {
-      window.dispatchEvent(new CustomEvent('maktabah:streak_updated', { detail: profile }));
+      window.dispatchEvent(new CustomEvent('maktabah:streak_updated', { detail: updatedProfile }));
     }
 
     return {
@@ -681,41 +714,6 @@ class ReadingStreakService {
         .eq('user_id', userId);
 
       const summaries = this.getDailySummaries(userId);
-      let summariesUpdated = false;
-
-      if (!sessionErr && sessionData && sessionData.length > 0) {
-        sessionData.forEach((item: any) => {
-          const pages = item.pages_read || 0;
-          const mins = item.duration_minutes || (item.duration_seconds ? Math.round(item.duration_seconds / 60) : 0);
-          totalPagesSum += pages;
-          totalMinutesSum += mins;
-          if (item.is_completed || (item.book?.page_count && pages >= item.book.page_count)) {
-            completedBooksCount += 1;
-          }
-          if (item.created_at) {
-            const dateStr = item.created_at.split('T')[0];
-            datesSet.add(dateStr);
-            if (!summaries[dateStr]) {
-              summaries[dateStr] = {
-                dateStr,
-                totalMinutes: mins,
-                totalSeconds: mins * 60,
-                totalPages: pages,
-                booksRead: item.book_id ? [item.book_id] : [],
-                ddcCodes: [],
-                isQualified: mins >= 5,
-                isTargetMet: mins >= 15
-              };
-              summariesUpdated = true;
-            }
-          }
-        });
-      }
-
-      if (summariesUpdated) {
-        this.saveDailySummaries(userId, summaries);
-        this.recalculateStreak(userId);
-      }
 
       // 2. Join antara my_library, books, dan profiles
       const { data: libraryData, error: libErr } = await supabase
@@ -726,22 +724,51 @@ class ReadingStreakService {
           last_read_page,
           last_read_at,
           added_at,
-          book:books (id, title, page_count),
+          book:books (id, title, page_count, ddc_number),
           profile:profiles (id, display_name)
         `)
         .eq('user_id', userId);
+
+      // Sinkronkan seluruh baris sesi membaca dan library ke ringkasan harian & profil streak
+      this.syncSessionsFromSupabaseRows(
+        userId,
+        !sessionErr && sessionData ? sessionData : [],
+        !libErr && libraryData ? libraryData : []
+      );
+
+      const syncedSummaries = this.getDailySummaries(userId);
+
+      if (!sessionErr && sessionData && sessionData.length > 0) {
+        sessionData.forEach((item: any) => {
+          const pages = Number(item.pages_read) || 0;
+          const secs = Number(item.duration_seconds) > 0
+            ? Number(item.duration_seconds)
+            : (Number(item.duration_minutes) || 0) * 60;
+          const mins = Number(item.duration_minutes) || Math.round(secs / 60);
+          totalPagesSum += pages;
+          totalMinutesSum += mins;
+          if (item.is_completed || (item.book?.page_count && pages >= item.book.page_count)) {
+            completedBooksCount += 1;
+          }
+          if (item.created_at) {
+            const dateStr = this.toWibDateStr(item.created_at);
+            if (dateStr) datesSet.add(dateStr);
+          }
+        });
+      }
 
       if (!libErr && libraryData && libraryData.length > 0) {
         let libCompletedCount = 0;
         let libPagesSum = 0;
         libraryData.forEach((item: any) => {
-          const readPage = item.last_read_page || 0;
+          const readPage = Number(item.last_read_page) || 0;
           libPagesSum += readPage;
           if (item.book?.page_count && readPage >= item.book.page_count) {
             libCompletedCount += 1;
           }
           if (item.last_read_at) {
-            datesSet.add(item.last_read_at.split('T')[0]);
+            const dateStr = this.toWibDateStr(item.last_read_at);
+            if (dateStr) datesSet.add(dateStr);
           }
         });
 
@@ -749,14 +776,21 @@ class ReadingStreakService {
         totalPagesSum = Math.max(totalPagesSum, libPagesSum);
       }
 
-      const activeDaysCount = datesSet.size;
+      Object.keys(syncedSummaries).forEach(d => {
+        const s = syncedSummaries[d];
+        if (s && ((s.totalSeconds ?? 0) > 0 || (s.totalMinutes ?? 0) > 0 || s.isQualified)) {
+          datesSet.add(d);
+        }
+      });
+
+      const activeDaysCount = Math.max(1, datesSet.size);
       const totalHoursRead = Number((totalMinutesSum / 60).toFixed(1));
       const todayStr = this.getTodayDateStr();
-      const todaySummary = summaries[todayStr];
+      const todaySummary = syncedSummaries[todayStr] || summaries[todayStr];
       const todayPages = todaySummary?.totalPages || 0;
       const todayMinutes = todaySummary?.totalMinutes || 0;
 
-      const profile = this.getStreakProfile(userId);
+      const profile = this.recalculateStreak(userId);
       const finalCompleted = Math.max(completedBooksCount, profile.totalCompletedBooks || 0);
       const finalPages = Math.max(totalPagesSum, profile.totalPageCount || 0);
       const finalHours = Math.max(totalHoursRead, profile.totalHoursRead || 0);
@@ -785,6 +819,170 @@ class ReadingStreakService {
       console.warn('Gagal mengambil user reading stats dari Supabase:', err);
       return null;
     }
+  }
+
+  /**
+   * Mengagregasi seluruh baris reading_sessions dan my_library dari Supabase ke dalam
+   * ringkasan harian (dailySummaries) dan profil streak (loginDates & currentStreak)
+   * berdasarkan zona waktu WIB (Asia/Jakarta).
+   * Memastikan beberapa sesi pada tanggal yang sama dijumlahkan (bukan ditimpa sesi pertama saja).
+   */
+  public syncSessionsFromSupabaseRows(
+    userId: string,
+    sessionRows: any[] = [],
+    libraryRows: any[] = []
+  ): UserStreakProfile {
+    if (!userId || userId === 'guest') {
+      return this.getStreakProfile(userId);
+    }
+
+    const summaries = this.getDailySummaries(userId);
+    const activeDates = new Set<string>();
+    let summariesUpdated = false;
+
+    // 1. Kelompokkan dan jumlahkan seluruh baris reading_sessions per tanggal WIB
+    const dailyAgg: Record<string, {
+      totalSeconds: number;
+      totalMinutes: number;
+      totalPages: number;
+      booksRead: Set<string>;
+      ddcCodes: Set<string>;
+      bookDetails: Record<string, DailyBookDetail>;
+    }> = {};
+
+    sessionRows.forEach((row: any) => {
+      if (!row?.created_at) return;
+      const dateStr = this.toWibDateStr(row.created_at);
+      if (!dateStr) return;
+
+      activeDates.add(dateStr);
+
+      if (!dailyAgg[dateStr]) {
+        dailyAgg[dateStr] = {
+          totalSeconds: 0,
+          totalMinutes: 0,
+          totalPages: 0,
+          booksRead: new Set<string>(),
+          ddcCodes: new Set<string>(),
+          bookDetails: {}
+        };
+      }
+
+      const bucket = dailyAgg[dateStr];
+      const pages = Math.max(0, Number(row.pages_read) || 0);
+      const rawSeconds = Number(row.duration_seconds) || 0;
+      const rawMinutes = Number(row.duration_minutes) || 0;
+      const addedSeconds = rawSeconds > 0 ? rawSeconds : rawMinutes * 60;
+
+      bucket.totalSeconds += addedSeconds;
+      bucket.totalMinutes += rawMinutes;
+      bucket.totalPages += pages;
+
+      if (row.book_id) {
+        bucket.booksRead.add(row.book_id);
+        const existingBook = bucket.bookDetails[row.book_id];
+        const bookTitle = row.book?.title || existingBook?.bookTitle || 'Naskah Digital';
+        const totalPages = Number(row.book?.page_count) || existingBook?.totalPages || 0;
+        const lastReadPage = Math.max(existingBook?.lastReadPage || 1, pages || 1);
+        bucket.bookDetails[row.book_id] = {
+          bookId: row.book_id,
+          bookTitle,
+          lastReadPage,
+          totalPages
+        };
+      }
+
+      if (row.book?.ddc_number) {
+        bucket.ddcCodes.add(String(row.book.ddc_number));
+      }
+    });
+
+    // 2. Gabungkan hasil agregasi per tanggal dengan summaries lokal (ambil nilai maksimum agar tidak kehilangan progres)
+    Object.entries(dailyAgg).forEach(([dateStr, agg]) => {
+      const existing = summaries[dateStr];
+      const aggMinutesFromSecs = Math.floor(agg.totalSeconds / 60);
+      const effectiveAggMinutes = Math.max(aggMinutesFromSecs, agg.totalMinutes);
+      const effectiveAggSeconds = Math.max(agg.totalSeconds, effectiveAggMinutes * 60);
+
+      if (!existing) {
+        summaries[dateStr] = {
+          dateStr,
+          totalMinutes: effectiveAggMinutes,
+          totalSeconds: effectiveAggSeconds,
+          totalPages: agg.totalPages,
+          booksRead: Array.from(agg.booksRead),
+          ddcCodes: Array.from(agg.ddcCodes),
+          bookDetails: agg.bookDetails,
+          isQualified: effectiveAggSeconds >= 300 || effectiveAggMinutes >= 5,
+          isTargetMet: effectiveAggMinutes >= 15
+        };
+        summariesUpdated = true;
+      } else {
+        const prevSeconds = existing.totalSeconds ?? (existing.totalMinutes || 0) * 60;
+        const mergedSeconds = Math.max(prevSeconds, effectiveAggSeconds);
+        const mergedMinutes = Math.max(existing.totalMinutes || 0, Math.floor(mergedSeconds / 60), effectiveAggMinutes);
+        const mergedPages = Math.max(existing.totalPages || 0, agg.totalPages);
+        const mergedBooks = Array.from(new Set([...(existing.booksRead || []), ...Array.from(agg.booksRead)]));
+        const mergedDdc = Array.from(new Set([...(existing.ddcCodes || []), ...Array.from(agg.ddcCodes)]));
+        const mergedDetails = { ...(existing.bookDetails || {}), ...agg.bookDetails };
+        const mergedQualified = Boolean(existing.isQualified || mergedSeconds >= 300 || mergedMinutes >= 5);
+        const mergedTargetMet = Boolean(existing.isTargetMet || mergedMinutes >= 15);
+
+        if (
+          mergedSeconds !== prevSeconds ||
+          mergedMinutes !== existing.totalMinutes ||
+          mergedQualified !== existing.isQualified ||
+          mergedPages !== existing.totalPages ||
+          mergedBooks.length !== (existing.booksRead?.length || 0)
+        ) {
+          summaries[dateStr] = {
+            ...existing,
+            dateStr,
+            totalSeconds: mergedSeconds,
+            totalMinutes: mergedMinutes,
+            totalPages: mergedPages,
+            booksRead: mergedBooks,
+            ddcCodes: mergedDdc,
+            bookDetails: mergedDetails,
+            isQualified: mergedQualified,
+            isTargetMet: mergedTargetMet
+          };
+          summariesUpdated = true;
+        }
+      }
+    });
+
+    // 3. Catat juga tanggal aktif dari my_library.last_read_at ke dalam daftar hari hadir
+    libraryRows.forEach((row: any) => {
+      if (row?.last_read_at) {
+        const dStr = this.toWibDateStr(row.last_read_at);
+        if (dStr) activeDates.add(dStr);
+      }
+    });
+
+    if (summariesUpdated) {
+      this.saveDailySummaries(userId, summaries);
+    }
+
+    // 4. Perbarui loginDates & hitung ulang currentStreak secara deterministik
+    const profile = this.getStreakProfile(userId);
+    const loginSet = new Set<string>(Array.isArray(profile.loginDates) ? profile.loginDates : []);
+    activeDates.forEach(d => loginSet.add(d));
+    Object.keys(summaries).forEach(d => {
+      const s = summaries[d];
+      if (s && ((s.totalSeconds ?? 0) > 0 || (s.totalMinutes ?? 0) > 0 || s.isQualified)) {
+        loginSet.add(d);
+      }
+    });
+    profile.loginDates = Array.from(loginSet).sort();
+    profile.totalLoginDays = Math.max(1, profile.loginDates.length);
+    this.saveStreakProfile(profile);
+
+    const updatedProfile = this.recalculateStreak(userId);
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('maktabah:streak_updated', { detail: updatedProfile }));
+    }
+    return updatedProfile;
   }
 
   /**
@@ -850,15 +1048,18 @@ class ReadingStreakService {
       const dateStr = `${year}-${mStr}-${dStr}`;
 
       const summary = summaries[dateStr];
-      const minutes = summary?.totalMinutes || 0;
+      const minutes = summary
+        ? Math.max(summary.totalMinutes || 0, Math.floor((summary.totalSeconds || 0) / 60))
+        : 0;
       const pages = summary?.totalPages || 0;
+      const isQualified = this.isDayStreakIgnited(summary);
 
       result.push({
         dayNumber: day,
         dateStr,
         minutes,
         pages,
-        isQualified: minutes >= 5,
+        isQualified,
         isTargetMet: minutes >= 15,
         isToday: dateStr === todayStr,
         isFuture: dateStr > todayStr
@@ -882,10 +1083,11 @@ class ReadingStreakService {
     const summaries = this.getDailySummaries(userId);
     const todaySummary = summaries[today];
 
-    const currentMinutes = todaySummary?.totalMinutes || 0;
+    const currentSeconds = todaySummary?.totalSeconds ?? ((todaySummary?.totalMinutes || 0) * 60);
+    const currentMinutes = Math.max(todaySummary?.totalMinutes || 0, Math.floor(currentSeconds / 60));
 
-    // Kriteria validasi 5 menit
-    if (currentMinutes < 5) {
+    // Kriteria validasi 5 menit (300 detik)
+    if (!this.isDayStreakIgnited(todaySummary)) {
       return {
         success: false,
         message: `Aktivitas membaca hari ini baru ${currentMinutes} / 5 menit. Membaca naskah minimal 5 menit di PDF Reader untuk mengunci streak!`,
@@ -894,23 +1096,35 @@ class ReadingStreakService {
       };
     }
 
-    if (profile.isClaimedToday) {
+    if (todaySummary && !todaySummary.isQualified) {
+      todaySummary.isQualified = true;
+      summaries[today] = todaySummary;
+      this.saveDailySummaries(userId, summaries);
+    }
+
+    const recalculated = this.recalculateStreak(userId);
+
+    if (recalculated.isClaimedToday) {
       return {
         success: true,
         message: 'Aktivitas membaca hari ini sudah diklaim & tervalidasi!',
-        streakCount: profile.currentStreak,
+        streakCount: recalculated.currentStreak,
         isQualified: true
       };
     }
 
-    profile.isClaimedToday = true;
-    profile.xpPoints += 50;
-    this.saveStreakProfile(profile);
+    recalculated.isClaimedToday = true;
+    recalculated.xpPoints += 50;
+    this.saveStreakProfile(recalculated);
+
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('maktabah:streak_updated', { detail: recalculated }));
+    }
 
     return {
       success: true,
       message: 'Berhasil mengunci Reading Streak hari ini!',
-      streakCount: profile.currentStreak,
+      streakCount: recalculated.currentStreak,
       isQualified: true
     };
   }
@@ -936,15 +1150,14 @@ class ReadingStreakService {
     const todayStr = this.getTodayDateStr();
     const summaries = this.getDailySummaries(userId);
     
-    // Gunakan tanggal WIB untuk menentukan hari Senin
+    // Gunakan tanggal WIB berbasis UTC murni untuk menentukan hari Senin tanpa pergeseran timezone lokal
     const nowParts = todayStr.split('-').map(Number);
-    const baseDate = new Date(nowParts[0], nowParts[1] - 1, nowParts[2]);
+    const baseUtc = new Date(Date.UTC(nowParts[0], nowParts[1] - 1, nowParts[2]));
 
     // Hitung hari Senin (0: Sun, 1: Mon, ...)
-    const dayOfWeek = baseDate.getDay();
+    const dayOfWeek = baseUtc.getUTCDay();
     const distanceToMon = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
-    const monday = new Date(baseDate);
-    monday.setDate(baseDate.getDate() + distanceToMon + (weekOffset * 7));
+    const mondayUtc = new Date(Date.UTC(nowParts[0], nowParts[1] - 1, nowParts[2] + distanceToMon + (weekOffset * 7)));
 
     const daysName = [
       { id: 'SEN', en: 'MON' },
@@ -957,19 +1170,25 @@ class ReadingStreakService {
     ];
 
     return daysName.map((dayObj, index) => {
-      const d = new Date(monday);
-      d.setDate(monday.getDate() + index);
+      const d = new Date(Date.UTC(
+        mondayUtc.getUTCFullYear(),
+        mondayUtc.getUTCMonth(),
+        mondayUtc.getUTCDate() + index
+      ));
 
-      const year = d.getFullYear();
-      const month = String(d.getMonth() + 1).padStart(2, '0');
-      const day = String(d.getDate()).padStart(2, '0');
+      const year = d.getUTCFullYear();
+      const month = String(d.getUTCMonth() + 1).padStart(2, '0');
+      const day = String(d.getUTCDate()).padStart(2, '0');
       const dateStr = `${year}-${month}-${day}`;
 
       const summary = summaries[dateStr];
-      const minutes = summary?.totalMinutes || 0;
+      const seconds = summary?.totalSeconds ?? ((summary?.totalMinutes || 0) * 60);
+      const minutes = summary
+        ? Math.max(summary.totalMinutes || 0, Math.floor(seconds / 60))
+        : 0;
       const pages = summary?.totalPages || 0;
       const booksReadCount = summary?.booksRead?.length || 0;
-      const isQualified = minutes >= 5;
+      const isQualified = this.isDayStreakIgnited(summary);
       const isTargetMet = minutes >= 15;
       const isToday = dateStr === todayStr;
       const isFuture = dateStr > todayStr;
@@ -979,7 +1198,7 @@ class ReadingStreakService {
         status = 'future';
       } else if (isQualified) {
         status = 'qualified';
-      } else if (minutes > 0) {
+      } else if (seconds > 0 || minutes > 0) {
         status = 'in_progress';
       } else {
         status = 'inactive';
@@ -989,7 +1208,7 @@ class ReadingStreakService {
         dayName: dayObj.id,
         dayNameEn: dayObj.en,
         dateStr,
-        dayNumber: d.getDate(),
+        dayNumber: d.getUTCDate(),
         minutes,
         pages,
         booksReadCount,
@@ -1371,20 +1590,35 @@ class ReadingStreakService {
     }));
   }
 
-  // --- Helper Date Utilities ---
-  private calculateDaysBetween(d1: string, d2: string): number {
-    const t1 = new Date(d1).getTime();
-    const t2 = new Date(d2).getTime();
-    return Math.round((t2 - t1) / (1000 * 60 * 60 * 24));
+  // --- Helper Date Utilities (Pure Calendar Arithmetic, Immune to Host Timezone Offset) ---
+  public calculateDaysBetween(d1: string, d2: string): number {
+    const [y1, m1, day1] = d1.split('-').map(Number);
+    const [y2, m2, day2] = d2.split('-').map(Number);
+    if (!y1 || !m1 || !day1 || !y2 || !m2 || !day2) {
+      const t1 = new Date(d1).getTime();
+      const t2 = new Date(d2).getTime();
+      return Math.round((t2 - t1) / (1000 * 60 * 60 * 24));
+    }
+    const utc1 = Date.UTC(y1, m1 - 1, day1);
+    const utc2 = Date.UTC(y2, m2 - 1, day2);
+    return Math.round((utc2 - utc1) / (1000 * 60 * 60 * 24));
   }
 
-  private getPreviousDateStr(baseDateStr: string, daysAgo: number): string {
-    const d = new Date(baseDateStr);
-    d.setDate(d.getDate() - daysAgo);
-    const year = d.getFullYear();
-    const month = String(d.getMonth() + 1).padStart(2, '0');
-    const day = String(d.getDate()).padStart(2, '0');
-    return `${year}-${month}-${day}`;
+  public getPreviousDateStr(baseDateStr: string, daysAgo: number): string {
+    const [y, m, day] = baseDateStr.split('-').map(Number);
+    if (!y || !m || !day) {
+      const d = new Date(baseDateStr);
+      d.setDate(d.getDate() - daysAgo);
+      const year = d.getFullYear();
+      const month = String(d.getMonth() + 1).padStart(2, '0');
+      const dt = String(d.getDate()).padStart(2, '0');
+      return `${year}-${month}-${dt}`;
+    }
+    const d = new Date(Date.UTC(y, m - 1, day - daysAgo));
+    const year = d.getUTCFullYear();
+    const month = String(d.getUTCMonth() + 1).padStart(2, '0');
+    const dt = String(d.getUTCDate()).padStart(2, '0');
+    return `${year}-${month}-${dt}`;
   }
 
   private generateInitialSummaries(): Record<string, ReadingDailySummary> {
