@@ -96,42 +96,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
-  // Referensi mutable user aktif agar event listener di luar render tree selalu mendapatkan nilai terbaru
+  // Referensi mutable user aktif
   const activeUserRef = useRef(user);
   useEffect(() => {
     activeUserRef.current = user;
   }, [user]);
 
-  // Kunci sesi otomatis saat user meninggalkan tab atau berpindah aplikasi
-  useEffect(() => {
-    const handleVisibilityChange = () => {
-      if (document.visibilityState === 'hidden' && activeUserRef.current) {
-        try {
-          sessionStorage.setItem('maktabah_session_locked', 'true');
-          sessionStorage.setItem('maktabah_lock_reason', 'tab_left');
-        } catch {}
-        signOut({ isAutoLock: true });
-      }
-    };
-
-    const handlePageHide = () => {
-      if (activeUserRef.current) {
-        try {
-          sessionStorage.setItem('maktabah_session_locked', 'true');
-          sessionStorage.setItem('maktabah_lock_reason', 'tab_left');
-        } catch {}
-        signOut({ isAutoLock: true });
-      }
-    };
-
-    document.addEventListener('visibilitychange', handleVisibilityChange);
-    window.addEventListener('pagehide', handlePageHide);
-    return () => {
-      document.removeEventListener('visibilitychange', handleVisibilityChange);
-      window.removeEventListener('pagehide', handlePageHide);
-    };
-  }, []);
-
+  // Handle focus window
   useEffect(() => {
     const handleFocus = () => {
       refreshProfile();
@@ -141,6 +112,71 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       window.removeEventListener('focus', handleFocus);
     };
   }, [user]);
+
+  // 5-Minute Background Inactivity Timer (Keluar web > 5 menit kembali ke login)
+  useEffect(() => {
+    let backgroundTimer: NodeJS.Timeout | null = null;
+    const INACTIVITY_LIMIT_MS = 5 * 60 * 1000; // 5 Menit
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'hidden') {
+        if (activeUserRef.current) {
+          // Mulai hitung mundur 5 menit saat tab ditinggalkan / diminimize / pindah aplikasi
+          backgroundTimer = setTimeout(() => {
+            try {
+              sessionStorage.setItem('maktabah_session_locked', 'true');
+              sessionStorage.setItem('maktabah_lock_reason', 'inactivity_5m');
+            } catch {}
+            signOut({ isAutoLock: true });
+          }, INACTIVITY_LIMIT_MS);
+        }
+      } else {
+        // Jika pengguna kembali ke web sebelum 5 menit, batalkan timer background
+        if (backgroundTimer) {
+          clearTimeout(backgroundTimer);
+          backgroundTimer = null;
+        }
+      }
+    };
+
+    const handlePageHide = () => {
+      if (activeUserRef.current) {
+        try {
+          const leaveTime = Date.now();
+          localStorage.setItem('maktabah_last_leave_time', leaveTime.toString());
+        } catch {}
+      }
+    };
+
+    const handlePageShow = () => {
+      try {
+        const lastLeaveStr = localStorage.getItem('maktabah_last_leave_time');
+        if (lastLeaveStr && activeUserRef.current) {
+          const leaveTime = Number(lastLeaveStr);
+          const elapsedMs = Date.now() - leaveTime;
+          if (elapsedMs >= INACTIVITY_LIMIT_MS) {
+            sessionStorage.setItem('maktabah_session_locked', 'true');
+            sessionStorage.setItem('maktabah_lock_reason', 'inactivity_5m');
+            signOut({ isAutoLock: true });
+          }
+        }
+        localStorage.removeItem('maktabah_last_leave_time');
+      } catch {}
+    };
+
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    window.addEventListener('pagehide', handlePageHide);
+    window.addEventListener('pageshow', handlePageShow);
+
+    return () => {
+      if (backgroundTimer) clearTimeout(backgroundTimer);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      window.removeEventListener('pagehide', handlePageHide);
+      window.removeEventListener('pageshow', handlePageShow);
+    };
+  }, []);
+
+
 
   useEffect(() => {
     if (!supabase) {

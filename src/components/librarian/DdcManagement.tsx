@@ -49,9 +49,11 @@ import { LibraryReportModal } from './LibraryReportModal';
 import { DdcReferenceSelectorModal } from './DdcReferenceSelectorModal';
 import { DdcReaderView } from './DdcReaderView';
 import { useAuth } from '../../contexts/AuthContext';
+import { useLanguage } from '../../contexts/LanguageContext';
 
 export function DdcManagement() {
   const { profile } = useAuth();
+  const { t } = useLanguage();
   const isLibrarian = profile?.role === 'librarian';
 
   // Navigation Sub-Tabs
@@ -625,83 +627,83 @@ export function DdcManagement() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="h-full min-h-0 flex flex-col justify-between gap-2.5 lg:block lg:h-auto lg:space-y-6 overflow-hidden lg:overflow-visible">
       {/* Header Halaman Utama */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h2 className="text-2xl font-bold text-[#174B35] tracking-tight flex items-center space-x-2">
-            <Binary className="w-6 h-6 text-[#D9B76A]" />
-            <span>Manajemen Klasifikasi &amp; Master DDC</span>
+      <div className="flex items-center justify-between gap-2 shrink-0">
+        <div className="min-w-0">
+          <h2 className="text-base sm:text-xl lg:text-2xl font-bold text-[#174B35] tracking-tight flex items-center space-x-2">
+            <Binary className="w-5 h-5 sm:w-6 sm:h-6 text-[#D9B76A] shrink-0" />
+            <span className="truncate">{t('librarianDdcTitle')}</span>
           </h2>
-          <p className="text-xs text-[#594A3B] mt-1">
-            Kelola master notasi DDC 23 OCLC, adaptasi Perpusnas 2024, verifikasi katalog buku, dan audit log otomatis.
+          <p className="hidden sm:block text-xs text-[#594A3B] mt-0.5 truncate">
+            {t('librarianDdcSubtitle')}
           </p>
         </div>
 
         {/* Tombol Ekspor Laporan */}
-        <div className="flex items-center space-x-2 self-start sm:self-auto">
+        <div className="flex items-center space-x-2 shrink-0">
           <button
             onClick={() => setShowReportModal(true)}
-            className="inline-flex items-center space-x-2 py-2 px-3.5 rounded-xl bg-white border border-[#D9B76A]/30 text-xs font-semibold text-[#174B35] hover:bg-gray-50 shadow-2xs transition-all"
+            className="inline-flex items-center space-x-1.5 py-1.5 sm:py-2 px-2.5 sm:px-3.5 rounded-xl bg-white border border-[#D9B76A]/30 text-[11px] sm:text-xs font-semibold text-[#174B35] hover:bg-gray-50 shadow-2xs transition-all cursor-pointer"
             title="Cetak atau unduh laporan audit klasifikasi DDC"
           >
             <Printer className="w-3.5 h-3.5 text-[#D9B76A]" />
-            <span>Ekspor / Cetak DDC</span>
+            <span className="hidden sm:inline">{t('ddcExportBtn')}</span>
           </button>
         </div>
       </div>
 
       {/* Primary Navigation Tabs */}
-      <div className="flex flex-wrap items-center gap-2 p-1.5 bg-white border border-[#D9B76A]/20 rounded-2xl shadow-2xs text-xs font-semibold">
+      <div className="grid grid-cols-3 sm:flex sm:flex-wrap items-center gap-1 sm:gap-2 p-1 sm:p-1.5 bg-white border border-[#D9B76A]/20 rounded-2xl shadow-2xs text-[11px] sm:text-xs font-semibold shrink-0">
         <button
           onClick={() => setMainNavTab('buku')}
-          className={`py-2 px-4 rounded-xl flex items-center space-x-2 transition-all ${
+          className={`py-1.5 sm:py-2 px-2 sm:px-4 rounded-xl flex items-center justify-center space-x-1.5 transition-all cursor-pointer ${
             mainNavTab === 'buku'
               ? 'bg-[#174B35] text-white shadow-xs font-bold'
               : 'text-[#594A3B] hover:text-[#174B35] hover:bg-stone-50'
           }`}
         >
-          <FileCheck className="w-4 h-4" />
-          <span>Verifikasi DDC Katalog Buku</span>
+          <FileCheck className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+          <span className="truncate">{t('ddcTabCatalog')}</span>
         </button>
 
         <button
           onClick={() => setMainNavTab('master_ref')}
-          className={`py-2 px-4 rounded-xl flex items-center space-x-2 transition-all ${
+          className={`py-1.5 sm:py-2 px-2 sm:px-4 rounded-xl flex items-center justify-center space-x-1.5 transition-all cursor-pointer ${
             mainNavTab === 'master_ref'
               ? 'bg-[#174B35] text-white shadow-xs font-bold'
               : 'text-[#594A3B] hover:text-[#174B35] hover:bg-stone-50'
           }`}
         >
-          <Binary className="w-4 h-4 text-[#D9B76A]" />
-          <span>Master Referensi DDC (000-900)</span>
+          <Binary className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#D9B76A] shrink-0" />
+          <span className="truncate">{t('ddcTabMaster')}</span>
         </button>
 
         <button
           onClick={() => setMainNavTab('sources')}
-          className={`py-2 px-4 rounded-xl flex items-center space-x-2 transition-all ${
+          className={`py-1.5 sm:py-2 px-2 sm:px-4 rounded-xl flex items-center justify-center space-x-1.5 transition-all cursor-pointer ${
             mainNavTab === 'sources'
               ? 'bg-[#174B35] text-white shadow-xs font-bold'
               : 'text-[#594A3B] hover:text-[#174B35] hover:bg-stone-50'
           }`}
         >
-          <Globe className="w-4 h-4" />
-          <span>Sumber Otoritas (OCLC / Perpusnas)</span>
+          <Globe className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+          <span className="truncate">{t('ddcTabSources')}</span>
         </button>
       </div>
 
       {/* Notification Toast */}
       {notification && (
-        <div className={`p-3 rounded-2xl text-xs flex items-center justify-between border ${
+        <div className={`p-2.5 sm:p-3 rounded-2xl text-xs flex items-center justify-between border shrink-0 ${
           notification.type === 'success' 
             ? 'bg-emerald-50 border-emerald-200 text-emerald-800' 
             : 'bg-red-50 border-red-200 text-red-800'
         }`}>
-          <div className="flex items-center space-x-2">
+          <div className="flex items-center space-x-2 min-w-0">
             <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-            <span>{notification.message}</span>
+            <span className="truncate">{notification.message}</span>
           </div>
-          <button onClick={() => setNotification(null)} className="text-xs underline font-semibold">Tutup</button>
+          <button onClick={() => setNotification(null)} className="text-xs underline font-semibold ml-2 shrink-0">Tutup</button>
         </div>
       )}
 
@@ -709,21 +711,21 @@ export function DdcManagement() {
       {/* SEKSI TAB 1: VERIFIKASI DDC KATALOG BUKU                                */}
       {/* ======================================================================= */}
       {mainNavTab === 'buku' && (
-        <div className="space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-3.5 rounded-2xl border border-[#D9B76A]/20 shadow-2xs">
+        <div className="flex-1 min-h-0 flex flex-col gap-2.5 lg:block lg:space-y-4 overflow-hidden lg:overflow-visible">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-white p-2.5 sm:p-3.5 rounded-2xl border border-[#D9B76A]/20 shadow-2xs shrink-0">
             {/* Filter Tab Status Buku */}
-            <div className="flex flex-wrap gap-1 text-xs font-semibold">
+            <div className="flex flex-wrap gap-1 text-[11px] sm:text-xs font-semibold">
               <button
                 onClick={() => setStatusTab('unverified')}
-                className={`py-1.5 px-3 rounded-lg transition-all ${
+                className={`py-1 sm:py-1.5 px-2.5 rounded-lg transition-all ${
                   statusTab === 'unverified' ? 'bg-[#174B35] text-white shadow-2xs' : 'text-[#594A3B] hover:text-[#174B35]'
                 }`}
               >
-                Antrean (Unverified)
+                Antrean
               </button>
               <button
                 onClick={() => setStatusTab('verified')}
-                className={`py-1.5 px-3 rounded-lg transition-all ${
+                className={`py-1 sm:py-1.5 px-2.5 rounded-lg transition-all ${
                   statusTab === 'verified' ? 'bg-[#174B35] text-white shadow-2xs' : 'text-[#594A3B] hover:text-[#174B35]'
                 }`}
               >
@@ -731,7 +733,7 @@ export function DdcManagement() {
               </button>
               <button
                 onClick={() => setStatusTab('rejected')}
-                className={`py-1.5 px-3 rounded-lg transition-all ${
+                className={`py-1 sm:py-1.5 px-2.5 rounded-lg transition-all ${
                   statusTab === 'rejected' ? 'bg-[#174B35] text-white shadow-2xs' : 'text-[#594A3B] hover:text-[#174B35]'
                 }`}
               >
@@ -739,33 +741,33 @@ export function DdcManagement() {
               </button>
               <button
                 onClick={() => setStatusTab('all')}
-                className={`py-1.5 px-3 rounded-lg transition-all ${
+                className={`py-1 sm:py-1.5 px-2.5 rounded-lg transition-all ${
                   statusTab === 'all' ? 'bg-[#174B35] text-white shadow-2xs' : 'text-[#594A3B] hover:text-[#174B35]'
                 }`}
               >
-                Semua Buku
+                Semua
               </button>
               <button
                 onClick={() => setStatusTab('audit_log')}
-                className={`py-1.5 px-3 rounded-lg flex items-center space-x-1.5 transition-all ${
+                className={`py-1 sm:py-1.5 px-2.5 rounded-lg flex items-center space-x-1 transition-all ${
                   statusTab === 'audit_log' ? 'bg-[#D9B76A] text-[#174B35] shadow-2xs font-bold' : 'text-[#594A3B] hover:text-[#174B35]'
                 }`}
               >
-                <History className="w-3.5 h-3.5" />
-                <span>Jejak Audit DDC</span>
+                <History className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
+                <span>Audit Log</span>
               </button>
             </div>
 
             {/* Pencarian Buku */}
             {statusTab !== 'audit_log' && (
-              <div className="relative w-full sm:w-72">
-                <Search className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <div className="relative w-full sm:w-64">
+                <Search className="w-3.5 h-3.5 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
                 <input
                   type="text"
                   value={bookSearchQuery}
                   onChange={(e) => setBookSearchQuery(e.target.value)}
                   placeholder="Cari judul, pengarang, nomor..."
-                  className="w-full pl-9 pr-3 py-1.5 rounded-xl border border-gray-200 text-xs text-[#211E19] focus:outline-none focus:border-[#174B35]"
+                  className="w-full pl-8 pr-3 py-1.5 rounded-xl border border-gray-200 text-xs text-[#211E19] focus:outline-none focus:border-[#174B35]"
                 />
               </div>
             )}
@@ -773,9 +775,9 @@ export function DdcManagement() {
 
           {statusTab !== 'audit_log' ? (
             /* Tabel / Card Buku */
-            <div className="bg-white rounded-3xl border border-[#D9B76A]/20 shadow-sm overflow-hidden">
-              {/* Responsive Cards for Mobile */}
-              <div className="xl:hidden p-3.5 sm:p-4">
+            <div className="flex-1 min-h-0 flex flex-col bg-white rounded-2xl lg:rounded-3xl border border-[#D9B76A]/20 shadow-sm overflow-hidden">
+              {/* Responsive Cards for Mobile & Tablet */}
+              <div className="xl:hidden flex-1 min-h-0 overflow-y-auto p-2.5 sm:p-3.5">
                 {loadingBooks ? (
                   <div className="py-12 px-4 text-center text-gray-500">
                     <Loader2 className="w-6 h-6 animate-spin mx-auto text-[#174B35] mb-2" />
@@ -933,7 +935,7 @@ export function DdcManagement() {
             </div>
           ) : (
             /* Global Audit History Tab */
-            <div className="bg-white rounded-3xl border border-[#D9B76A]/20 shadow-sm p-6 space-y-4">
+            <div className="flex-1 min-h-0 overflow-y-auto lg:overflow-visible bg-white rounded-2xl lg:rounded-3xl border border-[#D9B76A]/20 shadow-sm p-4 sm:p-6 space-y-3 lg:space-y-4">
               <div className="flex items-center justify-between pb-3 border-b border-gray-100">
                 <div className="flex items-center space-x-2">
                   <ShieldCheck className="w-5 h-5 text-[#174B35]" />
@@ -1014,7 +1016,7 @@ export function DdcManagement() {
       {/* SEKSI TAB 2: MASTER REFERENSI DDC (000-900 & BROWSER HIERARKI)          */}
       {/* ======================================================================= */}
       {mainNavTab === 'master_ref' && (
-        <div className="space-y-6">
+        <div className="flex-1 min-h-0 overflow-y-auto lg:overflow-visible space-y-3 sm:space-y-6 pr-0.5">
           {/* Header 10 Kelas Utama DDC Summary Grid */}
           <div className="bg-white rounded-3xl p-5 border border-[#D9B76A]/20 shadow-sm space-y-4">
             <div className="flex items-center justify-between border-b border-gray-100 pb-3">
@@ -1796,7 +1798,7 @@ export function DdcManagement() {
       {/* SEKSI TAB 3: PENGELOLAAN SUMBER OTORITAS (ddc_sources)                   */}
       {/* ======================================================================= */}
       {mainNavTab === 'sources' && (
-        <div className="bg-white rounded-3xl border border-[#D9B76A]/20 shadow-sm p-6 space-y-4">
+        <div className="flex-1 min-h-0 overflow-y-auto lg:overflow-visible bg-white rounded-2xl lg:rounded-3xl border border-[#D9B76A]/20 shadow-sm p-4 sm:p-6 space-y-3 lg:space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-gray-100">
             <div>
               <h3 className="font-bold text-sm text-[#174B35] flex items-center space-x-2">

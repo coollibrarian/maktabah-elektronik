@@ -1,14 +1,30 @@
 import React, { useState } from 'react';
-import { Mail, ArrowLeft, CheckCircle2, AlertCircle, Loader2 } from 'lucide-react';
+import { 
+  Mail, 
+  ArrowLeft, 
+  CheckCircle2, 
+  AlertCircle, 
+  Loader2, 
+  KeyRound,
+  Send,
+  RefreshCw
+} from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
+import { useLanguage } from '../../contexts/LanguageContext';
+import { LanguageSwitcher } from '../common/LanguageSwitcher';
 import { validateEmail } from '../../lib/auth-validation';
 
 interface ForgotPasswordFormProps {
   onNavigateToLogin: () => void;
+  onNavigateToWelcome?: () => void;
 }
 
-export function ForgotPasswordForm({ onNavigateToLogin }: ForgotPasswordFormProps) {
+export function ForgotPasswordForm({ 
+  onNavigateToLogin,
+  onNavigateToWelcome
+}: ForgotPasswordFormProps) {
   const { resetPassword, error: authContextError, clearError } = useAuth();
+  const { isIndonesian } = useLanguage();
 
   const [email, setEmail] = useState('');
   const [localError, setLocalError] = useState<string | null>(null);
@@ -22,7 +38,7 @@ export function ForgotPasswordForm({ onNavigateToLogin }: ForgotPasswordFormProp
 
     const emailCheck = validateEmail(email);
     if (!emailCheck.isValid) {
-      setLocalError(emailCheck.error || 'Format email tidak valid.');
+      setLocalError(emailCheck.error || (isIndonesian ? 'Format email tidak valid.' : 'Invalid email format.'));
       return;
     }
 
@@ -32,7 +48,7 @@ export function ForgotPasswordForm({ onNavigateToLogin }: ForgotPasswordFormProp
       if (res.success) {
         setSuccess(true);
       } else {
-        setLocalError(res.error || 'Gagal mengirim instruksi pemulihan kata sandi.');
+        setLocalError(res.error || (isIndonesian ? 'Gagal mengirim instruksi pemulihan kata sandi.' : 'Failed to send recovery instructions.'));
       }
     } finally {
       setIsSubmitting(false);
@@ -42,85 +58,153 @@ export function ForgotPasswordForm({ onNavigateToLogin }: ForgotPasswordFormProp
   const activeError = localError || authContextError;
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 animate-in fade-in-50 duration-500">
+      {/* Bar Atas: Tombol Kembali & Toggle Bahasa */}
+      <div className="flex items-center justify-between pb-2 border-b border-[#F5F0E6]">
+        <button
+          type="button"
+          onClick={onNavigateToLogin}
+          className="inline-flex items-center space-x-1.5 text-xs font-semibold text-[#594A3B] hover:text-[#174B35] transition-colors group cursor-pointer"
+        >
+          <ArrowLeft className="w-3.5 h-3.5 transition-transform group-hover:-translate-x-1" />
+          <span>{isIndonesian ? 'Ke Halaman Masuk' : 'Back to Sign In'}</span>
+        </button>
+
+        <LanguageSwitcher />
+      </div>
+
+      {/* Header Form */}
       <div>
-        <h2 className="text-2xl font-bold text-[#174B35] tracking-tight">Pemulihan Kata Sandi</h2>
-        <p className="text-xs text-[#594A3B] mt-1">
-          Masukkan alamat email Anda untuk menerima tautan pemulihan kata sandi yang aman.
+        <div className="flex items-center space-x-2">
+          <h2 className="text-2xl font-bold text-[#174B35] tracking-tight">
+            {isIndonesian ? 'Pemulihan Kata Sandi' : 'Password Recovery'}
+          </h2>
+          <span className="w-2 h-2 rounded-full bg-[#D9B76A] animate-pulse" />
+        </div>
+        <p className="text-xs text-[#594A3B] mt-1 leading-relaxed">
+          {isIndonesian
+            ? 'Masukkan alamat email Anda untuk menerima instruksi pemulihan kata sandi yang aman.'
+            : 'Enter your email address to receive secure password recovery instructions.'}
         </p>
       </div>
 
+      {/* Alert Error */}
       {activeError && (
-        <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs flex items-start space-x-2">
-          <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-red-600" />
-          <span className="leading-snug">{activeError}</span>
+        <div className="p-3.5 rounded-2xl bg-amber-50/90 border border-amber-200 text-amber-900 text-xs flex items-start space-x-2.5 shadow-xs">
+          <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-amber-600" />
+          <div className="space-y-0.5">
+            <p className="font-bold">{isIndonesian ? 'Gagal Mengirim' : 'Delivery Failed'}</p>
+            <p className="leading-snug text-[11px] text-amber-800">{activeError}</p>
+          </div>
         </div>
       )}
 
+      {/* State Sukses */}
       {success ? (
-        <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs space-y-3">
-          <div className="flex items-start space-x-2">
+        <div className="p-4 rounded-2xl bg-emerald-50/90 border border-emerald-200 text-emerald-900 text-xs space-y-3.5 shadow-xs">
+          <div className="flex items-start space-x-2.5">
             <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
-            <div>
-              <p className="font-semibold text-sm">Tautan Terkirim!</p>
-              <p className="mt-1 text-emerald-700 leading-relaxed">
-                Silakan periksa kotak masuk email <span className="font-mono font-semibold">{email}</span>. Klik tautan di dalam email untuk mengatur kata sandi baru.
+            <div className="space-y-1">
+              <p className="font-bold text-sm text-[#174B35]">
+                {isIndonesian ? 'Tautan Pemulihan Terkirim!' : 'Recovery Link Sent!'}
+              </p>
+              <p className="text-[11px] text-emerald-800 leading-relaxed">
+                {isIndonesian ? (
+                  <>
+                    Silakan periksa kotak masuk email <span className="font-semibold text-[#174B35] underline">{email}</span>. Klik tautan di dalam email untuk mengatur kata sandi baru Anda.
+                  </>
+                ) : (
+                  <>
+                    Please check the inbox for <span className="font-semibold text-[#174B35] underline">{email}</span>. Click the link in the email to set your new password.
+                  </>
+                )}
               </p>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={onNavigateToLogin}
-            className="w-full py-2 px-3 rounded-lg bg-emerald-700 text-white font-semibold text-xs hover:bg-emerald-800 transition-all text-center"
-          >
-            Kembali ke Halaman Masuk
-          </button>
+
+          <div className="pt-1 flex flex-col sm:flex-row gap-2">
+            <button
+              type="button"
+              onClick={onNavigateToLogin}
+              className="flex-1 py-2.5 px-3 rounded-xl bg-[#174B35] hover:bg-[#123d2b] text-white font-semibold text-xs transition-all shadow-md text-center cursor-pointer"
+            >
+              {isIndonesian ? 'Kembali ke Halaman Masuk' : 'Return to Sign In'}
+            </button>
+            <button
+              type="button"
+              onClick={() => setSuccess(false)}
+              className="py-2.5 px-3 rounded-xl border border-emerald-300 text-emerald-800 hover:bg-emerald-100 font-semibold text-xs transition-all text-center flex items-center justify-center space-x-1 cursor-pointer"
+            >
+              <RefreshCw className="w-3.5 h-3.5" />
+              <span>{isIndonesian ? 'Kirim Ulang' : 'Resend'}</span>
+            </button>
+          </div>
         </div>
       ) : (
+        /* Formulir Permintaan Reset */
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
             <label className="block text-xs font-semibold text-[#211E19] mb-1.5" htmlFor="forgot-email">
-              Alamat Email Terdaftar
+              {isIndonesian ? 'Alamat Email Terdaftar' : 'Registered Email Address'}
             </label>
-            <input
-              id="forgot-email"
-              type="email"
-              required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="nama@email.com"
-              className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-xs text-[#211E19] bg-[#F5F0E6]/30 focus:bg-white focus:outline-none focus:border-[#174B35] focus:ring-1 focus:ring-[#174B35] transition-all placeholder:text-gray-400"
-            />
+            <div className="relative group">
+              <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-stone-400 group-focus-within:text-[#174B35] transition-colors">
+                <Mail className="w-4 h-4" />
+              </div>
+              <input
+                id="forgot-email"
+                type="email"
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="nama@email.com"
+                className="w-full pl-10 pr-3.5 py-2.5 rounded-xl border border-stone-200 text-xs text-[#211E19] bg-[#FAF8F5] hover:border-stone-300 focus:bg-white focus:outline-none focus:border-[#174B35] focus:ring-2 focus:ring-[#174B35]/15 transition-all placeholder:text-stone-400 shadow-xs"
+              />
+            </div>
+            <p className="text-[11px] text-[#594A3B]/80 mt-1.5 leading-relaxed">
+              {isIndonesian 
+                ? 'Kami akan mengirimkan instruksi bertanda tangan digital langsung ke email akun Anda.'
+                : 'We will send a cryptographically signed reset link directly to your account email.'}
+            </p>
           </div>
 
+          {/* Tombol Kirim */}
           <button
             type="submit"
             disabled={isSubmitting}
-            className="w-full py-2.5 px-4 rounded-xl bg-[#174B35] hover:bg-[#123d2b] text-white text-xs font-semibold flex items-center justify-center space-x-2 transition-all shadow-md disabled:opacity-50"
+            className="relative w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-[#174B35] to-[#0E3825] hover:from-[#133F2D] hover:to-[#0A2619] text-white text-xs font-semibold flex items-center justify-center space-x-2 transition-all duration-200 shadow-md hover:shadow-lg active:scale-[0.98] disabled:opacity-50 border border-[#D9B76A]/30 overflow-hidden group cursor-pointer"
           >
+            {/* Shimmer sweep effect */}
+            <div className="absolute inset-0 w-1/3 h-full bg-gradient-to-r from-transparent via-white/20 to-transparent -skew-x-12 -translate-x-full group-hover:animate-shimmer pointer-events-none" />
+
             {isSubmitting ? (
               <>
-                <Loader2 className="w-4 h-4 animate-spin" />
-                <span>Mengirim Tautan...</span>
+                <Loader2 className="w-4 h-4 animate-spin text-[#D9B76A]" />
+                <span>{isIndonesian ? 'Mengirim Instruksi...' : 'Sending Instructions...'}</span>
               </>
             ) : (
               <>
-                <Mail className="w-4 h-4" />
-                <span>Kirim Tautan Pemulihan</span>
+                <Send className="w-4 h-4 text-[#D9B76A] group-hover:translate-x-0.5 transition-transform" />
+                <span>{isIndonesian ? 'Kirim Tautan Pemulihan' : 'Send Recovery Link'}</span>
               </>
             )}
           </button>
+        </form>
+      )}
 
+      {/* Footer Navigasi */}
+      <div className="text-center pt-2 border-t border-[#F5F0E6]">
+        <p className="text-xs text-[#594A3B]">
+          {isIndonesian ? 'Ingat kata sandi Anda?' : 'Remember your password?'}{' '}
           <button
             type="button"
             onClick={onNavigateToLogin}
-            className="w-full py-2 text-xs font-semibold text-[#594A3B] hover:text-[#174B35] flex items-center justify-center space-x-1.5 transition-all"
+            className="font-bold text-[#174B35] hover:text-[#0E3825] hover:underline transition-colors cursor-pointer"
           >
-            <ArrowLeft className="w-3.5 h-3.5" />
-            <span>Kembali ke Halaman Masuk</span>
+            {isIndonesian ? 'Masuk ke Akun' : 'Sign In'}
           </button>
-        </form>
-      )}
+        </p>
+      </div>
     </div>
   );
 }

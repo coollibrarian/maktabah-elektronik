@@ -21,7 +21,8 @@ import {
   WifiOff,
   RefreshCw,
   BookmarkCheck,
-  Quote
+  Quote,
+  Clock
 } from 'lucide-react';
 import * as pdfjsLib from 'pdfjs-dist';
 import { useTheme } from '../../contexts/ThemeContext';
@@ -29,6 +30,7 @@ import { Book } from '../../types/database';
 import { catalogService } from '../../services/catalogService';
 import { getSupabaseClient } from '../../lib/supabase';
 import { readingProgressService } from '../../services/readingProgressService';
+import { readingStreakService } from '../../services/readingStreakService';
 import { CitationModal } from '../common/CitationModal';
 import { 
   calculateNextPage, 
@@ -109,6 +111,26 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
   const [pageInput, setPageInput] = useState<string>('1');
   const [soundEnabled, setSoundEnabled] = useState<boolean>(true);
+
+  // Active Reading Session Timer (resets on exit, runs while open)
+  const [readingTimerSeconds, setReadingTimerSeconds] = useState<number>(0);
+
+  useEffect(() => {
+    const timerInterval = setInterval(() => {
+      setReadingTimerSeconds(prev => prev + 1);
+    }, 1000);
+    return () => clearInterval(timerInterval);
+  }, []);
+
+  const formatTimerDisplay = (totalSecs: number) => {
+    const hrs = Math.floor(totalSecs / 3600);
+    const mins = Math.floor((totalSecs % 3600) / 60);
+    const secs = totalSecs % 60;
+    if (hrs > 0) {
+      return `${hrs}:${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+    }
+    return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+  };
 
   useEffect(() => {
     const handleResize = () => setIsMobile(window.innerWidth < 768);
@@ -229,6 +251,7 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
       pdfDocRef.current = doc;
       setPdfDoc(doc);
       setTotalPages(doc.numPages);
+      autoFitBookScale();
 
       // Cek apakah ada parameter initialPage atau riwayat memori bacaan tersimpan
       const savedProgress = readingProgressService.getProgress(book.id, userId);
@@ -261,11 +284,75 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
 
     if (pdfDoc && !loading && totalPages > 0 && currentPage >= 1) {
       const timer = setTimeout(() => {
-        readingProgressService.saveProgress(book.id, currentPage, totalPages, userId);
+        readingProgressService.saveProgress(book.id, currentPage, totalPages, userId, book.title);
       }, 350);
       return () => clearTimeout(timer);
     }
-  }, [book.id, currentPage, totalPages, loading, pdfDoc, userId, resumePrompt]);
+  }, [book.id, book.title, currentPage, totalPages, loading, pdfDoc, userId, resumePrompt]);
+
+  // Record active reading session duration:
+  // - Every 1s: in-memory / local storage update (skipSupabaseSync: true) for smooth real-time dashboard progress
+  // - Every 30s & on unmount: batch flush to Supabase reading_sessions (skipSupabaseSync: false)
+  const unflushedSecondsRef = useRef<number>(0);
+
+  useEffect(() => {
+    if (loading || errorMessage || !pdfDoc) return;
+
+    const interval = setInterval(() => {
+      unflushedSecondsRef.current += 1;
+      readingStreakService.recordReadingSession({
+        userId,
+        bookId: book.id,
+        bookTitle: book.title,
+        ddcCode: book.ddc_number || undefined,
+        pagesRead: 0,
+        durationSeconds: 1,
+        skipSupabaseSync: true
+      });
+
+      // Flush batch ke Supabase setiap 30 detik
+      if (unflushedSecondsRef.current >= 30) {
+        const toFlush = unflushedSecondsRef.current;
+        unflushedSecondsRef.current = 0;
+        // Panggil sinkronisasi ke Supabase secara terisolasi tanpa menambah durasi lokal lagi
+        if (userId && userId !== 'default_user' && userId !== 'demo_user') {
+          const supabase = getSupabaseClient();
+          if (supabase) {
+            const durMins = Math.max(1, Math.round(toFlush / 60));
+            supabase.from('reading_sessions').insert({
+              user_id: userId,
+              book_id: book.id,
+              pages_read: 0,
+              duration_minutes: durMins,
+              duration_seconds: toFlush,
+              created_at: new Date().toISOString()
+            }).then(() => {});
+          }
+        }
+      }
+    }, 1000);
+
+    return () => {
+      clearInterval(interval);
+      // Flush sisa durasi saat pembaca ditutup/unmount
+      if (unflushedSecondsRef.current > 0 && userId && userId !== 'default_user' && userId !== 'demo_user') {
+        const remaining = unflushedSecondsRef.current;
+        unflushedSecondsRef.current = 0;
+        const supabase = getSupabaseClient();
+        if (supabase) {
+          const durMins = Math.max(1, Math.round(remaining / 60));
+          supabase.from('reading_sessions').insert({
+            user_id: userId,
+            book_id: book.id,
+            pages_read: 0,
+            duration_minutes: durMins,
+            duration_seconds: remaining,
+            created_at: new Date().toISOString()
+          }).then(() => {});
+        }
+      }
+    };
+  }, [loading, errorMessage, pdfDoc, book.id, book.title, book.ddc_number, userId]);
 
   // 2. Background Auto-Renewal untuk Tiket Baca Signed URL (mencegah expired jika dibaca lama)
   useEffect(() => {
@@ -359,47 +446,94 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
     };
   }, [loadPdfDocument]);
 
-  // Otomatis sesuaikan ukuran bentangan buku dengan layar
-  const autoFitBookScale = useCallback(() => {
+  // Otomatis sesuaikan ukuran bentangan buku dengan layar (responsif presisi tanpa terpotong / terlalu lebar)
+  const autoFitBookScale = useCallback(async () => {
     if (!bookStageRef.current) return;
     const isMobileViewport = window.innerWidth < 768;
-    const paddingX = isMobileViewport ? 10 : 48;
-    const paddingY = isMobileViewport ? 16 : 48;
-    const availableWidth = bookStageRef.current.clientWidth - paddingX;
-    const availableHeight = bookStageRef.current.clientHeight - paddingY;
+    const availableWidth = bookStageRef.current.clientWidth;
+    const availableHeight = bookStageRef.current.clientHeight;
     if (availableWidth <= 0 || availableHeight <= 0) return;
 
-    if (viewMode === 'flipbook') {
-      if (isMobileViewport) {
-        // Di mobile: dua halaman berdampingan harus pas 100% tanpa terpotong
-        // Lebar per halaman = (availableWidth - celah tulang buku 10px) / 2
-        const targetWidthPerPage = Math.max(80, (availableWidth - 12) / 2);
-        const targetHeight = Math.min(availableHeight, targetWidthPerPage * 1.42);
-        const computedScale = Math.min(targetWidthPerPage / 595, targetHeight / 842);
-        setScale(Math.max(0.18, Math.min(1.8, Number(computedScale.toFixed(2)))));
-      } else {
-        // Dua halaman berdampingan di layar desktop (masing-masing rasio ~1:1.41)
-        const targetWidthPerPage = Math.min((availableWidth / 2) - 16, 520);
-        const targetHeight = Math.min(availableHeight, targetWidthPerPage * 1.42);
-        const computedScale = targetHeight / 842; // standard A4 pt
-        setScale(Math.max(0.55, Math.min(1.8, Number(computedScale.toFixed(2)))));
+    // Dapatkan proporsi & ukuran halaman PDF asli secara akurat dari dokumen
+    let pdfPageWidth = 595;
+    let pdfPageHeight = 842;
+
+    if (pdfDocRef.current) {
+      try {
+        const page1 = await pdfDocRef.current.getPage(1);
+        const vp = page1.getViewport({ scale: 1.0 });
+        if (vp.width > 0 && vp.height > 0) {
+          pdfPageWidth = vp.width;
+          pdfPageHeight = vp.height;
+        }
+      } catch {
+        // Gunakan ukuran A4 default jika gagal membaca halaman
       }
+    }
+
+    const pageAspectRatio = pdfPageWidth / pdfPageHeight;
+
+    if (viewMode === 'flipbook') {
+      // Kelonggaran chrome vertikal & horizontal di dalam panggung
+      const vertChrome = isMobileViewport ? 36 : 64;
+      const horizChrome = isMobileViewport ? 24 : 64;
+
+      const maxCanvasHeight = Math.max(100, availableHeight - vertChrome);
+      // Untuk 2 halaman side-by-side, tentukan batas lebar per halaman yang ideal dengan rasio tinggi
+      const maxCanvasWidthPerPageFromStage = (availableWidth - horizChrome) / 2;
+      const idealWidthFromHeight = maxCanvasHeight * pageAspectRatio;
+
+      const maxCanvasWidthPerPage = isMobileViewport 
+        ? Math.max(80, maxCanvasWidthPerPageFromStage)
+        : Math.min(maxCanvasWidthPerPageFromStage, Math.max(260, idealWidthFromHeight));
+
+      const scaleFromHeight = maxCanvasHeight / pdfPageHeight;
+      const scaleFromWidth = maxCanvasWidthPerPage / pdfPageWidth;
+
+      const computedScale = Math.min(scaleFromHeight, scaleFromWidth);
+      const minScale = isMobileViewport ? 0.18 : 0.35;
+      const maxScale = isMobileViewport ? 1.4 : 1.6;
+
+      setScale(Math.max(minScale, Math.min(maxScale, Number(computedScale.toFixed(2)))));
     } else {
-      // Halaman tunggal
-      const targetWidth = Math.min(availableWidth, 750);
-      const computedScale = targetWidth / 595;
-      setScale(Math.max(0.35, Math.min(2.0, Number(computedScale.toFixed(2)))));
+      // Mode halaman tunggal
+      const vertChrome = isMobileViewport ? 44 : 70;
+      const horizChrome = isMobileViewport ? 24 : 48;
+
+      const maxCanvasHeight = Math.max(100, availableHeight - vertChrome);
+      const maxCanvasWidth = Math.max(100, availableWidth - horizChrome);
+
+      const scaleFromHeight = maxCanvasHeight / pdfPageHeight;
+      const scaleFromWidth = maxCanvasWidth / pdfPageWidth;
+
+      const computedScale = Math.min(scaleFromHeight, scaleFromWidth);
+      const minScale = isMobileViewport ? 0.25 : 0.35;
+      const maxScale = isMobileViewport ? 2.0 : 2.2;
+
+      setScale(Math.max(minScale, Math.min(maxScale, Number(computedScale.toFixed(2)))));
     }
   }, [viewMode]);
 
   useEffect(() => {
     autoFitBookScale();
     const timer = setTimeout(autoFitBookScale, 100);
-    const handleResize = () => autoFitBookScale();
+    const handleResize = () => { autoFitBookScale(); };
     window.addEventListener('resize', handleResize);
+
+    let resizeObserver: ResizeObserver | null = null;
+    if (bookStageRef.current && typeof ResizeObserver !== 'undefined') {
+      resizeObserver = new ResizeObserver(() => {
+        autoFitBookScale();
+      });
+      resizeObserver.observe(bookStageRef.current);
+    }
+
     return () => {
       clearTimeout(timer);
       window.removeEventListener('resize', handleResize);
+      if (resizeObserver) {
+        resizeObserver.disconnect();
+      }
     };
   }, [autoFitBookScale]);
 
@@ -801,6 +935,12 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
               <Square className="w-3 h-3" />
               <span className="hidden sm:inline">Tunggal</span>
             </button>
+          </div>
+
+          {/* Active Reading Session Timer Badge */}
+          <div className="flex items-center space-x-1.5 px-2.5 py-1 rounded-lg bg-black/30 border border-[#D9B76A]/40 text-[#D9B76A] font-mono text-xs font-bold shadow-inner" title="Waktu sesi baca aktif (Reset saat keluar)">
+            <Clock className="w-3.5 h-3.5 text-amber-400 animate-pulse" />
+            <span>{formatTimerDisplay(readingTimerSeconds)}</span>
           </div>
 
           {/* Audio Effect Toggle */}
@@ -1305,8 +1445,15 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
         </div>
 
         {/* Indikator Posisi Baca Persentase */}
-        <div className="hidden lg:flex items-center text-xs text-stone-400 font-mono">
-          <span>{progressPercentage}% Telah Dibaca</span>
+        <div className="hidden lg:flex items-center text-xs font-mono">
+          {currentPage >= totalPages && totalPages > 0 ? (
+            <span className="text-amber-300 font-bold flex items-center gap-1.5 bg-amber-500/20 px-3 py-1 rounded-full border border-amber-400/50 shadow-xs">
+              <span>📜</span>
+              <span>100% Naskah Tamat Sempurna</span>
+            </span>
+          ) : (
+            <span className="text-stone-400">{progressPercentage}% Telah Dibaca</span>
+          )}
         </div>
       </footer>
 

@@ -486,7 +486,15 @@ export const catalogService = {
         }
       }
 
-      // 4. Hapus rekaman buku dari tabel basis data public.books
+      // 4. Hapus keterkaitan baris dari tabel relasional pengguna secara eksplisit
+      // untuk mencegah kegagalan RLS / FK constraint (my_library, favourites, reading_sessions)
+      await Promise.allSettled([
+        supabase.from('my_library').delete().eq('book_id', bookId),
+        supabase.from('favourites').delete().eq('book_id', bookId),
+        supabase.from('reading_sessions').delete().eq('book_id', bookId)
+      ]);
+
+      // 5. Hapus rekaman buku dari tabel basis data public.books
       const { error: dbError } = await supabase
         .from('books')
         .delete()
@@ -494,6 +502,14 @@ export const catalogService = {
 
       if (dbError) {
         return { success: false, error: dbError.message };
+      }
+
+      // 6. Bersihkan progres pembacaan lokal untuk buku ini
+      try {
+        const { readingProgressService } = await import('./readingProgressService');
+        readingProgressService.clearProgress(bookId);
+      } catch (e) {
+        console.warn('Gagal membersihkan local reading progress:', e);
       }
 
       return { success: true };

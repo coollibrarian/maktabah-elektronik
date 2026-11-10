@@ -8,9 +8,12 @@ import { getSupabaseClient } from '../lib/supabase';
 
 export interface BookReadingProgress {
   bookId: string;
+  bookTitle?: string;
   page: number;
   totalPages: number;
   progressPercent: number;
+  isCompleted?: boolean;
+  completedAt?: string | null;
   updatedAt: string;
 }
 
@@ -28,22 +31,36 @@ export const readingProgressService = {
 
   /**
    * Menyimpan progres membaca terakhir untuk buku tertentu
+   * Menghitung rasio pembacaan secara akurat:
+   * Buku berstatus 100% (isCompleted: true) HANYA jika rasio (page / totalPages) >= 1.0
    */
   saveProgress(
     bookId: string, 
     page: number, 
     totalPages: number, 
-    userId?: string | null
+    userId?: string | null,
+    bookTitle?: string
   ): BookReadingProgress | null {
     if (!bookId || page < 1) return null;
 
-    const safeTotal = Math.max(page, totalPages || 1);
-    const progressPercent = Math.min(100, Math.max(1, Math.round((page / safeTotal) * 100)));
+    const existing = this.getProgress(bookId, userId);
+    const resolvedTotal = totalPages > 0 ? totalPages : (existing?.totalPages || page);
+    const safeTotal = Math.max(1, resolvedTotal);
+
+    // Rasio pembacaan dari 1 buku: (page / safeTotal)
+    // Selesai 100% jika pembaca telah mencapai atau melewati halaman terakhir (page >= safeTotal)
+    const ratio = page / safeTotal;
+    const progressPercent = Math.min(100, Math.max(1, Math.round(ratio * 100)));
+    const isCompleted = page >= safeTotal && safeTotal > 0 && progressPercent >= 100;
+
     const progress: BookReadingProgress = {
       bookId,
+      bookTitle: bookTitle || existing?.bookTitle,
       page,
       totalPages: safeTotal,
       progressPercent,
+      isCompleted,
+      completedAt: isCompleted ? (existing?.completedAt || new Date().toISOString()) : null,
       updatedAt: new Date().toISOString()
     };
 

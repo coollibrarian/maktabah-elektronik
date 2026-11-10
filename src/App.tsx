@@ -1,17 +1,20 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { ThemeProvider } from './contexts/ThemeContext';
+import { LanguageProvider, useLanguage } from './contexts/LanguageContext';
 import { WelcomeView } from './components/auth/WelcomeView';
 import { AuthCardLayout } from './components/auth/AuthCardLayout';
 import { LoginForm } from './components/auth/LoginForm';
+import { Login3DVisual } from './components/auth/Login3DVisual';
 import { RegisterForm } from './components/auth/RegisterForm';
 import { ForgotPasswordForm } from './components/auth/ForgotPasswordForm';
 import { ResetPasswordForm } from './components/auth/ResetPasswordForm';
 import { MemberShell } from './components/member/MemberShell';
 import { LibrarianShell } from './components/librarian/LibrarianShell';
-import { BookOpen, Loader2, Database, X } from 'lucide-react';
+import { BookOpen, Loader2, Database, X, ShieldCheck, BookMarked, Sparkles, KeyRound } from 'lucide-react';
 import { PdfReaderModal } from './components/reader/PdfReaderModal';
 import { MemberCardModal } from './components/common/MemberCardModal';
+import { BookOpeningTransition } from './components/common/BookOpeningTransition';
 import { Book, Profile } from './types/database';
 
 
@@ -21,6 +24,7 @@ type PublicRoute = 'welcome' | 'login' | 'register' | 'forgot-password';
 
 function MainApp() {
   const { user, role, isLoading, isRecoveryMode } = useAuth();
+  const { t, isIndonesian } = useLanguage();
   const [publicRoute, setPublicRoute] = useState<PublicRoute>(() => {
     try {
       if (sessionStorage.getItem('maktabah_session_locked')) {
@@ -30,10 +34,25 @@ function MainApp() {
     return 'welcome';
   });
   const [showSqlMigrationModal, setShowSqlMigrationModal] = useState(false);
+  const [isBookOpening, setIsBookOpening] = useState(() => {
+    try {
+      return sessionStorage.getItem('maktabah_login_transition') === 'true';
+    } catch {
+      return false;
+    }
+  });
 
-  // Pantau transisi logout / auto-lock: jika user sebelumnya masuk lalu sesi terkunci/keluar, arahkan ke login
+  // Pantau transisi logout / auto-lock dan login baru
   const prevUserRef = useRef(user);
   useEffect(() => {
+    if (!prevUserRef.current && user) {
+      try {
+        const wasLoginTriggered = sessionStorage.getItem('maktabah_login_transition') === 'true';
+        if (wasLoginTriggered) {
+          setIsBookOpening(true);
+        }
+      } catch {}
+    }
     if (prevUserRef.current && !user) {
       try {
         const isLocked = sessionStorage.getItem('maktabah_session_locked');
@@ -115,6 +134,20 @@ function MainApp() {
   }
 
 
+  // Jalur Pengujian Visual Animasi Loading Buku Terbuka (Durasi 8-14 detik)
+  if (typeof window !== 'undefined' && window.location.search.includes('test_loading=1')) {
+    const isLib = window.location.search.includes('role=librarian');
+    return (
+      <BookOpeningTransition
+        role={isLib ? 'librarian' : 'member'}
+        onComplete={() => {
+          window.location.href = '/';
+        }}
+        durationMs={10000}
+      />
+    );
+  }
+
   // 1. Loading Screen selama status sesi & role diperiksa (Mencegah kedipan katalog privat)
   if (isLoading) {
     return (
@@ -127,7 +160,7 @@ function MainApp() {
         </h1>
         <div className="flex items-center space-x-2 text-xs text-[#594A3B] mt-3 font-medium">
           <Loader2 className="w-4 h-4 animate-spin text-[#174B35]" />
-          <span>Memeriksa sesi otentikasi...</span>
+          <span>{t('checkingSession')}</span>
         </div>
       </div>
     );
@@ -146,8 +179,31 @@ function MainApp() {
     );
   }
 
-  // 3. Jika Pengguna Terautentikasi: Pisahkan sesuai Role
+  // 3. Jika Pengguna Terautentikasi: Tampilkan Animasi Loading Buku Terbuka (8-14 detik) saat baru masuk, lalu pisahkan sesuai Role
   if (user) {
+    const shouldShowTransition = isBookOpening || (() => {
+      try {
+        return sessionStorage.getItem('maktabah_login_transition') === 'true';
+      } catch {
+        return false;
+      }
+    })();
+
+    if (shouldShowTransition) {
+      return (
+        <BookOpeningTransition
+          role={role}
+          onComplete={() => {
+            try {
+              sessionStorage.removeItem('maktabah_login_transition');
+            } catch {}
+            setIsBookOpening(false);
+          }}
+          durationMs={10000}
+        />
+      );
+    }
+
     if (role === 'librarian') {
       return <LibrarianShell />;
     }
@@ -235,34 +291,126 @@ function MainApp() {
 
       {publicRoute === 'login' && (
         <AuthCardLayout
-          rightBadgeText="Pusat Naskah & E-Book Terkurasi"
-          rightTitle="Akses Pustaka Terlindungi"
-          rightDescription="Masuk dengan akun terdaftar untuk menikmati kemudahan membaca koleksi naskah klasik dan literatur modern."
+          rightBadgeText={isIndonesian ? "Pusat Naskah & E-Book Terkurasi" : "Curated Manuscript & E-Book Center"}
+          rightTitle={isIndonesian ? "Akses Pustaka Terlindungi" : "Protected Library Access"}
+          rightDescription={
+            isIndonesian 
+              ? "Masuk dengan akun terdaftar untuk menikmati kemudahan membaca koleksi naskah klasik dan literatur modern."
+              : "Sign in with your registered credentials to enjoy reading classical manuscripts and modern literature."
+          }
+          customRightPanel={
+            <Login3DVisual
+              rightBadgeText={isIndonesian ? "Pusat Naskah & E-Book Terkurasi" : "Curated Manuscript & E-Book Center"}
+              rightTitle={isIndonesian ? "Akses Pustaka Terlindungi" : "Protected Library Access"}
+              rightDescription={
+                isIndonesian 
+                  ? "Masuk dengan akun terdaftar untuk menikmati kemudahan membaca koleksi naskah klasik dan literatur modern."
+                  : "Sign in with your registered credentials to enjoy reading classical manuscripts and modern literature."
+              }
+            />
+          }
         >
           <LoginForm
             onNavigateToRegister={() => setPublicRoute('register')}
             onNavigateToForgotPassword={() => setPublicRoute('forgot-password')}
+            onNavigateToWelcome={() => setPublicRoute('welcome')}
           />
         </AuthCardLayout>
       )}
 
       {publicRoute === 'register' && (
         <AuthCardLayout
-          rightBadgeText="Pendaftaran Pemustaka"
-          rightTitle="Bergabung dengan Maktabah"
-          rightDescription="Dapatkan akses penuh ke perpustakaan digital, simpan koleksi bacaan pribadi, dan tandai naskah favorit Anda."
+          rightBadgeText={isIndonesian ? "Pendaftaran Pemustaka" : "Member Registration"}
+          rightTitle={isIndonesian ? "Bergabung dengan Maktabah" : "Join Maktabah Elektronik"}
+          rightDescription={
+            isIndonesian 
+              ? "Dapatkan akses penuh ke perpustakaan digital, simpan koleksi bacaan pribadi, dan tandai naskah favorit Anda."
+              : "Get full digital library access, save personal collections, and bookmark your favourite literature."
+          }
+          customRightPanel={
+            <Login3DVisual
+              rightBadgeText={isIndonesian ? "Pendaftaran Pemustaka" : "Member Registration"}
+              rightTitle={isIndonesian ? "Bergabung dengan Maktabah" : "Join Maktabah Elektronik"}
+              rightDescription={
+                isIndonesian 
+                  ? "Dapatkan akses penuh ke perpustakaan digital, simpan koleksi bacaan pribadi, dan tandai naskah favorit Anda."
+                  : "Get full digital library access, save personal collections, and bookmark your favourite literature."
+              }
+              customBadges={[
+                {
+                  id: 1,
+                  icon: BookOpen,
+                  title: isIndonesian ? 'Koleksi Pribadi' : 'Personal Collection',
+                  desc: isIndonesian ? 'Simpan naskah pilihan ke My Library Anda' : 'Save selected works directly to My Library'
+                },
+                {
+                  id: 2,
+                  icon: ShieldCheck,
+                  title: isIndonesian ? 'Akses Terverifikasi' : 'Verified Access',
+                  desc: isIndonesian ? 'Akun pemustaka resmi perpustakaan' : 'Official registered library member identity'
+                },
+                {
+                  id: 3,
+                  icon: Sparkles,
+                  title: isIndonesian ? 'Catatan Bacaan' : 'Reading Progress',
+                  desc: isIndonesian ? 'Lanjutkan membaca dari halaman terakhir' : 'Resume reading from where you left off'
+                }
+              ]}
+            />
+          }
         >
-          <RegisterForm onNavigateToLogin={() => setPublicRoute('login')} />
+          <RegisterForm 
+            onNavigateToLogin={() => setPublicRoute('login')} 
+            onNavigateToWelcome={() => setPublicRoute('welcome')}
+          />
         </AuthCardLayout>
       )}
 
       {publicRoute === 'forgot-password' && (
         <AuthCardLayout
-          rightBadgeText="Pemulihan Akun"
-          rightTitle="Bantuan Sandi Terlindungi"
-          rightDescription="Kami akan mengirimkan instruksi pemulihan yang aman langsung ke alamat email terdaftar Anda."
+          rightBadgeText={isIndonesian ? "Pemulihan Akun" : "Account Recovery"}
+          rightTitle={isIndonesian ? "Bantuan Sandi Terlindungi" : "Protected Password Recovery"}
+          rightDescription={
+            isIndonesian 
+              ? "Kami akan mengirimkan instruksi pemulihan yang aman langsung ke alamat email terdaftar Anda."
+              : "We will send secure recovery instructions directly to your registered email address."
+          }
+          customRightPanel={
+            <Login3DVisual
+              rightBadgeText={isIndonesian ? "Pemulihan Akun" : "Account Recovery"}
+              rightTitle={isIndonesian ? "Bantuan Sandi Terlindungi" : "Protected Password Recovery"}
+              rightDescription={
+                isIndonesian 
+                  ? "Kami akan mengirimkan instruksi pemulihan yang aman langsung ke alamat email terdaftar Anda."
+                  : "We will send secure recovery instructions directly to your registered email address."
+              }
+              customBadges={[
+                {
+                  id: 1,
+                  icon: KeyRound,
+                  title: isIndonesian ? 'Tautan Terenkripsi' : 'Encrypted Link',
+                  desc: isIndonesian ? 'Tautan pemulihan bertanda tangan digital berumur pendek' : 'Short-lived cryptographically signed recovery link'
+                },
+                {
+                  id: 2,
+                  icon: ShieldCheck,
+                  title: isIndonesian ? 'Akses Terlindungi' : 'Protected Access',
+                  desc: isIndonesian ? 'Privasi data akun tetap aman dan terlindungi' : 'Account privacy and data remain safe and protected'
+                },
+                {
+                  id: 3,
+                  icon: BookOpen,
+                  title: isIndonesian ? 'Pustaka Maktabah' : 'Maktabah Library',
+                  desc: isIndonesian ? 'Akses naskah langsung pulih setelah sandi diperbarui' : 'Access restored immediately after password update'
+                }
+              ]}
+            />
+          }
         >
-          <ForgotPasswordForm onNavigateToLogin={() => setPublicRoute('login')} />
+          <ForgotPasswordForm 
+            onNavigateToLogin={() => setPublicRoute('login')} 
+            onNavigateToWelcome={() => setPublicRoute('welcome')}
+          />
         </AuthCardLayout>
       )}
     </>
@@ -272,9 +420,11 @@ function MainApp() {
 export default function App() {
   return (
     <ThemeProvider>
-      <AuthProvider>
-        <MainApp />
-      </AuthProvider>
+      <LanguageProvider>
+        <AuthProvider>
+          <MainApp />
+        </AuthProvider>
+      </LanguageProvider>
     </ThemeProvider>
   );
 }

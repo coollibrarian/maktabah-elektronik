@@ -20,14 +20,19 @@ import {
   Moon,
   Palette,
   RotateCcw,
-  BookmarkCheck
+  BookmarkCheck,
+  LayoutDashboard
 } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { useTheme } from '../../contexts/ThemeContext';
+import { useLanguage } from '../../contexts/LanguageContext';
 import { SettingsView } from '../common/SettingsView';
 import { UserAvatar } from '../common/UserAvatar';
 import { BookDetailModal } from './BookDetailModal';
 import { PdfReaderModal } from '../reader/PdfReaderModal';
+import { Book3DCard } from '../common/Book3DCard';
+import { Category3DFolderCard } from '../common/Category3DFolderCard';
+import { MemberDashboardView } from './MemberDashboardView';
 import { catalogService } from '../../services/catalogService';
 import { readingProgressService, BookReadingProgress } from '../../services/readingProgressService';
 import { Book, Category } from '../../types/database';
@@ -35,11 +40,31 @@ import { Book, Category } from '../../types/database';
 export function MemberShell() {
   const { user, profile, signOut, refreshProfile } = useAuth();
   const { theme, setTheme } = useTheme();
+  const { t, language, isIndonesian } = useLanguage();
 
-  const [activeMenu, setActiveMenu] = useState<'discover' | 'categories' | 'library' | 'favourites' | 'settings'>('discover');
+  const [activeMenu, setActiveMenu] = useState<'dashboard' | 'discover' | 'categories' | 'library' | 'favourites' | 'settings'>('dashboard');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [desktopSidebarOpen, setDesktopSidebarOpen] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
+  const [discoverPage, setDiscoverPage] = useState(1);
+  const [categoriesPage, setCategoriesPage] = useState(1);
+  const [libraryPage, setLibraryPage] = useState(1);
+  const [favouritesPage, setFavouritesPage] = useState(1);
+  const [isTabletViewport, setIsTabletViewport] = useState(false);
+
+  useEffect(() => {
+    const checkViewport = () => {
+      setIsTabletViewport(window.innerWidth >= 640 && window.innerWidth < 1024);
+    };
+    checkViewport();
+    window.addEventListener('resize', checkViewport);
+    return () => window.removeEventListener('resize', checkViewport);
+  }, []);
+
+  useEffect(() => {
+    setDiscoverPage(1);
+  }, [searchQuery, selectedCategory]);
 
   const cycleTheme = () => {
     if (theme === 'light') setTheme('brown');
@@ -240,57 +265,101 @@ export function MemberShell() {
 
 
   return (
-    <div className="min-h-screen bg-[#F5F0E6] flex flex-col md:flex-row text-[#211E19] font-sans">
-      {/* Mobile Header */}
-      <header className="md:hidden flex items-center justify-between p-4 bg-white border-b border-[#D9B76A]/20">
+    <div className="h-[100dvh] max-h-[100dvh] overflow-hidden bg-[#F5F0E6] flex flex-col md:flex-row text-[#211E19] font-sans">
+      {/* Mobile Drawer Backdrop */}
+      {mobileMenuOpen && (
+        <div 
+          className="fixed inset-0 bg-black/60 z-40 md:hidden backdrop-blur-2xs transition-opacity"
+          onClick={() => setMobileMenuOpen(false)}
+          aria-hidden="true"
+        />
+      )}
+
+      {/* Mobile Header (Compact Single Bar) */}
+      <header className="md:hidden flex items-center justify-between px-3 py-1.5 h-12 bg-white border-b border-[#D9B76A]/20 shrink-0 z-30">
         <div className="flex items-center space-x-2">
-          <div className="w-8 h-8 rounded-xl bg-[#174B35] flex items-center justify-center text-[#D9B76A]">
-            <BookOpen className="w-4 h-4" />
+          <div className="w-7 h-7 rounded-lg bg-[#174B35] flex items-center justify-center text-[#D9B76A]">
+            <BookOpen className="w-3.5 h-3.5" />
           </div>
-          <span className="font-arabic text-lg font-bold text-[#174B35]" dir="rtl">
+          <span className="font-arabic text-base font-bold text-[#174B35]" dir="rtl">
             مَكْتَبَةٌ إِلِكْتُرُونِيَّةٌ
           </span>
         </div>
-        <div className="flex items-center space-x-2">
+        <div className="flex items-center space-x-1.5">
           <button
             onClick={cycleTheme}
-            className="p-2 rounded-xl bg-[#F5F0E6] text-[#174B35] border border-[#D9B76A]/30 flex items-center space-x-1 text-xs font-semibold"
+            className="p-1.5 rounded-lg bg-[#F5F0E6] text-[#174B35] border border-[#D9B76A]/30 flex items-center space-x-1 text-xs font-semibold cursor-pointer"
             title={`Mode saat ini: ${theme}. Klik untuk mengganti tema.`}
           >
-            {theme === 'light' ? <Sun className="w-4 h-4 text-amber-600" /> : theme === 'brown' ? <Palette className="w-4 h-4 text-amber-800" /> : <Moon className="w-4 h-4 text-indigo-400" />}
-            <span className="capitalize text-[11px] hidden sm:inline">{theme}</span>
+            {theme === 'light' ? <Sun className="w-3.5 h-3.5 text-amber-600" /> : theme === 'brown' ? <Palette className="w-3.5 h-3.5 text-amber-800" /> : <Moon className="w-3.5 h-3.5 text-indigo-400" />}
+            <span className="capitalize text-[10px] hidden sm:inline">{theme}</span>
           </button>
           <button
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-            className="p-2 rounded-xl text-[#174B35] hover:bg-[#F5F0E6]"
+            className="p-1.5 rounded-lg text-[#174B35] hover:bg-[#F5F0E6] cursor-pointer"
             aria-label="Buka Menu"
           >
-            {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+            {mobileMenuOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
           </button>
         </div>
       </header>
 
-      {/* Sidebar Desktop Mengikuti Komposisi BookBase */}
+      {/* Sidebar Desktop & Mobile Drawer (Fixed/Sticky Menetap Tidak Ikut Scroll) */}
       <aside className={`
-        ${mobileMenuOpen ? 'block' : 'hidden'} 
-        md:flex md:w-64 bg-white border-r border-[#D9B76A]/20 p-5 flex-col justify-between shrink-0
+        ${mobileMenuOpen 
+          ? 'fixed inset-y-0 left-0 z-50 w-72 max-w-[85vw] shadow-2xl flex' 
+          : desktopSidebarOpen 
+          ? 'hidden md:flex md:w-64' 
+          : 'hidden'
+        }
+        h-full md:h-screen md:sticky md:top-0 bg-white border-r border-[#D9B76A]/20 p-5 flex-col justify-between shrink-0 overflow-y-auto transition-all duration-300
       `}>
         <div className="space-y-6">
-          {/* Logo Arab Saja */}
-          <div className="hidden md:flex items-center space-x-3 px-2 pt-2">
-            <div className="w-9 h-9 rounded-2xl bg-[#174B35] flex items-center justify-center shadow-sm border border-[#D9B76A]/30">
-              <BookOpen className="w-5 h-5 text-[#D9B76A]" />
+          {/* Logo Arab & Tombol Hamburger Buka-Tutup Sidebar */}
+          <div className="flex items-center justify-between px-1 pt-1">
+            <div className="flex items-center space-x-3">
+              <div className="w-9 h-9 rounded-2xl bg-[#174B35] flex items-center justify-center shadow-sm border border-[#D9B76A]/30 shrink-0">
+                <BookOpen className="w-5 h-5 text-[#D9B76A]" />
+              </div>
+              <div>
+                <span className="font-arabic text-xl font-bold text-[#174B35]" dir="rtl">
+                  مَكْتَبَةٌ إِلِكْتُرُونِيَّةٌ
+                </span>
+                <p className="text-[10px] text-[#594A3B] uppercase font-semibold tracking-wider">{t('memberRole')}</p>
+              </div>
             </div>
-            <div>
-              <span className="font-arabic text-xl font-bold text-[#174B35]" dir="rtl">
-                مَكْتَبَةٌ إِلِكْتُرُونِيَّةٌ
-              </span>
-              <p className="text-[10px] text-[#594A3B] uppercase font-semibold tracking-wider">Pemustaka</p>
-            </div>
+
+            {/* Tombol Hamburger di Header Sidebar */}
+            <button
+              onClick={() => {
+                if (window.innerWidth < 768) {
+                  setMobileMenuOpen(false);
+                } else {
+                  setDesktopSidebarOpen(false);
+                }
+              }}
+              className="p-1.5 rounded-xl text-[#174B35] hover:bg-[#F5F0E6] transition-all cursor-pointer border border-[#D9B76A]/25 hover:border-[#174B35]/40 shrink-0 ml-1"
+              title={isIndonesian ? "Tutup Sidebar Menu" : "Collapse Sidebar Menu"}
+              aria-label="Tutup Sidebar Menu"
+            >
+              <Menu className="w-4 h-4 text-[#174B35]" />
+            </button>
           </div>
 
-          {/* Navigasi Utama Member (Hanya menu yang disetujui PRD) */}
+          {/* Navigasi Utama Member */}
           <nav className="space-y-1">
+            <button
+              onClick={() => { setActiveMenu('dashboard'); setMobileMenuOpen(false); }}
+              className={`w-full flex items-center space-x-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all ${
+                activeMenu === 'dashboard'
+                  ? 'bg-[#174B35] text-white shadow-sm'
+                  : 'text-[#594A3B] hover:bg-[#F5F0E6] hover:text-[#174B35]'
+              }`}
+            >
+              <LayoutDashboard className="w-4 h-4" />
+              <span>{t('navDashboard')}</span>
+            </button>
+
             <button
               onClick={() => { setActiveMenu('discover'); setMobileMenuOpen(false); }}
               className={`w-full flex items-center space-x-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all ${
@@ -300,7 +369,7 @@ export function MemberShell() {
               }`}
             >
               <Compass className="w-4 h-4" />
-              <span>Discover</span>
+              <span>{t('navDiscover')}</span>
             </button>
 
             <button
@@ -312,7 +381,7 @@ export function MemberShell() {
               }`}
             >
               <Tag className="w-4 h-4" />
-              <span>Categories</span>
+              <span>{t('navCategories')}</span>
             </button>
 
             <button
@@ -325,7 +394,7 @@ export function MemberShell() {
             >
               <div className="flex items-center space-x-3">
                 <Bookmark className="w-4 h-4" />
-                <span>My Library</span>
+                <span>{t('navMyLibrary')}</span>
               </div>
               {libraryBookIds.length > 0 && (
                 <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-bold ${
@@ -346,7 +415,7 @@ export function MemberShell() {
             >
               <div className="flex items-center space-x-3">
                 <Heart className="w-4 h-4" />
-                <span>Favourites</span>
+                <span>{t('navFavourites')}</span>
               </div>
               {favouriteBookIds.length > 0 && (
                 <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-bold ${
@@ -367,7 +436,7 @@ export function MemberShell() {
                 }`}
               >
                 <Settings className="w-4 h-4" />
-                <span>Settings</span>
+                <span>{t('navSettings')}</span>
               </button>
 
               <button
@@ -375,7 +444,7 @@ export function MemberShell() {
                 className="w-full flex items-center space-x-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold text-red-600 hover:bg-red-50 transition-all mt-1"
               >
                 <LogOut className="w-4 h-4" />
-                <span>Logout</span>
+                <span>{t('navLogout')}</span>
               </button>
             </div>
           </nav>
@@ -392,10 +461,10 @@ export function MemberShell() {
                   ? 'bg-[#174B35] text-[#D9B76A] shadow-xs font-bold'
                   : 'text-[#594A3B] hover:text-[#174B35]'
               }`}
-              title="Mode Terang"
+              title={t('themeLight')}
             >
               <Sun className="w-3 h-3 text-amber-500" />
-              <span>Terang</span>
+              <span>{t('themeLight')}</span>
             </button>
             <button
               onClick={() => setTheme('brown')}
@@ -404,10 +473,10 @@ export function MemberShell() {
                   ? 'bg-[#594A3B] text-white shadow-xs font-bold'
                   : 'text-[#594A3B] hover:text-[#174B35]'
               }`}
-              title="Mode Coklat / Classic Paper"
+              title={t('themeBrown')}
             >
               <Palette className="w-3 h-3 text-amber-700" />
-              <span>Coklat</span>
+              <span>{t('themeBrown')}</span>
             </button>
             <button
               onClick={() => setTheme('dark')}
@@ -416,42 +485,73 @@ export function MemberShell() {
                   ? 'bg-[#211E19] text-[#D9B76A] shadow-xs font-bold'
                   : 'text-[#594A3B] hover:text-[#174B35]'
               }`}
-              title="Mode Gelap"
+              title={t('themeDark')}
             >
               <Moon className="w-3 h-3 text-indigo-400" />
-              <span>Gelap</span>
+              <span>{t('themeDark')}</span>
             </button>
           </div>
 
-          <div className="flex items-center space-x-3">
-            <UserAvatar
-              avatarPath={profile?.avatar_path}
-              name={profile?.display_name || user?.email}
-              size="md"
-              borderClassName="border-[#D9B76A]/40"
-              fallbackClassName="text-[#D9B76A]"
-              className="bg-[#174B35]"
-            />
-            <div className="overflow-hidden">
-              <p className="text-xs font-bold text-[#211E19] truncate">
-                {profile?.display_name || 'Pemustaka'}
-              </p>
+          {/* Gambar & Nama Profil Interaktif -> Mengarahkan ke Settings saat dipencet */}
+          <button
+            type="button"
+            onClick={() => {
+              setActiveMenu('settings');
+              setMobileMenuOpen(false);
+            }}
+            className="w-full flex items-center space-x-3 p-2 rounded-xl bg-white/70 hover:bg-white border border-[#D9B76A]/30 hover:border-[#174B35]/50 hover:shadow-xs transition-all cursor-pointer group text-left"
+            title={isIndonesian ? "Klik untuk menuju Pengaturan Profil" : "Click to go to Profile Settings"}
+          >
+            <div className="relative shrink-0 group-hover:scale-105 transition-transform">
+              <UserAvatar
+                avatarPath={profile?.avatar_path}
+                name={profile?.display_name || user?.email}
+                size="md"
+                borderClassName="border-[#D9B76A]/40 group-hover:border-[#174B35]"
+                fallbackClassName="text-[#D9B76A]"
+                className="bg-[#174B35]"
+              />
+              <div className="absolute -bottom-1 -right-1 w-4 h-4 rounded-full bg-[#174B35] text-[#D9B76A] border border-white flex items-center justify-center opacity-85 group-hover:opacity-100 transition-opacity shadow-2xs">
+                <Settings className="w-2.5 h-2.5 text-[#D9B76A]" />
+              </div>
+            </div>
+            <div className="overflow-hidden flex-1 min-w-0">
+              <div className="flex items-center justify-between">
+                <p className="text-xs font-bold text-[#211E19] group-hover:text-[#174B35] transition-colors truncate">
+                  {profile?.display_name || t('memberRole')}
+                </p>
+                <ChevronRight className="w-3.5 h-3.5 text-[#D9B76A] group-hover:translate-x-0.5 transition-transform shrink-0 ml-1" />
+              </div>
               <p className="text-[10px] text-[#594A3B] truncate font-mono">{user?.email}</p>
             </div>
-          </div>
+          </button>
+
           <button
             onClick={() => refreshProfile()}
-            className="w-full py-1.5 px-2 rounded-lg bg-white hover:bg-[#F5F0E6] text-[10px] font-semibold text-[#174B35] border border-[#D9B76A]/30 flex items-center justify-center space-x-1.5 transition-all shadow-2xs"
+            className="w-full py-1.5 px-2 rounded-lg bg-white hover:bg-[#F5F0E6] text-[10px] font-semibold text-[#174B35] border border-[#D9B76A]/30 flex items-center justify-center space-x-1.5 transition-all shadow-2xs cursor-pointer"
             title="Klik untuk memuat ulang status role dari database"
           >
             <RefreshCw className="w-3 h-3 text-[#D9B76A]" />
-            <span>Periksa Pembaruan Role</span>
+            <span>{t('checkRoleUpdateBtn')}</span>
           </button>
         </div>
       </aside>
 
-      {/* Konten Utama Area Pemustaka */}
-      <main className="flex-1 p-4 md:p-8 overflow-y-auto relative">
+      {/* Konten Utama Area Pemustaka (Viewport-Locked pada Mobile & Tablet < 1024px, Scrollable pada Desktop) */}
+      <main className="flex-1 h-full min-h-0 overflow-hidden lg:overflow-y-auto p-2.5 sm:p-3.5 md:p-4 lg:p-6 relative flex flex-col">
+        {/* Tombol Hamburger Buka Sidebar di Desktop (Hanya muncul saat sidebar ditutup) */}
+        {!desktopSidebarOpen && (
+          <div className="hidden md:flex items-center mb-2 lg:mb-3 shrink-0">
+            <button
+              onClick={() => setDesktopSidebarOpen(true)}
+              className="p-2 rounded-xl bg-white border border-[#D9B76A]/35 text-[#174B35] hover:bg-[#FAF8F5] shadow-xs transition-all cursor-pointer hover:border-[#174B35]/50 group"
+              title={isIndonesian ? "Buka Menu Sidebar" : "Open Sidebar Menu"}
+              aria-label={isIndonesian ? "Buka Menu Sidebar" : "Open Sidebar Menu"}
+            >
+              <Menu className="w-4 h-4 lg:w-5 lg:h-5 text-[#174B35] group-hover:scale-110 transition-transform" />
+            </button>
+          </div>
+        )}
         {/* Banner Toast Notifikasi Koleksi */}
         {collectionMsg && (
           <div className="fixed bottom-6 right-6 z-50 p-3.5 px-4 rounded-2xl bg-[#174B35] text-[#D9B76A] border border-[#D9B76A]/40 shadow-xl text-xs font-bold flex items-center space-x-2 animate-bounce">
@@ -459,37 +559,37 @@ export function MemberShell() {
             <span>{collectionMsg}</span>
           </div>
         )}
-        {/* Header Pencarian Sesuai Komposisi BookBase */}
-        {activeMenu !== 'settings' && (
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-4 mb-6">
-            <div className="relative w-full sm:max-w-md">
-              <Search className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+        {/* Header Pencarian (SEO) & Filter Kategori: Hanya tampil di menu Discover */}
+        {activeMenu === 'discover' && (
+          <div className="flex flex-row items-center justify-between gap-2 mb-2.5 lg:mb-6 shrink-0">
+            <div className="relative flex-1 sm:max-w-md">
+              <Search className="w-3.5 h-3.5 lg:w-4 lg:h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Cari judul naskah, pengarang, ISBN..."
-                className="w-full pl-10 pr-9 py-2.5 rounded-2xl bg-white border border-[#D9B76A]/20 text-xs text-[#211E19] focus:outline-none focus:border-[#174B35] focus:ring-1 focus:ring-[#174B35] shadow-sm placeholder:text-gray-400"
+                placeholder={t('searchBookPlaceholder')}
+                className="w-full pl-8 lg:pl-10 pr-7 lg:pr-9 py-1.5 lg:py-2.5 rounded-xl lg:rounded-2xl bg-white border border-[#D9B76A]/20 text-[11px] lg:text-xs text-[#211E19] focus:outline-none focus:border-[#174B35] focus:ring-1 focus:ring-[#174B35] shadow-xs placeholder:text-gray-400"
               />
               {searchQuery && (
                 <button
                   onClick={() => setSearchQuery('')}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 p-1 rounded-full text-gray-400 hover:text-gray-700 hover:bg-gray-100"
-                  title="Bersihkan Kata Kunci Pencarian"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-full text-gray-400 hover:text-gray-700 hover:bg-gray-100"
+                  title={t('reset')}
                 >
-                  <X className="w-3.5 h-3.5" />
+                  <X className="w-3 h-3 lg:w-3.5 lg:h-3.5" />
                 </button>
               )}
             </div>
 
-            <div className="flex items-center space-x-2 text-xs text-[#594A3B] w-full sm:w-auto justify-end">
-              <span>Filter Kategori:</span>
+            <div className="flex items-center space-x-1.5 lg:space-x-2 text-xs text-[#594A3B] shrink-0">
+              <span className="hidden sm:inline">{t('categoryFilterLabel')}</span>
               <select
                 value={selectedCategory}
                 onChange={(e) => setSelectedCategory(e.target.value)}
-                className="py-2 px-3 rounded-xl bg-white border border-[#D9B76A]/20 text-xs font-medium text-[#211E19] focus:outline-none focus:border-[#174B35]"
+                className="py-1.5 lg:py-2 px-2.5 lg:px-3 rounded-xl bg-white border border-[#D9B76A]/20 text-[11px] lg:text-xs font-medium text-[#211E19] focus:outline-none focus:border-[#174B35] max-w-[130px] sm:max-w-none"
               >
-                <option value="all">Semua Kategori</option>
+                <option value="all">{t('allCategories')}</option>
                 {categories.map((c) => (
                   <option key={c.id} value={c.id}>{c.name}</option>
                 ))}
@@ -501,390 +601,475 @@ export function MemberShell() {
                     setSearchQuery('');
                     setSelectedCategory('all');
                   }}
-                  className="py-2 px-3 rounded-xl bg-[#174B35]/10 text-[#174B35] hover:bg-[#174B35]/20 text-xs font-semibold flex items-center space-x-1.5 transition-all shrink-0"
-                  title="Reset Semua Filter"
+                  className="py-1.5 lg:py-2 px-2.5 lg:px-3 rounded-xl bg-[#174B35]/10 text-[#174B35] hover:bg-[#174B35]/20 text-[11px] lg:text-xs font-semibold flex items-center space-x-1 transition-all shrink-0"
+                  title={t('resetFilters')}
                 >
-                  <RotateCcw className="w-3.5 h-3.5 text-[#D9B76A]" />
-                  <span className="hidden sm:inline">Reset Filter</span>
+                  <RotateCcw className="w-3 h-3 lg:w-3.5 lg:h-3.5 text-[#D9B76A]" />
+                  <span className="hidden sm:inline">{t('resetFilters')}</span>
                 </button>
               )}
             </div>
           </div>
         )}
 
+        {/* View Dashboard */}
+        {activeMenu === 'dashboard' && (
+          <MemberDashboardView
+            onReadBook={handleReadBook}
+            onNavigateDiscover={() => setActiveMenu('discover')}
+          />
+        )}
+
         {/* View Settings */}
         {activeMenu === 'settings' && <SettingsView />}
 
         {/* View Discover */}
-        {activeMenu === 'discover' && (
-          <div className="space-y-6">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-              <div>
-                <h2 className="text-xl sm:text-2xl font-bold text-[#174B35] tracking-tight">Katalog Pustaka Terkurasi</h2>
-                <p className="text-xs text-[#594A3B] mt-0.5">
-                  Koleksi buku aktif yang siap dibaca secara privat oleh pemustaka terdaftar.
-                </p>
-              </div>
-              <span className="text-xs font-semibold text-[#174B35] bg-[#174B35]/10 px-3 py-1 rounded-full border border-[#174B35]/20 self-start sm:self-auto shrink-0">
-                {books.length} Buku Siap Baca
-              </span>
-            </div>
+        {activeMenu === 'discover' && (() => {
+          const mobilePageSize = isTabletViewport ? 6 : 4;
+          const totalMobilePages = Math.max(1, Math.ceil(books.length / mobilePageSize));
+          const safeDiscoverPage = Math.min(discoverPage, totalMobilePages);
+          const mobileBooks = books.slice((safeDiscoverPage - 1) * mobilePageSize, safeDiscoverPage * mobilePageSize);
 
-            {/* Banner Indikator Kategori Terpilih */}
-            {selectedCategory !== 'all' && (
-              <div className="p-3.5 px-4 rounded-2xl bg-[#174B35]/10 border border-[#174B35]/20 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-[#174B35] shadow-2xs">
-                <div className="flex items-center space-x-2">
-                  <Tag className="w-4 h-4 text-[#D9B76A] shrink-0" />
-                  <span>
-                    Menampilkan kategori: <strong>{categories.find(c => c.id === selectedCategory)?.name || 'Kategori Terpilih'}</strong> ({books.length} buku siap baca)
-                  </span>
+          return (
+            <div className="flex-1 min-h-0 flex flex-col justify-between lg:block lg:space-y-6">
+              <div className="flex items-center justify-between gap-2 mb-2 lg:mb-0 shrink-0">
+                <div className="min-w-0">
+                  <h2 className="text-base sm:text-lg lg:text-2xl font-bold text-[#174B35] tracking-tight truncate">{t('discoverTitle')}</h2>
+                  <p className="hidden sm:block text-[11px] lg:text-xs text-[#594A3B] mt-0.5 truncate">
+                    {t('discoverSubtitle')}
+                  </p>
                 </div>
-                <button
-                  onClick={() => setSelectedCategory('all')}
-                  className="py-1 px-3 rounded-xl bg-white border border-[#174B35]/30 hover:bg-[#174B35] hover:text-white transition-all font-semibold text-[11px] flex items-center space-x-1.5 self-start sm:self-auto shadow-2xs"
-                >
-                  <RotateCcw className="w-3 h-3 text-[#D9B76A]" />
-                  <span>Tampilkan Semua Kategori</span>
-                </button>
+                <span className="text-[10px] sm:text-xs font-semibold text-[#174B35] bg-[#174B35]/10 px-2.5 py-1 rounded-full border border-[#174B35]/20 shrink-0">
+                  {books.length} {t('readyBooksBadge')}
+                </span>
               </div>
-            )}
 
-            {catalogError && (
-              <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 text-xs flex items-center space-x-2">
-                <AlertCircle className="w-4 h-4 text-amber-700 shrink-0" />
-                <span>{catalogError}</span>
-              </div>
-            )}
-
-            {/* Empty State Riil & Filtered Empty State */}
-            {!loadingCatalog && books.length === 0 && (
-              <div className="p-12 rounded-3xl bg-white border border-[#D9B76A]/20 text-center space-y-3 shadow-sm">
-                <div className="w-14 h-14 rounded-2xl bg-[#F5F0E6] flex items-center justify-center mx-auto text-[#174B35]">
-                  <BookOpen className="w-7 h-7 text-[#D9B76A]" />
+              {/* Banner Indikator Kategori Terpilih */}
+              {selectedCategory !== 'all' && (
+                <div className="p-2 lg:p-3.5 px-3 lg:px-4 mb-2 lg:mb-0 rounded-xl lg:rounded-2xl bg-[#174B35]/10 border border-[#174B35]/20 flex items-center justify-between gap-2 text-[11px] lg:text-xs text-[#174B35] shadow-2xs shrink-0">
+                  <div className="flex items-center space-x-1.5 min-w-0">
+                    <Tag className="w-3.5 h-3.5 text-[#D9B76A] shrink-0" />
+                    <span className="truncate">
+                      {t('displayingCategory')} <strong>{categories.find(c => c.id === selectedCategory)?.name || selectedCategory}</strong> ({books.length})
+                    </span>
+                  </div>
+                  <button
+                    onClick={() => setSelectedCategory('all')}
+                    className="py-1 px-2.5 rounded-lg bg-white border border-[#174B35]/30 hover:bg-[#174B35] hover:text-white transition-all font-semibold text-[10px] flex items-center space-x-1 shrink-0 shadow-2xs"
+                  >
+                    <RotateCcw className="w-3 h-3 text-[#D9B76A]" />
+                    <span>{t('showAllCategories')}</span>
+                  </button>
                 </div>
-                {searchQuery || selectedCategory !== 'all' ? (
-                  <>
-                    <h3 className="text-base font-bold text-[#211E19]">Tidak Ada Buku yang Cocok</h3>
-                    <p className="text-xs text-[#594A3B] max-w-md mx-auto leading-relaxed">
-                      Tidak ditemukan koleksi naskah dengan kata kunci <code className="font-mono font-semibold bg-gray-100 px-1 py-0.5 rounded">{searchQuery || 'kategori terpilih'}</code>. Coba bersihkan filter pencarian.
-                    </p>
-                    <button
-                      onClick={() => {
-                        setSearchQuery('');
-                        setSelectedCategory('all');
-                      }}
-                      className="py-2 px-4 rounded-xl bg-[#174B35] text-white text-xs font-bold inline-flex items-center space-x-1.5 hover:bg-[#123d2b] transition-all mt-2"
-                    >
-                      <RotateCcw className="w-3.5 h-3.5 text-[#D9B76A]" />
-                      <span>Bersihkan Filter</span>
-                    </button>
-                  </>
-                ) : (
-                  <>
-                    <h3 className="text-base font-bold text-[#211E19]">Belum Ada Buku Diterbitkan</h3>
-                    <p className="text-xs text-[#594A3B] max-w-md mx-auto leading-relaxed">
-                      Pustakawan sedang mengunggah dan memverifikasi koleksi e-book serta metadata DDC. Buku yang berstatus <code className="font-mono font-semibold bg-gray-100 px-1 py-0.5 rounded">published</code> akan langsung tampil di sini.
-                    </p>
-                  </>
-                )}
-              </div>
-            )}
+              )}
 
-            {/* Grid Kartu Buku Mengikuti Referensi BookBase - Terpasang Pas di Layar Mobile & Tablet */}
-            {books.length > 0 && (
-              <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3 sm:gap-4">
-                {books.map((b) => {
-                  const isLib = libraryBookIds.includes(b.id);
-                  const isFav = favouriteBookIds.includes(b.id);
-                  const progress = readingProgressMap[b.id];
-                  return (
-                    <div 
-                      key={b.id} 
-                      onClick={() => setSelectedBookForDetail(b)}
-                      className="p-2.5 sm:p-3 rounded-2xl bg-white border border-[#D9B76A]/20 hover:shadow-lg hover:border-[#174B35]/40 active:scale-[0.98] transition-all flex flex-col justify-between cursor-pointer group min-w-0 w-full"
-                    >
-                      <div className="aspect-[3/4] rounded-xl bg-[#F5F0E6] mb-2.5 sm:mb-3 flex items-center justify-center text-[#174B35] overflow-hidden relative shadow-2xs group/card">
-                        {coverUrls[b.id] ? (
-                          <img 
-                            src={coverUrls[b.id]} 
-                            alt={b.title} 
-                            className="w-full h-full object-cover group-hover/card:scale-105 transition-transform duration-300" 
-                          />
-                        ) : (
-                          <BookOpen className="w-8 h-8 text-[#D9B76A]" />
-                        )}
+              {catalogError && (
+                <div className="p-3 lg:p-4 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 text-xs flex items-center space-x-2 shrink-0">
+                  <AlertCircle className="w-4 h-4 text-amber-700 shrink-0" />
+                  <span>{catalogError}</span>
+                </div>
+              )}
 
-                        {/* Quick Action Overlay Buttons On Card */}
-                        <div className="absolute top-2 right-2 flex flex-col space-y-1.5 z-10">
-                          <button
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              handleToggleLibrary(b.id);
-                            }}
-                            className={`p-1.5 rounded-full shadow-md transition-all ${
-                              isLib
-                                ? 'bg-[#174B35] text-[#D9B76A] ring-2 ring-[#D9B76A]'
-                                : 'bg-white/90 text-gray-400 hover:bg-[#174B35] hover:text-[#D9B76A]'
-                            }`}
-                            title={isLib ? 'Tersimpan di Library (Klik untuk Hapus)' : 'Simpan ke My Library'}
-                          >
-                            {isLib ? <Check className="w-3.5 h-3.5 text-[#D9B76A]" /> : <Bookmark className="w-3.5 h-3.5" />}
-                          </button>
+              {/* Empty State Riil & Filtered Empty State */}
+              {!loadingCatalog && books.length === 0 && (
+                <div className="flex-1 flex flex-col items-center justify-center p-6 lg:p-12 rounded-3xl bg-white border border-[#D9B76A]/20 text-center space-y-2.5 shadow-sm">
+                  <div className="w-12 h-12 rounded-2xl bg-[#F5F0E6] flex items-center justify-center mx-auto text-[#174B35]">
+                    <BookOpen className="w-6 h-6 text-[#D9B76A]" />
+                  </div>
+                  {searchQuery || selectedCategory !== 'all' ? (
+                    <>
+                      <h3 className="text-sm lg:text-base font-bold text-[#211E19]">Tidak Ada Buku yang Cocok</h3>
+                      <p className="text-xs text-[#594A3B] max-w-md mx-auto leading-relaxed">
+                        Tidak ditemukan koleksi naskah dengan kata kunci <code className="font-mono font-semibold bg-gray-100 px-1 py-0.5 rounded">{searchQuery || 'kategori terpilih'}</code>.
+                      </p>
+                      <button
+                        onClick={() => {
+                          setSearchQuery('');
+                          setSelectedCategory('all');
+                        }}
+                        className="py-1.5 px-3.5 rounded-xl bg-[#174B35] text-white text-xs font-bold inline-flex items-center space-x-1.5 hover:bg-[#123d2b] transition-all"
+                      >
+                        <RotateCcw className="w-3.5 h-3.5 text-[#D9B76A]" />
+                        <span>Bersihkan Filter</span>
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      <h3 className="text-sm lg:text-base font-bold text-[#211E19]">Belum Ada Buku Diterbitkan</h3>
+                      <p className="text-xs text-[#594A3B] max-w-md mx-auto leading-relaxed">
+                        Buku yang berstatus <code className="font-mono font-semibold bg-gray-100 px-1 py-0.5 rounded">published</code> akan tampil di sini.
+                      </p>
+                    </>
+                  )}
+                </div>
+              )}
 
-                          <button
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              handleToggleFavourite(b.id);
-                            }}
-                            className={`p-1.5 rounded-full shadow-md transition-all ${
-                              isFav
-                                ? 'bg-rose-600 text-white ring-2 ring-rose-300'
-                                : 'bg-white/90 text-gray-400 hover:bg-rose-600 hover:text-white'
-                            }`}
-                            title={isFav ? 'Buku Favorit (Klik untuk Hapus)' : 'Tambah ke Favourites'}
-                          >
-                            <Heart className={`w-3.5 h-3.5 ${isFav ? 'fill-white text-white' : ''}`} />
-                          </button>
-                        </div>
+              {/* Grid Kartu Buku 3D: Mobile/Tablet Paginated (Tanpa Scroll), Desktop Full Grid */}
+              {books.length > 0 && (
+                <>
+                  {/* Mobile & Tablet (< 1024px) Non-Scrolling Grid */}
+                  <div className="lg:hidden flex-1 min-h-0 grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-3 content-start">
+                    {mobileBooks.map((b) => (
+                      <Book3DCard
+                        key={b.id}
+                        book={b}
+                        coverUrl={coverUrls[b.id]}
+                        isLib={libraryBookIds.includes(b.id)}
+                        isFav={favouriteBookIds.includes(b.id)}
+                        progress={readingProgressMap[b.id]}
+                        onSelectBook={setSelectedBookForDetail}
+                        onReadBook={handleReadBook}
+                        onToggleLibrary={handleToggleLibrary}
+                        onToggleFavourite={handleToggleFavourite}
+                      />
+                    ))}
+                  </div>
 
-                        {/* Indikator Memori Terakhir Dibaca */}
-                        {progress && progress.page > 1 && (
-                          <div className="absolute bottom-0 inset-x-0 bg-gradient-to-t from-black/85 via-black/50 to-transparent p-1.5 pt-4 text-[9px] text-[#D9B76A] font-bold flex items-center justify-between z-10 pointer-events-none">
-                            <span className="flex items-center gap-1 font-mono">
-                              <BookmarkCheck className="w-3 h-3 text-[#D9B76A]" />
-                              Hal. {progress.page}
-                            </span>
-                            <span className="font-mono text-stone-200">{progress.progressPercent}%</span>
-                          </div>
-                        )}
-                      </div>
-                      <div className="min-w-0">
-                        <span className="text-[10px] font-bold text-[#D9B76A] uppercase block truncate">
-                          {b.category?.name || 'Umum'}
-                        </span>
-                        <h4 className="text-xs font-bold text-[#211E19] line-clamp-1 group-hover:text-[#174B35] transition-colors">
-                          {b.title}
-                        </h4>
-                        <p className="text-[11px] text-[#594A3B] line-clamp-1 mt-0.5">{b.author}</p>
-                      </div>
+                  {/* Mobile & Tablet Pagination Bar */}
+                  {totalMobilePages > 1 && (
+                    <div className="lg:hidden flex items-center justify-between px-3 py-1.5 bg-white rounded-xl border border-[#D9B76A]/30 shadow-2xs shrink-0 mt-2">
+                      <button
+                        type="button"
+                        onClick={() => setDiscoverPage(p => Math.max(1, p - 1))}
+                        disabled={safeDiscoverPage <= 1}
+                        className="px-3 py-1 rounded-lg bg-[#F5F0E6] text-[#174B35] font-bold text-xs disabled:opacity-40 cursor-pointer"
+                      >
+                        ← {isIndonesian ? 'Sebelumnya' : 'Prev'}
+                      </button>
+                      <span className="text-[11px] font-mono font-bold text-[#594A3B]">
+                        {isIndonesian ? 'Hal' : 'Page'} {safeDiscoverPage} / {totalMobilePages}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setDiscoverPage(p => Math.min(totalMobilePages, p + 1))}
+                        disabled={safeDiscoverPage >= totalMobilePages}
+                        className="px-3 py-1 rounded-lg bg-[#174B35] text-[#D9B76A] font-bold text-xs disabled:opacity-40 cursor-pointer"
+                      >
+                        {isIndonesian ? 'Selanjutnya' : 'Next'} →
+                      </button>
                     </div>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-        )}
+                  )}
+
+                  {/* Desktop (>= 1024px) Full Grid */}
+                  <div className="hidden lg:grid lg:grid-cols-4 xl:grid-cols-5 gap-4">
+                    {books.map((b) => (
+                      <Book3DCard
+                        key={b.id}
+                        book={b}
+                        coverUrl={coverUrls[b.id]}
+                        isLib={libraryBookIds.includes(b.id)}
+                        isFav={favouriteBookIds.includes(b.id)}
+                        progress={readingProgressMap[b.id]}
+                        onSelectBook={setSelectedBookForDetail}
+                        onReadBook={handleReadBook}
+                        onToggleLibrary={handleToggleLibrary}
+                        onToggleFavourite={handleToggleFavourite}
+                      />
+                    ))}
+                  </div>
+                </>
+              )}
+            </div>
+          );
+        })()}
 
         {/* View Categories */}
-        {activeMenu === 'categories' && (
-          <div className="space-y-6">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-              <div>
-                <h2 className="text-2xl font-bold text-[#174B35] tracking-tight">Kategori Subjek Koleksi</h2>
-                <p className="text-xs text-[#594A3B] mt-1">
-                  Pilih bidang keilmuan untuk langsung menjelajahi karya-karya terkait di katalog.
-                </p>
-              </div>
-              <span className="text-xs font-semibold text-[#174B35] bg-[#174B35]/10 px-3 py-1 rounded-full border border-[#174B35]/20 self-start sm:self-auto shrink-0">
-                {categories.length} Bidang Keilmuan
-              </span>
-            </div>
+        {activeMenu === 'categories' && (() => {
+          const mobileCatPageSize = isTabletViewport ? 6 : 4;
+          const totalCatPages = Math.max(1, Math.ceil(categories.length / mobileCatPageSize));
+          const safeCatPage = Math.min(categoriesPage, totalCatPages);
+          const mobileCategories = categories.slice((safeCatPage - 1) * mobileCatPageSize, safeCatPage * mobileCatPageSize);
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-              {categories.map((c) => {
-                const count = c.book_count ?? 0;
-                return (
-                  <div
+          return (
+            <div className="flex-1 min-h-0 flex flex-col justify-between lg:block lg:space-y-6">
+              <div className="flex items-center justify-between gap-2 mb-2 lg:mb-0 shrink-0">
+                <div>
+                  <h2 className="text-base sm:text-xl lg:text-2xl font-bold text-[#174B35] tracking-tight">{t('categoriesTitle')}</h2>
+                  <p className="hidden sm:block text-xs text-[#594A3B] mt-0.5">
+                    {t('categoriesSubtitle')}
+                  </p>
+                </div>
+                <span className="text-[10px] sm:text-xs font-semibold text-[#174B35] bg-[#174B35]/10 px-2.5 py-1 rounded-full border border-[#174B35]/20 shrink-0">
+                  {categories.length} {t('fieldsOfStudyBadge')}
+                </span>
+              </div>
+
+              {/* Mobile & Tablet (< 1024px) Paginated Categories */}
+              <div className="lg:hidden flex-1 min-h-0 grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-4 content-start pt-1">
+                {mobileCategories.map((c, index) => (
+                  <Category3DFolderCard
                     key={c.id}
-                    onClick={() => {
-                      setSelectedCategory(c.id);
+                    category={c}
+                    onSelectCategory={(catId) => {
+                      setSelectedCategory(catId);
                       setSearchQuery('');
                       setActiveMenu('discover');
                     }}
-                    className="p-5 rounded-3xl bg-white border border-[#D9B76A]/20 hover:border-[#174B35] hover:shadow-lg active:scale-[0.99] transition-all cursor-pointer flex flex-col justify-between group"
-                    title={`Klik untuk melihat ${count} buku dalam kategori "${c.name}"`}
+                    onSwipeLeft={() => {
+                      const nextIndex = (index + 1) % categories.length;
+                      const nextCat = categories[nextIndex];
+                      if (nextCat) {
+                        setSelectedCategory(nextCat.id);
+                        setSearchQuery('');
+                        setActiveMenu('discover');
+                      }
+                    }}
+                    onSwipeRight={() => {
+                      const prevIndex = (index - 1 + categories.length) % categories.length;
+                      const prevCat = categories[prevIndex];
+                      if (prevCat) {
+                        setSelectedCategory(prevCat.id);
+                        setSearchQuery('');
+                        setActiveMenu('discover');
+                      }
+                    }}
+                  />
+                ))}
+              </div>
+
+              {totalCatPages > 1 && (
+                <div className="lg:hidden flex items-center justify-between px-3 py-1.5 bg-white rounded-xl border border-[#D9B76A]/30 shadow-2xs shrink-0 mt-2">
+                  <button
+                    type="button"
+                    onClick={() => setCategoriesPage(p => Math.max(1, p - 1))}
+                    disabled={safeCatPage <= 1}
+                    className="px-3 py-1 rounded-lg bg-[#F5F0E6] text-[#174B35] font-bold text-xs disabled:opacity-40 cursor-pointer"
                   >
-                    <div>
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="min-w-0 flex-1">
-                          <h3 className="font-bold text-sm text-[#211E19] group-hover:text-[#174B35] transition-colors truncate">
-                            {c.name}
-                          </h3>
-                          <p className="text-[11px] text-gray-400 font-mono mt-0.5">/{c.slug}</p>
-                        </div>
-                        {c.ddc_class_code && (
-                          <span className="shrink-0 font-mono text-[10px] px-2 py-0.5 rounded-lg bg-[#F5F0E6] text-[#174B35] font-bold border border-[#D9B76A]/30">
-                            DDC: {c.ddc_class_code}
-                          </span>
-                        )}
-                      </div>
+                    ← {isIndonesian ? 'Sebelumnya' : 'Prev'}
+                  </button>
+                  <span className="text-[11px] font-mono font-bold text-[#594A3B]">
+                    {isIndonesian ? 'Hal' : 'Page'} {safeCatPage} / {totalCatPages}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setCategoriesPage(p => Math.min(totalCatPages, p + 1))}
+                    disabled={safeCatPage >= totalCatPages}
+                    className="px-3 py-1 rounded-lg bg-[#174B35] text-[#D9B76A] font-bold text-xs disabled:opacity-40 cursor-pointer"
+                  >
+                    {isIndonesian ? 'Selanjutnya' : 'Next'} →
+                  </button>
+                </div>
+              )}
 
-                      <p className="text-xs text-[#594A3B] mt-2.5 line-clamp-2 leading-relaxed">
-                        {c.description || 'Jelajahi naskah dan literatur dalam kategori ini.'}
-                      </p>
-                    </div>
-
-                    <div className="pt-4 mt-4 border-t border-gray-100 flex items-center justify-between">
-                      <span className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full flex items-center space-x-1.5 ${
-                        count > 0 ? 'bg-[#174B35]/10 text-[#174B35]' : 'bg-gray-100 text-gray-500'
-                      }`}>
-                        <BookOpen className="w-3.5 h-3.5 text-[#D9B76A]" />
-                        <span>{count} Buku Siap Baca</span>
-                      </span>
-
-                      <span className="text-xs font-semibold text-[#174B35] group-hover:text-[#123d2b] flex items-center space-x-1">
-                        <span>Buka Buku</span>
-                        <ChevronRight className="w-4 h-4 text-[#D9B76A] group-hover:translate-x-1 transition-transform" />
-                      </span>
-                    </div>
-                  </div>
-                );
-              })}
+              {/* Desktop (>= 1024px) Full Grid */}
+              <div className="hidden lg:grid lg:grid-cols-3 gap-8 pt-2">
+                {categories.map((c, index) => (
+                  <Category3DFolderCard
+                    key={c.id}
+                    category={c}
+                    onSelectCategory={(catId) => {
+                      setSelectedCategory(catId);
+                      setSearchQuery('');
+                      setActiveMenu('discover');
+                    }}
+                    onSwipeLeft={() => {
+                      const nextIndex = (index + 1) % categories.length;
+                      const nextCat = categories[nextIndex];
+                      if (nextCat) {
+                        setSelectedCategory(nextCat.id);
+                        setSearchQuery('');
+                        setActiveMenu('discover');
+                      }
+                    }}
+                    onSwipeRight={() => {
+                      const prevIndex = (index - 1 + categories.length) % categories.length;
+                      const prevCat = categories[prevIndex];
+                      if (prevCat) {
+                        setSelectedCategory(prevCat.id);
+                        setSearchQuery('');
+                        setActiveMenu('discover');
+                      }
+                    }}
+                  />
+                ))}
+              </div>
             </div>
-          </div>
-        )}
+          );
+        })()}
 
         {/* View My Library */}
-        {activeMenu === 'library' && (
-          <div className="space-y-6">
-            <div>
-              <h2 className="text-2xl font-bold text-[#174B35] tracking-tight">Koleksi Pribadi Saya (My Library)</h2>
-              <p className="text-xs text-[#594A3B] mt-1">
-                Daftar naskah dan buku yang telah Anda simpan untuk kemudahan membaca.
-              </p>
-            </div>
+        {activeMenu === 'library' && (() => {
+          const displayedLib = libraryBooks.length > 0 
+            ? libraryBooks 
+            : books.filter(b => libraryBookIds.includes(b.id));
+          const mobileLibPageSize = isTabletViewport ? 6 : 4;
+          const totalLibPages = Math.max(1, Math.ceil(displayedLib.length / mobileLibPageSize));
+          const safeLibPage = Math.min(libraryPage, totalLibPages);
+          const mobileLibBooks = displayedLib.slice((safeLibPage - 1) * mobileLibPageSize, safeLibPage * mobileLibPageSize);
 
-            {(() => {
-              const displayedLib = libraryBooks.length > 0 
-                ? libraryBooks 
-                : books.filter(b => libraryBookIds.includes(b.id));
+          return (
+            <div className="flex-1 min-h-0 flex flex-col justify-between lg:block lg:space-y-6">
+              <div className="mb-2 lg:mb-0 shrink-0">
+                <h2 className="text-base sm:text-xl lg:text-2xl font-bold text-[#174B35] tracking-tight">{t('navMyLibrary')}</h2>
+                <p className="hidden sm:block text-xs text-[#594A3B] mt-0.5">
+                  {t('myLibrarySubtitle')}
+                </p>
+              </div>
 
-              if (displayedLib.length === 0) {
-                return (
-                  <div className="p-12 rounded-3xl bg-white border border-[#D9B76A]/20 text-center space-y-3 shadow-sm">
-                    <Bookmark className="w-10 h-10 text-[#D9B76A] mx-auto" />
-                    <h3 className="text-base font-bold text-[#211E19]">Koleksi Pribadi Anda Masih Kosong</h3>
-                    <p className="text-xs text-[#594A3B] max-w-md mx-auto leading-relaxed">
-                      Buka menu <strong>Discover</strong>, pilih buku yang Anda minati, dan klik <strong>"Simpan ke Library"</strong>.
-                    </p>
-                  </div>
-                );
-              }
-
-              return (
-                <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3 sm:gap-4">
-                  {displayedLib.map((b) => {
-                    const progress = readingProgressMap[b.id];
-                    return (
-                      <div 
-                        key={b.id} 
-                        onClick={() => setSelectedBookForDetail(b)}
-                        className="p-2.5 sm:p-3 rounded-2xl bg-white border border-[#D9B76A]/20 hover:shadow-lg active:scale-[0.98] transition-all flex flex-col justify-between cursor-pointer group min-w-0 w-full"
-                      >
-                        <div className="aspect-[3/4] rounded-xl bg-[#F5F0E6] mb-2.5 sm:mb-3 flex items-center justify-center text-[#174B35] overflow-hidden relative shadow-2xs">
-                          {coverUrls[b.id] ? (
-                            <img src={coverUrls[b.id]} alt={b.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
-                          ) : (
-                            <BookOpen className="w-8 h-8 text-[#D9B76A]" />
-                          )}
-                          <span className="absolute top-2 right-2 p-1.5 rounded-full bg-[#174B35] text-[#D9B76A] shadow-md" title="Tersimpan di My Library">
-                            <Check className="w-3.5 h-3.5 text-[#D9B76A]" />
-                          </span>
-
-                          {/* Indikator Memori Terakhir Dibaca */}
-                          {progress && progress.page > 1 && (
-                            <div className="absolute bottom-0 inset-x-0 bg-gradient-to-t from-black/85 via-black/50 to-transparent p-1.5 pt-4 text-[9px] text-[#D9B76A] font-bold flex items-center justify-between z-10 pointer-events-none">
-                              <span className="flex items-center gap-1 font-mono">
-                                <BookmarkCheck className="w-3 h-3 text-[#D9B76A]" />
-                                Hal. {progress.page}
-                              </span>
-                              <span className="font-mono text-stone-200">{progress.progressPercent}%</span>
-                            </div>
-                          )}
-                        </div>
-                        <div className="min-w-0">
-                          <h4 className="text-xs font-bold text-[#211E19] line-clamp-1 group-hover:text-[#174B35] transition-colors">{b.title}</h4>
-                          <p className="text-[11px] text-[#594A3B] line-clamp-1 mt-0.5">{b.author}</p>
-                        </div>
-                      </div>
-                    );
-                  })}
+              {displayedLib.length === 0 ? (
+                <div className="flex-1 flex flex-col items-center justify-center p-6 lg:p-12 rounded-3xl bg-white border border-[#D9B76A]/20 text-center space-y-3 shadow-sm">
+                  <Bookmark className="w-10 h-10 text-[#D9B76A] mx-auto" />
+                  <h3 className="text-base font-bold text-[#211E19]">{t('myLibraryEmptyTitle')}</h3>
+                  <p className="text-xs text-[#594A3B] max-w-md mx-auto leading-relaxed">
+                    {t('myLibraryEmptyDesc')}
+                  </p>
                 </div>
-              );
-            })()}
-          </div>
-        )}
+              ) : (
+                <>
+                  <div className="lg:hidden flex-1 min-h-0 grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-3 content-start">
+                    {mobileLibBooks.map((b) => (
+                      <Book3DCard
+                        key={b.id}
+                        book={b}
+                        coverUrl={coverUrls[b.id]}
+                        isLib={true}
+                        isFav={favouriteBookIds.includes(b.id)}
+                        progress={readingProgressMap[b.id]}
+                        onSelectBook={setSelectedBookForDetail}
+                        onReadBook={handleReadBook}
+                        onToggleLibrary={handleToggleLibrary}
+                        onToggleFavourite={handleToggleFavourite}
+                      />
+                    ))}
+                  </div>
+
+                  {totalLibPages > 1 && (
+                    <div className="lg:hidden flex items-center justify-between px-3 py-1.5 bg-white rounded-xl border border-[#D9B76A]/30 shadow-2xs shrink-0 mt-2">
+                      <button
+                        type="button"
+                        onClick={() => setLibraryPage(p => Math.max(1, p - 1))}
+                        disabled={safeLibPage <= 1}
+                        className="px-3 py-1 rounded-lg bg-[#F5F0E6] text-[#174B35] font-bold text-xs disabled:opacity-40 cursor-pointer"
+                      >
+                        ← {isIndonesian ? 'Sebelumnya' : 'Prev'}
+                      </button>
+                      <span className="text-[11px] font-mono font-bold text-[#594A3B]">
+                        {isIndonesian ? 'Hal' : 'Page'} {safeLibPage} / {totalLibPages}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setLibraryPage(p => Math.min(totalLibPages, p + 1))}
+                        disabled={safeLibPage >= totalLibPages}
+                        className="px-3 py-1 rounded-lg bg-[#174B35] text-[#D9B76A] font-bold text-xs disabled:opacity-40 cursor-pointer"
+                      >
+                        {isIndonesian ? 'Selanjutnya' : 'Next'} →
+                      </button>
+                    </div>
+                  )}
+
+                  <div className="hidden lg:grid lg:grid-cols-4 xl:grid-cols-5 gap-4">
+                    {displayedLib.map((b) => (
+                      <Book3DCard
+                        key={b.id}
+                        book={b}
+                        coverUrl={coverUrls[b.id]}
+                        isLib={true}
+                        isFav={favouriteBookIds.includes(b.id)}
+                        progress={readingProgressMap[b.id]}
+                        onSelectBook={setSelectedBookForDetail}
+                        onReadBook={handleReadBook}
+                        onToggleLibrary={handleToggleLibrary}
+                        onToggleFavourite={handleToggleFavourite}
+                      />
+                    ))}
+                  </div>
+                </>
+              )}
+            </div>
+          );
+        })()}
 
         {/* View Favourites */}
-        {activeMenu === 'favourites' && (
-          <div className="space-y-6">
-            <div>
-              <h2 className="text-xl sm:text-2xl font-bold text-[#174B35] tracking-tight">Koleksi Favorit</h2>
-              <p className="text-xs text-[#594A3B] mt-1">
-                Karya-karya pilihan yang telah Anda tandai sebagai favorit.
-              </p>
-            </div>
+        {activeMenu === 'favourites' && (() => {
+          const displayedFav = favouriteBooks.length > 0 
+            ? favouriteBooks 
+            : books.filter(b => favouriteBookIds.includes(b.id));
+          const mobileFavPageSize = isTabletViewport ? 6 : 4;
+          const totalFavPages = Math.max(1, Math.ceil(displayedFav.length / mobileFavPageSize));
+          const safeFavPage = Math.min(favouritesPage, totalFavPages);
+          const mobileFavBooks = displayedFav.slice((safeFavPage - 1) * mobileFavPageSize, safeFavPage * mobileFavPageSize);
 
-            {(() => {
-              const displayedFav = favouriteBooks.length > 0 
-                ? favouriteBooks 
-                : books.filter(b => favouriteBookIds.includes(b.id));
+          return (
+            <div className="flex-1 min-h-0 flex flex-col justify-between lg:block lg:space-y-6">
+              <div className="mb-2 lg:mb-0 shrink-0">
+                <h2 className="text-base sm:text-xl lg:text-2xl font-bold text-[#174B35] tracking-tight">{t('navFavourites')}</h2>
+                <p className="hidden sm:block text-xs text-[#594A3B] mt-0.5">
+                  {t('myFavouritesSubtitle')}
+                </p>
+              </div>
 
-              if (displayedFav.length === 0) {
-                return (
-                  <div className="p-12 rounded-3xl bg-white border border-[#D9B76A]/20 text-center space-y-3 shadow-sm">
-                    <Heart className="w-10 h-10 text-[#D9B76A] mx-auto" />
-                    <h3 className="text-base font-bold text-[#211E19]">Belum Ada Buku Favorit</h3>
-                    <p className="text-xs text-[#594A3B] max-w-md mx-auto leading-relaxed">
-                      Tandai naskah istimewa Anda dengan menekan ikon hati pada detail buku untuk menambahkannya ke sini.
-                    </p>
-                  </div>
-                );
-              }
-
-              return (
-                <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3 sm:gap-4">
-                  {displayedFav.map((b) => {
-                    const progress = readingProgressMap[b.id];
-                    return (
-                      <div 
-                        key={b.id} 
-                        onClick={() => setSelectedBookForDetail(b)}
-                        className="p-2.5 sm:p-3 rounded-2xl bg-white border border-[#D9B76A]/20 hover:shadow-lg active:scale-[0.98] transition-all flex flex-col justify-between cursor-pointer group min-w-0 w-full"
-                      >
-                        <div className="aspect-[3/4] rounded-xl bg-[#F5F0E6] mb-2.5 sm:mb-3 flex items-center justify-center text-[#174B35] overflow-hidden relative shadow-2xs">
-                          {coverUrls[b.id] ? (
-                            <img src={coverUrls[b.id]} alt={b.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
-                          ) : (
-                            <BookOpen className="w-8 h-8 text-[#D9B76A]" />
-                          )}
-                          <span className="absolute top-2 right-2 p-1.5 rounded-full bg-rose-600 text-white shadow-md" title="Buku Favorit Saya">
-                            <Heart className="w-3.5 h-3.5 fill-white text-white" />
-                          </span>
-
-                          {/* Indikator Memori Terakhir Dibaca */}
-                          {progress && progress.page > 1 && (
-                            <div className="absolute bottom-0 inset-x-0 bg-gradient-to-t from-black/85 via-black/50 to-transparent p-1.5 pt-4 text-[9px] text-[#D9B76A] font-bold flex items-center justify-between z-10 pointer-events-none">
-                              <span className="flex items-center gap-1 font-mono">
-                                <BookmarkCheck className="w-3 h-3 text-[#D9B76A]" />
-                                Hal. {progress.page}
-                              </span>
-                              <span className="font-mono text-stone-200">{progress.progressPercent}%</span>
-                            </div>
-                          )}
-                        </div>
-                        <div className="min-w-0">
-                          <h4 className="text-xs font-bold text-[#211E19] line-clamp-1 group-hover:text-[#174B35] transition-colors">{b.title}</h4>
-                          <p className="text-[11px] text-[#594A3B] line-clamp-1 mt-0.5">{b.author}</p>
-                        </div>
-                      </div>
-                    );
-                  })}
+              {displayedFav.length === 0 ? (
+                <div className="flex-1 flex flex-col items-center justify-center p-6 lg:p-12 rounded-3xl bg-white border border-[#D9B76A]/20 text-center space-y-3 shadow-sm">
+                  <Heart className="w-10 h-10 text-[#D9B76A] mx-auto" />
+                  <h3 className="text-base font-bold text-[#211E19]">{t('myFavouritesEmptyTitle')}</h3>
+                  <p className="text-xs text-[#594A3B] max-w-md mx-auto leading-relaxed">
+                    {t('myFavouritesEmptyDesc')}
+                  </p>
                 </div>
-              );
-            })()}
-          </div>
-        )}
+              ) : (
+                <>
+                  <div className="lg:hidden flex-1 min-h-0 grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-3 content-start">
+                    {mobileFavBooks.map((b) => (
+                      <Book3DCard
+                        key={b.id}
+                        book={b}
+                        coverUrl={coverUrls[b.id]}
+                        isLib={libraryBookIds.includes(b.id)}
+                        isFav={true}
+                        progress={readingProgressMap[b.id]}
+                        onSelectBook={setSelectedBookForDetail}
+                        onReadBook={handleReadBook}
+                        onToggleLibrary={handleToggleLibrary}
+                        onToggleFavourite={handleToggleFavourite}
+                      />
+                    ))}
+                  </div>
+
+                  {totalFavPages > 1 && (
+                    <div className="lg:hidden flex items-center justify-between px-3 py-1.5 bg-white rounded-xl border border-[#D9B76A]/30 shadow-2xs shrink-0 mt-2">
+                      <button
+                        type="button"
+                        onClick={() => setFavouritesPage(p => Math.max(1, p - 1))}
+                        disabled={safeFavPage <= 1}
+                        className="px-3 py-1 rounded-lg bg-[#F5F0E6] text-[#174B35] font-bold text-xs disabled:opacity-40 cursor-pointer"
+                      >
+                        ← {isIndonesian ? 'Sebelumnya' : 'Prev'}
+                      </button>
+                      <span className="text-[11px] font-mono font-bold text-[#594A3B]">
+                        {isIndonesian ? 'Hal' : 'Page'} {safeFavPage} / {totalFavPages}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setFavouritesPage(p => Math.min(totalFavPages, p + 1))}
+                        disabled={safeFavPage >= totalFavPages}
+                        className="px-3 py-1 rounded-lg bg-[#174B35] text-[#D9B76A] font-bold text-xs disabled:opacity-40 cursor-pointer"
+                      >
+                        {isIndonesian ? 'Selanjutnya' : 'Next'} →
+                      </button>
+                    </div>
+                  )}
+
+                  <div className="hidden lg:grid lg:grid-cols-4 xl:grid-cols-5 gap-4">
+                    {displayedFav.map((b) => (
+                      <Book3DCard
+                        key={b.id}
+                        book={b}
+                        coverUrl={coverUrls[b.id]}
+                        isLib={libraryBookIds.includes(b.id)}
+                        isFav={true}
+                        progress={readingProgressMap[b.id]}
+                        onSelectBook={setSelectedBookForDetail}
+                        onReadBook={handleReadBook}
+                        onToggleLibrary={handleToggleLibrary}
+                        onToggleFavourite={handleToggleFavourite}
+                      />
+                    ))}
+                  </div>
+                </>
+              )}
+            </div>
+          );
+        })()}
       </main>
 
       {/* Modal Detail Buku saat diklik */}

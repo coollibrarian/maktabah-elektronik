@@ -26,9 +26,10 @@ import { UserAvatar } from '../common/UserAvatar';
 import { validateEmail, validatePassword } from '../../lib/auth-validation';
 import { MemberCardModal } from '../common/MemberCardModal';
 import { formatMemberNumber } from '../../services/memberCardService';
-
+import { useLanguage } from '../../contexts/LanguageContext';
 
 export function MemberManagement() {
+  const { t } = useLanguage();
   const [members, setMembers] = useState<Profile[]>([]);
   const [loading, setLoading] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -208,85 +209,91 @@ export function MemberManagement() {
   };
 
   return (
-    <div className="space-y-6">
-      {/* Header Halaman */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h2 className="text-2xl font-bold text-[#174B35] tracking-tight">Pengelolaan Pemustaka</h2>
-          <p className="text-xs text-[#594A3B] mt-1">
-            Tambah anggota baru, perbarui identitas profil, dan kelola daftar pemustaka terdaftar.
-          </p>
-        </div>
+    <div className="h-full min-h-0 flex flex-col justify-between gap-2.5 lg:block lg:h-auto lg:space-y-6 overflow-hidden lg:overflow-visible">
+      {/* Header Halaman + Search Bar Terpadu */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 shrink-0">
+        <div className="flex items-center justify-between gap-2">
+          <div className="min-w-0">
+            <h2 className="text-base sm:text-xl lg:text-2xl font-bold text-[#174B35] tracking-tight truncate">{t('librarianMembersTitle')}</h2>
+            <p className="hidden sm:block text-xs text-[#594A3B] mt-0.5 truncate">
+              {t('librarianMembersSubtitle')}
+            </p>
+          </div>
 
-        <div className="flex items-center space-x-3 self-start sm:self-auto">
           <button
             onClick={handleOpenAdd}
-            className="py-2.5 px-4 rounded-xl bg-[#174B35] hover:bg-[#123d2b] active:bg-[#0c281c] text-white text-xs font-semibold flex items-center space-x-2 transition-all shadow-sm"
+            className="sm:hidden py-1.5 px-3 rounded-xl bg-[#174B35] text-white text-[11px] font-semibold flex items-center space-x-1 shadow-xs shrink-0 cursor-pointer"
+          >
+            <Plus className="w-3.5 h-3.5 text-[#D9B76A]" />
+            <span>{t('addNewMemberBtn')}</span>
+          </button>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <div className="relative flex-1 sm:w-64">
+            <Search className="w-3.5 h-3.5 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => {
+                setSearchQuery(e.target.value);
+                setPage(1);
+              }}
+              placeholder={t('searchMemberPlaceholder')}
+              className="w-full pl-9 pr-3 py-1.5 sm:py-2 rounded-xl bg-white border border-[#D9B76A]/25 text-xs text-[#211E19] focus:outline-none focus:border-[#174B35]"
+            />
+          </div>
+
+          <button
+            onClick={handleOpenAdd}
+            className="hidden sm:flex py-2 px-3.5 rounded-xl bg-[#174B35] hover:bg-[#123d2b] text-white text-xs font-semibold items-center space-x-1.5 transition-all shadow-sm cursor-pointer shrink-0"
           >
             <Plus className="w-4 h-4 text-[#D9B76A]" />
-            <span>Tambah Pemustaka Baru</span>
+            <span>{t('addNewMemberBtn')}</span>
           </button>
         </div>
       </div>
 
       {/* Banner Notifikasi Sukses / Error */}
       {notification && (
-        <div className={`p-3.5 rounded-2xl text-xs flex items-center justify-between border shadow-2xs ${
+        <div className={`p-2.5 sm:p-3.5 rounded-2xl text-xs flex items-center justify-between border shadow-2xs shrink-0 ${
           notification.type === 'success' 
             ? 'bg-emerald-50 border-emerald-200 text-emerald-900' 
             : 'bg-red-50 border-red-200 text-red-900'
         }`}>
-          <div className="flex items-center space-x-2.5">
+          <div className="flex items-center space-x-2 min-w-0">
             {notification.type === 'success' ? (
-              <CheckCircle2 className="w-4.5 h-4.5 text-emerald-600 shrink-0" />
+              <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
             ) : (
-              <AlertCircle className="w-4.5 h-4.5 text-red-600 shrink-0" />
+              <AlertCircle className="w-4 h-4 text-red-600 shrink-0" />
             )}
-            <span className="font-medium">{notification.message}</span>
+            <span className="font-medium truncate">{notification.message}</span>
           </div>
           <button 
             onClick={() => setNotification(null)} 
-            className="text-xs underline font-semibold hover:opacity-80"
+            className="text-xs underline font-semibold hover:opacity-80 cursor-pointer shrink-0 ml-2"
           >
-            Tutup
+            {t('close')}
           </button>
         </div>
       )}
 
-      {/* Bar Pencarian */}
-      <div className="p-3.5 sm:p-4 rounded-2xl bg-white border border-[#D9B76A]/20 shadow-sm max-w-md">
-        <div className="relative">
-          <Search className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => {
-              setSearchQuery(e.target.value);
-              setPage(1);
-            }}
-            placeholder="Cari nama atau email pemustaka..."
-            className="w-full pl-10 pr-4 py-2 rounded-xl border border-gray-200 text-xs text-[#211E19] focus:outline-none focus:border-[#174B35]"
-          />
-        </div>
-      </div>
-
       {/* Daftar Pemustaka: Mobile & Tablet Cards (xl:hidden) & Desktop Table (hidden xl:block) */}
-      <div className="bg-white rounded-3xl border border-[#D9B76A]/20 shadow-sm overflow-hidden">
-        {/* 1. Mobile & Tablet Card View (Tanpa Slide) */}
-        <div className="xl:hidden p-3.5 sm:p-4">
+      <div className="flex-1 min-h-0 flex flex-col justify-between bg-white rounded-2xl lg:rounded-3xl border border-[#D9B76A]/20 shadow-sm overflow-hidden">
+        {/* 1. Mobile & Tablet Card View (Fitted inside viewport container) */}
+        <div className="xl:hidden flex-1 min-h-0 overflow-y-auto p-2.5 sm:p-3.5">
           {loading ? (
             <div className="py-12 px-4 text-center text-gray-500">
               <Loader2 className="w-6 h-6 animate-spin mx-auto text-[#174B35] mb-2" />
-              <span>Memuat data pemustaka...</span>
+              <span>{t('loadingMembers')}</span>
             </div>
           ) : members.length === 0 ? (
             <div className="py-12 px-4 text-center text-[#594A3B]">
               <Users className="w-10 h-10 text-[#D9B76A] mx-auto mb-2" />
-              <p className="font-bold text-sm text-[#211E19]">Belum ada pemustaka yang sesuai.</p>
-              <p className="text-xs text-gray-400 mt-1">Klik "Tambah Pemustaka Baru" untuk mendaftarkan anggota perpustakaan.</p>
+              <p className="font-bold text-sm text-[#211E19]">{t('noMatchingMembers')}</p>
             </div>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               {members.map((m) => (
                 <div key={m.id} className="p-4 rounded-2xl bg-[#FAF7F2]/60 border border-[#D9B76A]/20 flex flex-col justify-between space-y-3 hover:bg-white hover:border-[#174B35]/30 transition-all">
                   <div className="flex items-start space-x-3 min-w-0">
@@ -370,12 +377,12 @@ export function MemberManagement() {
           <table className="w-full text-left text-xs">
             <thead className="bg-[#F5F0E6] text-[#174B35] font-bold border-b border-[#D9B76A]/20">
               <tr>
-                <th className="py-3 px-4">Nama Pemustaka</th>
-                <th className="py-3 px-4">Email Akun</th>
-                <th className="py-3 px-4">Role Akun</th>
-                <th className="py-3 px-4">Tanggal Bergabung</th>
-                <th className="py-3 px-4">Status</th>
-                <th className="py-3 px-4 text-right">Aksi</th>
+                <th className="py-3 px-4">{t('memberNameColTitle')}</th>
+                <th className="py-3 px-4">{t('memberEmailColTitle')}</th>
+                <th className="py-3 px-4">{t('memberRoleColTitle')}</th>
+                <th className="py-3 px-4">{t('joinedDateColTitle')}</th>
+                <th className="py-3 px-4">{t('statusColTitle')}</th>
+                <th className="py-3 px-4 text-right">{t('actionsColTitle')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
@@ -383,14 +390,14 @@ export function MemberManagement() {
                 <tr>
                   <td colSpan={6} className="py-12 text-center text-gray-500">
                     <Loader2 className="w-6 h-6 animate-spin mx-auto text-[#174B35] mb-2" />
-                    <span>Memuat data pemustaka dari tabel profiles...</span>
+                    <span>{t('loadingMembers')}</span>
                   </td>
                 </tr>
               ) : members.length === 0 ? (
                 <tr>
                   <td colSpan={6} className="py-12 text-center text-[#594A3B]">
                     <Users className="w-10 h-10 text-[#D9B76A] mx-auto mb-2" />
-                    <p className="font-bold text-sm text-[#211E19]">Belum ada pemustaka yang terdaftar.</p>
+                    <p className="font-bold text-sm text-[#211E19]">{t('noMembersFound')}</p>
                   </td>
                 </tr>
               ) : (
@@ -480,23 +487,23 @@ export function MemberManagement() {
         {/* Paginasi Toolbar */}
         {totalCount > pageSize && (
           <div className="flex items-center justify-between p-4 border-t border-gray-100 text-xs text-[#594A3B]">
-            <span>Menampilkan {members.length} dari {totalCount} pemustaka</span>
+            <span>{t('showingRecords')} {members.length} {t('ofRecords')} {totalCount} {t('memberRole').toLowerCase()}</span>
             <div className="flex items-center space-x-2">
               <button
                 disabled={page <= 1 || loading}
                 onClick={() => setPage(prev => Math.max(1, prev - 1))}
-                className="px-3 py-1.5 rounded-xl border border-gray-200 text-[#594A3B] disabled:opacity-40 hover:bg-gray-50 flex items-center space-x-1"
+                className="px-3 py-1.5 rounded-xl border border-gray-200 text-[#594A3B] disabled:opacity-40 hover:bg-gray-50 flex items-center space-x-1 cursor-pointer"
               >
                 <ChevronLeft className="w-4 h-4" />
-                <span>Sebelumnya</span>
+                <span>{t('previousPage')}</span>
               </button>
-              <span className="font-semibold px-2 font-mono">Hal. {page}</span>
+              <span className="font-semibold px-2 font-mono">{t('pageOf')} {page}</span>
               <button
                 disabled={page >= totalPages || loading}
                 onClick={() => setPage(prev => Math.min(totalPages, prev + 1))}
-                className="px-3 py-1.5 rounded-xl border border-gray-200 text-[#594A3B] disabled:opacity-40 hover:bg-gray-50 flex items-center space-x-1"
+                className="px-3 py-1.5 rounded-xl border border-gray-200 text-[#594A3B] disabled:opacity-40 hover:bg-gray-50 flex items-center space-x-1 cursor-pointer"
               >
-                <span>Berikutnya</span>
+                <span>{t('nextPage')}</span>
                 <ChevronRight className="w-4 h-4" />
               </button>
             </div>

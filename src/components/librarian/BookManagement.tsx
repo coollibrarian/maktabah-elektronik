@@ -32,6 +32,7 @@ import { CoverPreviewModal } from './CoverPreviewModal';
 import { LibraryReportModal } from './LibraryReportModal';
 import { DdcReferenceSelectorModal } from './DdcReferenceSelectorModal';
 import { useAuth } from '../../contexts/AuthContext';
+import { useLanguage } from '../../contexts/LanguageContext';
 
 export interface BookManagementProps {
   initialCategoryFilter?: string;
@@ -40,6 +41,7 @@ export interface BookManagementProps {
 
 export function BookManagement({ initialCategoryFilter, onClearCategoryFilter }: BookManagementProps = {}) {
   const { profile } = useAuth();
+  const { t } = useLanguage();
   const [books, setBooks] = useState<Book[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [previewBook, setPreviewBook] = useState<Book | null>(null);
@@ -405,129 +407,118 @@ export function BookManagement({ initialCategoryFilter, onClearCategoryFilter }:
   };
 
   return (
-    <div className="space-y-6">
+    <div className="h-full min-h-0 flex flex-col justify-between gap-2.5 lg:block lg:h-auto lg:space-y-6 overflow-hidden lg:overflow-visible">
       {/* Header Halaman */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h2 className="text-2xl font-bold text-[#174B35] tracking-tight">Pengelolaan Koleksi Buku</h2>
-          <p className="text-xs text-[#594A3B] mt-1">
-            Tambah naskah baru, unggah berkas cover &amp; PDF ke storage privat, dan atur status katalog.
+      <div className="flex items-center justify-between gap-2 shrink-0">
+        <div className="min-w-0">
+          <h2 className="text-base sm:text-xl lg:text-2xl font-bold text-[#174B35] tracking-tight truncate">{t('librarianBooksTitle')}</h2>
+          <p className="hidden sm:block text-xs text-[#594A3B] mt-0.5 truncate">
+            {t('librarianBooksSubtitle')}
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 self-stretch sm:self-auto w-full sm:w-auto">
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
           <button
             onClick={() => setShowReportModal(true)}
-            className="flex-1 sm:flex-initial inline-flex items-center justify-center space-x-2 py-2.5 px-3.5 rounded-xl bg-white border border-[#D9B76A]/30 text-xs font-semibold text-[#174B35] hover:bg-gray-50 active:bg-gray-100 shadow-2xs transition-all"
+            className="inline-flex items-center justify-center space-x-1.5 py-1.5 sm:py-2.5 px-2.5 sm:px-3.5 rounded-xl bg-white border border-[#D9B76A]/30 text-[11px] sm:text-xs font-semibold text-[#174B35] hover:bg-gray-50 shadow-2xs transition-all cursor-pointer"
             title="Cetak atau unduh laporan inventaris katalog buku"
           >
             <Printer className="w-3.5 h-3.5 text-[#D9B76A]" />
-            <span>Ekspor / Cetak</span>
+            <span className="hidden sm:inline">{t('exportPrintBtn')}</span>
           </button>
 
           <button
             onClick={handleOpenAdd}
-            className="flex-1 sm:flex-initial py-2.5 px-4 rounded-xl bg-[#174B35] hover:bg-[#123d2b] active:bg-[#0e271c] text-white text-xs font-semibold flex items-center justify-center space-x-2 transition-all shadow-sm"
+            className="py-1.5 sm:py-2.5 px-3 sm:px-4 rounded-xl bg-[#174B35] hover:bg-[#123d2b] active:bg-[#0e271c] text-white text-[11px] sm:text-xs font-semibold flex items-center justify-center space-x-1.5 sm:space-x-2 transition-all shadow-sm cursor-pointer"
           >
-            <Plus className="w-4 h-4 text-[#D9B76A]" />
-            <span>Tambah Buku</span>
+            <Plus className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#D9B76A]" />
+            <span>{t('addNewBook')}</span>
           </button>
         </div>
       </div>
 
       {notification && (
-        <div className={`p-3 rounded-2xl text-xs flex items-center justify-between border ${
+        <div className={`p-2.5 sm:p-3 rounded-2xl text-xs flex items-center justify-between border shrink-0 ${
           notification.type === 'success' 
             ? 'bg-emerald-50 border-emerald-200 text-emerald-800' 
             : 'bg-red-50 border-red-200 text-red-800'
         }`}>
-          <div className="flex items-center space-x-2">
+          <div className="flex items-center space-x-2 min-w-0">
             {notification.type === 'success' ? (
               <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
             ) : (
               <AlertCircle className="w-4 h-4 text-red-600 shrink-0" />
             )}
-            <span>{notification.message}</span>
+            <span className="truncate">{notification.message}</span>
           </div>
-          <button onClick={() => setNotification(null)} className="text-xs underline font-semibold">Tutup</button>
+          <button onClick={() => setNotification(null)} className="text-xs underline font-semibold ml-2 shrink-0">Tutup</button>
         </div>
       )}
 
-      {/* Filter & Pencarian */}
-      <div className="p-3.5 sm:p-4 rounded-2xl bg-white border border-[#D9B76A]/20 shadow-sm space-y-3">
-        <div className="flex flex-wrap items-center gap-2 pb-1 border-b border-gray-100">
-          <span className="text-xs font-bold text-[#174B35] mr-1">Status Katalog:</span>
+      {/* Filter & Pencarian Ringkas */}
+      <div className="p-2.5 sm:p-3.5 lg:p-4 rounded-2xl bg-white border border-[#D9B76A]/20 shadow-xs space-y-2 lg:space-y-3 shrink-0">
+        <div className="flex flex-wrap items-center gap-1.5 pb-1.5 border-b border-gray-100">
+          <span className="hidden sm:inline text-xs font-bold text-[#174B35] mr-1">{t('statusCatalogLabel')}</span>
           <button
             onClick={() => { setStatusFilter('all'); setPage(1); }}
-            className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-all ${
+            className={`px-2.5 py-1 rounded-xl text-[11px] sm:text-xs font-semibold transition-all cursor-pointer ${
               statusFilter === 'all'
                 ? 'bg-[#174B35] text-white shadow-xs'
                 : 'bg-gray-100 text-[#594A3B] hover:bg-gray-200'
             }`}
           >
-            Semua
+            {t('allStatus')}
           </button>
           <button
             onClick={() => { setStatusFilter('published'); setPage(1); }}
-            className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-all ${
+            className={`px-2.5 py-1 rounded-xl text-[11px] sm:text-xs font-semibold transition-all cursor-pointer ${
               statusFilter === 'published'
                 ? 'bg-emerald-700 text-white shadow-xs'
                 : 'bg-emerald-50 text-emerald-800 hover:bg-emerald-100'
             }`}
           >
-            Published
+            {t('publishedStatus')}
           </button>
           <button
             onClick={() => { setStatusFilter('draft'); setPage(1); }}
-            className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-all ${
+            className={`px-2.5 py-1 rounded-xl text-[11px] sm:text-xs font-semibold transition-all cursor-pointer ${
               statusFilter === 'draft'
                 ? 'bg-amber-600 text-white shadow-xs'
                 : 'bg-amber-50 text-amber-800 hover:bg-amber-100'
             }`}
           >
-            Draft
+            {t('draftStatus')}
           </button>
           <button
             onClick={() => { setStatusFilter('archived'); setPage(1); }}
-            className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-all flex items-center space-x-1.5 ${
+            className={`px-2.5 py-1 rounded-xl text-[11px] sm:text-xs font-semibold transition-all flex items-center space-x-1 cursor-pointer ${
               statusFilter === 'archived'
                 ? 'bg-gray-700 text-white shadow-xs'
                 : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
             }`}
           >
-            <Archive className="w-3.5 h-3.5" />
-            <span>Arsip (Archived)</span>
+            <Archive className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
+            <span>{t('archivedStatus')}</span>
           </button>
         </div>
 
-        <div className="flex flex-col md:flex-row gap-3 items-stretch md:items-center justify-between">
-          <div className="relative w-full md:w-96">
-            <Search className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+        <div className="flex flex-row gap-2 items-center justify-between">
+          <div className="relative flex-1 md:w-96">
+            <Search className="w-3.5 h-3.5 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => { setSearchQuery(e.target.value); setPage(1); }}
-              placeholder="Cari judul, penulis, atau ISBN..."
-              className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-gray-200 text-xs text-[#211E19] focus:outline-none focus:border-[#174B35]"
+              placeholder="Cari judul, penulis, ISBN..."
+              className="w-full pl-8 pr-3 py-1.5 sm:py-2 rounded-xl border border-gray-200 text-xs text-[#211E19] focus:outline-none focus:border-[#174B35]"
             />
           </div>
 
-          <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 w-full md:w-auto">
-            <select
-              value={statusFilter}
-              onChange={(e) => { setStatusFilter(e.target.value as BookStatus | 'all'); setPage(1); }}
-              className="py-2.5 px-3 rounded-xl border border-gray-200 text-xs text-[#211E19] bg-white focus:outline-none flex-1 sm:flex-initial"
-            >
-              <option value="all">Semua Status</option>
-              <option value="published">Published</option>
-              <option value="draft">Draft</option>
-              <option value="archived">Archived</option>
-            </select>
-
+          <div className="flex items-center gap-1.5 shrink-0">
             <select
               value={categoryFilter}
               onChange={(e) => { setCategoryFilter(e.target.value); setPage(1); }}
-              className="py-2.5 px-3 rounded-xl border border-gray-200 text-xs text-[#211E19] bg-white focus:outline-none flex-1 sm:flex-initial"
+              className="py-1.5 sm:py-2 px-2.5 rounded-xl border border-gray-200 text-[11px] sm:text-xs text-[#211E19] bg-white focus:outline-none max-w-[140px] sm:max-w-none"
             >
               <option value="all">Semua Kategori</option>
               {categories.map((c) => (
@@ -540,11 +531,11 @@ export function BookManagement({ initialCategoryFilter, onClearCategoryFilter }:
 
       {/* Banner Indikator Filter Kategori Aktif */}
       {categoryFilter !== 'all' && (
-        <div className="p-3.5 px-4 rounded-2xl bg-[#174B35]/10 border border-[#174B35]/20 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-[#174B35] shadow-2xs">
-          <div className="flex items-center space-x-2">
-            <Filter className="w-4 h-4 text-[#D9B76A] shrink-0" />
-            <span>
-              Menampilkan buku dalam kategori: <strong>{categories.find(c => c.id === categoryFilter)?.name || 'Kategori Terpilih'}</strong> ({totalCount} naskah ditemukan)
+        <div className="p-2 sm:p-3 px-3 rounded-xl bg-[#174B35]/10 border border-[#174B35]/20 flex items-center justify-between gap-2 text-[11px] sm:text-xs text-[#174B35] shadow-2xs shrink-0">
+          <div className="flex items-center space-x-1.5 min-w-0">
+            <Filter className="w-3.5 h-3.5 text-[#D9B76A] shrink-0" />
+            <span className="truncate">
+              Kategori: <strong>{categories.find(c => c.id === categoryFilter)?.name || 'Terpilih'}</strong> ({totalCount})
             </span>
           </div>
           <button
@@ -553,21 +544,21 @@ export function BookManagement({ initialCategoryFilter, onClearCategoryFilter }:
               setPage(1);
               onClearCategoryFilter?.();
             }}
-            className="py-1 px-3 rounded-xl bg-white border border-[#174B35]/30 hover:bg-[#174B35] hover:text-white transition-all font-semibold text-[11px] flex items-center space-x-1.5 self-start sm:self-auto shadow-2xs"
+            className="py-1 px-2.5 rounded-lg bg-white border border-[#174B35]/30 hover:bg-[#174B35] hover:text-white transition-all font-semibold text-[10px] flex items-center space-x-1 shrink-0 shadow-2xs"
           >
             <RotateCcw className="w-3 h-3 text-[#D9B76A]" />
-            <span>Tampilkan Semua Kategori</span>
+            <span>Reset</span>
           </button>
         </div>
       )}
 
       {/* Tampilan Koleksi Buku: Mobile & Tablet Cards (xl:hidden) & Desktop Table (hidden xl:block) */}
-      <div className="bg-white rounded-3xl border border-[#D9B76A]/20 shadow-sm overflow-hidden">
+      <div className="flex-1 min-h-0 flex flex-col justify-between bg-white rounded-2xl lg:rounded-3xl border border-[#D9B76A]/20 shadow-sm overflow-hidden">
         {/* ======================================================== */}
         {/* 1. MOBILE & TABLET CARDS VIEW (xl:hidden)                */}
-        {/* Pas dengan ukuran layar mobile & tablet tanpa slide     */}
+        {/* Fitted inside viewport container without outer scroll    */}
         {/* ======================================================== */}
-        <div className="xl:hidden p-3 sm:p-4">
+        <div className="xl:hidden flex-1 min-h-0 overflow-y-auto p-2.5 sm:p-3.5">
           {loading ? (
             <div className="py-12 px-4 text-center text-gray-500">
               <Loader2 className="w-6 h-6 animate-spin mx-auto text-[#174B35] mb-2" />
@@ -580,7 +571,7 @@ export function BookManagement({ initialCategoryFilter, onClearCategoryFilter }:
               <p className="text-xs text-gray-400 mt-1">Klik tombol "Tambah Buku Baru" untuk memulai mengisi koleksi perpustakaan.</p>
             </div>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 sm:gap-3">
               {books.map((b) => (
                 <div key={b.id} className="p-4 rounded-2xl bg-[#FAF7F2]/60 border border-[#D9B76A]/25 space-y-3 hover:bg-white hover:border-[#174B35]/30 hover:shadow-sm transition-all flex flex-col justify-between">
                   {/* Header Card: Cover & Identitas Buku */}
@@ -742,12 +733,12 @@ export function BookManagement({ initialCategoryFilter, onClearCategoryFilter }:
           <table className="w-full text-left text-xs">
             <thead className="bg-[#F5F0E6] text-[#174B35] font-bold border-b border-[#D9B76A]/20">
               <tr>
-                <th className="py-3 px-4">Buku</th>
-                <th className="py-3 px-4">Kategori</th>
-                <th className="py-3 px-4">Klasifikasi DDC</th>
-                <th className="py-3 px-4">Status</th>
-                <th className="py-3 px-4">Berkas</th>
-                <th className="py-3 px-4 text-right">Aksi</th>
+                <th className="py-3 px-4">{t('bookColTitle')}</th>
+                <th className="py-3 px-4">{t('categoryColTitle')}</th>
+                <th className="py-3 px-4">{t('ddcColTitle')}</th>
+                <th className="py-3 px-4">{t('statusColTitle')}</th>
+                <th className="py-3 px-4">{t('filesColTitle')}</th>
+                <th className="py-3 px-4 text-right">{t('actionsColTitle')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
@@ -755,15 +746,15 @@ export function BookManagement({ initialCategoryFilter, onClearCategoryFilter }:
                 <tr>
                   <td colSpan={6} className="py-12 text-center text-gray-500">
                     <Loader2 className="w-6 h-6 animate-spin mx-auto text-[#174B35] mb-2" />
-                    <span>Memuat data buku dari PostgreSQL...</span>
+                    <span>{t('loadingBooks')}</span>
                   </td>
                 </tr>
               ) : books.length === 0 ? (
                 <tr>
                   <td colSpan={6} className="py-12 text-center text-[#594A3B]">
                     <BookMarked className="w-10 h-10 text-[#D9B76A] mx-auto mb-2" />
-                    <p className="font-bold text-sm text-[#211E19]">Belum ada buku yang sesuai dengan filter.</p>
-                    <p className="text-xs text-gray-400 mt-1">Klik tombol "Tambah Buku Baru" untuk memulai mengisi koleksi perpustakaan.</p>
+                    <p className="font-bold text-sm text-[#211E19]">{t('noMatchingBooksFilter')}</p>
+                    <p className="text-xs text-gray-400 mt-1">{t('clickAddBookHint')}</p>
                   </td>
                 </tr>
               ) : (
@@ -945,24 +936,24 @@ export function BookManagement({ initialCategoryFilter, onClearCategoryFilter }:
         {/* Pagination Footer Responsif */}
         <div className="p-4 border-t border-gray-100 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-[#594A3B]">
           <span className="text-center sm:text-left">
-            Menampilkan {books.length} dari {totalCount} koleksi buku
+            {t('showingRecords')} {books.length} {t('ofRecords')} {totalCount} {t('bookCollections')}
           </span>
           <div className="flex items-center space-x-2">
             <button
               disabled={page <= 1 || loading}
               onClick={() => setPage(prev => Math.max(1, prev - 1))}
-              className="px-3 py-1.5 rounded-lg border border-gray-200 text-[#594A3B] hover:bg-gray-50 disabled:opacity-40 flex items-center space-x-1"
+              className="px-3 py-1.5 rounded-lg border border-gray-200 text-[#594A3B] hover:bg-gray-50 disabled:opacity-40 flex items-center space-x-1 cursor-pointer"
             >
               <ChevronLeft className="w-4 h-4" />
-              <span>Sebelumnya</span>
+              <span>{t('previousPage')}</span>
             </button>
-            <span className="px-2 font-semibold font-mono">Hal. {page} dari {totalPages}</span>
+            <span className="px-2 font-semibold font-mono">{t('pageOf')} {page} {t('ofPage')} {totalPages}</span>
             <button
               disabled={page >= totalPages || loading}
               onClick={() => setPage(prev => Math.min(totalPages, prev + 1))}
-              className="px-3 py-1.5 rounded-lg border border-gray-200 text-[#594A3B] hover:bg-gray-50 disabled:opacity-40 flex items-center space-x-1"
+              className="px-3 py-1.5 rounded-lg border border-gray-200 text-[#594A3B] hover:bg-gray-50 disabled:opacity-40 flex items-center space-x-1 cursor-pointer"
             >
-              <span>Berikutnya</span>
+              <span>{t('nextPage')}</span>
               <ChevronRight className="w-4 h-4" />
             </button>
           </div>

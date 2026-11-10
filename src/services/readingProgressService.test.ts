@@ -50,3 +50,22 @@ test('readingProgressService: clears progress cleanly', () => {
   readingProgressService.clearProgress('book-hadith', 'member-1');
   assert.equal(readingProgressService.getProgress('book-hadith', 'member-1'), null);
 });
+
+test('readingProgressService & manuscript_finisher: strictly requires 100% ratio to complete', () => {
+  // 1. Kasus 90% (180 dari 200 hal): belum selesai 100%
+  const prog90 = readingProgressService.saveProgress('book-partial', 180, 200, 'test-finisher-user', 'Kitab Nahwu');
+  assert.equal(prog90?.progressPercent, 90);
+  assert.equal(prog90?.isCompleted, false);
+
+  // 2. Kasus 99% (99 dari 100 hal): belum selesai 100%
+  const prog99 = readingProgressService.saveProgress('book-almost', 99, 100, 'test-finisher-user', 'Silsilah Hadits');
+  assert.equal(prog99?.progressPercent, 99);
+  assert.equal(prog99?.isCompleted, false);
+
+  // 3. Kasus 100% (200 dari 200 hal): tuntas paripurna
+  const prog100 = readingProgressService.saveProgress('book-finished', 200, 200, 'test-finisher-user', 'Riyadhus Shalihin');
+  assert.equal(prog100?.progressPercent, 100);
+  assert.equal(prog100?.isCompleted, true);
+  assert.ok(prog100?.completedAt);
+});
+

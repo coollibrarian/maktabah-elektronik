@@ -6,26 +6,29 @@ import {
   CheckCircle2, 
   AlertCircle, 
   Loader2, 
-  Upload,
   Camera,
   Sun,
   Moon,
   Palette,
   Check,
-  CreditCard
+  CreditCard,
+  Languages,
+  Globe2
 } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
-import { useTheme, ThemeMode } from '../../contexts/ThemeContext';
+import { useTheme } from '../../contexts/ThemeContext';
+import { useLanguage } from '../../contexts/LanguageContext';
+import { LANGUAGE_OPTIONS } from '../../lib/translations';
 import { validatePassword } from '../../lib/auth-validation';
 import { getSupabaseClient } from '../../lib/supabase';
 import { UserAvatar } from './UserAvatar';
 import { MemberCardModal } from './MemberCardModal';
 import { formatMemberNumber } from '../../services/memberCardService';
 
-
 export function SettingsView() {
   const { user, profile, role, updateProfile, updatePassword } = useAuth();
   const { theme, setTheme } = useTheme();
+  const { language, setLanguage, t, currentOption } = useLanguage();
   const supabase = getSupabaseClient();
 
   const [displayName, setDisplayName] = useState(profile?.display_name || '');
@@ -41,12 +44,13 @@ export function SettingsView() {
   const [localPreviewUrl, setLocalPreviewUrl] = useState<string | null>(null);
   const [avatarMsg, setAvatarMsg] = useState<{ text: string; error?: boolean } | null>(null);
   const [showCardModal, setShowCardModal] = useState(false);
+  const [langToast, setLangToast] = useState<string | null>(null);
 
   const handleProfileSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setProfileMsg(null);
     if (!displayName.trim()) {
-      setProfileMsg({ text: 'Nama tampilan tidak boleh kosong.', error: true });
+      setProfileMsg({ text: t('profileNameEmpty'), error: true });
       return;
     }
 
@@ -54,9 +58,9 @@ export function SettingsView() {
     try {
       const res = await updateProfile(displayName);
       if (res.success) {
-        setProfileMsg({ text: 'Profil berhasil diperbarui.', error: false });
+        setProfileMsg({ text: t('profileUpdatedSuccess'), error: false });
       } else {
-        setProfileMsg({ text: res.error || 'Gagal memperbarui profil.', error: true });
+        setProfileMsg({ text: res.error || t('profileUpdateFailed'), error: true });
       }
     } finally {
       setIsUpdatingProfile(false);
@@ -69,12 +73,12 @@ export function SettingsView() {
 
     const passCheck = validatePassword(newPassword);
     if (!passCheck.isValid) {
-      setPasswordMsg({ text: passCheck.error || 'Kata sandi minimal 8 karakter.', error: true });
+      setPasswordMsg({ text: passCheck.error || t('passwordTooShort'), error: true });
       return;
     }
 
     if (newPassword !== confirmPassword) {
-      setPasswordMsg({ text: 'Konfirmasi kata sandi tidak cocok.', error: true });
+      setPasswordMsg({ text: t('passwordMismatch'), error: true });
       return;
     }
 
@@ -82,11 +86,11 @@ export function SettingsView() {
     try {
       const res = await updatePassword(newPassword);
       if (res.success) {
-        setPasswordMsg({ text: 'Kata sandi berhasil diperbarui.', error: false });
+        setPasswordMsg({ text: t('passwordUpdatedSuccess'), error: false });
         setNewPassword('');
         setConfirmPassword('');
       } else {
-        setPasswordMsg({ text: res.error || 'Gagal memperbarui kata sandi.', error: true });
+        setPasswordMsg({ text: res.error || t('error'), error: true });
       }
     } finally {
       setIsUpdatingPassword(false);
@@ -101,11 +105,11 @@ export function SettingsView() {
 
     // Validasi ukuran & tipe file (maksimal 2MB, gambar)
     if (!file.type.startsWith('image/')) {
-      setAvatarMsg({ text: 'Hanya file gambar (JPEG, PNG, WebP) yang diizinkan.', error: true });
+      setAvatarMsg({ text: t('avatarUploadInvalidType'), error: true });
       return;
     }
     if (file.size > 2 * 1024 * 1024) {
-      setAvatarMsg({ text: 'Ukuran foto maksimal 2 MB.', error: true });
+      setAvatarMsg({ text: t('avatarUploadMaxLimit'), error: true });
       return;
     }
 
@@ -127,90 +131,153 @@ export function SettingsView() {
         });
 
       if (uploadErr) {
-        setAvatarMsg({ text: `Gagal mengunggah foto: ${uploadErr.message}`, error: true });
+        setAvatarMsg({ text: `Gagal: ${uploadErr.message}`, error: true });
         return;
       }
 
       const updateRes = await updateProfile(displayName || user.email || 'Pengguna', filePath);
       if (updateRes.success) {
-        setAvatarMsg({ text: 'Foto profil berhasil diperbarui.', error: false });
+        setAvatarMsg({ text: t('avatarUploadSuccess'), error: false });
       } else {
-        setAvatarMsg({ text: updateRes.error || 'Gagal menyimpan foto ke profil.', error: true });
+        setAvatarMsg({ text: updateRes.error || t('error'), error: true });
       }
     } catch (err) {
-      setAvatarMsg({ text: err instanceof Error ? err.message : 'Gagal mengunggah foto.', error: true });
+      setAvatarMsg({ text: err instanceof Error ? err.message : t('error'), error: true });
     } finally {
       setIsUploadingAvatar(false);
     }
   };
 
+  const handleSelectLanguage = (code: 'id' | 'en') => {
+    setLanguage(code);
+    const selected = LANGUAGE_OPTIONS.find(o => o.code === code);
+    if (selected) {
+      setLangToast(`${t('languageChangedToast')} ${selected.flag} ${selected.label}`);
+      setTimeout(() => setLangToast(null), 3000);
+    }
+  };
+
+  const [mobileSettingsTab, setMobileSettingsTab] = useState<'profile' | 'appearance' | 'security'>('profile');
+
   return (
-    <div className="max-w-4xl mx-auto space-y-6">
-      <div>
-        <h2 className="text-2xl font-bold text-[#174B35] tracking-tight">Pengaturan Akun</h2>
-        <p className="text-xs text-[#594A3B] mt-1">
-          Kelola informasi profil, foto avatar, dan keamanan kata sandi Anda.
-        </p>
+    <div className="max-w-4xl w-full mx-auto h-full min-h-0 flex flex-col justify-between gap-2.5 lg:block lg:h-auto lg:space-y-6 overflow-hidden lg:overflow-visible">
+      {/* Toast Notifikasi Pergantian Bahasa */}
+      {langToast && (
+        <div className="fixed top-6 right-6 z-50 p-3.5 px-4 rounded-2xl bg-[#174B35] text-[#D9B76A] border border-[#D9B76A]/40 shadow-xl text-xs font-bold flex items-center space-x-2 animate-bounce">
+          <Check className="w-4 h-4 text-[#D9B76A]" />
+          <span>{langToast}</span>
+        </div>
+      )}
+
+      {/* Header Ringkas */}
+      <div className="flex items-center justify-between gap-2 bg-white lg:bg-transparent p-2.5 sm:p-3 lg:p-0 rounded-2xl border border-[#D9B76A]/20 lg:border-0 shadow-2xs lg:shadow-none shrink-0">
+        <div>
+          <h2 className="text-base sm:text-xl lg:text-2xl font-bold text-[#174B35] tracking-tight">{t('settingsTitle')}</h2>
+          <p className="text-[10px] sm:text-xs text-[#594A3B] mt-0.5 line-clamp-1">
+            {t('settingsSubtitle')}
+          </p>
+        </div>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+      {/* Segmented Tab Switcher khusus Mobile & Tablet (< 1024px) */}
+      <div className="lg:hidden grid grid-cols-3 gap-1.5 p-1 rounded-2xl bg-white border border-[#D9B76A]/30 shadow-2xs shrink-0">
+        <button
+          type="button"
+          onClick={() => setMobileSettingsTab('profile')}
+          className={`py-1.5 px-2 rounded-xl text-[11px] sm:text-xs font-bold flex items-center justify-center space-x-1.5 transition-all cursor-pointer ${
+            mobileSettingsTab === 'profile'
+              ? 'bg-[#174B35] text-[#D9B76A] shadow-xs'
+              : 'text-[#594A3B] hover:bg-[#F5F0E6]'
+          }`}
+        >
+          <User className="w-3.5 h-3.5 shrink-0" />
+          <span className="truncate">Profil &amp; Kartu</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setMobileSettingsTab('appearance')}
+          className={`py-1.5 px-2 rounded-xl text-[11px] sm:text-xs font-bold flex items-center justify-center space-x-1.5 transition-all cursor-pointer ${
+            mobileSettingsTab === 'appearance'
+              ? 'bg-[#174B35] text-[#D9B76A] shadow-xs'
+              : 'text-[#594A3B] hover:bg-[#F5F0E6]'
+          }`}
+        >
+          <Palette className="w-3.5 h-3.5 shrink-0" />
+          <span className="truncate">Tema &amp; Bahasa</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setMobileSettingsTab('security')}
+          className={`py-1.5 px-2 rounded-xl text-[11px] sm:text-xs font-bold flex items-center justify-center space-x-1.5 transition-all cursor-pointer ${
+            mobileSettingsTab === 'security'
+              ? 'bg-[#174B35] text-[#D9B76A] shadow-xs'
+              : 'text-[#594A3B] hover:bg-[#F5F0E6]'
+          }`}
+        >
+          <KeyRound className="w-3.5 h-3.5 shrink-0" />
+          <span className="truncate">Kata Sandi</span>
+        </button>
+      </div>
+
+      <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-3 gap-3 lg:gap-6 items-start">
         {/* Kolom Kiri: Kartu Identitas Profil & Avatar */}
-        <div className="p-6 rounded-3xl bg-white border border-[#D9B76A]/20 shadow-sm flex flex-col items-center text-center space-y-4">
-          <div className="relative group">
-            <div className="relative">
-              <UserAvatar
-                avatarPath={profile?.avatar_path}
-                previewUrl={localPreviewUrl}
-                name={profile?.display_name || user?.email}
-                size="2xl"
-                showBorder={true}
-                borderClassName="border-[#D9B76A] shadow-inner"
+        <div className={`${mobileSettingsTab === 'profile' ? 'flex' : 'hidden lg:flex'} p-3.5 sm:p-4 lg:p-6 rounded-2xl sm:rounded-3xl bg-white border border-[#D9B76A]/20 shadow-sm flex-col sm:flex-row lg:flex-col items-center justify-between lg:justify-start text-center sm:text-left lg:text-center gap-3 lg:space-y-4`}>
+          <div className="flex flex-col sm:flex-row lg:flex-col items-center gap-3">
+            <div className="relative group shrink-0">
+              <div className="relative">
+                <UserAvatar
+                  avatarPath={profile?.avatar_path}
+                  previewUrl={localPreviewUrl}
+                  name={profile?.display_name || user?.email}
+                  size="xl"
+                  showBorder={true}
+                  borderClassName="border-[#D9B76A] shadow-inner"
+                />
+                {isUploadingAvatar && (
+                  <div className="absolute inset-0 rounded-full bg-black/40 flex items-center justify-center">
+                    <Loader2 className="w-6 h-6 text-[#D9B76A] animate-spin" />
+                  </div>
+                )}
+              </div>
+
+              <label
+                htmlFor="avatar-input"
+                className="absolute bottom-0 right-0 p-1.5 sm:p-2 rounded-full bg-[#174B35] text-[#D9B76A] shadow-md hover:bg-[#123d2b] cursor-pointer transition-all border border-white"
+                title={t('changeAvatarTitle')}
+              >
+                <Camera className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+              </label>
+              <input
+                id="avatar-input"
+                type="file"
+                accept="image/png, image/jpeg, image/webp"
+                onChange={handleAvatarUpload}
+                disabled={isUploadingAvatar}
+                className="hidden"
               />
-              {isUploadingAvatar && (
-                <div className="absolute inset-0 rounded-full bg-black/40 flex items-center justify-center">
-                  <Loader2 className="w-8 h-8 text-[#D9B76A] animate-spin" />
-                </div>
-              )}
             </div>
 
-            <label
-              htmlFor="avatar-input"
-              className="absolute bottom-0 right-0 p-2 rounded-full bg-[#174B35] text-[#D9B76A] shadow-md hover:bg-[#123d2b] cursor-pointer transition-all border border-white"
-              title="Ganti Foto Profil"
-            >
-              <Camera className="w-4 h-4" />
-            </label>
-            <input
-              id="avatar-input"
-              type="file"
-              accept="image/png, image/jpeg, image/webp"
-              onChange={handleAvatarUpload}
-              disabled={isUploadingAvatar}
-              className="hidden"
-            />
-          </div>
-
-          <div>
-            <h3 className="font-bold text-base text-[#211E19]">
-              {profile?.display_name || 'Pengguna'}
-            </h3>
-            <p className="text-xs text-[#594A3B] font-mono mt-0.5">{user?.email}</p>
-          </div>
-
-          <div className="inline-flex items-center space-x-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-[#174B35]/10 text-[#174B35] border border-[#174B35]/20">
-            <ShieldCheck className="w-3.5 h-3.5 text-[#D9B76A]" />
-            <span className="capitalize">
-              {role === 'librarian' ? 'Pustakawan' : 'Pemustaka (Member)'}
-            </span>
+            <div className="space-y-1">
+              <h3 className="font-bold text-sm sm:text-base text-[#211E19]">
+                {profile?.display_name || user?.email?.split('@')[0] || 'User'}
+              </h3>
+              <p className="text-[11px] sm:text-xs text-[#594A3B] font-mono">{user?.email}</p>
+              <div className="inline-flex items-center space-x-1.5 px-2.5 py-0.5 rounded-full text-[10px] sm:text-xs font-semibold bg-[#174B35]/10 text-[#174B35] border border-[#174B35]/20">
+                <ShieldCheck className="w-3 h-3 text-[#D9B76A]" />
+                <span>
+                  {role === 'librarian' ? t('librarianRoleFull') : t('memberRoleFull')}
+                </span>
+              </div>
+            </div>
           </div>
 
           {/* Nomor Anggota Resmi & Tombol Cetak Kartu Digital */}
-          <div className="w-full pt-2 border-t border-gray-100 flex flex-col items-center space-y-3">
-            <div className="text-center">
-              <span className="text-[10px] uppercase font-bold text-[#594A3B] tracking-wider block mb-1">
-                Nomor Anggota Resmi
+          <div className="w-full sm:w-auto lg:w-full pt-2 sm:pt-0 lg:pt-2 border-t sm:border-t-0 lg:border-t border-gray-100 flex flex-col items-center sm:items-end lg:items-center space-y-2">
+            <div className="text-center sm:text-right lg:text-center">
+              <span className="text-[9px] sm:text-[10px] uppercase font-bold text-[#594A3B] tracking-wider block mb-0.5">
+                {t('officialMemberNumber')}
               </span>
-              <span className="font-mono font-bold text-xs text-[#174B35] bg-[#174B35]/10 py-1 px-3 rounded-xl border border-[#174B35]/20 inline-block">
+              <span className="font-mono font-bold text-[11px] sm:text-xs text-[#174B35] bg-[#174B35]/10 py-0.5 px-2.5 rounded-xl border border-[#174B35]/20 inline-block">
                 {formatMemberNumber({
                   role: profile?.role,
                   createdAt: profile?.created_at,
@@ -222,15 +289,15 @@ export function SettingsView() {
             <button
               type="button"
               onClick={() => setShowCardModal(true)}
-              className="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-[#174B35] to-[#0E3825] hover:from-[#123d2b] hover:to-[#0a271a] text-white text-xs font-bold flex items-center justify-center space-x-2 transition-all shadow-md border border-[#D9B76A]/40 group cursor-pointer"
+              className="w-full sm:w-auto lg:w-full py-2 px-3.5 rounded-xl bg-gradient-to-r from-[#174B35] to-[#0E3825] hover:from-[#123d2b] hover:to-[#0a271a] text-white text-xs font-bold flex items-center justify-center space-x-2 transition-all shadow-md border border-[#D9B76A]/40 group cursor-pointer"
             >
-              <CreditCard className="w-4 h-4 text-[#D9B76A] group-hover:scale-110 transition-transform" />
-              <span>Cetak Kartu Anggota Digital</span>
+              <CreditCard className="w-3.5 h-3.5 text-[#D9B76A] group-hover:scale-110 transition-transform" />
+              <span>{t('printMemberCardBtn')}</span>
             </button>
           </div>
 
           {avatarMsg && (
-            <div className={`p-2 rounded-xl text-xs flex items-center space-x-1.5 ${
+            <div className={`p-2 rounded-xl text-[11px] flex items-center space-x-1.5 ${
               avatarMsg.error ? 'bg-red-50 text-red-700' : 'bg-emerald-50 text-emerald-800'
             }`}>
               {avatarMsg.error ? <AlertCircle className="w-3.5 h-3.5 shrink-0" /> : <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />}
@@ -241,7 +308,7 @@ export function SettingsView() {
           {isUploadingAvatar && (
             <div className="flex items-center space-x-1 text-xs text-[#174B35]">
               <Loader2 className="w-3.5 h-3.5 animate-spin" />
-              <span>Mengunggah foto ke storage privat...</span>
+              <span>{t('avatarUploading')}</span>
             </div>
           )}
         </div>
@@ -253,59 +320,126 @@ export function SettingsView() {
           profile={profile}
         />
 
+        {/* Kolom Kanan: Pengaturan Bahasa, Mode Tampilan, Form Profil & Kata Sandi */}
+        <div className="lg:col-span-2 space-y-3 lg:space-y-6">
+          {/* Card Pengaturan Bahasa */}
+          <div className={`${mobileSettingsTab === 'appearance' ? 'block' : 'hidden lg:block'} p-3.5 sm:p-4 lg:p-5 rounded-2xl bg-white border border-[#D9B76A]/20 shadow-xs space-y-2.5`}>
+            <div className="flex items-center justify-between pb-1.5 border-b border-gray-100">
+              <div className="flex items-center space-x-2">
+                <Languages className="w-4 h-4 text-[#174B35]" />
+                <h3 className="text-xs sm:text-sm font-bold text-[#211E19]">{t('languageTitle')}</h3>
+              </div>
+              <div className="flex items-center space-x-1.5 text-[10px] text-[#594A3B]">
+                <span className="hidden sm:inline">{t('languageActive')}:</span>
+                <span className="font-semibold text-[#174B35] bg-[#174B35]/10 px-2 py-0.5 rounded-md border border-[#174B35]/20 flex items-center space-x-1">
+                  <span>{currentOption.flag}</span>
+                  <span>{currentOption.label}</span>
+                </span>
+              </div>
+            </div>
 
-        {/* Kolom Kanan: Formulir Pembaruan Nama & Kata Sandi & Mode Tampilan */}
-        <div className="md:col-span-2 space-y-6">
+            <div className="grid grid-cols-2 gap-2">
+              {LANGUAGE_OPTIONS.map((opt) => {
+                const isSelected = language === opt.code;
+                return (
+                  <button
+                    key={opt.code}
+                    type="button"
+                    onClick={() => handleSelectLanguage(opt.code)}
+                    className={`p-2 sm:p-2.5 rounded-xl border text-left transition-all flex items-center justify-between cursor-pointer ${
+                      isSelected
+                        ? 'bg-[#F5F0E6] border-[#174B35] ring-1.5 ring-[#174B35]/25 shadow-xs'
+                        : 'bg-white border-gray-200 hover:border-[#D9B76A] hover:bg-gray-50/60'
+                    }`}
+                  >
+                    <div className="flex items-center space-x-2 min-w-0">
+                      <div className="w-6 h-4 sm:w-7 sm:h-5 rounded shadow-xs overflow-hidden shrink-0 border border-black/10 flex items-center justify-center bg-gray-100">
+                        {opt.code === 'id' ? (
+                          <svg className="w-full h-full" viewBox="0 0 3 2">
+                            <rect width="3" height="1" fill="#E70011" />
+                            <rect y="1" width="3" height="1" fill="#FFFFFF" />
+                          </svg>
+                        ) : (
+                          <svg className="w-full h-full" viewBox="0 0 19 10">
+                            <rect width="19" height="10" fill="#B22234" />
+                            <rect y="0.77" width="19" height="0.77" fill="#FFFFFF" />
+                            <rect y="2.31" width="19" height="0.77" fill="#FFFFFF" />
+                            <rect y="3.85" width="19" height="0.77" fill="#FFFFFF" />
+                            <rect y="5.38" width="19" height="0.77" fill="#FFFFFF" />
+                            <rect y="6.92" width="19" height="0.77" fill="#FFFFFF" />
+                            <rect y="8.46" width="19" height="0.77" fill="#FFFFFF" />
+                            <rect width="7.6" height="5.38" fill="#3C3B6E" />
+                            <circle cx="1.9" cy="1.3" r="0.45" fill="#FFFFFF" />
+                            <circle cx="3.8" cy="1.3" r="0.45" fill="#FFFFFF" />
+                            <circle cx="5.7" cy="1.3" r="0.45" fill="#FFFFFF" />
+                            <circle cx="2.8" cy="2.7" r="0.45" fill="#FFFFFF" />
+                            <circle cx="4.7" cy="2.7" r="0.45" fill="#FFFFFF" />
+                            <circle cx="1.9" cy="4.0" r="0.45" fill="#FFFFFF" />
+                            <circle cx="3.8" cy="4.0" r="0.45" fill="#FFFFFF" />
+                            <circle cx="5.7" cy="4.0" r="0.45" fill="#FFFFFF" />
+                          </svg>
+                        )}
+                      </div>
+
+                      <div className="min-w-0">
+                        <span className="text-[11px] sm:text-xs font-bold text-[#211E19] truncate block">{opt.label}</span>
+                        <p className="text-[9px] sm:text-[10px] text-[#594A3B] truncate">{opt.sublabel}</p>
+                      </div>
+                    </div>
+
+                    <div className="ml-1.5 shrink-0">
+                      {isSelected ? (
+                        <span className="w-4 h-4 sm:w-5 sm:h-5 rounded-full bg-[#174B35] text-white flex items-center justify-center shadow-2xs">
+                          <Check className="w-2.5 h-2.5 sm:w-3 sm:h-3" />
+                        </span>
+                      ) : (
+                        <span className="text-[9px] sm:text-[10px] text-gray-400 font-semibold uppercase px-1.5 py-0.5 rounded bg-gray-100">
+                          {opt.code}
+                        </span>
+                      )}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
           {/* Card Mode Tampilan / Theme Selector */}
-          <div className="p-6 rounded-3xl bg-white border border-[#D9B76A]/20 shadow-sm space-y-4">
-            <div className="flex items-center justify-between pb-2 border-b border-gray-100">
+          <div className={`${mobileSettingsTab === 'appearance' ? 'block' : 'hidden lg:block'} p-3.5 sm:p-4 lg:p-6 rounded-2xl sm:rounded-3xl bg-white border border-[#D9B76A]/20 shadow-sm space-y-2.5 lg:space-y-4`}>
+            <div className="flex items-center justify-between pb-1.5 border-b border-gray-100">
               <div className="flex items-center space-x-2">
                 <Palette className="w-4 h-4 text-[#174B35]" />
-                <h3 className="text-sm font-bold text-[#211E19]">Mode Tampilan (Theme)</h3>
+                <h3 className="text-xs sm:text-sm font-bold text-[#211E19]">{t('themeTitle')}</h3>
               </div>
-              <span className="text-[11px] font-medium text-[#594A3B]">
-                Mode Aktif: <strong className="capitalize font-semibold text-[#174B35]">{theme === 'light' ? 'Terang' : theme === 'brown' ? 'Coklat' : 'Gelap'}</strong>
+              <span className="text-[10px] sm:text-[11px] font-medium text-[#594A3B]">
+                {t('themeActive')}: <strong className="capitalize font-semibold text-[#174B35]">{theme === 'light' ? t('themeLight') : theme === 'brown' ? t('themeBrown') : t('themeDark')}</strong>
               </span>
             </div>
 
-            <p className="text-xs text-[#594A3B]">
-              Pilih mode warna tampilan aplikasi yang paling nyaman untuk membaca naskah dan mengelola pustaka:
-            </p>
-
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
+            <div className="grid grid-cols-3 gap-2 sm:gap-3 pt-0.5">
               {/* Option 1: Terang */}
               <button
                 type="button"
                 onClick={() => setTheme('light')}
-                className={`p-4 rounded-2xl border text-left transition-all flex flex-col justify-between relative group ${
+                className={`p-2.5 sm:p-3.5 lg:p-4 rounded-2xl border text-left transition-all flex flex-col justify-between relative group cursor-pointer ${
                   theme === 'light'
                     ? 'bg-[#F5F0E6] border-[#174B35] ring-2 ring-[#174B35]/20 shadow-sm'
                     : 'bg-white border-gray-200 hover:border-[#D9B76A]'
                 }`}
               >
-                <div className="flex items-center justify-between mb-3">
-                  <div className="w-8 h-8 rounded-xl bg-[#174B35] text-[#D9B76A] flex items-center justify-center">
-                    <Sun className="w-4 h-4" />
+                <div className="flex items-center justify-between mb-1.5 sm:mb-2.5">
+                  <div className="w-6 h-6 sm:w-8 sm:h-8 rounded-xl bg-[#174B35] text-[#D9B76A] flex items-center justify-center">
+                    <Sun className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                   </div>
                   {theme === 'light' && (
-                    <span className="p-1 rounded-full bg-[#174B35] text-white shadow-xs">
-                      <Check className="w-3 h-3" />
+                    <span className="p-0.5 sm:p-1 rounded-full bg-[#174B35] text-white shadow-xs">
+                      <Check className="w-2.5 h-2.5 sm:w-3 sm:h-3" />
                     </span>
                   )}
                 </div>
                 <div>
-                  <h4 className="text-xs font-bold text-[#211E19] flex items-center space-x-1">
-                    <span>Terang</span>
-                    <span className="text-[10px] text-[#D9B76A] font-semibold">(Default)</span>
-                  </h4>
-                  <p className="text-[11px] text-[#594A3B] mt-0.5">Krem hangat &amp; putih bersih</p>
-                </div>
-                {/* Color swatches preview */}
-                <div className="flex items-center space-x-1.5 mt-3 pt-2 border-t border-gray-200/60">
-                  <span className="w-3.5 h-3.5 rounded-full bg-[#F5F0E6] border border-gray-300" title="Krem" />
-                  <span className="w-3.5 h-3.5 rounded-full bg-white border border-gray-300" title="Putih" />
-                  <span className="w-3.5 h-3.5 rounded-full bg-[#174B35]" title="Hijau" />
-                  <span className="w-3.5 h-3.5 rounded-full bg-[#D9B76A]" title="Emas" />
+                  <h4 className="text-[11px] sm:text-xs font-bold text-[#211E19] truncate">{t('themeLight')}</h4>
+                  <p className="text-[9px] sm:text-[11px] text-[#594A3B] mt-0.5 line-clamp-1">{t('themeLightDesc')}</p>
                 </div>
               </button>
 
@@ -313,32 +447,25 @@ export function SettingsView() {
               <button
                 type="button"
                 onClick={() => setTheme('brown')}
-                className={`p-4 rounded-2xl border text-left transition-all flex flex-col justify-between relative group ${
+                className={`p-2.5 sm:p-3.5 lg:p-4 rounded-2xl border text-left transition-all flex flex-col justify-between relative group cursor-pointer ${
                   theme === 'brown'
                     ? 'bg-[#EFE6D5] border-[#594A3B] ring-2 ring-[#594A3B]/20 shadow-sm'
                     : 'bg-white border-gray-200 hover:border-[#D9B76A]'
                 }`}
               >
-                <div className="flex items-center justify-between mb-3">
-                  <div className="w-8 h-8 rounded-xl bg-[#594A3B] text-[#D9B76A] flex items-center justify-center">
-                    <Palette className="w-4 h-4" />
+                <div className="flex items-center justify-between mb-1.5 sm:mb-2.5">
+                  <div className="w-6 h-6 sm:w-8 sm:h-8 rounded-xl bg-[#594A3B] text-[#D9B76A] flex items-center justify-center">
+                    <Palette className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                   </div>
                   {theme === 'brown' && (
-                    <span className="p-1 rounded-full bg-[#594A3B] text-white shadow-xs">
-                      <Check className="w-3 h-3" />
+                    <span className="p-0.5 sm:p-1 rounded-full bg-[#594A3B] text-white shadow-xs">
+                      <Check className="w-2.5 h-2.5 sm:w-3 sm:h-3" />
                     </span>
                   )}
                 </div>
                 <div>
-                  <h4 className="text-xs font-bold text-[#3D2E1E]">Coklat</h4>
-                  <p className="text-[11px] text-[#6B5644] mt-0.5">Naskah klasik &amp; sepia hangat</p>
-                </div>
-                {/* Color swatches preview */}
-                <div className="flex items-center space-x-1.5 mt-3 pt-2 border-t border-gray-300/60">
-                  <span className="w-3.5 h-3.5 rounded-full bg-[#EFE6D5] border border-amber-900/20" title="Sepia" />
-                  <span className="w-3.5 h-3.5 rounded-full bg-[#F7F2E7] border border-amber-900/20" title="Kertas Naskah" />
-                  <span className="w-3.5 h-3.5 rounded-full bg-[#3D2E1E]" title="Cokelat Tua" />
-                  <span className="w-3.5 h-3.5 rounded-full bg-[#C9A84C]" title="Emas Sepia" />
+                  <h4 className="text-[11px] sm:text-xs font-bold text-[#3D2E1E] truncate">{t('themeBrown')}</h4>
+                  <p className="text-[9px] sm:text-[11px] text-[#6B5644] mt-0.5 line-clamp-1">{t('themeBrownDesc')}</p>
                 </div>
               </button>
 
@@ -346,45 +473,39 @@ export function SettingsView() {
               <button
                 type="button"
                 onClick={() => setTheme('dark')}
-                className={`p-4 rounded-2xl border text-left transition-all flex flex-col justify-between relative group ${
+                className={`p-2.5 sm:p-3.5 lg:p-4 rounded-2xl border text-left transition-all flex flex-col justify-between relative group cursor-pointer ${
                   theme === 'dark'
                     ? 'bg-[#121315] border-[#D9B76A] ring-2 ring-[#D9B76A]/30 shadow-sm text-white'
                     : 'bg-white border-gray-200 hover:border-[#D9B76A]'
                 }`}
               >
-                <div className="flex items-center justify-between mb-3">
-                  <div className="w-8 h-8 rounded-xl bg-[#1C1E24] text-[#D9B76A] flex items-center justify-center border border-gray-700">
-                    <Moon className="w-4 h-4" />
+                <div className="flex items-center justify-between mb-1.5 sm:mb-2.5">
+                  <div className="w-6 h-6 sm:w-8 sm:h-8 rounded-xl bg-[#1C1E24] text-[#D9B76A] flex items-center justify-center border border-gray-700">
+                    <Moon className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                   </div>
                   {theme === 'dark' && (
-                    <span className="p-1 rounded-full bg-[#D9B76A] text-[#121315] shadow-xs font-bold">
-                      <Check className="w-3 h-3" />
+                    <span className="p-0.5 sm:p-1 rounded-full bg-[#D9B76A] text-[#121315] shadow-xs font-bold">
+                      <Check className="w-2.5 h-2.5 sm:w-3 sm:h-3" />
                     </span>
                   )}
                 </div>
                 <div>
-                  <h4 className={`text-xs font-bold ${theme === 'dark' ? 'text-white' : 'text-[#211E19]'}`}>Gelap</h4>
-                  <p className={`text-[11px] mt-0.5 ${theme === 'dark' ? 'text-gray-400' : 'text-[#594A3B]'}`}>Mode malam kontras tinggi</p>
-                </div>
-                {/* Color swatches preview */}
-                <div className="flex items-center space-x-1.5 mt-3 pt-2 border-t border-gray-700/60">
-                  <span className="w-3.5 h-3.5 rounded-full bg-[#121315] border border-gray-700" title="Hitam Malam" />
-                  <span className="w-3.5 h-3.5 rounded-full bg-[#1C1E24] border border-gray-700" title="Kartu Gelap" />
-                  <span className="w-3.5 h-3.5 rounded-full bg-[#2D7A58]" title="Hijau Gelap" />
-                  <span className="w-3.5 h-3.5 rounded-full bg-[#E2C175]" title="Emas Malam" />
+                  <h4 className={`text-[11px] sm:text-xs font-bold truncate ${theme === 'dark' ? 'text-white' : 'text-[#211E19]'}`}>{t('themeDark')}</h4>
+                  <p className={`text-[9px] sm:text-[11px] mt-0.5 line-clamp-1 ${theme === 'dark' ? 'text-gray-400' : 'text-[#594A3B]'}`}>{t('themeDarkDesc')}</p>
                 </div>
               </button>
             </div>
           </div>
+
           {/* Card Form Profil */}
-          <div className="p-6 rounded-3xl bg-white border border-[#D9B76A]/20 shadow-sm space-y-4">
-            <div className="flex items-center space-x-2 pb-2 border-b border-gray-100">
+          <div className={`${mobileSettingsTab === 'profile' ? 'block' : 'hidden lg:block'} p-3.5 sm:p-4 lg:p-6 rounded-2xl sm:rounded-3xl bg-white border border-[#D9B76A]/20 shadow-sm space-y-3 lg:space-y-4`}>
+            <div className="flex items-center space-x-2 pb-1.5 border-b border-gray-100">
               <User className="w-4 h-4 text-[#174B35]" />
-              <h3 className="text-sm font-bold text-[#211E19]">Informasi Profil</h3>
+              <h3 className="text-xs sm:text-sm font-bold text-[#211E19]">{t('profileInfo')}</h3>
             </div>
 
             {profileMsg && (
-              <div className={`p-3 rounded-xl text-xs flex items-center space-x-2 ${
+              <div className={`p-2.5 rounded-xl text-xs flex items-center space-x-2 ${
                 profileMsg.error ? 'bg-red-50 border border-red-200 text-red-700' : 'bg-emerald-50 border border-emerald-200 text-emerald-800'
               }`}>
                 {profileMsg.error ? <AlertCircle className="w-4 h-4 shrink-0" /> : <CheckCircle2 className="w-4 h-4 shrink-0" />}
@@ -392,55 +513,57 @@ export function SettingsView() {
               </div>
             )}
 
-            <form onSubmit={handleProfileSubmit} className="space-y-4">
-              <div>
-                <label className="block text-xs font-semibold text-[#211E19] mb-1.5" htmlFor="settings-name">
-                  Nama Tampilan
-                </label>
-                <input
-                  id="settings-name"
-                  type="text"
-                  required
-                  value={displayName}
-                  onChange={(e) => setDisplayName(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-xs text-[#211E19] focus:outline-none focus:border-[#174B35] focus:ring-1 focus:ring-[#174B35]"
-                />
-              </div>
+            <form onSubmit={handleProfileSubmit} className="space-y-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[11px] sm:text-xs font-semibold text-[#211E19] mb-1" htmlFor="settings-name">
+                    {t('displayNameLabel')}
+                  </label>
+                  <input
+                    id="settings-name"
+                    type="text"
+                    required
+                    value={displayName}
+                    onChange={(e) => setDisplayName(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs text-[#211E19] focus:outline-none focus:border-[#174B35] focus:ring-1 focus:ring-[#174B35]"
+                  />
+                </div>
 
-              <div>
-                <label className="block text-xs font-semibold text-[#211E19] mb-1.5">
-                  Alamat Email (Terkunci Sesuai Auth)
-                </label>
-                <input
-                  type="email"
-                  disabled
-                  value={user?.email || ''}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-xs text-gray-500 bg-gray-50 font-mono cursor-not-allowed"
-                />
+                <div>
+                  <label className="block text-[11px] sm:text-xs font-semibold text-[#211E19] mb-1">
+                    {t('emailLockedLabel')}
+                  </label>
+                  <input
+                    type="email"
+                    disabled
+                    value={user?.email || ''}
+                    className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs text-gray-500 bg-gray-50 font-mono cursor-not-allowed"
+                  />
+                </div>
               </div>
 
               <div className="flex justify-end">
                 <button
                   type="submit"
                   disabled={isUpdatingProfile}
-                  className="py-2.5 px-5 rounded-xl bg-[#174B35] hover:bg-[#123d2b] text-white text-xs font-semibold flex items-center space-x-2 transition-all disabled:opacity-50"
+                  className="py-2 px-4 rounded-xl bg-[#174B35] hover:bg-[#123d2b] text-white text-xs font-semibold flex items-center space-x-2 transition-all disabled:opacity-50 cursor-pointer"
                 >
                   {isUpdatingProfile ? <Loader2 className="w-4 h-4 animate-spin" /> : null}
-                  <span>Simpan Perubahan Profil</span>
+                  <span>{t('saveProfileBtn')}</span>
                 </button>
               </div>
             </form>
           </div>
 
           {/* Card Form Ganti Password */}
-          <div className="p-6 rounded-3xl bg-white border border-[#D9B76A]/20 shadow-sm space-y-4">
-            <div className="flex items-center space-x-2 pb-2 border-b border-gray-100">
+          <div className={`${mobileSettingsTab === 'security' ? 'block' : 'hidden lg:block'} p-3.5 sm:p-4 lg:p-6 rounded-2xl sm:rounded-3xl bg-white border border-[#D9B76A]/20 shadow-sm space-y-3 lg:space-y-4`}>
+            <div className="flex items-center space-x-2 pb-1.5 border-b border-gray-100">
               <KeyRound className="w-4 h-4 text-[#174B35]" />
-              <h3 className="text-sm font-bold text-[#211E19]">Ganti Kata Sandi</h3>
+              <h3 className="text-xs sm:text-sm font-bold text-[#211E19]">{t('changePasswordTitle')}</h3>
             </div>
 
             {passwordMsg && (
-              <div className={`p-3 rounded-xl text-xs flex items-center space-x-2 ${
+              <div className={`p-2.5 rounded-xl text-xs flex items-center space-x-2 ${
                 passwordMsg.error ? 'bg-red-50 border border-red-200 text-red-700' : 'bg-emerald-50 border border-emerald-200 text-emerald-800'
               }`}>
                 {passwordMsg.error ? <AlertCircle className="w-4 h-4 shrink-0" /> : <CheckCircle2 className="w-4 h-4 shrink-0" />}
@@ -448,11 +571,11 @@ export function SettingsView() {
               </div>
             )}
 
-            <form onSubmit={handlePasswordSubmit} className="space-y-4">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <form onSubmit={handlePasswordSubmit} className="space-y-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-[#211E19] mb-1.5" htmlFor="settings-password">
-                    Kata Sandi Baru
+                  <label className="block text-[11px] sm:text-xs font-semibold text-[#211E19] mb-1" htmlFor="settings-password">
+                    {t('newPasswordLabel')}
                   </label>
                   <input
                     id="settings-password"
@@ -460,14 +583,14 @@ export function SettingsView() {
                     required
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
-                    placeholder="Minimal 8 karakter"
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-xs text-[#211E19] focus:outline-none focus:border-[#174B35] focus:ring-1 focus:ring-[#174B35]"
+                    placeholder={t('newPasswordPlaceholder')}
+                    className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs text-[#211E19] focus:outline-none focus:border-[#174B35] focus:ring-1 focus:ring-[#174B35]"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-[#211E19] mb-1.5" htmlFor="settings-confirm-password">
-                    Konfirmasi Kata Sandi Baru
+                  <label className="block text-[11px] sm:text-xs font-semibold text-[#211E19] mb-1" htmlFor="settings-confirm-password">
+                    {t('confirmPasswordLabel')}
                   </label>
                   <input
                     id="settings-confirm-password"
@@ -475,8 +598,8 @@ export function SettingsView() {
                     required
                     value={confirmPassword}
                     onChange={(e) => setConfirmPassword(e.target.value)}
-                    placeholder="Ulangi kata sandi"
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-xs text-[#211E19] focus:outline-none focus:border-[#174B35] focus:ring-1 focus:ring-[#174B35]"
+                    placeholder={t('confirmPasswordPlaceholder')}
+                    className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs text-[#211E19] focus:outline-none focus:border-[#174B35] focus:ring-1 focus:ring-[#174B35]"
                   />
                 </div>
               </div>
@@ -485,10 +608,10 @@ export function SettingsView() {
                 <button
                   type="submit"
                   disabled={isUpdatingPassword}
-                  className="py-2.5 px-5 rounded-xl bg-[#174B35] hover:bg-[#123d2b] text-white text-xs font-semibold flex items-center space-x-2 transition-all disabled:opacity-50"
+                  className="py-2 px-4 rounded-xl bg-[#174B35] hover:bg-[#123d2b] text-white text-xs font-semibold flex items-center space-x-2 transition-all disabled:opacity-50 cursor-pointer"
                 >
                   {isUpdatingPassword ? <Loader2 className="w-4 h-4 animate-spin" /> : null}
-                  <span>Perbarui Kata Sandi</span>
+                  <span>{t('savePasswordBtn')}</span>
                 </button>
               </div>
             </form>

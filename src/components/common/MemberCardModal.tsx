@@ -12,6 +12,7 @@ import {
 import { Profile } from '../../types/database';
 import { DigitalMemberCard } from './DigitalMemberCard';
 import { formatMemberNumber, downloadCardImage } from '../../services/memberCardService';
+import { useLanguage } from '../../contexts/LanguageContext';
 
 interface MemberCardModalProps {
   isOpen: boolean;
@@ -20,6 +21,7 @@ interface MemberCardModalProps {
 }
 
 export function MemberCardModal({ isOpen, onClose, profile }: MemberCardModalProps) {
+  const { t } = useLanguage();
   const [isDownloading, setIsDownloading] = useState(false);
   const [copied, setCopied] = useState(false);
   const cardRef = useRef<HTMLDivElement>(null);
@@ -81,11 +83,11 @@ export function MemberCardModal({ isOpen, onClose, profile }: MemberCardModalPro
             </div>
             <div>
               <h3 className="font-bold text-sm sm:text-base text-white flex items-center space-x-1.5">
-                <span>Kartu Anggota Digital Resmi</span>
+                <span>{t('memberCardModalTitle')}</span>
                 <Sparkles className="w-3.5 h-3.5 text-[#D9B76A]" />
               </h3>
               <p className="text-[11px] text-[#E5C378]">
-                {isLibrarian ? 'Identitas Resmi Pustakawan Maktabah' : 'Identitas Resmi Pemustaka Terdaftar'}
+                {isLibrarian ? t('memberCardLibrarianSubtitle') : t('memberCardMemberSubtitle')}
               </p>
             </div>
           </div>
@@ -93,7 +95,7 @@ export function MemberCardModal({ isOpen, onClose, profile }: MemberCardModalPro
           <button
             onClick={onClose}
             className="p-1.5 rounded-xl text-white/70 hover:text-white hover:bg-white/10 transition-colors"
-            title="Tutup Modal"
+            title={t('close')}
           >
             <X className="w-5 h-5" />
           </button>
@@ -104,7 +106,7 @@ export function MemberCardModal({ isOpen, onClose, profile }: MemberCardModalPro
           {/* Bar Info Nomor & Salin Cepat */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 p-3.5 rounded-2xl bg-white border border-[#D9B76A]/20 shadow-xs">
             <div className="flex items-center space-x-2.5">
-              <span className="text-xs font-semibold text-[#594A3B]">No. Anggota:</span>
+              <span className="text-xs font-semibold text-[#594A3B]">{t('officialMemberNumber')}:</span>
               <span className="font-mono font-bold text-sm text-[#174B35] bg-[#174B35]/10 px-2.5 py-0.5 rounded-lg border border-[#174B35]/20">
                 {memberNumber}
               </span>
@@ -115,7 +117,7 @@ export function MemberCardModal({ isOpen, onClose, profile }: MemberCardModalPro
               className="py-1.5 px-3 rounded-xl bg-gray-100 hover:bg-[#174B35]/10 text-[#174B35] text-xs font-semibold flex items-center justify-center space-x-1.5 transition-all self-start sm:self-auto border border-gray-200"
             >
               {copied ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
-              <span>{copied ? 'Tersalin!' : 'Salin Nomor'}</span>
+              <span>{copied ? t('copied') : t('copyNumberBtn')}</span>
             </button>
           </div>
 
@@ -132,12 +134,12 @@ export function MemberCardModal({ isOpen, onClose, profile }: MemberCardModalPro
           <div className="p-3.5 rounded-2xl bg-white border border-gray-200/80 text-[11px] text-[#594A3B] space-y-1.5">
             <div className="flex items-center space-x-1.5 font-bold text-[#174B35]">
               <ShieldCheck className="w-4 h-4 text-[#D9B76A]" />
-              <span>Ketentuan &amp; Hak Akses Perpustakaan:</span>
+              <span>{t('memberCardTermsTitle')}</span>
             </div>
             <ul className="list-disc list-inside space-y-0.5 pl-1 text-[11px] leading-relaxed text-gray-600">
-              <li>Kartu ini adalah identitas resmi anggota digital <strong>Maktabah Elektronik</strong>.</li>
-              <li>QR Code memuat data otentikasi status aktif dan dapat dipindai untuk verifikasi.</li>
-              <li>Gunakan tombol <strong>Unduh Gambar (PNG)</strong> untuk menyimpan Kartu Anggota Digital di perangkat Anda.</li>
+              <li>{t('memberCardTerm1')}</li>
+              <li>{t('memberCardTerm2')}</li>
+              <li>{t('memberCardTerm3')}</li>
             </ul>
           </div>
         </div>
@@ -147,26 +149,26 @@ export function MemberCardModal({ isOpen, onClose, profile }: MemberCardModalPro
           <button
             type="button"
             onClick={onClose}
-            className="py-2.5 px-4 rounded-xl border border-gray-200 text-xs font-semibold text-gray-600 hover:bg-gray-50 transition-colors"
+            className="py-2.5 px-4 rounded-xl border border-gray-200 text-xs font-semibold text-gray-600 hover:bg-gray-50 transition-colors cursor-pointer"
           >
-            Tutup
+            {t('close')}
           </button>
 
           <button
             type="button"
             disabled={isDownloading}
             onClick={handleDownload}
-            className="py-2.5 px-5 rounded-xl bg-[#174B35] hover:bg-[#123d2b] text-white text-xs font-bold flex items-center space-x-2 transition-all shadow-md disabled:opacity-50"
+            className="py-2.5 px-5 rounded-xl bg-[#174B35] hover:bg-[#123d2b] text-white text-xs font-bold flex items-center space-x-2 transition-all shadow-md disabled:opacity-50 cursor-pointer"
           >
             {isDownloading ? (
               <>
                 <Loader2 className="w-4 h-4 animate-spin text-[#D9B76A]" />
-                <span>Menyiapkan PNG...</span>
+                <span>{t('preparingPng')}</span>
               </>
             ) : (
               <>
                 <Download className="w-4 h-4 text-[#D9B76A]" />
-                <span>Unduh Gambar (PNG)</span>
+                <span>{t('downloadPngBtn')}</span>
               </>
             )}
           </button>

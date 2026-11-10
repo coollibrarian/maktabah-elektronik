@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { KeyRound, Eye, EyeOff, CheckCircle2, AlertCircle, Loader2 } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
+import { useLanguage } from '../../contexts/LanguageContext';
+import { LanguageSwitcher } from '../common/LanguageSwitcher';
 import { validatePassword } from '../../lib/auth-validation';
 
 interface ResetPasswordFormProps {
@@ -9,6 +11,7 @@ interface ResetPasswordFormProps {
 
 export function ResetPasswordForm({ onSuccess }: ResetPasswordFormProps) {
   const { updatePassword, error: authContextError, clearError } = useAuth();
+  const { isIndonesian } = useLanguage();
 
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -24,12 +27,12 @@ export function ResetPasswordForm({ onSuccess }: ResetPasswordFormProps) {
 
     const passCheck = validatePassword(newPassword);
     if (!passCheck.isValid) {
-      setLocalError(passCheck.error || 'Kata sandi minimal 8 karakter.');
+      setLocalError(passCheck.error || (isIndonesian ? 'Kata sandi minimal 8 karakter.' : 'Password must be at least 8 characters.'));
       return;
     }
 
     if (newPassword !== confirmPassword) {
-      setLocalError('Konfirmasi kata sandi baru tidak cocok.');
+      setLocalError(isIndonesian ? 'Konfirmasi kata sandi baru tidak cocok.' : 'New password confirmation does not match.');
       return;
     }
 
@@ -42,7 +45,7 @@ export function ResetPasswordForm({ onSuccess }: ResetPasswordFormProps) {
           onSuccess();
         }, 2000);
       } else {
-        setLocalError(res.error || 'Gagal mengatur kata sandi baru.');
+        setLocalError(res.error || (isIndonesian ? 'Gagal mengatur kata sandi baru.' : 'Failed to set new password.'));
       }
     } finally {
       setIsSubmitting(false);
@@ -52,34 +55,47 @@ export function ResetPasswordForm({ onSuccess }: ResetPasswordFormProps) {
   const activeError = localError || authContextError;
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 animate-in fade-in-50 duration-500">
+      {/* Bar Atas: Toggle Bahasa */}
+      <div className="flex items-center justify-end pb-2 border-b border-[#F5F0E6]">
+        <LanguageSwitcher />
+      </div>
+
       <div>
-        <h2 className="text-2xl font-bold text-[#174B35] tracking-tight">Atur Kata Sandi Baru</h2>
-        <p className="text-xs text-[#594A3B] mt-1">
-          Masukkan kata sandi baru yang kuat untuk akun Maktabah Elektronik Anda.
+        <h2 className="text-2xl font-bold text-[#174B35] tracking-tight">
+          {isIndonesian ? 'Atur Kata Sandi Baru' : 'Set New Password'}
+        </h2>
+        <p className="text-xs text-[#594A3B] mt-1 leading-relaxed">
+          {isIndonesian 
+            ? 'Masukkan kata sandi baru yang kuat untuk akun Maktabah Elektronik Anda.'
+            : 'Enter a strong new password for your Maktabah Elektronik account.'}
         </p>
       </div>
 
       {activeError && (
-        <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs flex items-start space-x-2">
-          <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-red-600" />
+        <div className="p-3.5 rounded-2xl bg-amber-50/90 border border-amber-200 text-amber-900 text-xs flex items-start space-x-2.5 shadow-xs">
+          <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-amber-600" />
           <span className="leading-snug">{activeError}</span>
         </div>
       )}
 
       {success ? (
-        <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs space-y-2">
+        <div className="p-4 rounded-2xl bg-emerald-50/90 border border-emerald-200 text-emerald-900 text-xs space-y-2 shadow-xs">
           <div className="flex items-center space-x-2">
             <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
-            <p className="font-semibold text-sm">Kata Sandi Berhasil Diperbarui!</p>
+            <p className="font-semibold text-sm text-[#174B35]">
+              {isIndonesian ? 'Kata Sandi Berhasil Diperbarui!' : 'Password Successfully Updated!'}
+            </p>
           </div>
-          <p className="text-emerald-700">Mengarahkan Anda ke katalog...</p>
+          <p className="text-emerald-800 text-[11px]">
+            {isIndonesian ? 'Mengarahkan Anda ke katalog...' : 'Redirecting you to the catalog...'}
+          </p>
         </div>
       ) : (
         <form onSubmit={handleSubmit} className="space-y-3">
           <div>
             <label className="block text-xs font-semibold text-[#211E19] mb-1" htmlFor="new-password">
-              Kata Sandi Baru (Minimal 8 Karakter)
+              {isIndonesian ? 'Kata Sandi Baru (Minimal 8 Karakter)' : 'New Password (Min. 8 Characters)'}
             </label>
             <div className="relative">
               <input
@@ -89,12 +105,13 @@ export function ResetPasswordForm({ onSuccess }: ResetPasswordFormProps) {
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
                 placeholder="••••••••"
-                className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-xs text-[#211E19] bg-[#F5F0E6]/30 focus:bg-white focus:outline-none focus:border-[#174B35] focus:ring-1 focus:ring-[#174B35] transition-all pr-10"
+                className="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 text-xs text-[#211E19] bg-[#FAF8F5] hover:border-stone-300 focus:bg-white focus:outline-none focus:border-[#174B35] focus:ring-2 focus:ring-[#174B35]/15 transition-all pr-10 shadow-xs"
               />
               <button
                 type="button"
                 onClick={() => setShowPassword(!showPassword)}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-[#174B35] focus:outline-none"
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-stone-400 hover:text-[#174B35] focus:outline-none p-1 rounded-md transition-colors"
+                aria-label={showPassword ? 'Sembunyikan password' : 'Tampilkan password'}
               >
                 {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
               </button>
@@ -103,7 +120,7 @@ export function ResetPasswordForm({ onSuccess }: ResetPasswordFormProps) {
 
           <div>
             <label className="block text-xs font-semibold text-[#211E19] mb-1" htmlFor="confirm-new-password">
-              Konfirmasi Kata Sandi Baru
+              {isIndonesian ? 'Konfirmasi Kata Sandi Baru' : 'Confirm New Password'}
             </label>
             <input
               id="confirm-new-password"
@@ -112,7 +129,7 @@ export function ResetPasswordForm({ onSuccess }: ResetPasswordFormProps) {
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
               placeholder="••••••••"
-              className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-xs text-[#211E19] bg-[#F5F0E6]/30 focus:bg-white focus:outline-none focus:border-[#174B35] focus:ring-1 focus:ring-[#174B35] transition-all"
+              className="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 text-xs text-[#211E19] bg-[#FAF8F5] hover:border-stone-300 focus:bg-white focus:outline-none focus:border-[#174B35] focus:ring-2 focus:ring-[#174B35]/15 transition-all shadow-xs"
             />
           </div>
 
@@ -120,17 +137,17 @@ export function ResetPasswordForm({ onSuccess }: ResetPasswordFormProps) {
             <button
               type="submit"
               disabled={isSubmitting}
-              className="w-full py-2.5 px-4 rounded-xl bg-[#174B35] hover:bg-[#123d2b] text-white text-xs font-semibold flex items-center justify-center space-x-2 transition-all shadow-md disabled:opacity-50"
+              className="relative w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-[#174B35] to-[#0E3825] hover:from-[#133F2D] hover:to-[#0A2619] text-white text-xs font-semibold flex items-center justify-center space-x-2 transition-all duration-200 shadow-md hover:shadow-lg active:scale-[0.98] disabled:opacity-50 border border-[#D9B76A]/30 overflow-hidden group cursor-pointer"
             >
               {isSubmitting ? (
                 <>
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                  <span>Menyimpan Kata Sandi...</span>
+                  <Loader2 className="w-4 h-4 animate-spin text-[#D9B76A]" />
+                  <span>{isIndonesian ? 'Menyimpan Kata Sandi...' : 'Saving Password...'}</span>
                 </>
               ) : (
                 <>
-                  <KeyRound className="w-4 h-4" />
-                  <span>Simpan Kata Sandi Baru</span>
+                  <KeyRound className="w-4 h-4 text-[#D9B76A]" />
+                  <span>{isIndonesian ? 'Simpan Kata Sandi Baru' : 'Save New Password'}</span>
                 </>
               )}
             </button>

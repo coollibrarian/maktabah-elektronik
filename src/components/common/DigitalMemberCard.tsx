@@ -3,6 +3,7 @@ import { BookOpen, Check, ShieldCheck } from 'lucide-react';
 import { formatMemberNumber, generateMemberQrCode } from '../../services/memberCardService';
 import { Profile } from '../../types/database';
 import { getSupabaseClient } from '../../lib/supabase';
+import { useLanguage } from '../../contexts/LanguageContext';
 
 interface DigitalMemberCardProps {
   profile: Profile | null;
@@ -11,6 +12,8 @@ interface DigitalMemberCardProps {
 }
 
 export function DigitalMemberCard({ profile, cardId = 'digital-member-card', className = '' }: DigitalMemberCardProps) {
+  const { language } = useLanguage();
+  const isEn = language === 'en';
   const [qrDataUrl, setQrDataUrl] = useState<string>('');
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
 
@@ -20,7 +23,7 @@ export function DigitalMemberCard({ profile, cardId = 'digital-member-card', cla
     id: profile?.id
   });
 
-  const displayName = profile?.display_name || 'Anggota Maktabah';
+  const displayName = profile?.display_name || (isEn ? 'Library Member' : 'Anggota Maktabah');
   const email = profile?.email || 'anggota@maktabah.id';
   const isLibrarian = profile?.role === 'librarian';
 
@@ -31,7 +34,7 @@ export function DigitalMemberCard({ profile, cardId = 'digital-member-card', cla
       memberNumber,
       name: displayName,
       email,
-      role: isLibrarian ? 'Pustakawan' : 'Pemustaka'
+      role: isLibrarian ? (isEn ? 'Librarian' : 'Pustakawan') : (isEn ? 'Member' : 'Pemustaka')
     }).then((url) => {
       if (isMounted) setQrDataUrl(url);
     });
@@ -39,7 +42,7 @@ export function DigitalMemberCard({ profile, cardId = 'digital-member-card', cla
     return () => {
       isMounted = false;
     };
-  }, [memberNumber, displayName, email, isLibrarian]);
+  }, [memberNumber, displayName, email, isLibrarian, isEn]);
 
   // Load avatar signed url if available
   useEffect(() => {
@@ -120,16 +123,16 @@ export function DigitalMemberCard({ profile, cardId = 'digital-member-card', cla
             <div className="h-5 md:h-6 w-[1.5px] bg-[#D9B76A]/50 shrink-0" />
             <div className="text-right">
               <div 
-                className="text-[11px] md:text-xs font-black tracking-wider text-white uppercase leading-none"
+                className="text-[10.5px] md:text-xs font-black tracking-wider text-white uppercase leading-none"
                 style={{ lineHeight: '1.2' }}
               >
-                KARTU ANGGOTA
+                {isEn ? 'MEMBERSHIP CARD' : 'KARTU ANGGOTA'}
               </div>
               <div 
                 className="text-[8px] md:text-[9.5px] font-bold tracking-widest text-[#E5C378] uppercase mt-0.5 leading-none"
                 style={{ lineHeight: '1.2' }}
               >
-                PERPUSTAKAAN DIGITAL
+                {isEn ? 'DIGITAL LIBRARY' : 'PERPUSTAKAAN DIGITAL'}
               </div>
             </div>
           </div>
@@ -142,7 +145,7 @@ export function DigitalMemberCard({ profile, cardId = 'digital-member-card', cla
       {/* ============================================================== */}
       {/* 2. BODY KARTU: Foto + Identitas Lengkap + QR Code               */}
       {/* ============================================================== */}
-      <div className="relative flex-1 px-4 md:px-6 py-2.5 md:py-3 flex items-center justify-between gap-3 md:gap-4 overflow-hidden bg-gradient-to-br from-[#FAF7F0] via-[#F8F4EA] to-[#F1ECE0]">
+      <div className="relative flex-1 px-4 md:px-6 py-2 md:py-2.5 flex items-center justify-between gap-3 md:gap-4 overflow-hidden bg-gradient-to-br from-[#FAF7F0] via-[#F8F4EA] to-[#F1ECE0]">
         {/* Watermark Faint Open Book di Tengah Kartu */}
         <div className="absolute inset-0 flex items-center justify-center opacity-[0.045] pointer-events-none">
           <BookOpen className="w-64 h-64 text-[#174B35]" />
@@ -150,7 +153,7 @@ export function DigitalMemberCard({ profile, cardId = 'digital-member-card', cla
 
         {/* Bagian A: Foto / Avatar Anggota */}
         <div className="relative shrink-0 z-10">
-          <div className="w-[84px] h-[100px] md:w-[108px] md:h-[128px] rounded-2xl md:rounded-[22px] overflow-hidden border-2 border-[#D9B76A] shadow-md bg-gradient-to-b from-[#174B35] to-[#0A261A] flex items-center justify-center relative group">
+          <div className="w-[82px] h-[98px] md:w-[104px] md:h-[124px] rounded-2xl md:rounded-[22px] overflow-hidden border-2 border-[#D9B76A] shadow-md bg-gradient-to-b from-[#174B35] to-[#0A261A] flex items-center justify-center relative group">
             {avatarUrl ? (
               <img
                 src={avatarUrl}
@@ -165,7 +168,7 @@ export function DigitalMemberCard({ profile, cardId = 'digital-member-card', cla
                   {displayName.charAt(0).toUpperCase()}
                 </div>
                 <span className="text-[8px] md:text-[9px] font-semibold text-[#E5C378] uppercase tracking-wider">
-                  {isLibrarian ? 'Pustakawan' : 'Pemustaka'}
+                  {isLibrarian ? (isEn ? 'Librarian' : 'Pustakawan') : (isEn ? 'Member' : 'Pemustaka')}
                 </span>
               </div>
             )}
@@ -178,38 +181,37 @@ export function DigitalMemberCard({ profile, cardId = 'digital-member-card', cla
         </div>
 
         {/* Bagian B: Identitas Anggota (Nama, No. Anggota, Email) */}
-        <div className="flex-1 min-w-0 z-10 space-y-1.5 md:space-y-2">
+        <div className="flex-1 min-w-0 z-10 space-y-1 md:space-y-1.5 py-0.5">
           {/* Field 1: Nama Anggota */}
           <div>
-            <div className="text-[9px] md:text-[11px] font-bold text-[#174B35] leading-none mb-0.5">
-              Nama Anggota
+            <div className="text-[9px] md:text-[10px] font-bold text-[#174B35] leading-none mb-0.5 uppercase tracking-wide">
+              {isEn ? 'Member Name' : 'Nama Anggota'}
             </div>
             <div 
-              className="text-sm md:text-base font-extrabold text-[#1A202C]"
+              className="text-sm md:text-base font-extrabold text-[#1A202C] leading-snug pb-0.5"
               style={{
                 color: '#1A202C',
                 letterSpacing: 'normal',
-                lineHeight: '1.3',
                 wordBreak: 'break-word'
               }}
             >
               {displayName}
             </div>
-            {/* Garis Pembatas Emas Halus */}
-            <div className="h-[1.5px] bg-gradient-to-r from-[#D9B76A] via-[#EADBAB] to-transparent mt-1" />
+            {/* Garis Pembatas Emas Halus dengan Jarak Aman */}
+            <div className="h-[1.5px] bg-gradient-to-r from-[#D9B76A] via-[#EADBAB] to-transparent mt-1.5 mb-1.5" />
           </div>
 
           {/* Field 2: No. Anggota (ME-YYYYMMDD-NNN atau ME-LIB-NNN) */}
           <div>
-            <div className="text-[9px] md:text-[11px] font-bold text-[#174B35] leading-none mb-0.5">
-              No. Anggota
+            <div className="text-[9px] md:text-[10px] font-bold text-[#174B35] leading-none mb-0.5 uppercase tracking-wide">
+              {isEn ? 'Member ID' : 'No. Anggota'}
             </div>
             <div 
               className="text-xs md:text-sm font-extrabold font-mono text-[#174B35]"
               style={{
                 color: '#174B35',
                 letterSpacing: '0.04em',
-                lineHeight: '1.3'
+                lineHeight: '1.2'
               }}
             >
               {memberNumber}
@@ -218,15 +220,15 @@ export function DigitalMemberCard({ profile, cardId = 'digital-member-card', cla
 
           {/* Field 3: Email */}
           <div>
-            <div className="text-[9px] md:text-[11px] font-bold text-[#174B35] leading-none mb-0.5">
+            <div className="text-[9px] md:text-[10px] font-bold text-[#174B35] leading-none mb-0.5 uppercase tracking-wide">
               Email
             </div>
             <div 
-              className="text-[10px] md:text-xs font-medium text-[#4A5568] font-sans"
+              className="text-[10px] md:text-[11.5px] font-medium text-[#4A5568] font-sans"
               style={{
                 color: '#4A5568',
                 letterSpacing: 'normal',
-                lineHeight: '1.3',
+                lineHeight: '1.25',
                 wordBreak: 'break-all'
               }}
             >
@@ -238,7 +240,7 @@ export function DigitalMemberCard({ profile, cardId = 'digital-member-card', cla
         {/* Bagian C: QR Code & Status Aktif */}
         <div className="relative shrink-0 z-10 flex flex-col items-center pl-2 md:pl-3 border-l border-[#D9B76A]/40">
           {/* QR Code Container */}
-          <div className="w-[72px] h-[72px] md:w-[92px] md:h-[92px] p-1 md:p-1.5 bg-white rounded-xl md:rounded-2xl border border-[#D9B76A]/50 shadow-sm flex items-center justify-center">
+          <div className="w-[72px] h-[72px] md:w-[90px] md:h-[90px] p-1 md:p-1.5 bg-white rounded-xl md:rounded-2xl border border-[#D9B76A]/50 shadow-sm flex items-center justify-center">
             {qrDataUrl ? (
               <img
                 src={qrDataUrl}
@@ -253,7 +255,7 @@ export function DigitalMemberCard({ profile, cardId = 'digital-member-card', cla
           {/* Status Badge: Aktif */}
           <div className="mt-1.5 md:mt-2 px-2.5 py-0.5 md:py-1 rounded-full bg-[#0E3825] text-white text-[9px] md:text-[10.5px] font-bold flex items-center space-x-1 shadow-sm border border-[#D9B76A]/30">
             <Check className="w-2.5 h-2.5 md:w-3 md:h-3 text-[#52E098] stroke-[3]" />
-            <span>Aktif</span>
+            <span>{isEn ? 'Active' : 'Aktif'}</span>
           </div>
         </div>
       </div>
@@ -273,7 +275,7 @@ export function DigitalMemberCard({ profile, cardId = 'digital-member-card', cla
               className="text-[10px] md:text-xs font-serif italic text-[#E5C378]"
               style={{ letterSpacing: 'normal', lineHeight: '1.2' }}
             >
-              Membaca Hari Ini, Membangun Masa Depan
+              {isEn ? 'Reading Today, Building Tomorrow' : 'Membaca Hari Ini, Membangun Masa Depan'}
             </span>
           </div>
 
