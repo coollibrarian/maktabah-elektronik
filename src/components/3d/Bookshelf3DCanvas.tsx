@@ -3,6 +3,7 @@ import { BookOpen, ChevronRight, Sparkles, BookMarked, Layers } from 'lucide-rea
 import { Book } from '../../types/database';
 import { BookReadingProgress } from '../../services/readingProgressService';
 import { Interactive3DBook } from './Interactive3DBook';
+import { Css3DBook } from './Css3DBook';
 import { useLanguage } from '../../contexts/LanguageContext';
 
 interface Bookshelf3DCanvasProps {
@@ -20,6 +21,7 @@ export function Bookshelf3DCanvas({
 }: Bookshelf3DCanvasProps) {
   const { t } = useLanguage();
   const [activeTab, setActiveTab] = useState<'shelf' | 'grid'>('shelf');
+  const [hoveredBookId, setHoveredBookId] = useState<string | null>(null);
 
   return (
     <div className="bg-[#FAF8F5] rounded-2xl sm:rounded-3xl p-3 sm:p-4 lg:p-5 border border-[#D9B76A]/40 shadow-sm space-y-2.5 sm:space-y-4 h-full lg:h-auto flex flex-col justify-between">
@@ -132,26 +134,26 @@ export function Bookshelf3DCanvas({
           </div>
         </div>
       ) : (
-        /* GRID MATRIKS MODE */
+        /* GRID MATRIKS MODE (Menggunakan Elemen Buku 3D Seragam) */
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-4 p-3 sm:p-4 rounded-2xl sm:rounded-3xl bg-white border border-[#D9B76A]/30 flex-1 items-center">
           {recentBooks.map(({ book, progress, coverUrl }) => (
             <div
               key={book.id}
               onClick={() => onReadBook && onReadBook(book, progress.page)}
-              className="p-2 sm:p-3 rounded-xl sm:rounded-2xl border border-[#D9B76A]/30 bg-[#FAF8F5] hover:bg-[#174B35]/5 transition-all cursor-pointer space-y-1.5 group shadow-2xs"
+              onMouseEnter={() => setHoveredBookId(book.id)}
+              onMouseLeave={() => setHoveredBookId(null)}
+              onTouchStart={() => setHoveredBookId(book.id)}
+              onTouchEnd={() => setTimeout(() => setHoveredBookId(null), 350)}
+              className="p-2 sm:p-3 rounded-xl sm:rounded-2xl border border-[#D9B76A]/30 bg-[#F2EFE9] hover:border-[#174B35]/50 transition-all cursor-pointer space-y-1.5 group shadow-2xs"
             >
-              <div className="aspect-[3/4] max-h-28 sm:max-h-36 lg:max-h-none mx-auto rounded-lg sm:rounded-xl overflow-hidden bg-[#174B35] relative">
-                {coverUrl ? (
-                  <img src={coverUrl} alt={book.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
-                ) : (
-                  <div className="w-full h-full p-2 flex flex-col justify-between text-white text-[9px] sm:text-[10px] font-serif">
-                    <span>DDC {book.ddc_number || '-'}</span>
-                    <span className="font-bold line-clamp-2 sm:line-clamp-3">{book.title}</span>
-                  </div>
-                )}
-                <span className="absolute top-1.5 right-1.5 px-1.5 py-0.5 rounded-md bg-black/80 text-[#D9B76A] font-mono font-bold text-[8px] sm:text-[9px]">
-                  {progress.progressPercent}%
-                </span>
+              <div className="h-32 sm:h-40 lg:h-44 mx-auto rounded-lg sm:rounded-xl overflow-hidden relative flex items-center justify-center">
+                <Css3DBook
+                  book={book}
+                  coverUrl={coverUrl}
+                  isHovered={hoveredBookId === book.id}
+                  scaleClassName="scale-[0.36] sm:scale-[0.44] lg:scale-[0.48]"
+                  badgeText={`${progress.progressPercent}%`}
+                />
               </div>
               <h5 className="text-[11px] sm:text-xs font-bold font-serif text-[#174B35] truncate">{book.title}</h5>
               <div className="w-full bg-stone-200 h-1.5 rounded-full overflow-hidden">

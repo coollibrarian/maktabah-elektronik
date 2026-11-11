@@ -371,7 +371,7 @@ export function MemberDashboardView({
   }, [statsFilter, userStats, todaySummary, allSummaries, allUserProgress, isIndonesian]);
 
   return (
-    <div className="h-full min-h-0 flex flex-col justify-between gap-2 sm:gap-2.5 lg:block lg:h-auto lg:space-y-4 lg:pb-8 select-none overflow-hidden lg:overflow-visible">
+    <div className="w-full space-y-4 lg:space-y-6 select-none">
       {/* Toast Notification */}
       {toastMessage && (
         <div className="fixed top-5 right-5 z-50 bg-[#174B35] text-[#D9B76A] border border-[#D9B76A]/50 px-4 py-3 rounded-2xl shadow-2xl font-bold text-xs flex items-center space-x-2 animate-bounce">

@@ -21,6 +21,7 @@ import { useTheme } from '../../contexts/ThemeContext';
 import { useLanguage } from '../../contexts/LanguageContext';
 import { SettingsView } from '../common/SettingsView';
 import { UserAvatar } from '../common/UserAvatar';
+import { AppFooter } from '../common/AppFooter';
 import { DashboardOverview } from './DashboardOverview';
 import { BookManagement } from './BookManagement';
 import { CategoryManagement } from './CategoryManagement';
@@ -312,42 +313,49 @@ export function LibrarianShell() {
         </div>
       </aside>
 
-      {/* Konten Utama Area Pustakawan (Viewport-Fitted tanpa scroll di Mobile/Tablet, Scrollable di Desktop) */}
-      <main className="flex-1 h-full min-h-0 overflow-hidden lg:overflow-y-auto p-2.5 sm:p-3.5 md:p-4 lg:p-6 relative flex flex-col">
-        {/* Tombol Hamburger Buka Sidebar di Desktop (Hanya muncul saat sidebar ditutup) */}
-        {!desktopSidebarOpen && (
-          <div className="hidden md:flex items-center mb-3">
-            <button
-              onClick={() => setDesktopSidebarOpen(true)}
-              className="p-2.5 rounded-xl bg-[#211E19] border border-[#D9B76A]/35 text-[#D9B76A] hover:bg-stone-900 shadow-xs transition-all cursor-pointer hover:border-[#D9B76A] group"
-              title={isIndonesian ? "Buka Menu Sidebar" : "Open Sidebar Menu"}
-              aria-label={isIndonesian ? "Buka Menu Sidebar" : "Open Sidebar Menu"}
-            >
-              <Menu className="w-5 h-5 text-[#D9B76A] group-hover:scale-110 transition-transform" />
-            </button>
+      {/* Konten Utama Area Pustakawan (Smooth Scrollable di Semua Ukuran Layar) */}
+      <main className="flex-1 h-full min-h-0 overflow-y-auto scroll-smooth overscroll-y-contain p-2.5 sm:p-3.5 md:p-4 lg:p-6">
+        <div className="min-h-full flex flex-col justify-between">
+          <div className="w-full flex-1">
+            {/* Tombol Hamburger Buka Sidebar di Desktop (Hanya muncul saat sidebar ditutup) */}
+            {!desktopSidebarOpen && (
+              <div className="hidden md:flex items-center mb-3">
+                <button
+                  onClick={() => setDesktopSidebarOpen(true)}
+                  className="p-2.5 rounded-xl bg-[#211E19] border border-[#D9B76A]/35 text-[#D9B76A] hover:bg-stone-900 shadow-xs transition-all cursor-pointer hover:border-[#D9B76A] group"
+                  title={isIndonesian ? "Buka Menu Sidebar" : "Open Sidebar Menu"}
+                  aria-label={isIndonesian ? "Buka Menu Sidebar" : "Open Sidebar Menu"}
+                >
+                  <Menu className="w-5 h-5 text-[#D9B76A] group-hover:scale-110 transition-transform" />
+                </button>
+              </div>
+            )}
+            {activeMenu === 'dashboard' && (
+              <DashboardOverview onNavigateToTab={(tab) => setActiveMenu(tab)} />
+            )}
+            {activeMenu === 'books' && (
+              <BookManagement
+                initialCategoryFilter={selectedCategoryForBooks}
+                onClearCategoryFilter={() => setSelectedCategoryForBooks('all')}
+              />
+            )}
+            {activeMenu === 'categories' && (
+              <CategoryManagement
+                onSelectCategory={(categoryId) => {
+                  setSelectedCategoryForBooks(categoryId);
+                  setActiveMenu('books');
+                }}
+              />
+            )}
+            {activeMenu === 'members' && <MemberManagement />}
+            {activeMenu === 'ddc' && <DdcManagement />}
+            {activeMenu === 'activity' && <ActivityManagement />}
+            {activeMenu === 'settings' && <SettingsView />}
           </div>
-        )}
-        {activeMenu === 'dashboard' && (
-          <DashboardOverview onNavigateToTab={(tab) => setActiveMenu(tab)} />
-        )}
-        {activeMenu === 'books' && (
-          <BookManagement
-            initialCategoryFilter={selectedCategoryForBooks}
-            onClearCategoryFilter={() => setSelectedCategoryForBooks('all')}
-          />
-        )}
-        {activeMenu === 'categories' && (
-          <CategoryManagement
-            onSelectCategory={(categoryId) => {
-              setSelectedCategoryForBooks(categoryId);
-              setActiveMenu('books');
-            }}
-          />
-        )}
-        {activeMenu === 'members' && <MemberManagement />}
-        {activeMenu === 'ddc' && <DdcManagement />}
-        {activeMenu === 'activity' && <ActivityManagement />}
-        {activeMenu === 'settings' && <SettingsView />}
+
+          {/* Footer Resmi Pustakawan Sesuai Desain: Dipaling bawah setelah seluruh konten selesai */}
+          <AppFooter role="librarian" activeMenu={activeMenu} />
+        </div>
       </main>
     </div>
   );

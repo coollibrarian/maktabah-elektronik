@@ -160,7 +160,7 @@ export function SettingsView() {
   const [mobileSettingsTab, setMobileSettingsTab] = useState<'profile' | 'appearance' | 'security'>('profile');
 
   return (
-    <div className="max-w-4xl w-full mx-auto h-full min-h-0 flex flex-col justify-between gap-2.5 lg:block lg:h-auto lg:space-y-6 overflow-hidden lg:overflow-visible">
+    <div className="max-w-4xl w-full mx-auto space-y-4 lg:space-y-6">
       {/* Toast Notifikasi Pergantian Bahasa */}
       {langToast && (
         <div className="fixed top-6 right-6 z-50 p-3.5 px-4 rounded-2xl bg-[#174B35] text-[#D9B76A] border border-[#D9B76A]/40 shadow-xl text-xs font-bold flex items-center space-x-2 animate-bounce">

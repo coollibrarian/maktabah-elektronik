@@ -209,7 +209,7 @@ export function MemberManagement() {
   };
 
   return (
-    <div className="h-full min-h-0 flex flex-col justify-between gap-2.5 lg:block lg:h-auto lg:space-y-6 overflow-hidden lg:overflow-visible">
+    <div className="w-full space-y-4 lg:space-y-6">
       {/* Header Halaman + Search Bar Terpadu */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 shrink-0">
         <div className="flex items-center justify-between gap-2">
@@ -279,9 +279,9 @@ export function MemberManagement() {
       )}
 
       {/* Daftar Pemustaka: Mobile & Tablet Cards (xl:hidden) & Desktop Table (hidden xl:block) */}
-      <div className="flex-1 min-h-0 flex flex-col justify-between bg-white rounded-2xl lg:rounded-3xl border border-[#D9B76A]/20 shadow-sm overflow-hidden">
-        {/* 1. Mobile & Tablet Card View (Fitted inside viewport container) */}
-        <div className="xl:hidden flex-1 min-h-0 overflow-y-auto p-2.5 sm:p-3.5">
+      <div className="bg-white rounded-2xl lg:rounded-3xl border border-[#D9B76A]/20 shadow-sm overflow-hidden">
+        {/* 1. Mobile & Tablet Card View */}
+        <div className="xl:hidden p-2.5 sm:p-3.5">
           {loading ? (
             <div className="py-12 px-4 text-center text-gray-500">
               <Loader2 className="w-6 h-6 animate-spin mx-auto text-[#174B35] mb-2" />

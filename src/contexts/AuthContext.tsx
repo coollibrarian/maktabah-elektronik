@@ -258,7 +258,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       } catch {}
 
       // Jika pengguna keluar dari browser/app (walaupun < 2 menit) atau melewati batas 2 menit pindah tab:
-      // wajib mulai kembali dari halaman Login tanpa terkecuali
+      // wajib mulai kembali dari halaman publik awal (Selamat Datang / Login jika timeout tab aktif)
       if (
         initialSession?.user &&
         !isWhitelistedRefresh &&
@@ -266,14 +266,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         (!hasActiveTabSession || wasBrowserClosed || exceededTabTimeout)
       ) {
         try {
-          sessionStorage.setItem('maktabah_session_locked', 'true');
-          sessionStorage.setItem(
-            'maktabah_lock_reason',
-            exceededTabTimeout ? 'tab_timeout_2m' : 'browser_closed'
-          );
+          if (exceededTabTimeout && hasActiveTabSession) {
+            sessionStorage.setItem('maktabah_session_locked', 'true');
+            sessionStorage.setItem('maktabah_lock_reason', 'tab_timeout_2m');
+          } else {
+            sessionStorage.removeItem('maktabah_session_locked');
+            sessionStorage.removeItem('maktabah_lock_reason');
+          }
           sessionStorage.removeItem('maktabah_active_tab_session');
           localStorage.removeItem('maktabah_browser_closed');
-          localStorage.setItem('maktabah_had_prior_login', 'true');
           await supabase.auth.signOut();
         } catch {}
         setSession(null);

@@ -8,7 +8,6 @@ import {
   Image as ImageIcon,
   CheckCircle2,
   Bookmark,
-  Calendar,
   Layers,
   FileText,
   Quote
@@ -16,6 +15,7 @@ import {
 import { Book } from '../../types/database';
 import { catalogService } from '../../services/catalogService';
 import { CitationModal } from '../common/CitationModal';
+import { useLanguage } from '../../contexts/LanguageContext';
 
 interface CoverPreviewModalProps {
   book: Book | null;
@@ -28,6 +28,7 @@ export function CoverPreviewModal({
   onClose,
   onOpenPdfReader
 }: CoverPreviewModalProps) {
+  const { isIndonesian } = useLanguage();
   const [signedUrl, setSignedUrl] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -41,7 +42,11 @@ export function CoverPreviewModal({
     }
 
     if (!book.cover_path) {
-      setError('Buku ini belum memiliki berkas sampul yang diunggah.');
+      setError(
+        isIndonesian
+          ? 'Buku ini belum memiliki berkas sampul yang diunggah.'
+          : 'This book does not have an uploaded cover file yet.'
+      );
       setSignedUrl(null);
       setLoading(false);
       return;
@@ -58,12 +63,22 @@ export function CoverPreviewModal({
         if (url) {
           setSignedUrl(url);
         } else {
-          setError('Gagal membuat signed URL untuk mengakses sampul privat.');
+          setError(
+            isIndonesian
+              ? 'Gagal membuat signed URL untuk mengakses sampul privat.'
+              : 'Failed to create signed URL to access private cover.'
+          );
         }
       })
       .catch((err) => {
         if (!isMounted) return;
-        setError(err instanceof Error ? err.message : 'Terjadi kendala saat memuat sampul.');
+        setError(
+          err instanceof Error
+            ? err.message
+            : isIndonesian
+            ? 'Terjadi kendala saat memuat sampul.'
+            : 'An error occurred while loading the cover.'
+        );
       })
       .finally(() => {
         if (isMounted) setLoading(false);
@@ -72,7 +87,7 @@ export function CoverPreviewModal({
     return () => {
       isMounted = false;
     };
-  }, [book]);
+  }, [book, isIndonesian]);
 
   // Handle ESC key to close
   useEffect(() => {
@@ -87,7 +102,7 @@ export function CoverPreviewModal({
 
   return (
     <div 
-      className="fixed inset-0 bg-black/70 backdrop-blur-md z-50 flex items-center justify-center p-4 sm:p-6"
+      className="fixed inset-0 bg-black/70 backdrop-blur-md z-50 flex items-center justify-center p-3 sm:p-6"
       onClick={onClose}
     >
       <div 
@@ -95,66 +110,79 @@ export function CoverPreviewModal({
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header Modal */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100 bg-[#FAF7F2]">
-          <div className="flex items-center space-x-2.5">
-            <div className="w-9 h-9 rounded-xl bg-[#174B35] flex items-center justify-center text-[#D9B76A]">
+        <div className="flex items-center justify-between px-5 sm:px-6 py-3.5 sm:py-4 border-b border-gray-100 bg-[#FAF7F2] shrink-0">
+          <div className="flex items-center space-x-2.5 min-w-0">
+            <div className="w-9 h-9 rounded-xl bg-[#174B35] flex items-center justify-center text-[#D9B76A] shrink-0">
               <ImageIcon className="w-5 h-5" />
             </div>
-            <div>
-              <h3 className="font-bold text-sm sm:text-base text-[#174B35]">
-                Pratinjau Sampul Buku (Cover)
+            <div className="min-w-0">
+              <h3 className="font-bold text-sm sm:text-base text-[#174B35] break-words">
+                {isIndonesian ? 'Pratinjau Sampul & Detail 3D Buku' : 'Book Cover Preview & 3D Details'}
               </h3>
-              <p className="text-[11px] text-[#594A3B]">
-                Penyimpanan aman Supabase Storage (Bucket privat: <code className="text-[#174B35] font-semibold">book-covers</code>)
+              <p className="text-[11px] text-[#594A3B] break-words">
+                {isIndonesian ? (
+                  <>
+                    Penyimpanan aman Supabase Storage (Bucket privat: <code className="text-[#174B35] font-semibold">book-covers</code>)
+                  </>
+                ) : (
+                  <>
+                    Secure Supabase Storage (Private bucket: <code className="text-[#174B35] font-semibold">book-covers</code>)
+                  </>
+                )}
               </p>
             </div>
           </div>
           <button
             onClick={onClose}
-            className="p-1.5 rounded-xl text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition-colors"
-            title="Tutup"
+            className="p-1.5 rounded-xl text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition-colors shrink-0 cursor-pointer"
+            title={isIndonesian ? 'Tutup' : 'Close'}
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
         {/* Content Body */}
-        <div className="p-6 overflow-y-auto flex-1">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-center">
+        <div className="p-4 sm:p-6 overflow-y-auto flex-1 min-h-0">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-5 sm:gap-6 items-start">
             {/* Kolom Kiri: Cover Image View */}
-            <div className="flex flex-col items-center justify-center bg-[#F5F0E6]/50 rounded-2xl border border-[#D9B76A]/20 p-4 min-h-[320px]">
+            <div className="flex flex-col items-center justify-center bg-[#F5F0E6]/50 rounded-2xl border border-[#D9B76A]/20 p-4 min-h-[280px] sm:min-h-[320px]">
               {loading ? (
                 <div className="py-16 text-center text-[#594A3B] space-y-2">
                   <Loader2 className="w-8 h-8 animate-spin text-[#174B35] mx-auto" />
-                  <p className="text-xs font-medium">Mengambil berkas sampul dari storage privat...</p>
+                  <p className="text-xs font-medium">
+                    {isIndonesian
+                      ? 'Mengambil berkas sampul dari storage privat...'
+                      : 'Fetching cover file from private storage...'}
+                  </p>
                 </div>
               ) : error ? (
                 <div className="py-12 px-4 text-center text-stone-500 space-y-3">
                   <AlertCircle className="w-10 h-10 text-amber-600 mx-auto" />
-                  <p className="text-xs text-amber-800 font-semibold">{error}</p>
-                  <p className="text-[11px] text-gray-400">
-                    Path berkas terdaftar: <span className="font-mono">{book.cover_path || 'Tidak ada'}</span>
+                  <p className="text-xs text-amber-800 font-semibold break-words">{error}</p>
+                  <p className="text-[11px] text-gray-400 break-all">
+                    {isIndonesian ? 'Path berkas terdaftar:' : 'Registered file path:'}{' '}
+                    <span className="font-mono">{book.cover_path || (isIndonesian ? 'Tidak ada' : 'None')}</span>
                   </p>
                 </div>
               ) : signedUrl ? (
-                <div className="relative group max-w-[260px] w-full">
+                <div className="relative group max-w-[240px] sm:max-w-[260px] w-full">
                   <img
                     src={signedUrl}
                     alt={book.title}
-                    className="w-full h-auto max-h-[420px] object-contain rounded-xl shadow-lg border border-white"
+                    className="w-full h-auto max-h-[380px] object-contain rounded-xl shadow-lg border border-white"
                   />
-                  <div className="absolute top-2 right-2 flex items-center space-x-1.5 bg-black/60 backdrop-blur-sm px-2 py-1 rounded-md text-[10px] text-white font-medium">
-                    <CheckCircle2 className="w-3 h-3 text-emerald-400" />
-                    <span>Aman &amp; Terverifikasi</span>
+                  <div className="absolute top-2 right-2 flex items-center space-x-1.5 bg-black/65 backdrop-blur-xs px-2 py-1 rounded-md text-[10px] text-white font-medium">
+                    <CheckCircle2 className="w-3 h-3 text-emerald-400 shrink-0" />
+                    <span>{isIndonesian ? 'Aman & Terverifikasi' : 'Secure & Verified'}</span>
                   </div>
                 </div>
               ) : null}
             </div>
 
-            {/* Kolom Kanan: Informasi Bibliografi Buku */}
-            <div className="space-y-4">
+            {/* Kolom Kanan: Informasi Bibliografi Buku (Tampil Utuh Tanpa Terpotong) */}
+            <div className="space-y-4 min-w-0">
               <div>
-                <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${
+                <span className={`inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${
                   book.status === 'published'
                     ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
                     : book.status === 'draft'
@@ -163,59 +191,65 @@ export function CoverPreviewModal({
                 }`}>
                   Status: {book.status}
                 </span>
-                <h4 className="text-lg font-bold text-[#174B35] mt-1.5 leading-snug">
+                <h4 className="text-base sm:text-lg font-bold text-[#174B35] mt-1.5 leading-snug break-words">
                   {book.title}
                 </h4>
-                <p className="text-xs text-[#594A3B] mt-0.5 font-medium">
-                  Karya {book.author}
+                <p className="text-xs text-[#594A3B] mt-1 font-medium break-words">
+                  {isIndonesian ? `Karya ${book.author}` : `By ${book.author}`}
                 </p>
               </div>
 
-              <div className="p-3.5 rounded-xl bg-[#F5F0E6]/60 border border-[#D9B76A]/20 space-y-2 text-xs">
+              <div className="p-3.5 rounded-xl bg-[#F5F0E6]/60 border border-[#D9B76A]/20 space-y-2.5 text-xs">
                 {book.category?.name && (
-                  <div className="flex items-center justify-between text-[#211E19]">
-                    <span className="text-[#594A3B] flex items-center space-x-1">
+                  <div className="flex flex-wrap items-start justify-between gap-2 text-[#211E19]">
+                    <span className="text-[#594A3B] flex items-center space-x-1 shrink-0">
                       <Bookmark className="w-3.5 h-3.5 text-[#D9B76A]" />
-                      <span>Kategori:</span>
+                      <span>{isIndonesian ? 'Kategori:' : 'Category:'}</span>
                     </span>
-                    <span className="font-bold text-[#174B35]">{book.category.name}</span>
+                    <span className="font-bold text-[#174B35] text-right break-words">{book.category.name}</span>
                   </div>
                 )}
 
                 {book.publisher && (
-                  <div className="flex items-center justify-between text-[#211E19]">
-                    <span className="text-[#594A3B] flex items-center space-x-1">
+                  <div className="flex flex-wrap items-start justify-between gap-2 text-[#211E19]">
+                    <span className="text-[#594A3B] flex items-center space-x-1 shrink-0">
                       <Layers className="w-3.5 h-3.5 text-[#D9B76A]" />
-                      <span>Penerbit:</span>
+                      <span>{isIndonesian ? 'Penerbit:' : 'Publisher:'}</span>
                     </span>
-                    <span>{book.publisher} ({book.publication_year || '-'})</span>
+                    <span className="text-right break-words">{book.publisher} ({book.publication_year || '-'})</span>
                   </div>
                 )}
 
                 {book.isbn && (
-                  <div className="flex items-center justify-between text-[#211E19]">
-                    <span className="text-[#594A3B] flex items-center space-x-1">
+                  <div className="flex flex-wrap items-start justify-between gap-2 text-[#211E19]">
+                    <span className="text-[#594A3B] flex items-center space-x-1 shrink-0">
                       <FileText className="w-3.5 h-3.5 text-[#D9B76A]" />
                       <span>ISBN:</span>
                     </span>
-                    <span className="font-mono text-[11px]">{book.isbn}</span>
+                    <span className="font-mono text-[11px] text-right break-all">{book.isbn}</span>
                   </div>
                 )}
 
                 {book.ddc_number && (
-                  <div className="flex items-center justify-between text-[#211E19]">
-                    <span className="text-[#594A3B] flex items-center space-x-1">
-                      <span>Klasifikasi DDC:</span>
+                  <div className="flex flex-wrap items-start justify-between gap-2 text-[#211E19]">
+                    <span className="text-[#594A3B] flex items-center space-x-1 shrink-0">
+                      <span>{isIndonesian ? 'Klasifikasi DDC:' : 'DDC Classification:'}</span>
                     </span>
-                    <span className="font-mono font-bold text-[#174B35]">
+                    <span className="font-mono font-bold text-[#174B35] text-right break-words">
                       {book.ddc_number} ({book.ddc_status})
                     </span>
                   </div>
                 )}
               </div>
 
+              {book.description && (
+                <div className="p-3 rounded-xl bg-stone-50 border border-stone-200/80 text-xs text-[#594A3B] leading-relaxed break-words">
+                  {book.description}
+                </div>
+              )}
+
               {/* Action Buttons */}
-              <div className="pt-2 space-y-2.5">
+              <div className="pt-1 space-y-2">
                 {signedUrl && (
                   <a
                     href={signedUrl}
@@ -223,8 +257,12 @@ export function CoverPreviewModal({
                     rel="noopener noreferrer"
                     className="w-full py-2.5 px-4 rounded-xl bg-[#174B35] text-[#FAF7F2] font-semibold text-xs flex items-center justify-center space-x-2 hover:bg-[#123828] transition-colors shadow-sm"
                   >
-                    <ExternalLink className="w-3.5 h-3.5" />
-                    <span>Buka Sampul Ukuran Penuh di Tab Baru</span>
+                    <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+                    <span>
+                      {isIndonesian
+                        ? 'Buka Sampul Ukuran Penuh di Tab Baru'
+                        : 'Open Full-Size Cover in New Tab'}
+                    </span>
                   </a>
                 )}
 
@@ -236,8 +274,12 @@ export function CoverPreviewModal({
                     }}
                     className="w-full py-2.5 px-4 rounded-xl bg-[#F5F0E6] text-[#174B35] border border-[#D9B76A]/40 font-semibold text-xs flex items-center justify-center space-x-2 hover:bg-[#EDE5D8] transition-colors cursor-pointer"
                   >
-                    <BookOpen className="w-3.5 h-3.5 text-[#D9B76A]" />
-                    <span>Buka Pembaca Flipbook Naskah PDF</span>
+                    <BookOpen className="w-3.5 h-3.5 text-[#D9B76A] shrink-0" />
+                    <span>
+                      {isIndonesian
+                        ? 'Buka Pembaca Flipbook Naskah PDF'
+                        : 'Open PDF Manuscript Flipbook Reader'}
+                    </span>
                   </button>
                 )}
 
@@ -246,8 +288,12 @@ export function CoverPreviewModal({
                   data-testid="librarian-citation-btn"
                   className="w-full py-2.5 px-4 rounded-xl bg-white text-[#594A3B] border border-stone-300 font-semibold text-xs flex items-center justify-center space-x-2 hover:border-[#174B35] hover:text-[#174B35] transition-colors cursor-pointer"
                 >
-                  <Quote className="w-3.5 h-3.5 text-[#D9B76A]" />
-                  <span>Kutip / Salin Sitasi Resmi Naskah</span>
+                  <Quote className="w-3.5 h-3.5 text-[#D9B76A] shrink-0" />
+                  <span>
+                    {isIndonesian
+                      ? 'Kutip / Salin Sitasi Resmi Naskah'
+                      : 'Cite / Copy Official Manuscript Citation'}
+                  </span>
                 </button>
               </div>
             </div>
@@ -255,15 +301,17 @@ export function CoverPreviewModal({
         </div>
 
         {/* Footer Modal */}
-        <div className="px-6 py-3 border-t border-gray-100 bg-[#FAF7F2] flex items-center justify-between text-xs text-[#594A3B]">
+        <div className="px-5 sm:px-6 py-3 border-t border-gray-100 bg-[#FAF7F2] flex flex-wrap items-center justify-between gap-2 text-xs text-[#594A3B] shrink-0">
           <span className="text-[11px]">
-            Akses privat terautentikasi (Signed URL berdurasi 60 menit)
+            {isIndonesian
+              ? 'Akses privat terautentikasi (Signed URL berdurasi 60 menit)'
+              : 'Authenticated private access (60-minute Signed URL)'}
           </span>
           <button
             onClick={onClose}
-            className="px-4 py-1.5 rounded-xl border border-gray-300 font-semibold text-gray-700 hover:bg-gray-100 transition-colors cursor-pointer"
+            className="px-4 py-1.5 rounded-xl border border-gray-300 font-semibold text-gray-700 hover:bg-gray-100 transition-colors cursor-pointer ml-auto"
           >
-            Tutup
+            {isIndonesian ? 'Tutup' : 'Close'}
           </button>
         </div>
       </div>

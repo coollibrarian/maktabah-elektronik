@@ -21,7 +21,8 @@ import {
   Printer,
   Download,
   ChevronLeft,
-  ChevronRight
+  ChevronRight,
+  LayoutDashboard
 } from 'lucide-react';
 import { catalogService } from '../../services/catalogService';
 import { Book, Category, BookStatus, DdcStatus, DdcReference } from '../../types/database';
@@ -31,6 +32,8 @@ import { BookCoverImage } from '../common/BookCoverImage';
 import { CoverPreviewModal } from './CoverPreviewModal';
 import { LibraryReportModal } from './LibraryReportModal';
 import { DdcReferenceSelectorModal } from './DdcReferenceSelectorModal';
+import { Librarian3DBook } from './Librarian3DBook';
+import { featuredBooksService } from '../../services/featuredBooksService';
 import { useAuth } from '../../contexts/AuthContext';
 import { useLanguage } from '../../contexts/LanguageContext';
 
@@ -41,9 +44,12 @@ export interface BookManagementProps {
 
 export function BookManagement({ initialCategoryFilter, onClearCategoryFilter }: BookManagementProps = {}) {
   const { profile } = useAuth();
-  const { t } = useLanguage();
+  const { t, isIndonesian } = useLanguage();
   const [books, setBooks] = useState<Book[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
+  const [featuredBookIds, setFeaturedBookIds] = useState<string[]>(() =>
+    featuredBooksService.getFeaturedBookIds()
+  );
   const [previewBook, setPreviewBook] = useState<Book | null>(null);
   const [selectedCoverBook, setSelectedCoverBook] = useState<Book | null>(null);
   const [coverFilePreview, setCoverFilePreview] = useState<string | null>(null);
@@ -129,6 +135,7 @@ export function BookManagement({ initialCategoryFilter, onClearCategoryFilter }:
       } else {
         setBooks(bookRes.books);
         setTotalCount(bookRes.count);
+        setFeaturedBookIds(featuredBooksService.getFeaturedBookIds(bookRes.books));
       }
 
       if (catRes.categories) {
@@ -142,6 +149,44 @@ export function BookManagement({ initialCategoryFilter, onClearCategoryFilter }:
   useEffect(() => {
     loadData();
   }, [searchQuery, statusFilter, categoryFilter, page]);
+
+  useEffect(() => {
+    const syncFeatured = () => {
+      setFeaturedBookIds(featuredBooksService.getFeaturedBookIds(books));
+    };
+    window.addEventListener('maktabah:featured_books_updated', syncFeatured);
+    return () => window.removeEventListener('maktabah:featured_books_updated', syncFeatured);
+  }, [books]);
+
+  const handleToggleDashboardShelf = (book: Book) => {
+    const res = featuredBooksService.toggleBookFeaturedOnDashboard(book.id, books);
+    if (res.limitReached) {
+      setNotification({
+        type: 'error',
+        message: isIndonesian
+          ? `Rak Katalog 3D Dashboard sudah mencapai batas maksimal Top ${featuredBooksService.MAX_FEATURED_BOOKS} buku. Nonaktifkan salah satu buku terlebih dahulu.`
+          : `Dashboard 3D Catalog Shelf has reached the maximum limit of Top ${featuredBooksService.MAX_FEATURED_BOOKS} books. Please remove one book first.`
+      });
+      return;
+    }
+
+    setFeaturedBookIds(res.ids);
+    if (res.featured) {
+      setNotification({
+        type: 'success',
+        message: isIndonesian
+          ? `Buku "${book.title}" ditambahkan ke Rak Katalog 3D Dashboard (${res.ids.length}/${featuredBooksService.MAX_FEATURED_BOOKS}).`
+          : `Book "${book.title}" added to the Dashboard 3D Catalog Shelf (${res.ids.length}/${featuredBooksService.MAX_FEATURED_BOOKS}).`
+      });
+    } else {
+      setNotification({
+        type: 'success',
+        message: isIndonesian
+          ? `Buku "${book.title}" dihapus dari Rak Katalog 3D Dashboard (${res.ids.length}/${featuredBooksService.MAX_FEATURED_BOOKS}).`
+          : `Book "${book.title}" removed from the Dashboard 3D Catalog Shelf (${res.ids.length}/${featuredBooksService.MAX_FEATURED_BOOKS}).`
+      });
+    }
+  };
 
   useEffect(() => {
     if (!coverFile) {
@@ -407,7 +452,7 @@ export function BookManagement({ initialCategoryFilter, onClearCategoryFilter }:
   };
 
   return (
-    <div className="h-full min-h-0 flex flex-col justify-between gap-2.5 lg:block lg:h-auto lg:space-y-6 overflow-hidden lg:overflow-visible">
+    <div className="w-full space-y-4 lg:space-y-6">
       {/* Header Halaman */}
       <div className="flex items-center justify-between gap-2 shrink-0">
         <div className="min-w-0">
@@ -553,12 +598,11 @@ export function BookManagement({ initialCategoryFilter, onClearCategoryFilter }:
       )}
 
       {/* Tampilan Koleksi Buku: Mobile & Tablet Cards (xl:hidden) & Desktop Table (hidden xl:block) */}
-      <div className="flex-1 min-h-0 flex flex-col justify-between bg-white rounded-2xl lg:rounded-3xl border border-[#D9B76A]/20 shadow-sm overflow-hidden">
+      <div className="bg-white rounded-2xl lg:rounded-3xl border border-[#D9B76A]/20 shadow-sm overflow-hidden">
         {/* ======================================================== */}
         {/* 1. MOBILE & TABLET CARDS VIEW (xl:hidden)                */}
-        {/* Fitted inside viewport container without outer scroll    */}
         {/* ======================================================== */}
-        <div className="xl:hidden flex-1 min-h-0 overflow-y-auto p-2.5 sm:p-3.5">
+        <div className="xl:hidden p-2.5 sm:p-3.5">
           {loading ? (
             <div className="py-12 px-4 text-center text-gray-500">
               <Loader2 className="w-6 h-6 animate-spin mx-auto text-[#174B35] mb-2" />
@@ -572,176 +616,208 @@ export function BookManagement({ initialCategoryFilter, onClearCategoryFilter }:
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 sm:gap-3">
-              {books.map((b) => (
-                <div key={b.id} className="p-4 rounded-2xl bg-[#FAF7F2]/60 border border-[#D9B76A]/25 space-y-3 hover:bg-white hover:border-[#174B35]/30 hover:shadow-sm transition-all flex flex-col justify-between">
-                  {/* Header Card: Cover & Identitas Buku */}
-                  <div className="flex items-start space-x-3.5">
-                    <div 
-                      onClick={() => b.cover_path && setSelectedCoverBook(b)}
-                      className={`w-16 h-22 shrink-0 rounded-xl overflow-hidden shadow-sm border border-[#D9B76A]/30 relative ${
-                        b.cover_path ? 'cursor-pointer active:scale-95 transition-transform' : ''
-                      }`}
-                      title={b.cover_path ? 'Klik untuk melihat sampul' : 'Belum ada berkas sampul'}
-                    >
-                      <BookCoverImage
-                        coverPath={b.cover_path}
-                        alt={b.title}
-                        containerClassName="w-full h-full bg-[#FAF7F2] flex items-center justify-center"
-                        fallbackIconClassName="w-6 h-6 text-[#D9B76A]"
-                        showHoverZoom={Boolean(b.cover_path)}
-                      />
-                    </div>
-
-                    <div className="min-w-0 flex-1 space-y-1">
-                      <div className="flex items-center justify-between gap-1.5 flex-wrap">
-                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold capitalize ${
-                          b.status === 'published'
-                            ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
-                            : b.status === 'draft'
-                            ? 'bg-amber-50 text-amber-800 border border-amber-200'
-                            : 'bg-gray-100 text-gray-700 border border-gray-200'
-                        }`}>
-                          {b.status}
-                        </span>
-                        <span className="px-2 py-0.5 rounded-md bg-[#F5F0E6] text-[#174B35] font-semibold text-[10px] truncate max-w-[140px]">
-                          {b.category?.name || 'Tanpa Kategori'}
-                        </span>
-                      </div>
-
-                      <h4 
+              {books.map((b) => {
+                const isFeatured = featuredBookIds.includes(b.id);
+                const rankIndex = featuredBookIds.indexOf(b.id);
+                return (
+                  <div key={b.id} className="p-4 rounded-2xl bg-[#FAF7F2]/60 border border-[#D9B76A]/25 space-y-3 hover:bg-white hover:border-[#174B35]/30 hover:shadow-sm transition-all flex flex-col justify-between">
+                    {/* Header Card: Elemen 3D Book & Identitas Buku */}
+                    <div className="flex items-center space-x-3.5">
+                      <Librarian3DBook
+                        book={b}
+                        size="sm"
+                        rankBadge={isFeatured ? rankIndex + 1 : undefined}
                         onClick={() => b.cover_path && setSelectedCoverBook(b)}
-                        className={`font-bold text-[#211E19] text-sm leading-snug line-clamp-2 ${
-                          b.cover_path ? 'cursor-pointer active:text-[#174B35]' : ''
+                        titleHint={b.cover_path ? 'Klik untuk melihat sampul buku' : b.title}
+                      />
+
+                      <div className="min-w-0 flex-1 space-y-1">
+                        <div className="flex items-center justify-between gap-1.5 flex-wrap">
+                          <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold capitalize ${
+                            b.status === 'published'
+                              ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+                              : b.status === 'draft'
+                              ? 'bg-amber-50 text-amber-800 border border-amber-200'
+                              : 'bg-gray-100 text-gray-700 border border-gray-200'
+                          }`}>
+                            {b.status}
+                          </span>
+                          <span className="px-2 py-0.5 rounded-md bg-[#EFECE4] text-[#211E19] font-mono font-bold text-[10px] uppercase truncate max-w-[140px]">
+                            {b.category?.name || 'Tanpa Kategori'}
+                          </span>
+                        </div>
+
+                        <h4 
+                          onClick={() => b.cover_path && setSelectedCoverBook(b)}
+                          className={`font-bold text-[#211E19] text-sm leading-snug line-clamp-2 ${
+                            b.cover_path ? 'cursor-pointer active:text-[#174B35]' : ''
+                          }`}
+                        >
+                          {b.title}
+                        </h4>
+
+                        <p className="text-xs text-[#594A3B] font-medium truncate">
+                          Penulis: {b.author}
+                        </p>
+
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px] text-gray-400 font-mono">
+                          {b.publisher && (
+                            <span className="truncate max-w-[150px]">
+                              {b.publisher} {b.publication_year ? `(${b.publication_year})` : ''}
+                            </span>
+                          )}
+                          {b.isbn && <span>ISBN: {b.isbn}</span>}
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Baris Klasifikasi DDC & Tombol Tampilkan di Dashboard (Rak 3D Top 10) */}
+                    <div className="flex items-center justify-between gap-2 py-1.5 px-3 rounded-xl bg-white border border-[#D9B76A]/20 text-xs">
+                      <div className="flex items-center space-x-1.5 min-w-0">
+                        <span className="text-[11px] text-[#594A3B]">DDC:</span>
+                        {b.ddc_number ? (
+                          <span className="font-mono font-bold text-[#211E19]">{b.ddc_number}</span>
+                        ) : (
+                          <span className="text-gray-400 italic text-[11px]">Belum diisi</span>
+                        )}
+                        {b.ddc_number && (
+                          <span className={`text-[10px] px-1.5 py-0.5 rounded font-mono font-medium ${
+                            b.ddc_status === 'verified' 
+                              ? 'bg-emerald-100 text-emerald-800' 
+                              : b.ddc_status === 'rejected' 
+                              ? 'bg-red-100 text-red-800' 
+                              : 'bg-amber-100 text-amber-800'
+                          }`}>
+                            {b.ddc_status}
+                          </span>
+                        )}
+                      </div>
+
+                      {/* Tombol Toggle Tampilkan Buku di Rak Katalog 3D Dashboard */}
+                      <button
+                        type="button"
+                        onClick={() => handleToggleDashboardShelf(b)}
+                        className={`inline-flex items-center space-x-1 px-2.5 py-1 rounded-lg text-[10px] font-bold transition-all shrink-0 cursor-pointer border ${
+                          isFeatured
+                            ? 'bg-[#174B35] text-[#D9B76A] border-[#174B35] shadow-2xs'
+                            : 'bg-[#FAF7F2] text-[#594A3B] border-[#D9B76A]/40 hover:border-[#174B35]/50 hover:text-[#174B35]'
                         }`}
+                        title={
+                          isFeatured
+                            ? isIndonesian
+                              ? 'Buku sedang ditampilkan di Rak Katalog 3D Dashboard (Klik untuk melepas)'
+                              : 'Book is currently shown on the Dashboard 3D Shelf (Click to remove)'
+                            : isIndonesian
+                            ? 'Tampilkan buku ini di Rak Katalog 3D Dashboard (Top 10)'
+                            : 'Display this book on the Dashboard 3D Catalog Shelf (Top 10)'
+                        }
                       >
-                        {b.title}
-                      </h4>
+                        <LayoutDashboard className="w-3 h-3 shrink-0" />
+                        <span>
+                          {isFeatured
+                            ? isIndonesian
+                              ? `Di Dashboard (#${rankIndex + 1})`
+                              : `On Dashboard (#${rankIndex + 1})`
+                            : isIndonesian
+                            ? '+ Tampilkan di Dashboard'
+                            : '+ Show on Dashboard'}
+                        </span>
+                      </button>
+                    </div>
 
-                      <p className="text-xs text-[#594A3B] font-medium truncate">
-                        Penulis: {b.author}
-                      </p>
+                    {/* Tombol Aksi Touch-Friendly untuk Mobile & Tablet */}
+                    <div className="flex items-center justify-between gap-1.5 pt-1">
+                      <div className="flex items-center space-x-1.5">
+                        {b.cover_path && (
+                          <button
+                            onClick={() => setSelectedCoverBook(b)}
+                            className="inline-flex items-center space-x-1 px-2.5 py-1.5 rounded-xl bg-emerald-50 text-emerald-800 border border-emerald-200 text-xs font-semibold active:bg-emerald-100 transition-colors cursor-pointer"
+                            title="Buka Sampul Penuh"
+                          >
+                            <Image className="w-3.5 h-3.5 text-emerald-700" />
+                            <span>Sampul</span>
+                          </button>
+                        )}
 
-                      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px] text-gray-400 font-mono">
-                        {b.publication_year && <span>{b.publication_year}</span>}
-                        {b.publisher && <span className="truncate max-w-[120px]">&bull; {b.publisher}</span>}
-                        {b.isbn && <span>&bull; {b.isbn}</span>}
+                        {b.pdf_path && (
+                          <button
+                            onClick={() => setPreviewBook(b)}
+                            className="inline-flex items-center space-x-1 px-2.5 py-1.5 rounded-xl bg-[#174B35] text-[#D9B76A] text-xs font-semibold active:bg-[#123d2b] transition-colors shadow-2xs cursor-pointer"
+                            title="Buka Pembaca Flipbook HTML5"
+                          >
+                            <BookOpen className="w-3.5 h-3.5 text-[#D9B76A]" />
+                            <span>Baca PDF</span>
+                          </button>
+                        )}
+                      </div>
+
+                      <div className="flex items-center space-x-1">
+                        <button
+                          onClick={() => handleOpenEdit(b)}
+                          className="p-2 rounded-xl text-blue-700 bg-blue-50 active:bg-blue-100 transition-colors cursor-pointer"
+                          title="Edit Metadata Buku"
+                          aria-label="Edit Buku"
+                        >
+                          <Edit className="w-4 h-4" />
+                        </button>
+
+                        {b.status === 'archived' ? (
+                          <>
+                            <button
+                              onClick={() => handleRestore(b.id, b.title)}
+                              className="p-2 rounded-xl text-emerald-700 bg-emerald-50 active:bg-emerald-100 transition-colors cursor-pointer"
+                              title="Pulihkan Buku ke Published"
+                              aria-label="Pulihkan Buku"
+                            >
+                              <RotateCcw className="w-4 h-4" />
+                            </button>
+                            <button
+                              onClick={() => openDeleteConfirmation(b)}
+                              className="p-2 rounded-xl text-red-700 bg-red-50 active:bg-red-100 transition-colors cursor-pointer"
+                              title="Hapus Permanen Buku & Berkas dari Basis Data"
+                              aria-label="Hapus Permanen Buku"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          </>
+                        ) : (
+                          <button
+                            onClick={() => openArchiveConfirmation(b)}
+                            className="p-2 rounded-xl text-amber-700 bg-amber-50 active:bg-amber-100 transition-colors cursor-pointer"
+                            title="Arsipkan Buku"
+                            aria-label="Arsipkan Buku"
+                          >
+                            <Archive className="w-4 h-4" />
+                          </button>
+                        )}
                       </div>
                     </div>
                   </div>
-
-                  {/* Klasifikasi DDC Sub-Row */}
-                  <div className="flex items-center justify-between py-1.5 px-3 rounded-xl bg-white border border-[#D9B76A]/20 text-xs">
-                    <div className="flex items-center space-x-1.5">
-                      <span className="text-[11px] text-[#594A3B]">DDC:</span>
-                      {b.ddc_number ? (
-                        <span className="font-mono font-bold text-[#174B35]">{b.ddc_number}</span>
-                      ) : (
-                        <span className="text-gray-400 italic text-[11px]">Belum diisi</span>
-                      )}
-                    </div>
-                    {b.ddc_number && (
-                      <span className={`text-[10px] px-2 py-0.5 rounded font-medium ${
-                        b.ddc_status === 'verified' 
-                          ? 'bg-emerald-100 text-emerald-800' 
-                          : b.ddc_status === 'rejected' 
-                          ? 'bg-red-100 text-red-800' 
-                          : 'bg-amber-100 text-amber-800'
-                      }`}>
-                        {b.ddc_status}
-                      </span>
-                    )}
-                  </div>
-
-                  {/* Tombol Aksi Touch-Friendly untuk Mobile & Tablet (Tanpa Perlu Slide) */}
-                  <div className="flex items-center justify-between gap-1.5 pt-1">
-                    <div className="flex items-center space-x-1.5">
-                      {b.cover_path && (
-                        <button
-                          onClick={() => setSelectedCoverBook(b)}
-                          className="inline-flex items-center space-x-1 px-2.5 py-1.5 rounded-xl bg-emerald-50 text-emerald-800 border border-emerald-200 text-xs font-semibold active:bg-emerald-100 transition-colors"
-                          title="Buka Sampul Penuh"
-                        >
-                          <Image className="w-3.5 h-3.5 text-emerald-700" />
-                          <span>Sampul</span>
-                        </button>
-                      )}
-
-                      {b.pdf_path && (
-                        <button
-                          onClick={() => setPreviewBook(b)}
-                          className="inline-flex items-center space-x-1 px-2.5 py-1.5 rounded-xl bg-[#174B35] text-[#D9B76A] text-xs font-semibold active:bg-[#123d2b] transition-colors shadow-2xs"
-                          title="Buka Pembaca Flipbook HTML5"
-                        >
-                          <BookOpen className="w-3.5 h-3.5 text-[#D9B76A]" />
-                          <span>Baca PDF</span>
-                        </button>
-                      )}
-                    </div>
-
-                    <div className="flex items-center space-x-1">
-                      <button
-                        onClick={() => handleOpenEdit(b)}
-                        className="p-2 rounded-xl text-blue-700 bg-blue-50 active:bg-blue-100 transition-colors"
-                        title="Edit Metadata Buku"
-                        aria-label="Edit Buku"
-                      >
-                        <Edit className="w-4 h-4" />
-                      </button>
-
-                      {b.status === 'archived' ? (
-                        <>
-                          <button
-                            onClick={() => handleRestore(b.id, b.title)}
-                            className="p-2 rounded-xl text-emerald-700 bg-emerald-50 active:bg-emerald-100 transition-colors"
-                            title="Pulihkan Buku ke Published"
-                            aria-label="Pulihkan Buku"
-                          >
-                            <RotateCcw className="w-4 h-4" />
-                          </button>
-                          <button
-                            onClick={() => openDeleteConfirmation(b)}
-                            className="p-2 rounded-xl text-red-700 bg-red-50 active:bg-red-100 transition-colors"
-                            title="Hapus Permanen Buku & Berkas dari Basis Data"
-                            aria-label="Hapus Permanen Buku"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
-                        </>
-                      ) : (
-                        <button
-                          onClick={() => openArchiveConfirmation(b)}
-                          className="p-2 rounded-xl text-amber-700 bg-amber-50 active:bg-amber-100 transition-colors"
-                          title="Arsipkan Buku"
-                          aria-label="Arsipkan Buku"
-                        >
-                          <Archive className="w-4 h-4" />
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </div>
 
         {/* ======================================================== */}
         {/* 2. DESKTOP TABLE VIEW (hidden xl:block)                  */}
-        {/* Tabel lengkap untuk layar monitor desktop lebar          */}
+        {/* Sesuai referensi Gambar 2: Buku (Pratinjau 3D)           */}
         {/* ======================================================== */}
         <div className="hidden xl:block overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="bg-[#F5F0E6] text-[#174B35] font-bold border-b border-[#D9B76A]/20">
+            <thead className="bg-[#FAF8F4] text-[#174B35] font-bold border-b border-[#D9B76A]/25">
               <tr>
-                <th className="py-3 px-4">{t('bookColTitle')}</th>
-                <th className="py-3 px-4">{t('categoryColTitle')}</th>
-                <th className="py-3 px-4">{t('ddcColTitle')}</th>
-                <th className="py-3 px-4">{t('statusColTitle')}</th>
-                <th className="py-3 px-4">{t('filesColTitle')}</th>
-                <th className="py-3 px-4 text-right">{t('actionsColTitle')}</th>
+                <th className="py-3.5 px-5">
+                  {isIndonesian ? 'Buku (Pratinjau 3D)' : 'Book (3D Preview)'}
+                </th>
+                <th className="py-3.5 px-4">{t('categoryColTitle')}</th>
+                <th className="py-3.5 px-4">{t('ddcColTitle')}</th>
+                <th className="py-3.5 px-4">{t('statusColTitle')}</th>
+                <th className="py-3.5 px-4">{t('filesColTitle')}</th>
+                <th className="py-3.5 px-5 text-right">{t('actionsColTitle')}</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-gray-100">
+            <tbody className="divide-y divide-[#D9B76A]/15">
               {loading ? (
                 <tr>
                   <td colSpan={6} className="py-12 text-center text-gray-500">
@@ -758,176 +834,205 @@ export function BookManagement({ initialCategoryFilter, onClearCategoryFilter }:
                   </td>
                 </tr>
               ) : (
-                books.map((b) => (
-                  <tr key={b.id} className="hover:bg-gray-50/70 transition-colors">
-                    <td className="py-3 px-4">
-                      <div className="flex items-center space-x-3.5">
-                        {/* Thumbnail Sampul Buku */}
-                        <div 
-                          onClick={() => b.cover_path && setSelectedCoverBook(b)}
-                          className={`w-12 h-16 shrink-0 rounded-lg overflow-hidden shadow-sm border border-[#D9B76A]/30 relative ${
-                            b.cover_path ? 'cursor-pointer hover:ring-2 hover:ring-[#174B35]/50 transition-all' : ''
-                          }`}
-                          title={b.cover_path ? 'Klik untuk melihat sampul buku penuh' : 'Belum ada berkas sampul'}
-                        >
-                          <BookCoverImage
-                            coverPath={b.cover_path}
-                            alt={b.title}
-                            containerClassName="w-full h-full bg-[#FAF7F2] flex items-center justify-center"
-                            fallbackIconClassName="w-5 h-5 text-[#D9B76A]"
-                            showHoverZoom={Boolean(b.cover_path)}
-                          />
-                        </div>
-
-                        {/* Metadata Buku */}
-                        <div className="min-w-0">
-                          <div 
+                books.map((b) => {
+                  const isFeatured = featuredBookIds.includes(b.id);
+                  const rankIndex = featuredBookIds.indexOf(b.id);
+                  return (
+                    <tr key={b.id} className="hover:bg-[#FAF8F4]/70 transition-colors">
+                      <td className="py-4 px-5">
+                        <div className="flex items-center space-x-4">
+                          {/* Elemen 3D Book sesuai Gambar 2 */}
+                          <Librarian3DBook
+                            book={b}
+                            size="sm"
+                            rankBadge={isFeatured ? rankIndex + 1 : undefined}
                             onClick={() => b.cover_path && setSelectedCoverBook(b)}
-                            className={`font-bold text-[#211E19] text-sm leading-tight line-clamp-1 ${b.cover_path ? 'hover:text-[#174B35] cursor-pointer' : ''}`}
-                            title={b.title}
-                          >
-                            {b.title}
-                          </div>
-                          <div className="text-[11px] text-[#594A3B] mt-0.5 font-medium">Penulis: {b.author}</div>
-                          {b.publisher && (
-                            <div className="text-[10px] text-gray-400 mt-0.5">
-                              {b.publisher} ({b.publication_year || '-'})
-                            </div>
-                          )}
-                          {b.isbn && (
-                            <div className="text-[10px] text-gray-400 font-mono">
-                              ISBN: {b.isbn}
-                            </div>
-                          )}
-                        </div>
-                      </div>
-                    </td>
-                    <td className="py-3 px-4">
-                      <span className="px-2 py-0.5 rounded-md bg-[#F5F0E6] text-[#174B35] font-semibold text-[11px]">
-                        {b.category?.name || 'Tanpa Kategori'}
-                      </span>
-                    </td>
-                    <td className="py-3 px-4">
-                      {b.ddc_number ? (
-                        <div>
-                          <span className="font-mono font-bold text-[#174B35]">{b.ddc_number}</span>
-                          <span className={`ml-2 text-[10px] px-1.5 py-0.5 rounded ${
-                            b.ddc_status === 'verified' 
-                              ? 'bg-emerald-50 text-emerald-700' 
-                              : b.ddc_status === 'rejected' 
-                              ? 'bg-red-50 text-red-700' 
-                              : 'bg-amber-50 text-amber-700'
-                          }`}>
-                            {b.ddc_status}
-                          </span>
-                        </div>
-                      ) : (
-                        <span className="text-gray-400 italic text-[11px]">Belum diisi</span>
-                      )}
-                    </td>
-                    <td className="py-3 px-4">
-                      <span className={`px-2.5 py-1 rounded-full text-[11px] font-semibold capitalize ${
-                        b.status === 'published'
-                          ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
-                          : b.status === 'draft'
-                          ? 'bg-amber-50 text-amber-800 border border-amber-200'
-                          : 'bg-gray-100 text-gray-700 border border-gray-200'
-                      }`}>
-                        {b.status}
-                      </span>
-                    </td>
-                    <td className="py-3 px-4">
-                      <div className="flex flex-col space-y-1.5 text-[11px]">
-                        {b.cover_path ? (
-                          <button
-                            onClick={() => setSelectedCoverBook(b)}
-                            className="inline-flex items-center space-x-1.5 text-emerald-800 hover:text-emerald-950 font-semibold bg-emerald-50 hover:bg-emerald-100 px-2 py-1 rounded-lg border border-emerald-200 transition-colors w-fit"
-                            title="Klik untuk membuka sampul buku"
-                          >
-                            <Image className="w-3.5 h-3.5 text-emerald-700" />
-                            <span>Lihat Sampul</span>
-                          </button>
-                        ) : (
-                          <span className="inline-flex items-center space-x-1 text-gray-400 text-[10px] px-1">
-                            <Image className="w-3.5 h-3.5" />
-                            <span>Tanpa Sampul</span>
-                          </span>
-                        )}
+                            titleHint={b.cover_path ? 'Klik untuk melihat sampul buku penuh' : b.title}
+                          />
 
-                        {b.pdf_path ? (
-                          <button
-                            onClick={() => setPreviewBook(b)}
-                            className="inline-flex items-center space-x-1.5 text-teal-800 hover:text-teal-950 font-semibold bg-teal-50 hover:bg-teal-100 px-2 py-1 rounded-lg border border-teal-200 transition-colors w-fit"
-                            title="Buka Pembaca Flipbook Naskah PDF"
-                          >
-                            <FileText className="w-3.5 h-3.5 text-teal-700" />
-                            <span>Naskah PDF</span>
-                          </button>
-                        ) : (
-                          <span className="inline-flex items-center space-x-1 text-gray-400 text-[10px] px-1">
-                            <FileText className="w-3.5 h-3.5" />
-                            <span>Tanpa PDF</span>
-                          </span>
-                        )}
-                      </div>
-                    </td>
-                    <td className="py-3 px-4 text-right">
-                      <div className="flex items-center justify-end space-x-1.5">
-                        {b.cover_path && (
-                          <button
-                            onClick={() => setSelectedCoverBook(b)}
-                            className="p-1.5 rounded-lg text-amber-700 hover:bg-amber-50 transition-colors"
-                            title="Lihat Sampul Buku (Cover)"
-                          >
-                            <Eye className="w-4 h-4" />
-                          </button>
-                        )}
-                        {b.pdf_path && (
-                          <button
-                            onClick={() => setPreviewBook(b)}
-                            className="p-1.5 rounded-lg text-emerald-700 hover:bg-emerald-50 transition-colors"
-                            title="Buka Pembaca Flipbook HTML5"
-                          >
-                            <BookOpen className="w-4 h-4" />
-                          </button>
-                        )}
-                        <button
-                          onClick={() => handleOpenEdit(b)}
-                          className="p-1.5 rounded-lg text-blue-600 hover:bg-blue-50 transition-colors"
-                          title="Edit Metadata Buku"
-                        >
-                          <Edit className="w-4 h-4" />
-                        </button>
-                        {b.status === 'archived' ? (
-                          <>
-                            <button
-                              onClick={() => handleRestore(b.id, b.title)}
-                              className="p-1.5 rounded-lg text-emerald-600 hover:bg-emerald-50 transition-colors"
-                              title="Pulihkan Buku ke Published"
+                          {/* Metadata Bibliografi Buku */}
+                          <div className="min-w-0 max-w-[230px]">
+                            <div 
+                              onClick={() => b.cover_path && setSelectedCoverBook(b)}
+                              className={`font-bold text-[#211E19] text-sm leading-snug line-clamp-2 ${b.cover_path ? 'hover:text-[#174B35] cursor-pointer' : ''}`}
+                              title={b.title}
                             >
-                              <RotateCcw className="w-4 h-4" />
-                            </button>
-                            <button
-                              onClick={() => openDeleteConfirmation(b)}
-                              className="p-1.5 rounded-lg text-red-600 hover:bg-red-50 transition-colors"
-                              title="Hapus Permanen Buku & Berkas dari Basis Data"
-                            >
-                              <Trash2 className="w-4 h-4" />
-                            </button>
-                          </>
+                              {b.title}
+                            </div>
+                            <div className="text-[11px] text-[#594A3B] mt-0.5 font-medium">
+                              Penulis: {b.author}
+                            </div>
+                            {b.publisher && (
+                              <div className="text-[11px] text-gray-400 mt-0.5 leading-tight">
+                                {b.publisher} ({b.publication_year || '-'})
+                              </div>
+                            )}
+                            {b.isbn && (
+                              <div className="text-[11px] text-gray-400 font-mono mt-0.5">
+                                ISBN: {b.isbn}
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      </td>
+                      <td className="py-4 px-4">
+                        <span className="inline-block px-3 py-1.5 rounded-xl bg-[#EFECE4] text-[#211E19] font-mono font-bold text-[11px] uppercase tracking-wide max-w-[150px] leading-snug">
+                          {b.category?.name || 'Tanpa Kategori'}
+                        </span>
+                      </td>
+                      <td className="py-4 px-4">
+                        {b.ddc_number ? (
+                          <div className="flex items-center space-x-2">
+                            <span className="font-mono font-bold text-[#211E19] text-xs">{b.ddc_number}</span>
+                            <span className={`text-[10px] font-mono font-semibold px-2 py-0.5 rounded-md ${
+                              b.ddc_status === 'verified' 
+                                ? 'bg-emerald-100/80 text-emerald-800' 
+                                : b.ddc_status === 'rejected' 
+                                ? 'bg-red-100 text-red-800' 
+                                : 'bg-amber-100 text-amber-800'
+                            }`}>
+                              {b.ddc_status}
+                            </span>
+                          </div>
                         ) : (
-                          <button
-                            onClick={() => openArchiveConfirmation(b)}
-                            className="p-1.5 rounded-lg text-amber-600 hover:bg-amber-50 transition-colors"
-                            title="Arsipkan Buku (Soft Delete)"
-                          >
-                            <Archive className="w-4 h-4" />
-                          </button>
+                          <span className="text-gray-400 italic text-[11px]">Belum diisi</span>
                         )}
-                      </div>
-                    </td>
-                  </tr>
-                ))
+                      </td>
+                      <td className="py-4 px-4">
+                        <span className={`px-3 py-1 rounded-full text-[11px] font-semibold capitalize ${
+                          b.status === 'published'
+                            ? 'bg-emerald-50 text-emerald-800 border border-emerald-200/80'
+                            : b.status === 'draft'
+                            ? 'bg-amber-50 text-amber-800 border border-amber-200'
+                            : 'bg-gray-100 text-gray-700 border border-gray-200'
+                        }`}>
+                          {b.status}
+                        </span>
+                      </td>
+                      <td className="py-4 px-4">
+                        <div className="flex flex-col space-y-1.5 text-[11px]">
+                          {b.cover_path ? (
+                            <button
+                              onClick={() => setSelectedCoverBook(b)}
+                              className="inline-flex items-center space-x-1.5 text-emerald-900 hover:text-emerald-950 font-semibold bg-emerald-50/80 hover:bg-emerald-100 px-3 py-1.5 rounded-xl border border-emerald-200 transition-colors w-fit cursor-pointer"
+                              title="Klik untuk membuka sampul buku"
+                            >
+                              <Image className="w-3.5 h-3.5 text-emerald-700" />
+                              <span>Lihat Sampul</span>
+                            </button>
+                          ) : (
+                            <span className="inline-flex items-center space-x-1 text-gray-400 text-[10px] px-1">
+                              <Image className="w-3.5 h-3.5" />
+                              <span>Tanpa Sampul</span>
+                            </span>
+                          )}
+
+                          {b.pdf_path ? (
+                            <button
+                              onClick={() => setPreviewBook(b)}
+                              className="inline-flex items-center space-x-1.5 text-teal-900 hover:text-teal-950 font-semibold bg-teal-50/80 hover:bg-teal-100 px-3 py-1.5 rounded-xl border border-teal-200 transition-colors w-fit cursor-pointer"
+                              title="Buka Pembaca Flipbook Naskah PDF"
+                            >
+                              <FileText className="w-3.5 h-3.5 text-teal-700" />
+                              <span>Naskah PDF</span>
+                            </button>
+                          ) : (
+                            <span className="inline-flex items-center space-x-1 text-gray-400 text-[10px] px-1">
+                              <FileText className="w-3.5 h-3.5" />
+                              <span>Tanpa PDF</span>
+                            </span>
+                          )}
+                        </div>
+                      </td>
+                      <td className="py-4 px-5 text-right">
+                        <div className="flex items-center justify-end space-x-1.5">
+                          {/* Tombol Toggle Tampilkan di Rak Katalog 3D Dashboard (Top 10) */}
+                          <button
+                            type="button"
+                            onClick={() => handleToggleDashboardShelf(b)}
+                            className={`inline-flex items-center space-x-1 px-2.5 py-1.5 rounded-xl text-[10px] font-bold transition-all cursor-pointer border ${
+                              isFeatured
+                                ? 'bg-[#174B35] text-[#D9B76A] border-[#174B35] shadow-2xs'
+                                : 'bg-[#FAF8F4] text-[#594A3B] border-[#D9B76A]/40 hover:border-[#174B35]/50 hover:text-[#174B35]'
+                            }`}
+                            title={
+                              isFeatured
+                                ? isIndonesian
+                                  ? `Sedang tampil di Rak 3D Dashboard (#${rankIndex + 1}) — Klik untuk melepas`
+                                  : `Shown on Dashboard 3D Shelf (#${rankIndex + 1}) — Click to remove`
+                                : isIndonesian
+                                ? 'Tampilkan buku ini di Rak Katalog 3D Dashboard (Top 10)'
+                                : 'Show this book on Dashboard 3D Catalog Shelf (Top 10)'
+                            }
+                          >
+                            <LayoutDashboard className="w-3.5 h-3.5 shrink-0" />
+                            <span>
+                              {isFeatured
+                                ? isIndonesian
+                                  ? `Rak 3D #${rankIndex + 1}`
+                                  : `3D Shelf #${rankIndex + 1}`
+                                : isIndonesian
+                                ? '+ Rak 3D'
+                                : '+ 3D Shelf'}
+                            </span>
+                          </button>
+
+                          {b.cover_path && (
+                            <button
+                              onClick={() => setSelectedCoverBook(b)}
+                              className="p-1.5 rounded-lg text-amber-700 hover:bg-amber-50 transition-colors cursor-pointer"
+                              title="Lihat Sampul Buku (Cover)"
+                            >
+                              <Eye className="w-4 h-4" />
+                            </button>
+                          )}
+                          {b.pdf_path && (
+                            <button
+                              onClick={() => setPreviewBook(b)}
+                              className="p-1.5 rounded-lg text-emerald-700 hover:bg-emerald-50 transition-colors cursor-pointer"
+                              title="Buka Pembaca Flipbook HTML5"
+                            >
+                              <BookOpen className="w-4 h-4" />
+                            </button>
+                          )}
+                          <button
+                            onClick={() => handleOpenEdit(b)}
+                            className="p-1.5 rounded-lg text-blue-600 hover:bg-blue-50 transition-colors cursor-pointer"
+                            title="Edit Metadata Buku"
+                          >
+                            <Edit className="w-4 h-4" />
+                          </button>
+                          {b.status === 'archived' ? (
+                            <>
+                              <button
+                                onClick={() => handleRestore(b.id, b.title)}
+                                className="p-1.5 rounded-lg text-emerald-600 hover:bg-emerald-50 transition-colors cursor-pointer"
+                                title="Pulihkan Buku ke Published"
+                              >
+                                <RotateCcw className="w-4 h-4" />
+                              </button>
+                              <button
+                                onClick={() => openDeleteConfirmation(b)}
+                                className="p-1.5 rounded-lg text-red-600 hover:bg-red-50 transition-colors cursor-pointer"
+                                title="Hapus Permanen Buku & Berkas dari Basis Data"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            </>
+                          ) : (
+                            <button
+                              onClick={() => openArchiveConfirmation(b)}
+                              className="p-1.5 rounded-lg text-red-600 hover:bg-red-50 transition-colors cursor-pointer"
+                              title="Arsipkan Buku (Soft Delete)"
+                            >
+                              <Archive className="w-4 h-4" />
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })
               )}
             </tbody>
           </table>

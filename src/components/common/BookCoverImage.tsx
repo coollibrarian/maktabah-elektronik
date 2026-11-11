@@ -14,6 +14,50 @@ interface BookCoverImageProps {
 
 // In-memory cache for signed URLs to prevent duplicate network calls
 const coverUrlCache = new Map<string, { url: string; expiresAt: number }>();
+const inflightCoverRequests = new Map<string, Promise<string | null>>();
+
+export function getSyncCachedCoverUrl(coverPath?: string | null): string | null {
+  if (!coverPath) return null;
+  const cached = coverUrlCache.get(coverPath);
+  if (cached && cached.expiresAt > Date.now()) {
+    return cached.url;
+  }
+  return null;
+}
+
+export function resolveBookCoverSignedUrl(coverPath?: string | null): Promise<string | null> {
+  if (!coverPath) return Promise.resolve(null);
+
+  const cachedUrl = getSyncCachedCoverUrl(coverPath);
+  if (cachedUrl) {
+    return Promise.resolve(cachedUrl);
+  }
+
+  const existingInflight = inflightCoverRequests.get(coverPath);
+  if (existingInflight) {
+    return existingInflight;
+  }
+
+  const requestPromise = catalogService
+    .getSignedMediaUrl('book-covers', coverPath, 3600)
+    .then((url) => {
+      if (url) {
+        coverUrlCache.set(coverPath, {
+          url,
+          expiresAt: Date.now() + 50 * 60 * 1000
+        });
+        return url;
+      }
+      return null;
+    })
+    .catch(() => null)
+    .finally(() => {
+      inflightCoverRequests.delete(coverPath);
+    });
+
+  inflightCoverRequests.set(coverPath, requestPromise);
+  return requestPromise;
+}
 
 export function BookCoverImage({
   coverPath,
@@ -24,7 +68,7 @@ export function BookCoverImage({
   onClick,
   showHoverZoom = false
 }: BookCoverImageProps) {
-  const [imageUrl, setImageUrl] = useState<string | null>(null);
+  const [imageUrl, setImageUrl] = useState<string | null>(() => getSyncCachedCoverUrl(coverPath));
   const [loading, setLoading] = useState(false);
   const [hasError, setHasError] = useState(false);
 
@@ -36,10 +80,9 @@ export function BookCoverImage({
       return;
     }
 
-    // Check memory cache
-    const cached = coverUrlCache.get(coverPath);
-    if (cached && cached.expiresAt > Date.now()) {
-      setImageUrl(cached.url);
+    const cached = getSyncCachedCoverUrl(coverPath);
+    if (cached) {
+      setImageUrl(cached);
       setLoading(false);
       setHasError(false);
       return;
@@ -49,24 +92,15 @@ export function BookCoverImage({
     setLoading(true);
     setHasError(false);
 
-    catalogService
-      .getSignedMediaUrl('book-covers', coverPath, 3600)
+    resolveBookCoverSignedUrl(coverPath)
       .then((url) => {
         if (!isMounted) return;
         if (url) {
-          // Cache URL for 50 minutes (expires in 60 mins)
-          coverUrlCache.set(coverPath, {
-            url,
-            expiresAt: Date.now() + 50 * 60 * 1000
-          });
           setImageUrl(url);
           setHasError(false);
         } else {
           setHasError(true);
         }
-      })
-      .catch(() => {
-        if (isMounted) setHasError(true);
       })
       .finally(() => {
         if (isMounted) setLoading(false);

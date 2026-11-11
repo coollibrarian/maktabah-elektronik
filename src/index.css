@@ -33,11 +33,22 @@
     --color-near-black: #f0f4f8;
   }
 
+  html {
+    scroll-behavior: smooth;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
   body {
     font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
     background-color: var(--bg-app);
     color: var(--text-main);
     transition: background-color 0.25s ease, color 0.25s ease;
+    overscroll-behavior-y: none;
+  }
+
+  main, .overflow-y-auto, .overflow-x-auto {
+    -webkit-overflow-scrolling: touch;
   }
 
   /* Penyesuaian Tema Otomatis untuk Warna Utama Applet */

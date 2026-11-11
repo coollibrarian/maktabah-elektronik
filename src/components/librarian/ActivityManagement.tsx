@@ -133,7 +133,7 @@ export function ActivityManagement() {
   };
 
   return (
-    <div className="h-full min-h-0 flex flex-col justify-between gap-2.5 lg:block lg:h-auto lg:space-y-6 overflow-hidden lg:overflow-visible">
+    <div className="w-full space-y-4 lg:space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 shrink-0">
         <div className="min-w-0">
           <h2 className="text-base sm:text-xl lg:text-2xl font-bold text-[#174B35] tracking-tight truncate">{t('librarianActivityTitle')}</h2>
@@ -193,7 +193,7 @@ export function ActivityManagement() {
         </div>
       )}
 
-      <div className="flex-1 min-h-0 flex flex-col justify-between bg-white rounded-2xl lg:rounded-3xl border border-[#D9B76A]/20 shadow-sm overflow-hidden p-3 sm:p-5 lg:p-6 space-y-2.5 lg:space-y-4">
+      <div className="bg-white rounded-2xl lg:rounded-3xl border border-[#D9B76A]/20 shadow-sm overflow-hidden p-3 sm:p-5 lg:p-6 space-y-4">
         <div className="flex items-center justify-between pb-2 lg:pb-3 border-b border-gray-100 shrink-0">
           <span className="text-xs font-bold text-[#174B35] flex items-center space-x-2">
             <Activity className="w-4 h-4 text-[#D9B76A]" />

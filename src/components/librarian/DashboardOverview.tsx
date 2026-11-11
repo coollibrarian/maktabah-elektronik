@@ -1,25 +1,26 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { 
   BookMarked, 
   Users, 
   FolderTree, 
   Binary, 
   RefreshCw, 
-  TrendingUp, 
-  Layers, 
   ArrowUpRight,
   ShieldCheck,
   Activity,
   Printer,
-  FileText
+  Box
 } from 'lucide-react';
-import { catalogService } from '../../services/catalogService';
-import { Book, Category, Profile, BookActivity } from '../../types/database';
+import { Book, Category, BookActivity } from '../../types/database';
 import { getSupabaseClient } from '../../lib/supabase';
 import { useAuth } from '../../contexts/AuthContext';
 import { useLanguage } from '../../contexts/LanguageContext';
 import { LibraryReportModal, ReportTabType } from './LibraryReportModal';
 import { DashboardGuide } from './DashboardGuide';
+import { Librarian3DBook } from './Librarian3DBook';
+import { featuredBooksService } from '../../services/featuredBooksService';
+import { PdfReaderModal } from '../reader/PdfReaderModal';
+import { CoverPreviewModal } from './CoverPreviewModal';
 
 interface DashboardOverviewProps {
   onNavigateToTab: (tab: 'books' | 'categories' | 'members' | 'ddc' | 'activity') => void;
@@ -28,7 +29,7 @@ interface DashboardOverviewProps {
 export function DashboardOverview({ onNavigateToTab }: DashboardOverviewProps) {
   const supabase = getSupabaseClient();
   const { profile } = useAuth();
-  const { t } = useLanguage();
+  const { t, isIndonesian } = useLanguage();
 
   const [loading, setLoading] = useState(false);
   const [showReportModal, setShowReportModal] = useState(false);
@@ -42,19 +43,29 @@ export function DashboardOverview({ onNavigateToTab }: DashboardOverviewProps) {
   const [ddcStats, setDdcStats] = useState({ unverified: 0, verified: 0, rejected: 0 });
   const [recentActivities, setRecentActivities] = useState<BookActivity[]>([]);
 
+  // State untuk Rak Katalog 3D Aktif (Top 10 Buku yang Ditampilkan)
+  const [catalogBooks, setCatalogBooks] = useState<Book[]>([]);
+  const [featuredBookIds, setFeaturedBookIds] = useState<string[]>([]);
+  const [readerBook, setReaderBook] = useState<Book | null>(null);
+  const [coverModalBook, setCoverModalBook] = useState<Book | null>(null);
+
   const loadDashboardData = async () => {
     if (!supabase) return;
     setLoading(true);
     try {
-      // 1. Hitung agregasi buku berdasarkan status
-      const [pubRes, draftRes, archRes, memRes, catRes, allBooksRes, actRes] = await Promise.all([
+      const [pubRes, draftRes, archRes, memRes, catRes, allBooksRes, actRes, shelfBooksRes] = await Promise.all([
         supabase.from('books').select('*', { count: 'exact', head: true }).eq('status', 'published').is('deleted_at', null),
         supabase.from('books').select('*', { count: 'exact', head: true }).eq('status', 'draft'),
         supabase.from('books').select('*', { count: 'exact', head: true }).or('status.eq.archived,deleted_at.not.is.null'),
         supabase.from('profiles').select('*', { count: 'exact', head: true }).eq('role', 'member'),
         supabase.from('categories').select('*'),
         supabase.from('books').select('category_id, ddc_status'),
-        supabase.from('book_activity').select('*').order('created_at', { ascending: false }).limit(5)
+        supabase.from('book_activity').select('*').order('created_at', { ascending: false }).limit(5),
+        supabase
+          .from('books')
+          .select('*, category:categories(*)')
+          .is('deleted_at', null)
+          .order('created_at', { ascending: false })
       ]);
 
       setActiveBooksCount(pubRes.count || 0);
@@ -66,7 +77,6 @@ export function DashboardOverview({ onNavigateToTab }: DashboardOverviewProps) {
         setCategories(catRes.data as Category[]);
       }
 
-      // Distribusi kategori & status DDC
       if (allBooksRes.data) {
         const catMap: Record<string, number> = {};
         let unverified = 0;
@@ -89,19 +99,57 @@ export function DashboardOverview({ onNavigateToTab }: DashboardOverviewProps) {
       if (actRes.data) {
         setRecentActivities(actRes.data as BookActivity[]);
       }
+
+      if (shelfBooksRes.data) {
+        const loadedBooks = shelfBooksRes.data as Book[];
+        setCatalogBooks(loadedBooks);
+        setFeaturedBookIds(featuredBooksService.getFeaturedBookIds(loadedBooks));
+      }
     } finally {
       setLoading(false);
     }
   };
 
-  const [mobilePanelTab, setMobilePanelTab] = useState<'categories' | 'activity' | 'guide'>('categories');
+  const [mobilePanelTab, setMobilePanelTab] = useState<'shelf3d' | 'categories' | 'activity' | 'guide'>('shelf3d');
 
   useEffect(() => {
     loadDashboardData();
   }, [supabase]);
 
+  useEffect(() => {
+    const handleSyncFeatured = () => {
+      setFeaturedBookIds(featuredBooksService.getFeaturedBookIds(catalogBooks));
+    };
+    window.addEventListener('maktabah:featured_books_updated', handleSyncFeatured);
+    return () => window.removeEventListener('maktabah:featured_books_updated', handleSyncFeatured);
+  }, [catalogBooks]);
+
+  // Daftar Top 10 Buku yang Ditampilkan pada Rak Katalog 3D Aktif sesuai urutan pilihan Pustakawan
+  const featuredBooks = useMemo(() => {
+    if (catalogBooks.length === 0) return [];
+    const bookMap = new Map(catalogBooks.map((b) => [b.id, b]));
+    const picked: Book[] = [];
+    for (const id of featuredBookIds) {
+      const found = bookMap.get(id);
+      if (found && picked.length < featuredBooksService.MAX_FEATURED_BOOKS) {
+        picked.push(found);
+      }
+    }
+    return picked;
+  }, [catalogBooks, featuredBookIds]);
+
+  const handleBookShelfClick = (book: Book) => {
+    if (book.pdf_path) {
+      setReaderBook(book);
+    } else if (book.cover_path) {
+      setCoverModalBook(book);
+    } else {
+      onNavigateToTab('books');
+    }
+  };
+
   return (
-    <div className="h-full min-h-0 flex flex-col justify-between gap-2.5 lg:block lg:h-auto lg:space-y-4 overflow-hidden lg:overflow-visible">
+    <div className="w-full space-y-4 lg:space-y-6">
       {/* Header Overview Ringkas */}
       <div className="flex flex-wrap items-center justify-between gap-2 bg-white p-2.5 sm:p-3.5 lg:p-4 rounded-2xl border border-[#D9B76A]/20 shadow-2xs shrink-0">
         <div className="min-w-0">
@@ -132,7 +180,7 @@ export function DashboardOverview({ onNavigateToTab }: DashboardOverviewProps) {
         </div>
       </div>
 
-      {/* Komponen Dashboard Guide Khusus Pustakawan (Desktop: langsung tampil, Mobile/Tablet: di dalam tab SOP agar tidak perlu scroll) */}
+      {/* Komponen Dashboard Guide Khusus Pustakawan (Desktop: langsung tampil, Mobile/Tablet: di dalam tab SOP) */}
       <div className="hidden lg:block">
         <DashboardGuide />
       </div>
@@ -206,42 +254,56 @@ export function DashboardOverview({ onNavigateToTab }: DashboardOverviewProps) {
       </div>
 
       {/* Segmented Panel Switcher untuk Mobile & Tablet (< 1024px) */}
-      <div className="lg:hidden grid grid-cols-3 gap-1.5 p-1 rounded-2xl bg-white border border-[#D9B76A]/30 shadow-2xs shrink-0">
+      <div className="lg:hidden grid grid-cols-4 gap-1 p-1 rounded-2xl bg-white border border-[#D9B76A]/30 shadow-2xs shrink-0">
+        <button
+          type="button"
+          onClick={() => setMobilePanelTab('shelf3d')}
+          className={`py-1.5 px-1.5 rounded-xl text-[10px] sm:text-xs font-bold flex items-center justify-center space-x-1 transition-all cursor-pointer ${
+            mobilePanelTab === 'shelf3d'
+              ? 'bg-[#174B35] text-[#D9B76A] shadow-xs'
+              : 'text-[#594A3B] hover:bg-[#F5F0E6]'
+          }`}
+        >
+          <Box className="w-3.5 h-3.5 shrink-0" />
+          <span className="truncate">
+            {isIndonesian ? 'Rak 3D' : '3D Shelf'} ({featuredBooks.length})
+          </span>
+        </button>
         <button
           type="button"
           onClick={() => setMobilePanelTab('categories')}
-          className={`py-1.5 px-2 rounded-xl text-[11px] sm:text-xs font-bold flex items-center justify-center space-x-1.5 transition-all cursor-pointer ${
+          className={`py-1.5 px-1.5 rounded-xl text-[10px] sm:text-xs font-bold flex items-center justify-center space-x-1 transition-all cursor-pointer ${
             mobilePanelTab === 'categories'
               ? 'bg-[#174B35] text-[#D9B76A] shadow-xs'
               : 'text-[#594A3B] hover:bg-[#F5F0E6]'
           }`}
         >
           <FolderTree className="w-3.5 h-3.5 shrink-0" />
-          <span className="truncate">Kategori</span>
+          <span className="truncate">{isIndonesian ? 'Kategori' : 'Categories'}</span>
         </button>
         <button
           type="button"
           onClick={() => setMobilePanelTab('activity')}
-          className={`py-1.5 px-2 rounded-xl text-[11px] sm:text-xs font-bold flex items-center justify-center space-x-1.5 transition-all cursor-pointer ${
+          className={`py-1.5 px-1.5 rounded-xl text-[10px] sm:text-xs font-bold flex items-center justify-center space-x-1 transition-all cursor-pointer ${
             mobilePanelTab === 'activity'
               ? 'bg-[#174B35] text-[#D9B76A] shadow-xs'
               : 'text-[#594A3B] hover:bg-[#F5F0E6]'
           }`}
         >
           <Activity className="w-3.5 h-3.5 shrink-0" />
-          <span className="truncate">Aktivitas</span>
+          <span className="truncate">{isIndonesian ? 'Aktivitas' : 'Activity'}</span>
         </button>
         <button
           type="button"
           onClick={() => setMobilePanelTab('guide')}
-          className={`py-1.5 px-2 rounded-xl text-[11px] sm:text-xs font-bold flex items-center justify-center space-x-1.5 transition-all cursor-pointer ${
+          className={`py-1.5 px-1.5 rounded-xl text-[10px] sm:text-xs font-bold flex items-center justify-center space-x-1 transition-all cursor-pointer ${
             mobilePanelTab === 'guide'
               ? 'bg-[#174B35] text-[#D9B76A] shadow-xs'
               : 'text-[#594A3B] hover:bg-[#F5F0E6]'
           }`}
         >
           <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
-          <span className="truncate">Panduan SOP</span>
+          <span className="truncate">SOP</span>
         </button>
       </div>
 
@@ -252,8 +314,8 @@ export function DashboardOverview({ onNavigateToTab }: DashboardOverviewProps) {
         </div>
       )}
 
-      {/* Grid Distribusi Kategori & Status DDC (Proporsional Viewport-Friendly) */}
-      <div className={`${mobilePanelTab === 'guide' ? 'hidden lg:grid' : 'grid flex-1 min-h-0'} grid-cols-1 lg:grid-cols-2 gap-3 lg:gap-4`}>
+      {/* Grid Distribusi Kategori & Status DDC */}
+      <div className={`${mobilePanelTab === 'guide' || mobilePanelTab === 'shelf3d' ? 'hidden lg:grid' : 'grid flex-1 min-h-0'} grid-cols-1 lg:grid-cols-2 gap-3 lg:gap-4`}>
         {/* Distribusi Koleksi Berdasarkan Kategori */}
         <div className={`${mobilePanelTab === 'categories' ? 'flex' : 'hidden lg:flex'} p-3.5 sm:p-4 lg:p-5 rounded-2xl bg-white border border-[#D9B76A]/20 shadow-2xs flex-col justify-between min-h-0 overflow-hidden`}>
           <div className="flex flex-col h-full min-h-0">
@@ -337,6 +399,120 @@ export function DashboardOverview({ onNavigateToTab }: DashboardOverviewProps) {
           </div>
         </div>
       </div>
+
+      {/* ===================================================================== */}
+      {/* CARD PRATINJAU RAK KATALOG 3D AKTIF (TOP 10 BUKU YANG DITAMPILKAN)    */}
+      {/* Sesuai referensi Gambar 1: Buku 3D di atas rak kayu gelap             */}
+      {/* ===================================================================== */}
+      <div
+        className={`${
+          mobilePanelTab === 'shelf3d' ? 'flex' : 'hidden lg:flex'
+        } flex-col justify-between p-4 sm:p-6 lg:p-7 rounded-3xl bg-[#FAF8F4] border border-[#D9B76A]/30 shadow-xs shrink-0`}
+      >
+        {/* Header Card Rak 3D */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-5 sm:mb-6">
+          <div>
+            <div className="flex items-center gap-2.5 flex-wrap">
+              <h3 className="font-serif font-bold text-base sm:text-xl text-[#211E19] tracking-tight">
+                {isIndonesian
+                  ? 'Pratinjau Rak Katalog 3D Aktif'
+                  : 'Active 3D Catalog Shelf Preview'}
+              </h3>
+              <span className="px-2.5 py-0.5 rounded-full bg-[#174B35]/10 border border-[#174B35]/20 text-[#174B35] font-mono text-[10px] sm:text-xs font-bold">
+                Top {featuredBooks.length}/{featuredBooksService.MAX_FEATURED_BOOKS}{' '}
+                {isIndonesian ? 'Buku' : 'Books'}
+              </span>
+            </div>
+            <p className="text-xs sm:text-sm text-[#6E6254] mt-0.5">
+              {isIndonesian
+                ? 'Klik pada buku untuk melihat detail bibliografi atau membuka 3D Book Reader.'
+                : 'Click on a book to view bibliographic details or open the 3D Book Reader.'}
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => onNavigateToTab('books')}
+            className="inline-flex items-center space-x-1 text-xs sm:text-sm font-semibold text-[#174B35] hover:text-[#0f3324] hover:underline self-start sm:self-center shrink-0 cursor-pointer"
+          >
+            <span>{isIndonesian ? 'Buka Katalog Penuh' : 'Open Full Catalog'}</span>
+            <ArrowUpRight className="w-4 h-4" />
+          </button>
+        </div>
+
+        {/* Area Rak Buku 3D (Menampilkan hingga Top 10 Buku Pilihan) */}
+        {featuredBooks.length === 0 ? (
+          <div className="py-10 text-center space-y-2 bg-white/70 rounded-2xl border border-dashed border-[#D9B76A]/40">
+            <BookMarked className="w-8 h-8 text-[#D9B76A] mx-auto" />
+            <p className="text-xs sm:text-sm font-semibold text-[#211E19]">
+              {isIndonesian
+                ? 'Belum ada buku yang ditampilkan pada Rak Katalog 3D Aktif.'
+                : 'No books are currently displayed on the Active 3D Catalog Shelf.'}
+            </p>
+            <p className="text-[11px] text-[#6E6254]">
+              {isIndonesian ? (
+                <>
+                  Buka menu <strong>Books</strong> lalu klik tombol{' '}
+                  <strong>&ldquo;Tampilkan di Dashboard&rdquo;</strong> pada kartu buku untuk memilih hingga 10 buku unggulan.
+                </>
+              ) : (
+                <>
+                  Open the <strong>Books</strong> menu and click the{' '}
+                  <strong>&ldquo;Show on Dashboard&rdquo;</strong> button on any book card to select up to 10 featured books.
+                </>
+              )}
+            </p>
+          </div>
+        ) : (
+          <div className="w-full">
+            {/* Baris Buku 3D di atas Papan Rak */}
+            <div className="w-full overflow-x-auto pb-2 pt-2 px-2 sm:px-4 no-scrollbar">
+              <div className="min-w-max flex items-end justify-around gap-5 sm:gap-7 lg:gap-8 mx-auto">
+                {featuredBooks.map((book) => (
+                  <Librarian3DBook
+                    key={book.id}
+                    book={book}
+                    size="md"
+                    onClick={() => handleBookShelfClick(book)}
+                    titleHint={
+                      isIndonesian
+                        ? `Klik untuk membaca / melihat detail "${book.title}"`
+                        : `Click to read / view details of "${book.title}"`
+                    }
+                  />
+                ))}
+              </div>
+            </div>
+
+            {/* Papan Rak Kayu Cokelat Tua (Sesuai Gambar 1) */}
+            <div
+              className="w-full h-3 sm:h-3.5 rounded-xs mt-1 shadow-md"
+              style={{
+                background: 'linear-gradient(180deg, #422F21 0%, #342317 55%, #26180E 100%)',
+                boxShadow: '0 6px 14px rgba(38, 24, 14, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.12)'
+              }}
+            />
+          </div>
+        )}
+      </div>
+
+
+
+
+
+      {/* Modal 3D Book Reader (PDF Reader) saat buku di Rak 3D diklik */}
+      {readerBook && (
+        <PdfReaderModal
+          book={readerBook}
+          onClose={() => setReaderBook(null)}
+        />
+      )}
+
+      {/* Modal Pratinjau Sampul & Detail Bibliografi */}
+      <CoverPreviewModal
+        book={coverModalBook}
+        onClose={() => setCoverModalBook(null)}
+      />
 
       {/* Modal Laporan Resmi Perpustakaan */}
       <LibraryReportModal

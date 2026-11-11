@@ -21,6 +21,7 @@ import { catalogService } from '../../services/catalogService';
 import { readingProgressService, BookReadingProgress } from '../../services/readingProgressService';
 import { CitationModal } from '../common/CitationModal';
 import { useLanguage } from '../../contexts/LanguageContext';
+import { Css3DBook } from '../3d/Css3DBook';
 
 interface BookDetailModalProps {
   book: Book;
@@ -288,7 +289,7 @@ export function BookDetailModal({
                 </div>
               </div>
 
-              {/* Area 3D Viewer */}
+              {/* Area 3D Viewer (Konsep Referensi 3D Book CSS: Perspective 500px, Rotate -26deg -> 0deg Hover, Thickness 50px) */}
               <div 
                 className="relative flex-1 flex items-center justify-center w-full h-full cursor-grab active:cursor-grabbing my-2"
                 onMouseDown={handleMouseDown3D}
@@ -298,172 +299,14 @@ export function BookDetailModal({
                 {loadingCover ? (
                   <Loader2 className="w-8 h-8 animate-spin text-[#174B35]" />
                 ) : (
-                  <div className="relative flex items-center justify-center w-full h-full scale-[0.88] sm:scale-[0.92]">
-                    {/* Objek Buku 3D */}
-                    <div
-                      className="relative transform-style-3d transition-transform duration-300 ease-out"
-                      style={{
-                        transform: `rotateY(${currentRotateY}deg) rotateX(${currentRotateX}deg) translateY(${currentTranslateY}px) scale(${isHovered ? 1.04 : 1})`,
-                        width: '112px',
-                        height: '154px'
-                      }}
-                    >
-                      {/* 1. MUKA COVER DEPAN */}
-                      <div
-                        className="absolute inset-0 rounded-r-md rounded-l-xs overflow-hidden shadow-md transform-style-3d"
-                        style={{
-                          transform: 'translateZ(9px)',
-                          background: '#174B35'
-                        }}
-                      >
-                        {coverUrl && !imageError ? (
-                          <div className="relative w-full h-full bg-[#0E3825]">
-                            <img
-                              src={coverUrl}
-                              alt={book.title}
-                              onError={() => setImageError(true)}
-                              className="w-full h-full object-fill rounded-r-md"
-                            />
-                            <div 
-                              className="absolute inset-0 pointer-events-none" 
-                              style={{
-                                background: 'linear-gradient(to right, rgba(0,0,0,0.42) 0%, rgba(0,0,0,0.08) 4%, transparent 12%, rgba(255,255,255,0.08) 85%, transparent 100%)'
-                              }}
-                            />
-                          </div>
-                        ) : (
-                          /* Hardcover Klasik Bertema Maktabah */
-                          <div 
-                            className="w-full h-full p-2.5 flex flex-col justify-between text-white relative"
-                            style={{
-                              background: 'linear-gradient(135deg, #2B2118 0%, #174B35 50%, #0E3825 100%)'
-                            }}
-                          >
-                            <div className="absolute inset-1.5 border border-[#D9B76A]/40 rounded-sm pointer-events-none" />
-                            <div className="flex items-center justify-between z-10">
-                              <span className="text-[7px] font-bold tracking-widest text-[#D9B76A] uppercase truncate max-w-[55px]">
-                                {book.author?.split(' ')[0] || 'MAKTABAH'}
-                              </span>
-                              <span className="text-[7.5px] font-mono font-bold bg-[#D9B76A]/20 text-[#D9B76A] px-1.5 py-0.5 rounded border border-[#D9B76A]/40">
-                                {ddcCode}
-                              </span>
-                            </div>
-                            <div className="my-auto text-center z-10 px-1 space-y-1">
-                              <div className="w-5 h-0.5 bg-[#D9B76A] mx-auto rounded-full" />
-                              <h3 className="text-[11px] font-bold text-white leading-tight line-clamp-3 drop-shadow-sm font-serif">
-                                {book.title}
-                              </h3>
-                              <p className="text-[8.5px] text-[#D9B76A]/90 italic truncate">
-                                {book.author}
-                              </p>
-                            </div>
-                            <div className="flex items-center justify-between text-[7px] font-mono text-[#D9B76A]/70 z-10 border-t border-[#D9B76A]/20 pt-1">
-                              <span>MAKTABAH</span>
-                              <span>{pubYear}</span>
-                            </div>
-                            <div 
-                              className="absolute inset-0 pointer-events-none" 
-                              style={{
-                                background: 'linear-gradient(to right, rgba(0,0,0,0.5) 0%, transparent 8%, rgba(255,255,255,0.05) 50%, transparent 100%)'
-                              }}
-                            />
-                          </div>
-                        )}
-                      </div>
-
-                      {/* 2. PUNGGUNG BUKU (Spine Face - Left Edge) */}
-                      <div
-                        className="absolute top-0 bottom-0 left-0 bg-[#0E3825] border-r border-black/30 flex items-center justify-center overflow-hidden transform-style-3d"
-                        style={{
-                          width: '18px',
-                          transform: 'rotateY(-90deg) translateZ(0px)',
-                          transformOrigin: 'left center',
-                          background: 'linear-gradient(to bottom, #113626 0%, #0A2419 100%)'
-                        }}
-                      >
-                        <div className="flex items-center space-x-1 rotate-90 whitespace-nowrap text-[7.5px] font-bold text-[#D9B76A] tracking-wider uppercase opacity-90">
-                          <BookOpen className="w-2.5 h-2.5 text-[#D9B76A] -rotate-90 shrink-0" />
-                          <span className="truncate max-w-[110px]">{book.title}</span>
-                        </div>
-                      </div>
-
-                      {/* 3. KETEBALAN HALAMAN (Page Stack Face - Right Edge) */}
-                      <div
-                        className="absolute top-1 bottom-1 right-0 border-l border-amber-900/20 shadow-inner transform-style-3d"
-                        style={{
-                          width: '18px',
-                          transform: 'rotateY(90deg) translateZ(112px)',
-                          transformOrigin: 'right center',
-                          background: 'repeating-linear-gradient(to right, #FAF7F0 0px, #FAF7F0 1.5px, #E5DFC8 2px, #E5DFC8 3px)',
-                          boxShadow: 'inset 0 0 6px rgba(0,0,0,0.15)'
-                        }}
-                      >
-                        <div 
-                          className="w-full h-full opacity-60 pointer-events-none" 
-                          style={{
-                            backgroundImage: 'linear-gradient(to bottom, rgba(0,0,0,0.08) 1px, transparent 1px)',
-                            backgroundSize: '100% 4px'
-                          }}
-                        />
-                      </div>
-
-                      {/* 4. MUKA BAGIAN ATAS */}
-                      <div
-                        className="absolute top-0 left-0 right-0 transform-style-3d"
-                        style={{
-                          height: '18px',
-                          transform: 'rotateX(90deg) translateZ(0px)',
-                          transformOrigin: 'top center',
-                          background: 'repeating-linear-gradient(to bottom, #FAF7F0 0px, #FAF7F0 1.5px, #E5DFC8 2px, #E5DFC8 3px)'
-                        }}
-                      />
-
-                      {/* 5. MUKA BAGIAN BAWAH */}
-                      <div
-                        className="absolute bottom-0 left-0 right-0 transform-style-3d"
-                        style={{
-                          height: '18px',
-                          transform: 'rotateX(-90deg) translateZ(154px)',
-                          transformOrigin: 'bottom center',
-                          background: 'repeating-linear-gradient(to top, #FAF7F0 0px, #FAF7F0 1.5px, #E5DFC8 2px, #E5DFC8 3px)'
-                        }}
-                      />
-
-                      {/* 6. MUKA COVER BELAKANG */}
-                      <div
-                        className="absolute inset-0 bg-[#0E3825] rounded-l-md rounded-r-xs p-2.5 text-white/60 flex flex-col justify-between transform-style-3d border border-stone-800"
-                        style={{
-                          transform: 'translateZ(-9px) rotateY(180deg)',
-                          background: 'linear-gradient(135deg, #123324 0%, #091F16 100%)'
-                        }}
-                      >
-                        <div className="border border-[#D9B76A]/30 p-2 rounded h-full flex flex-col justify-between text-[6.5px] font-mono">
-                          <div className="flex justify-between text-[#D9B76A]">
-                            <span>CATALOG ID</span>
-                            <span>{book.id.slice(0, 6)}</span>
-                          </div>
-                          <div className="text-center my-auto">
-                            <p className="font-arabic text-xs text-[#D9B76A] block" dir="rtl">مَكْتَبَةٌ</p>
-                            <p className="text-[6px] text-stone-300 line-clamp-3 mt-1 leading-tight">
-                              {book.description || 'Naskah terverifikasi dalam katalog perpustakaan digital Maktabah Elektronik.'}
-                            </p>
-                          </div>
-                          <div className="text-right text-[#D9B76A]/80">
-                            ISBN: {book.isbn || 'TERPROTEKSI'}
-                          </div>
-                        </div>
-                      </div>
-
-                    </div>
-
-                    {/* Ambient Shadow */}
-                    <div
-                      className="absolute bottom-1 w-32 h-4 rounded-full bg-black/40 blur-md transition-transform duration-300 pointer-events-none"
-                      style={{
-                        transform: `scale(${isHovered ? 1.15 : 1}) translateY(${isHovered ? 4 : 0}px)`
-                      }}
-                    />
-                  </div>
+                  <Css3DBook
+                    book={book}
+                    coverUrl={coverUrl}
+                    isHovered={isHovered}
+                    isDragging={isDragging}
+                    customYAngle={customYAngle}
+                    scaleClassName="scale-[0.58] sm:scale-[0.62]"
+                  />
                 )}
               </div>
 

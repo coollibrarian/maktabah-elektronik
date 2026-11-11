@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { catalogService } from '../../services/catalogService';
 import { DdcReference, DdcMainClass } from '../../types/database';
+import { useLanguage } from '../../contexts/LanguageContext';
 
 interface DdcReferenceSelectorModalProps {
   isOpen: boolean;
@@ -30,6 +31,7 @@ export function DdcReferenceSelectorModal({
   onSelectReference,
   initialSearchQuery = ''
 }: DdcReferenceSelectorModalProps) {
+  const { isIndonesian } = useLanguage();
   // Tab & Filters
   const [activeTab, setActiveTab] = useState<'search' | 'main_classes'>('search');
   const [searchInput, setSearchInput] = useState(initialSearchQuery);
@@ -193,7 +195,7 @@ export function DdcReferenceSelectorModal({
                 }`}
               >
                 <Search className="w-3.5 h-3.5" />
-                <span>Pencarian Notasi DDC</span>
+                <span>{isIndonesian ? 'Pencarian Notasi DDC' : 'Search DDC Notations'}</span>
               </button>
               <button
                 onClick={() => {
@@ -207,7 +209,7 @@ export function DdcReferenceSelectorModal({
                 }`}
               >
                 <FolderTree className="w-3.5 h-3.5" />
-                <span>10 Kelas Utama DDC</span>
+                <span>{isIndonesian ? '10 Kelas Utama DDC' : '10 DDC Main Classes'}</span>
               </button>
             </div>
 
@@ -391,77 +393,96 @@ export function DdcReferenceSelectorModal({
           {/* TAB 2: 10 KELAS UTAMA DDC & SINGLE SCROLLABLE LIST */}
           {activeTab === 'main_classes' && (
             <div className="space-y-3">
-              {/* TAMPILAN 1: 10 KARTU KELAS UTAMA DDC */}
+              {/* TAMPILAN 1: 10 LACI KARTU KELAS UTAMA DDC 3D */}
               {!selectedMainClass ? (
-                <>
-                  <div className="p-3.5 rounded-2xl bg-[#FAF7F2] border border-[#D9B76A]/30 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
-                    <div className="flex items-center space-x-2 text-[#174B35]">
+                <div
+                  className="p-4 sm:p-5 rounded-3xl border border-[#3E2C1C] space-y-5"
+                  style={{
+                    background: 'linear-gradient(180deg, #241910 0%, #1A110A 100%)'
+                  }}
+                >
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs border-b border-[#382718] pb-3.5">
+                    <div className="flex items-center space-x-2 text-[#FAF6EC]">
                       <FolderTree className="w-4 h-4 text-[#D9B76A] shrink-0" />
-                      <span className="font-bold">10 Kelas Utama Dewey Decimal Classification (DDC)</span>
+                      <span className="font-serif font-bold text-sm sm:text-base">
+                        {isIndonesian
+                          ? 'Lemari Laci Kartu Katalog Dewey 3D (OCLC DDC 23)'
+                          : '3D Dewey Card Catalog Cabinet (OCLC DDC 23)'}
+                      </span>
                     </div>
-                    <span className="text-[11px] text-[#594A3B]">
-                      Klik salah satu kelas untuk menampilkan seluruh daftar referensi lengkap yang dapat di-scroll
+                    <span className="text-[11px] text-[#C8B9A6]">
+                      {isIndonesian
+                        ? 'Klik laci untuk menarik kartu indeks referensi lengkap'
+                        : 'Click a drawer to pull the full reference index card'}
                     </span>
                   </div>
 
                   {loadingMainClasses ? (
-                    <div className="py-12 text-center text-gray-500">
-                      <Loader2 className="w-6 h-6 animate-spin mx-auto text-[#174B35] mb-2" />
-                      <span className="text-xs">Memuat 10 Kelas Utama DDC...</span>
+                    <div className="py-12 text-center text-[#C8B9A6]">
+                      <Loader2 className="w-6 h-6 animate-spin mx-auto text-[#D9B76A] mb-2" />
+                      <span className="text-xs">
+                        {isIndonesian ? 'Memuat 10 Kelas Utama DDC...' : 'Loading 10 DDC Main Classes...'}
+                      </span>
                     </div>
                   ) : (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      {mainClasses.map((mc) => (
-                        <div
-                          key={mc.class_number}
-                          onClick={() => handleSelectMainClass(mc)}
-                          className="p-4 rounded-2xl bg-white border border-[#D9B76A]/20 hover:border-[#174B35] transition-all space-y-2.5 hover:shadow-xs group flex flex-col justify-between cursor-pointer"
-                        >
-                          <div className="space-y-1.5">
-                            <div className="flex items-center justify-between">
-                              <span className="font-mono font-bold text-xs text-[#174B35] px-2.5 py-0.5 rounded-md bg-[#F5F0E6] border border-[#D9B76A]/30">
-                                {mc.class_range}
-                              </span>
-                              <span className="text-[10px] text-gray-400 font-semibold uppercase tracking-wider">
-                                Kelas Utama {mc.display_order}
-                              </span>
+                    <div className="pt-4 grid grid-cols-1 min-[420px]:grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-x-3.5 gap-y-6">
+                      {mainClasses.map((mc) => {
+                        const formattedRange = mc.class_range.replace('–', '-');
+                        const displayTitle = isIndonesian ? mc.title_id : mc.title_en || mc.title_id;
+                        return (
+                          <div
+                            key={mc.class_number}
+                            onClick={() => handleSelectMainClass(mc)}
+                            className="relative group cursor-pointer select-none"
+                          >
+                            {/* Efek Kertas Indeks Muncul saat Hover */}
+                            <div className="absolute left-1/2 -translate-x-1/2 w-[78%] rounded-t-lg bg-[#FAF6EC] border-x border-t border-[#D9B76A]/70 shadow-md transition-all duration-300 ease-out pointer-events-none z-0 top-1 h-2 opacity-0 translate-y-2 group-hover:-top-4 group-hover:h-6 group-hover:opacity-100 group-hover:translate-y-0 overflow-hidden">
+                              <div className="w-full h-1 bg-[#D9B76A]/45" />
+                              <div className="px-2 py-1 space-y-1">
+                                <div className="w-full h-[1px] bg-[#D5CCB8]" />
+                                <div className="w-5/6 h-[1px] bg-[#D5CCB8]" />
+                              </div>
                             </div>
-                            <h4 className="font-bold text-xs sm:text-sm text-[#211E19] group-hover:text-[#174B35] transition-colors">
-                              {mc.title_id}
-                            </h4>
-                            <p className="text-[11px] text-gray-400 italic">
-                              {mc.title_en}
-                            </p>
-                            {mc.description && (
-                              <p className="text-[11px] text-[#594A3B]/80 line-clamp-2 leading-relaxed">
-                                {mc.description}
-                              </p>
-                            )}
-                          </div>
 
-                          <div className="pt-2 border-t border-stone-100 flex items-center justify-between gap-2">
-                            <span className="text-[11px] font-semibold text-[#174B35] group-hover:underline">
-                              Lihat Semua Notasi &rarr;
-                            </span>
-                            {mc.reference && (
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  onSelectReference(mc.reference!);
-                                }}
-                                className="py-1 px-2.5 rounded-lg border border-stone-200 text-[11px] font-medium text-stone-700 hover:bg-stone-50"
-                                title="Pilih kelas umum ini langsung"
-                              >
-                                Pilih Kelas {mc.class_number}
-                              </button>
-                            )}
+                            {/* Laci Kayu 3D */}
+                            <div
+                              className="relative z-10 rounded-2xl p-3 border border-[#4A3522] group-hover:border-[#D9B76A] group-hover:-translate-y-0.5 transition-all duration-300 shadow-[0_6px_14px_rgba(0,0,0,0.45)] flex flex-col justify-between"
+                              style={{
+                                background: 'linear-gradient(180deg, #332417 0%, #271B11 100%)'
+                              }}
+                            >
+                              <div className="flex items-center justify-between mb-2 px-0.5">
+                                <span className="w-1.5 h-1.5 rounded-full bg-[#B5924B]" />
+                                <span className="px-2 py-0.5 rounded bg-[#1D140C] border border-[#473422] font-mono text-[10px] font-bold text-[#D9B76A]">
+                                  {isIndonesian ? `Kelas ${mc.display_order}` : `Class ${mc.display_order}`}
+                                </span>
+                                <span className="w-1.5 h-1.5 rounded-full bg-[#B5924B]" />
+                              </div>
+
+                              <div className="rounded-xl bg-[#F7F3E8] border-2 border-[#C8A45D] px-2 py-2 text-center shadow-inner">
+                                <div className="font-mono font-extrabold text-xs sm:text-sm text-[#174B35]">
+                                  {formattedRange}
+                                </div>
+                                <div className="font-serif text-[11px] font-medium text-[#2A231B] mt-0.5 line-clamp-1" title={displayTitle}>
+                                  {displayTitle}
+                                </div>
+                              </div>
+
+                              <div className="mt-2.5 flex justify-center">
+                                <div
+                                  className="w-10 h-2.5 rounded-full border border-[#F2DC9B]/45 shadow-md"
+                                  style={{
+                                    background: 'linear-gradient(180deg, #E2C372 0%, #B48B3B 55%, #75561B 100%)'
+                                  }}
+                                />
+                              </div>
+                            </div>
                           </div>
-                        </div>
-                      ))}
+                        );
+                      })}
                     </div>
                   )}
-                </>
+                </div>
               ) : (
                 /* TAMPILAN 2: SATU HALAMAN DAFTAR REFERENSI PANJANG YANG DAPAT DI-SCROLL */
                 <div className="space-y-3">

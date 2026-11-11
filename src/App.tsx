@@ -26,18 +26,7 @@ type PublicRoute = 'welcome' | 'login' | 'register' | 'forgot-password';
 function MainApp() {
   const { user, role, isLoading, isRecoveryMode } = useAuth();
   const { t, isIndonesian } = useLanguage();
-  const [publicRoute, setPublicRoute] = useState<PublicRoute>(() => {
-    try {
-      if (
-        sessionStorage.getItem('maktabah_session_locked') === 'true' ||
-        localStorage.getItem('maktabah_browser_closed') === 'true' ||
-        localStorage.getItem('maktabah_had_prior_login') === 'true'
-      ) {
-        return 'login';
-      }
-    } catch {}
-    return 'login';
-  });
+  const [publicRoute, setPublicRoute] = useState<PublicRoute>('welcome');
   const [showSqlMigrationModal, setShowSqlMigrationModal] = useState(false);
   const [isBookOpening, setIsBookOpening] = useState(() => {
     try {
@@ -60,32 +49,18 @@ function MainApp() {
     }
     if (prevUserRef.current && !user) {
       try {
-        const isLocked = sessionStorage.getItem('maktabah_session_locked');
-        if (isLocked) {
+        const lockReason = sessionStorage.getItem('maktabah_lock_reason');
+        if (lockReason === 'tab_timeout_2m') {
           setPublicRoute('login');
         } else {
-          setPublicRoute('login');
+          setPublicRoute('welcome');
         }
       } catch {
-        setPublicRoute('login');
+        setPublicRoute('welcome');
       }
     }
     prevUserRef.current = user;
   }, [user]);
-
-  // Pastikan setiap kali sesi terkunci saat inisialisasi selesai, arahkan langsung ke halaman Login
-  useEffect(() => {
-    if (!isLoading && !user) {
-      try {
-        if (
-          sessionStorage.getItem('maktabah_session_locked') === 'true' ||
-          localStorage.getItem('maktabah_had_prior_login') === 'true'
-        ) {
-          setPublicRoute('login');
-        }
-      } catch {}
-    }
-  }, [isLoading, user]);
 
   // Jalur Pengujian Visual PDF Reader (Hanya Mode Pengembang)
   if (import.meta.env.DEV && typeof window !== 'undefined' && window.location.search.includes('test_reader=1')) {

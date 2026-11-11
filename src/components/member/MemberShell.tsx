@@ -31,12 +31,18 @@ import { UserAvatar } from '../common/UserAvatar';
 import { BookDetailModal } from './BookDetailModal';
 import { PdfReaderModal } from '../reader/PdfReaderModal';
 import { Book3DCard } from '../common/Book3DCard';
-import { Category3DFolderCard } from '../common/Category3DFolderCard';
+import { getSyncCachedCoverUrl, resolveBookCoverSignedUrl } from '../common/BookCoverImage';
+import { Category3DShelfStack } from '../librarian/Category3DShelfStack';
+import { CategoryOpenFolderModal } from '../librarian/CategoryOpenFolderModal';
+import { Member3DBookShelf } from './Member3DBookShelf';
+import { categoryColorService } from '../../services/categoryColorService';
 import { MemberDashboardView } from './MemberDashboardView';
+import { AppFooter } from '../common/AppFooter';
 import { catalogService } from '../../services/catalogService';
 import { readingProgressService, BookReadingProgress } from '../../services/readingProgressService';
 import { Book, Category } from '../../types/database';
 import { triggerMaktabahRefresh } from '../../lib/navigation-helpers';
+import { Sparkles } from 'lucide-react';
 
 export function MemberShell() {
   const { user, profile, signOut, refreshProfile } = useAuth();
@@ -53,6 +59,7 @@ export function MemberShell() {
   const [libraryPage, setLibraryPage] = useState(1);
   const [favouritesPage, setFavouritesPage] = useState(1);
   const [isTabletViewport, setIsTabletViewport] = useState(false);
+  const [openedMemberFolder, setOpenedMemberFolder] = useState<(Category & { book_count?: number }) | null>(null);
 
   useEffect(() => {
     const checkViewport = () => {
@@ -131,21 +138,28 @@ export function MemberShell() {
       if (libBooksRes.books) setLibraryBooks(libBooksRes.books);
       if (favBooksRes.books) setFavouriteBooks(favBooksRes.books);
 
-      // Ambil signed URLs untuk covers buku di koleksi pribadi
+      // Ambil signed URLs untuk covers buku di koleksi pribadi secara ter-batch (mencegah N+1 re-render)
       const allCollectionBooks = [...(libBooksRes.books || []), ...(favBooksRes.books || [])];
       if (allCollectionBooks.length > 0) {
+        const entries = await Promise.all(
+          allCollectionBooks
+            .filter(b => Boolean(b.cover_path))
+            .map(async (b) => {
+              const cached = getSyncCachedCoverUrl(b.cover_path);
+              const url = cached || (await resolveBookCoverSignedUrl(b.cover_path));
+              return [b.id, url] as const;
+            })
+        );
         setCoverUrls(prev => {
-          const updated = { ...prev };
-          for (const b of allCollectionBooks) {
-            if (b.cover_path && !updated[b.id]) {
-              catalogService.getSignedMediaUrl('book-covers', b.cover_path).then(url => {
-                if (url) {
-                  setCoverUrls(p => ({ ...p, [b.id]: url }));
-                }
-              });
+          let changed = false;
+          const next = { ...prev };
+          for (const [id, url] of entries) {
+            if (url && next[id] !== url) {
+              next[id] = url;
+              changed = true;
             }
           }
-          return updated;
+          return changed ? next : prev;
         });
       }
     } catch (err) {
@@ -173,13 +187,28 @@ export function MemberShell() {
       } else {
         setBooks(bookRes.books);
 
-        // Ambil signed URLs untuk covers
-        for (const b of bookRes.books) {
-          if (b.cover_path) {
-            catalogService.getSignedMediaUrl('book-covers', b.cover_path).then(url => {
-              if (url) setCoverUrls(p => ({ ...p, [b.id]: url }));
+        // Ambil signed URLs untuk covers secara ter-batch (mencegah N+1 re-render saat scroll)
+        const booksWithCover = bookRes.books.filter(b => Boolean(b.cover_path));
+        if (booksWithCover.length > 0) {
+          Promise.all(
+            booksWithCover.map(async (b) => {
+              const cached = getSyncCachedCoverUrl(b.cover_path);
+              const url = cached || (await resolveBookCoverSignedUrl(b.cover_path));
+              return [b.id, url] as const;
+            })
+          ).then((entries) => {
+            setCoverUrls(prev => {
+              let changed = false;
+              const next = { ...prev };
+              for (const [id, url] of entries) {
+                if (url && next[id] !== url) {
+                  next[id] = url;
+                  changed = true;
+                }
+              }
+              return changed ? next : prev;
             });
-          }
+          });
         }
       }
 
@@ -548,9 +577,11 @@ export function MemberShell() {
         </div>
       </aside>
 
-      {/* Konten Utama Area Pemustaka (Viewport-Locked pada Mobile & Tablet < 1024px, Scrollable pada Desktop) */}
-      <main className="flex-1 h-full min-h-0 overflow-hidden lg:overflow-y-auto p-2.5 sm:p-3.5 md:p-4 lg:p-6 relative flex flex-col">
-        {/* Tombol Hamburger Buka Sidebar di Desktop (Hanya muncul saat sidebar ditutup) */}
+      {/* Konten Utama Area Pemustaka (Smooth Scrollable di Semua Ukuran Layar) */}
+      <main className="flex-1 h-full min-h-0 overflow-y-auto scroll-smooth overscroll-y-contain p-2.5 sm:p-3.5 md:p-4 lg:p-6">
+        <div className="min-h-full flex flex-col justify-between">
+          <div className="w-full flex-1">
+          {/* Tombol Hamburger Buka Sidebar di Desktop (Hanya muncul saat sidebar ditutup) */}
         {!desktopSidebarOpen && (
           <div className="hidden md:flex items-center mb-2 lg:mb-3 shrink-0">
             <button
@@ -636,13 +667,13 @@ export function MemberShell() {
 
         {/* View Discover */}
         {activeMenu === 'discover' && (() => {
-          const mobilePageSize = isTabletViewport ? 6 : 4;
+          const mobilePageSize = 4;
           const totalMobilePages = Math.max(1, Math.ceil(books.length / mobilePageSize));
           const safeDiscoverPage = Math.min(discoverPage, totalMobilePages);
           const mobileBooks = books.slice((safeDiscoverPage - 1) * mobilePageSize, safeDiscoverPage * mobilePageSize);
 
           return (
-            <div className="flex-1 min-h-0 flex flex-col justify-between lg:block lg:space-y-6">
+            <div className="w-full space-y-4 lg:space-y-6">
               <div className="flex items-center justify-between gap-2 mb-2 lg:mb-0 shrink-0">
                 <div className="min-w-0">
                   <h2 className="text-base sm:text-lg lg:text-2xl font-bold text-[#174B35] tracking-tight truncate">{t('discoverTitle')}</h2>
@@ -715,11 +746,11 @@ export function MemberShell() {
                 </div>
               )}
 
-              {/* Grid Kartu Buku 3D: Mobile/Tablet Paginated (Tanpa Scroll), Desktop Full Grid */}
+              {/* Grid Kartu Buku 3D: Mobile/Tablet Paginated (4 Buku 2x2 Tanpa Ruang Kosong), Desktop 4 Kolom */}
               {books.length > 0 && (
                 <>
-                  {/* Mobile & Tablet (< 1024px) Non-Scrolling Grid */}
-                  <div key={`discover-page-${safeDiscoverPage}`} className="lg:hidden flex-1 min-h-0 overflow-y-auto no-scrollbar pb-1 grid grid-cols-2 sm:grid-cols-3 gap-2 sm:gap-3 content-start animate-slide-smooth">
+                  {/* Mobile & Tablet (< 1024px) 2x2 Full-Height Grid (4 Buku per Tampilan) */}
+                  <div key={`discover-page-${safeDiscoverPage}`} className="lg:hidden flex-1 min-h-0 overflow-hidden grid grid-cols-2 grid-rows-2 gap-2.5 sm:gap-3.5 animate-slide-smooth">
                     {mobileBooks.map((b) => (
                       <Book3DCard
                         key={b.id}
@@ -738,7 +769,7 @@ export function MemberShell() {
 
                   {/* Mobile & Tablet Pagination Bar */}
                   {totalMobilePages > 1 && (
-                    <div className="lg:hidden relative z-20 flex items-center justify-between px-3 py-1.5 bg-white rounded-xl border border-[#D9B76A]/30 shadow-2xs shrink-0 mt-1.5">
+                    <div className="lg:hidden relative z-20 flex items-center justify-between px-3 py-1.5 bg-white rounded-xl border border-[#D9B76A]/30 shadow-2xs shrink-0 mt-2">
                       <button
                         type="button"
                         onClick={() => setDiscoverPage(p => Math.max(1, p - 1))}
@@ -761,8 +792,8 @@ export function MemberShell() {
                     </div>
                   )}
 
-                  {/* Desktop (>= 1024px) Full Grid */}
-                  <div className="hidden lg:grid lg:grid-cols-4 xl:grid-cols-5 gap-4">
+                  {/* Desktop (>= 1024px) 4-Column Grid */}
+                  <div className="hidden lg:grid lg:grid-cols-4 gap-4">
                     {books.map((b) => (
                       <Book3DCard
                         key={b.id}
@@ -786,13 +817,14 @@ export function MemberShell() {
 
         {/* View Categories */}
         {activeMenu === 'categories' && (() => {
-          const mobileCatPageSize = isTabletViewport ? 6 : 4;
-          const totalCatPages = Math.max(1, Math.ceil(categories.length / mobileCatPageSize));
-          const safeCatPage = Math.min(categoriesPage, totalCatPages);
-          const mobileCategories = categories.slice((safeCatPage - 1) * mobileCatPageSize, safeCatPage * mobileCatPageSize);
+          const memberColorMap = categoryColorService.resolveCategoryColorMap(categories);
+          const getMemberCatTheme = (cat: Category) => {
+            const colorId = memberColorMap[cat.id];
+            return categoryColorService.resolveThemeByIdOrHex(colorId);
+          };
 
           return (
-            <div className="flex-1 min-h-0 flex flex-col justify-between lg:block lg:space-y-6">
+            <div className="w-full space-y-4 lg:space-y-6">
               <div className="flex items-center justify-between gap-2 mb-2 lg:mb-0 shrink-0">
                 <div>
                   <h2 className="text-base sm:text-xl lg:text-2xl font-bold text-[#174B35] tracking-tight">{t('categoriesTitle')}</h2>
@@ -805,116 +837,92 @@ export function MemberShell() {
                 </span>
               </div>
 
-              {/* Mobile & Tablet (< 1024px) Paginated Categories */}
-              <div key={`cat-page-${safeCatPage}`} className="lg:hidden flex-1 min-h-0 overflow-y-auto no-scrollbar pb-1 grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-4 content-start pt-1 animate-slide-smooth">
-                {mobileCategories.map((c, index) => (
-                  <Category3DFolderCard
-                    key={c.id}
-                    category={c}
-                    onSelectCategory={(catId) => {
-                      setSelectedCategory(catId);
-                      setSearchQuery('');
-                      setActiveMenu('discover');
-                    }}
-                    onSwipeLeft={() => {
-                      const nextIndex = (index + 1) % categories.length;
-                      const nextCat = categories[nextIndex];
-                      if (nextCat) {
-                        setSelectedCategory(nextCat.id);
-                        setSearchQuery('');
-                        setActiveMenu('discover');
-                      }
-                    }}
-                    onSwipeRight={() => {
-                      const prevIndex = (index - 1 + categories.length) % categories.length;
-                      const prevCat = categories[prevIndex];
-                      if (prevCat) {
-                        setSelectedCategory(prevCat.id);
-                        setSearchQuery('');
-                        setActiveMenu('discover');
-                      }
-                    }}
-                  />
-                ))}
-              </div>
+              {/* Rak Arsip Dokumen & Folder Keilmuan 3D Bertingkat (Maks 6 Folder per Tingkat Rak) */}
+              <div className="rounded-3xl bg-[#19120D] border border-[#D9B76A]/30 p-4 sm:p-6 lg:p-7 shadow-xl space-y-4 sm:space-y-5">
+                <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-4 border-b border-white/10">
+                  <div className="flex items-start sm:items-center space-x-3.5">
+                    <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-2xl bg-[#174B35] border border-[#D9B76A]/50 flex items-center justify-center text-[#D9B76A] shrink-0 shadow-md">
+                      <span className="font-mono font-extrabold text-sm sm:text-base tracking-tighter">
+                        |||\
+                      </span>
+                    </div>
+                    <div className="space-y-1">
+                      <div className="flex items-center flex-wrap gap-2">
+                        <h3 className="font-serif font-bold text-base sm:text-xl text-white tracking-tight">
+                          {isIndonesian
+                            ? 'Rak Arsip Dokumen & Folder Keilmuan 3D'
+                            : '3D Document Archive & Knowledge Folder Shelf'}
+                        </h3>
+                        <span className="px-2.5 py-0.5 rounded-md bg-[#2E2213] border border-[#B8923A]/60 text-[#D9B76A] font-mono font-bold text-[9px] sm:text-[10px] tracking-widest uppercase">
+                          {isIndonesian ? 'INTERAKTIF' : 'INTERACTIVE'}
+                        </span>
+                      </div>
+                      <p className="text-[11px] sm:text-xs text-stone-300/85 leading-relaxed">
+                        {isIndonesian
+                          ? 'Klik salah satu jilid folder di rak bawah untuk menarik dokumen keluar dari rak dan membukanya satu layar penuh.'
+                          : 'Click any folder volume on the shelf below to pull the document out of the shelf and open it in full-page view.'}
+                      </p>
+                    </div>
+                  </div>
 
-              {totalCatPages > 1 && (
-                <div className="lg:hidden relative z-20 flex items-center justify-between px-3 py-1.5 bg-white rounded-xl border border-[#D9B76A]/30 shadow-2xs shrink-0 mt-1.5">
-                  <button
-                    type="button"
-                    onClick={() => setCategoriesPage(p => Math.max(1, p - 1))}
-                    disabled={safeCatPage <= 1}
-                    className="px-3 py-1 rounded-lg bg-[#F5F0E6] text-[#174B35] font-bold text-xs disabled:opacity-40 cursor-pointer"
-                  >
-                    ← {isIndonesian ? 'Sebelumnya' : 'Prev'}
-                  </button>
-                  <span className="text-[11px] font-mono font-bold text-[#594A3B]">
-                    {isIndonesian ? 'Hal' : 'Page'} {safeCatPage} / {totalCatPages}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setCategoriesPage(p => Math.min(totalCatPages, p + 1))}
-                    disabled={safeCatPage >= totalCatPages}
-                    className="px-3 py-1 rounded-lg bg-[#174B35] text-[#D9B76A] font-bold text-xs disabled:opacity-40 cursor-pointer"
-                  >
-                    {isIndonesian ? 'Selanjutnya' : 'Next'} →
-                  </button>
+                  <div className="flex items-center space-x-2 text-[#D9B76A] font-mono text-[11px] sm:text-xs shrink-0 self-end lg:self-center">
+                    <Sparkles className="w-3.5 h-3.5 text-[#D9B76A]" />
+                    <span>
+                      {isIndonesian ? 'Pilih Folder untuk Membuka' : 'Select a Folder to Open'}
+                    </span>
+                  </div>
                 </div>
-              )}
 
-              {/* Desktop (>= 1024px) Full Grid */}
-              <div className="hidden lg:grid lg:grid-cols-3 gap-8 pt-2">
-                {categories.map((c, index) => (
-                  <Category3DFolderCard
-                    key={c.id}
-                    category={c}
-                    onSelectCategory={(catId) => {
-                      setSelectedCategory(catId);
-                      setSearchQuery('');
-                      setActiveMenu('discover');
-                    }}
-                    onSwipeLeft={() => {
-                      const nextIndex = (index + 1) % categories.length;
-                      const nextCat = categories[nextIndex];
-                      if (nextCat) {
-                        setSelectedCategory(nextCat.id);
-                        setSearchQuery('');
-                        setActiveMenu('discover');
-                      }
-                    }}
-                    onSwipeRight={() => {
-                      const prevIndex = (index - 1 + categories.length) % categories.length;
-                      const prevCat = categories[prevIndex];
-                      if (prevCat) {
-                        setSelectedCategory(prevCat.id);
-                        setSearchQuery('');
-                        setActiveMenu('discover');
-                      }
-                    }}
-                  />
-                ))}
+                <Category3DShelfStack
+                  categories={categories}
+                  getThemeForCategory={getMemberCatTheme}
+                  onOpenFolder={(cat) => setOpenedMemberFolder(cat)}
+                />
               </div>
+
+              {/* Modal Folder Terbuka Satu Halaman Penuh (Gambar 3) */}
+              {openedMemberFolder && (
+                <CategoryOpenFolderModal
+                  category={openedMemberFolder}
+                  theme={getMemberCatTheme(openedMemberFolder)}
+                  onClose={() => setOpenedMemberFolder(null)}
+                  onNavigateToCatalog={(catId) => {
+                    setOpenedMemberFolder(null);
+                    setSelectedCategory(catId);
+                    setSearchQuery('');
+                    setActiveMenu('discover');
+                  }}
+                  onReadBookOverride={(b) => {
+                    setOpenedMemberFolder(null);
+                    handleReadBook(b);
+                  }}
+                  onSelectBookDetailOverride={(b) => {
+                    setSelectedBookForDetail(b);
+                  }}
+                />
+              )}
             </div>
           );
         })()}
 
-        {/* View My Library */}
+        {/* View My Library (Menggunakan Rak Perpustakaan 3D Serupa dengan Categories) */}
         {activeMenu === 'library' && (() => {
           const displayedLib = libraryBooks.length > 0 
             ? libraryBooks 
             : books.filter(b => libraryBookIds.includes(b.id));
-          const mobileLibPageSize = isTabletViewport ? 6 : 4;
-          const totalLibPages = Math.max(1, Math.ceil(displayedLib.length / mobileLibPageSize));
-          const safeLibPage = Math.min(libraryPage, totalLibPages);
-          const mobileLibBooks = displayedLib.slice((safeLibPage - 1) * mobileLibPageSize, safeLibPage * mobileLibPageSize);
 
           return (
-            <div className="flex-1 min-h-0 flex flex-col justify-between lg:block lg:space-y-6">
-              <div className="mb-2 lg:mb-0 shrink-0">
-                <h2 className="text-base sm:text-xl lg:text-2xl font-bold text-[#174B35] tracking-tight">{t('navMyLibrary')}</h2>
-                <p className="hidden sm:block text-xs text-[#594A3B] mt-0.5">
-                  {t('myLibrarySubtitle')}
-                </p>
+            <div className="w-full space-y-4 lg:space-y-6">
+              <div className="flex items-center justify-between gap-2 mb-2 lg:mb-0 shrink-0">
+                <div>
+                  <h2 className="text-base sm:text-xl lg:text-2xl font-bold text-[#174B35] tracking-tight">{t('navMyLibrary')}</h2>
+                  <p className="hidden sm:block text-xs text-[#594A3B] mt-0.5">
+                    {t('myLibrarySubtitle')}
+                  </p>
+                </div>
+                <span className="text-[10px] sm:text-xs font-semibold text-[#174B35] bg-[#174B35]/10 px-2.5 py-1 rounded-full border border-[#174B35]/20 shrink-0">
+                  {displayedLib.length} {isIndonesian ? 'Buku Tersimpan' : 'Saved Books'}
+                </span>
               </div>
 
               {displayedLib.length === 0 ? (
@@ -926,87 +934,40 @@ export function MemberShell() {
                   </p>
                 </div>
               ) : (
-                <>
-                  <div className="lg:hidden flex-1 min-h-0 overflow-y-auto no-scrollbar pb-1 grid grid-cols-2 sm:grid-cols-3 gap-2 sm:gap-3 content-start">
-                    {mobileLibBooks.map((b) => (
-                      <Book3DCard
-                        key={b.id}
-                        book={b}
-                        coverUrl={coverUrls[b.id]}
-                        isLib={true}
-                        isFav={favouriteBookIds.includes(b.id)}
-                        progress={readingProgressMap[b.id]}
-                        onSelectBook={setSelectedBookForDetail}
-                        onReadBook={handleReadBook}
-                        onToggleLibrary={handleToggleLibrary}
-                        onToggleFavourite={handleToggleFavourite}
-                      />
-                    ))}
-                  </div>
-
-                  {totalLibPages > 1 && (
-                    <div className="lg:hidden relative z-20 flex items-center justify-between px-3 py-1.5 bg-white rounded-xl border border-[#D9B76A]/30 shadow-2xs shrink-0 mt-1.5">
-                      <button
-                        type="button"
-                        onClick={() => setLibraryPage(p => Math.max(1, p - 1))}
-                        disabled={safeLibPage <= 1}
-                        className="px-3 py-1 rounded-lg bg-[#F5F0E6] text-[#174B35] font-bold text-xs disabled:opacity-40 cursor-pointer"
-                      >
-                        ← {isIndonesian ? 'Sebelumnya' : 'Prev'}
-                      </button>
-                      <span className="text-[11px] font-mono font-bold text-[#594A3B]">
-                        {isIndonesian ? 'Hal' : 'Page'} {safeLibPage} / {totalLibPages}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => setLibraryPage(p => Math.min(totalLibPages, p + 1))}
-                        disabled={safeLibPage >= totalLibPages}
-                        className="px-3 py-1 rounded-lg bg-[#174B35] text-[#D9B76A] font-bold text-xs disabled:opacity-40 cursor-pointer"
-                      >
-                        {isIndonesian ? 'Selanjutnya' : 'Next'} →
-                      </button>
-                    </div>
-                  )}
-
-                  <div className="hidden lg:grid lg:grid-cols-4 xl:grid-cols-5 gap-4">
-                    {displayedLib.map((b) => (
-                      <Book3DCard
-                        key={b.id}
-                        book={b}
-                        coverUrl={coverUrls[b.id]}
-                        isLib={true}
-                        isFav={favouriteBookIds.includes(b.id)}
-                        progress={readingProgressMap[b.id]}
-                        onSelectBook={setSelectedBookForDetail}
-                        onReadBook={handleReadBook}
-                        onToggleLibrary={handleToggleLibrary}
-                        onToggleFavourite={handleToggleFavourite}
-                      />
-                    ))}
-                  </div>
-                </>
+                <Member3DBookShelf
+                  mode="library"
+                  books={displayedLib}
+                  libraryBookIds={libraryBookIds}
+                  favouriteBookIds={favouriteBookIds}
+                  readingProgressMap={readingProgressMap}
+                  onSelectBook={setSelectedBookForDetail}
+                  onReadBook={handleReadBook}
+                  onToggleLibrary={handleToggleLibrary}
+                  onToggleFavourite={handleToggleFavourite}
+                />
               )}
             </div>
           );
         })()}
 
-        {/* View Favourites */}
+        {/* View Favourites (Menggunakan Rak Perpustakaan 3D Serupa dengan Categories) */}
         {activeMenu === 'favourites' && (() => {
           const displayedFav = favouriteBooks.length > 0 
             ? favouriteBooks 
             : books.filter(b => favouriteBookIds.includes(b.id));
-          const mobileFavPageSize = isTabletViewport ? 6 : 4;
-          const totalFavPages = Math.max(1, Math.ceil(displayedFav.length / mobileFavPageSize));
-          const safeFavPage = Math.min(favouritesPage, totalFavPages);
-          const mobileFavBooks = displayedFav.slice((safeFavPage - 1) * mobileFavPageSize, safeFavPage * mobileFavPageSize);
 
           return (
-            <div className="flex-1 min-h-0 flex flex-col justify-between lg:block lg:space-y-6">
-              <div className="mb-2 lg:mb-0 shrink-0">
-                <h2 className="text-base sm:text-xl lg:text-2xl font-bold text-[#174B35] tracking-tight">{t('navFavourites')}</h2>
-                <p className="hidden sm:block text-xs text-[#594A3B] mt-0.5">
-                  {t('myFavouritesSubtitle')}
-                </p>
+            <div className="w-full space-y-4 lg:space-y-6">
+              <div className="flex items-center justify-between gap-2 mb-2 lg:mb-0 shrink-0">
+                <div>
+                  <h2 className="text-base sm:text-xl lg:text-2xl font-bold text-[#174B35] tracking-tight">{t('navFavourites')}</h2>
+                  <p className="hidden sm:block text-xs text-[#594A3B] mt-0.5">
+                    {t('myFavouritesSubtitle')}
+                  </p>
+                </div>
+                <span className="text-[10px] sm:text-xs font-semibold text-[#174B35] bg-[#174B35]/10 px-2.5 py-1 rounded-full border border-[#174B35]/20 shrink-0">
+                  {displayedFav.length} {isIndonesian ? 'Buku Favorit' : 'Favourite Books'}
+                </span>
               </div>
 
               {displayedFav.length === 0 ? (
@@ -1018,69 +979,26 @@ export function MemberShell() {
                   </p>
                 </div>
               ) : (
-                <>
-                  <div className="lg:hidden flex-1 min-h-0 overflow-y-auto no-scrollbar pb-1 grid grid-cols-2 sm:grid-cols-3 gap-2 sm:gap-3 content-start">
-                    {mobileFavBooks.map((b) => (
-                      <Book3DCard
-                        key={b.id}
-                        book={b}
-                        coverUrl={coverUrls[b.id]}
-                        isLib={libraryBookIds.includes(b.id)}
-                        isFav={true}
-                        progress={readingProgressMap[b.id]}
-                        onSelectBook={setSelectedBookForDetail}
-                        onReadBook={handleReadBook}
-                        onToggleLibrary={handleToggleLibrary}
-                        onToggleFavourite={handleToggleFavourite}
-                      />
-                    ))}
-                  </div>
-
-                  {totalFavPages > 1 && (
-                    <div className="lg:hidden relative z-20 flex items-center justify-between px-3 py-1.5 bg-white rounded-xl border border-[#D9B76A]/30 shadow-2xs shrink-0 mt-1.5">
-                      <button
-                        type="button"
-                        onClick={() => setFavouritesPage(p => Math.max(1, p - 1))}
-                        disabled={safeFavPage <= 1}
-                        className="px-3 py-1 rounded-lg bg-[#F5F0E6] text-[#174B35] font-bold text-xs disabled:opacity-40 cursor-pointer"
-                      >
-                        ← {isIndonesian ? 'Sebelumnya' : 'Prev'}
-                      </button>
-                      <span className="text-[11px] font-mono font-bold text-[#594A3B]">
-                        {isIndonesian ? 'Hal' : 'Page'} {safeFavPage} / {totalFavPages}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => setFavouritesPage(p => Math.min(totalFavPages, p + 1))}
-                        disabled={safeFavPage >= totalFavPages}
-                        className="px-3 py-1 rounded-lg bg-[#174B35] text-[#D9B76A] font-bold text-xs disabled:opacity-40 cursor-pointer"
-                      >
-                        {isIndonesian ? 'Selanjutnya' : 'Next'} →
-                      </button>
-                    </div>
-                  )}
-
-                  <div className="hidden lg:grid lg:grid-cols-4 xl:grid-cols-5 gap-4">
-                    {displayedFav.map((b) => (
-                      <Book3DCard
-                        key={b.id}
-                        book={b}
-                        coverUrl={coverUrls[b.id]}
-                        isLib={libraryBookIds.includes(b.id)}
-                        isFav={true}
-                        progress={readingProgressMap[b.id]}
-                        onSelectBook={setSelectedBookForDetail}
-                        onReadBook={handleReadBook}
-                        onToggleLibrary={handleToggleLibrary}
-                        onToggleFavourite={handleToggleFavourite}
-                      />
-                    ))}
-                  </div>
-                </>
+                <Member3DBookShelf
+                  mode="favourites"
+                  books={displayedFav}
+                  libraryBookIds={libraryBookIds}
+                  favouriteBookIds={favouriteBookIds}
+                  readingProgressMap={readingProgressMap}
+                  onSelectBook={setSelectedBookForDetail}
+                  onReadBook={handleReadBook}
+                  onToggleLibrary={handleToggleLibrary}
+                  onToggleFavourite={handleToggleFavourite}
+                />
               )}
             </div>
           );
         })()}
+          </div>
+
+          {/* Footer Resmi Pemustaka Sesuai Desain: Diletakkan dipaling bawah setelah seluruh konten selesai */}
+          <AppFooter role="member" activeMenu={activeMenu} />
+        </div>
       </main>
 
       {/* Modal Detail Buku saat diklik */}
