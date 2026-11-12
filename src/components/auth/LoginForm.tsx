@@ -128,12 +128,12 @@ export function LoginForm({
   return (
     <div className="space-y-5 animate-in fade-in-50 duration-500">
       {/* Bar Atas: Tombol Kembali & Toggle Bahasa Cepat */}
-      <div className="flex items-center justify-between pb-2 border-b border-[#F5F0E6]">
+      <div className="flex items-center justify-between pb-2 border-b border-[#FAF7F0]">
         {onNavigateToWelcome ? (
           <button
             type="button"
             onClick={onNavigateToWelcome}
-            className="inline-flex items-center space-x-1.5 text-xs font-semibold text-[#594A3B] hover:text-[#174B35] transition-colors group cursor-pointer"
+            className="inline-flex items-center space-x-1.5 text-xs font-semibold text-[#2E5244] hover:text-[#166554] transition-colors group cursor-pointer"
           >
             <ArrowLeft className="w-3.5 h-3.5 transition-transform group-hover:-translate-x-1" />
             <span>{isIndonesian ? 'Beranda' : 'Home'}</span>
@@ -148,12 +148,12 @@ export function LoginForm({
       {/* Header Form */}
       <div>
         <div className="flex items-center space-x-2">
-          <h2 className="text-2xl font-bold text-[#174B35] tracking-tight">
+          <h2 className="text-2xl font-bold text-[#166554] tracking-tight">
             {isIndonesian ? 'Masuk ke Akun' : 'Sign In to Account'}
           </h2>
-          <span className="w-2 h-2 rounded-full bg-[#D9B76A] animate-pulse" />
+          <span className="w-2 h-2 rounded-full bg-[#2EAF90] animate-pulse" />
         </div>
-        <p className="text-xs text-[#594A3B] mt-1 leading-relaxed">
+        <p className="text-xs text-[#2E5244] mt-1 leading-relaxed">
           {isIndonesian 
             ? 'Masukkan email dan kata sandi Anda untuk mengakses katalog perpustakaan terlindung.' 
             : 'Enter your email and password to access the protected library catalog.'}
@@ -164,9 +164,9 @@ export function LoginForm({
       {isSessionLocked && (
         <div className="p-3.5 rounded-2xl bg-emerald-50/80 border border-emerald-200 text-emerald-900 text-xs space-y-1 shadow-xs">
           <div className="flex items-start space-x-2.5">
-            <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5 text-[#174B35]" />
+            <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5 text-[#166554]" />
             <div className="space-y-0.5">
-              <p className="font-bold text-[#174B35]">
+              <p className="font-bold text-[#166554]">
                 {isIndonesian ? 'Kunci Keamanan Sesi Aktif' : 'Active Session Lock'}
               </p>
               <p className="text-[11px] text-emerald-800 leading-snug">
@@ -210,7 +210,7 @@ export function LoginForm({
                 type="button"
                 onClick={handleResendConfirmation}
                 disabled={isResending}
-                className="text-xs font-bold text-[#174B35] hover:underline flex items-center space-x-1"
+                className="text-xs font-bold text-[#166554] hover:underline flex items-center space-x-1"
               >
                 <span>{isResending ? (isIndonesian ? 'Mengirim...' : 'Sending...') : (isIndonesian ? 'Kirim Ulang Email Konfirmasi' : 'Resend Confirmation Email')}</span>
               </button>
@@ -226,11 +226,11 @@ export function LoginForm({
       <form onSubmit={handleSubmit} className="space-y-4">
         {/* Field Email dengan Icon & Micro-Interaction */}
         <div>
-          <label className="block text-xs font-semibold text-[#211E19] mb-1.5" htmlFor="login-email">
+          <label className="block text-xs font-semibold text-[#0D3222] mb-1.5" htmlFor="login-email">
             {isIndonesian ? 'Alamat Email' : 'Email Address'}
           </label>
           <div className="relative group">
-            <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-stone-400 group-focus-within:text-[#174B35] transition-colors">
+            <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-stone-400 group-focus-within:text-[#166554] transition-colors">
               <Mail className="w-4 h-4" />
             </div>
             <input
@@ -240,7 +240,7 @@ export function LoginForm({
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="nama@email.com"
-              className="w-full pl-10 pr-3.5 py-2.5 rounded-xl border border-stone-200 text-xs text-[#211E19] bg-[#FAF8F5] hover:border-stone-300 focus:bg-white focus:outline-none focus:border-[#174B35] focus:ring-2 focus:ring-[#174B35]/15 transition-all placeholder:text-stone-400 shadow-xs"
+              className="w-full pl-10 pr-3.5 py-2.5 rounded-xl border border-stone-200 text-xs text-[#0D3222] bg-[#FAF7F0] hover:border-stone-300 focus:bg-white focus:outline-none focus:border-[#166554] focus:ring-2 focus:ring-[#166554]/15 transition-all placeholder:text-stone-400 shadow-xs"
             />
           </div>
         </div>
@@ -248,19 +248,19 @@ export function LoginForm({
         {/* Field Kata Sandi dengan Icon, Toggle Show/Hide, dan Link Lupa Sandi */}
         <div>
           <div className="flex items-center justify-between mb-1.5">
-            <label className="block text-xs font-semibold text-[#211E19]" htmlFor="login-password">
+            <label className="block text-xs font-semibold text-[#0D3222]" htmlFor="login-password">
               {isIndonesian ? 'Kata Sandi' : 'Password'}
             </label>
             <button
               type="button"
               onClick={onNavigateToForgotPassword}
-              className="text-xs font-medium text-[#174B35] hover:text-[#0E3825] hover:underline transition-colors"
+              className="text-xs font-medium text-[#166554] hover:text-[#0D3222] hover:underline transition-colors"
             >
               {isIndonesian ? 'Lupa Kata Sandi?' : 'Forgot Password?'}
             </button>
           </div>
           <div className="relative group">
-            <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-stone-400 group-focus-within:text-[#174B35] transition-colors">
+            <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-stone-400 group-focus-within:text-[#166554] transition-colors">
               <Lock className="w-4 h-4" />
             </div>
             <input
@@ -270,12 +270,12 @@ export function LoginForm({
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="••••••••"
-              className="w-full pl-10 pr-10 py-2.5 rounded-xl border border-stone-200 text-xs text-[#211E19] bg-[#FAF8F5] hover:border-stone-300 focus:bg-white focus:outline-none focus:border-[#174B35] focus:ring-2 focus:ring-[#174B35]/15 transition-all placeholder:text-stone-400 shadow-xs"
+              className="w-full pl-10 pr-10 py-2.5 rounded-xl border border-stone-200 text-xs text-[#0D3222] bg-[#FAF7F0] hover:border-stone-300 focus:bg-white focus:outline-none focus:border-[#166554] focus:ring-2 focus:ring-[#166554]/15 transition-all placeholder:text-stone-400 shadow-xs"
             />
             <button
               type="button"
               onClick={() => setShowPassword(!showPassword)}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-stone-400 hover:text-[#174B35] focus:outline-none p-1 rounded-md transition-colors"
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-stone-400 hover:text-[#166554] focus:outline-none p-1 rounded-md transition-colors"
               aria-label={showPassword ? 'Sembunyikan password' : 'Tampilkan password'}
             >
               {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -291,9 +291,9 @@ export function LoginForm({
               type="checkbox"
               checked={rememberMe}
               onChange={(e) => setRememberMe(e.target.checked)}
-              className="w-4 h-4 rounded text-[#174B35] border-stone-300 focus:ring-[#174B35] transition-all accent-[#174B35]"
+              className="w-4 h-4 rounded text-[#166554] border-stone-300 focus:ring-[#166554] transition-all accent-[#166554]"
             />
-            <span className="text-xs text-[#594A3B]">
+            <span className="text-xs text-[#2E5244]">
               {isIndonesian ? 'Ingat sesi masuk saya' : 'Remember my session'}
             </span>
           </label>
@@ -303,19 +303,19 @@ export function LoginForm({
         <button
           type="submit"
           disabled={isSubmitting}
-          className="relative w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-[#174B35] to-[#0E3825] hover:from-[#133F2D] hover:to-[#0A2619] text-white text-xs font-semibold flex items-center justify-center space-x-2 transition-all duration-200 shadow-md hover:shadow-lg active:scale-[0.98] disabled:opacity-50 border border-[#D9B76A]/30 overflow-hidden group cursor-pointer"
+          className="relative w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-[#166554] to-[#0D3222] hover:from-[#0D3222] hover:to-[#0D3222] text-white text-xs font-semibold flex items-center justify-center space-x-2 transition-all duration-200 shadow-md hover:shadow-lg active:scale-[0.98] disabled:opacity-50 border border-[#2EAF90]/30 overflow-hidden group cursor-pointer"
         >
           {/* Shimmer sweep effect */}
           <div className="absolute inset-0 w-1/3 h-full bg-gradient-to-r from-transparent via-white/20 to-transparent -skew-x-12 -translate-x-full group-hover:animate-shimmer pointer-events-none" />
 
           {isSubmitting ? (
             <>
-              <Loader2 className="w-4 h-4 animate-spin text-[#D9B76A]" />
+              <Loader2 className="w-4 h-4 animate-spin text-[#2EAF90]" />
               <span>{isIndonesian ? 'Memverifikasi Akses...' : 'Verifying Access...'}</span>
             </>
           ) : (
             <>
-              <LogIn className="w-4 h-4 text-[#D9B76A] group-hover:translate-x-0.5 transition-transform" />
+              <LogIn className="w-4 h-4 text-[#2EAF90] group-hover:translate-x-0.5 transition-transform" />
               <span>{isIndonesian ? 'Masuk Sekarang' : 'Sign In Now'}</span>
             </>
           )}
@@ -323,13 +323,13 @@ export function LoginForm({
       </form>
 
       {/* Link Registrasi Baru */}
-      <div className="text-center pt-2 border-t border-[#F5F0E6]">
-        <p className="text-xs text-[#594A3B]">
+      <div className="text-center pt-2 border-t border-[#FAF7F0]">
+        <p className="text-xs text-[#2E5244]">
           {isIndonesian ? 'Belum memiliki akun?' : "Don't have an account?"}{' '}
           <button
             type="button"
             onClick={onNavigateToRegister}
-            className="font-bold text-[#174B35] hover:text-[#0E3825] hover:underline transition-colors cursor-pointer"
+            className="font-bold text-[#166554] hover:text-[#0D3222] hover:underline transition-colors cursor-pointer"
           >
             {isIndonesian ? 'Daftar Pemustaka Baru' : 'Register New Member'}
           </button>

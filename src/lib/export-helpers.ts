@@ -250,11 +250,11 @@ export function printReportDocument(reportTitle: string, elementId = 'printable-
         <meta charset="utf-8" />
         <style>
           @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Amiri:wght@700&display=swap');
-          body { font-family: 'Plus Jakarta Sans', system-ui, sans-serif; background: #ffffff; color: #211E19; margin: 20px; padding: 0; }
+          body { font-family: 'Plus Jakarta Sans', system-ui, sans-serif; background: #ffffff; color: #0D3222; margin: 20px; padding: 0; }
           .font-arabic { font-family: 'Amiri', serif; }
           table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 11px; }
           th, td { border: 1px solid #e5e7eb; padding: 6px 10px; text-align: left; }
-          th { background-color: #FAF7F2; color: #174B35; font-weight: 700; }
+          th { background-color: #FAF7F0; color: #166554; font-weight: 700; }
           .text-center { text-align: center; }
           .text-right { text-align: right; }
           .font-bold { font-weight: 700; }
@@ -312,7 +312,7 @@ export function replaceOklchInString(str: string): string {
   return str.replace(/(oklch|oklab|lab|lch|color)\([^)]+\)/gi, (match) => {
     if (ctx) {
       try {
-        ctx.fillStyle = '#174b35'; // default fallback ke warna utama Maktabah
+        ctx.fillStyle = '#166554'; // default fallback ke warna utama Maktabah
         ctx.fillStyle = match;
         const resolved = ctx.fillStyle;
         if (resolved && !resolved.includes('oklch') && !resolved.includes('oklab')) {
@@ -322,7 +322,7 @@ export function replaceOklchInString(str: string): string {
         // Fallback jika canvas gagal parse
       }
     }
-    return '#174b35';
+    return '#166554';
   });
 }
 
@@ -383,7 +383,7 @@ export async function downloadReportNativePdf(filename: string, reportTitle: str
   tempContainer.style.top = '0px';
   tempContainer.style.width = '794px'; // Lebar A4 standar (96 DPI)
   tempContainer.style.backgroundColor = '#ffffff';
-  tempContainer.style.color = '#211E19';
+  tempContainer.style.color = '#0D3222';
   tempContainer.style.fontFamily = "'Plus Jakarta Sans', system-ui, -apple-system, sans-serif";
   tempContainer.style.padding = '20px';
 
@@ -471,11 +471,11 @@ export function downloadReportAsHtml(filename: string, reportTitle: string, elem
   <title>${reportTitle}</title>
   <style>
     @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Amiri:wght@700&display=swap');
-    body { font-family: 'Plus Jakarta Sans', system-ui, sans-serif; background: #ffffff; color: #211E19; margin: 20px; padding: 20px; }
+    body { font-family: 'Plus Jakarta Sans', system-ui, sans-serif; background: #ffffff; color: #0D3222; margin: 20px; padding: 20px; }
     .font-arabic { font-family: 'Amiri', serif; }
     table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 11px; }
     th, td { border: 1px solid #e5e7eb; padding: 6px 10px; text-align: left; }
-    th { background-color: #FAF7F2; color: #174B35; font-weight: 700; }
+    th { background-color: #FAF7F0; color: #166554; font-weight: 700; }
     .text-center { text-align: center; }
     .text-right { text-align: right; }
     .font-bold { font-weight: 700; }
@@ -520,7 +520,7 @@ export async function downloadReportWithJsPdf(filename: string, reportTitle: str
   tempContainer.style.top = '0px';
   tempContainer.style.width = '794px'; // Lebar A4 standar (96 DPI)
   tempContainer.style.backgroundColor = '#ffffff';
-  tempContainer.style.color = '#211E19';
+  tempContainer.style.color = '#0D3222';
   tempContainer.style.fontFamily = "'Plus Jakarta Sans', system-ui, -apple-system, sans-serif";
   tempContainer.style.padding = '20px';
 

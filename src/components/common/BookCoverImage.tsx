@@ -63,8 +63,8 @@ export function BookCoverImage({
   coverPath,
   alt,
   className = 'w-full h-full object-cover',
-  containerClassName = 'relative overflow-hidden rounded-lg bg-[#F5F0E6] flex items-center justify-center border border-[#D9B76A]/20',
-  fallbackIconClassName = 'w-5 h-5 text-[#D9B76A]',
+  containerClassName = 'relative overflow-hidden rounded-lg bg-[#FAF7F0] flex items-center justify-center border border-[#2EAF90]/20',
+  fallbackIconClassName = 'w-5 h-5 text-[#2EAF90]',
   onClick,
   showHoverZoom = false
 }: BookCoverImageProps) {
@@ -122,7 +122,7 @@ export function BookCoverImage({
     >
       {loading ? (
         <div className="flex flex-col items-center justify-center p-2 text-stone-400">
-          <Loader2 className="w-4 h-4 animate-spin text-[#174B35]" />
+          <Loader2 className="w-4 h-4 animate-spin text-[#166554]" />
         </div>
       ) : imageUrl && !hasError ? (
         <div className="relative w-full h-full">
@@ -134,7 +134,7 @@ export function BookCoverImage({
             loading="lazy"
           />
           {showHoverZoom && onClick && (
-            <div className="absolute inset-0 bg-[#174B35]/30 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white">
+            <div className="absolute inset-0 bg-[#166554]/30 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white">
               <ImageIcon className="w-4 h-4 drop-shadow" />
             </div>
           )}

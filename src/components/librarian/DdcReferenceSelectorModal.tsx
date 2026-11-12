@@ -150,24 +150,24 @@ export function DdcReferenceSelectorModal({
 
   return (
     <div className="fixed inset-0 bg-black/60 backdrop-blur-xs z-50 flex items-center justify-center p-3 sm:p-4">
-      <div className="bg-white rounded-3xl max-w-4xl w-full max-h-[92vh] flex flex-col shadow-2xl border border-[#D9B76A]/20 overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+      <div className="bg-white rounded-3xl max-w-4xl w-full max-h-[92vh] flex flex-col shadow-2xl border border-[#2EAF90]/20 overflow-hidden animate-in fade-in zoom-in-95 duration-150">
         
         {/* Header Modal */}
-        <div className="p-4 sm:p-5 border-b border-gray-100 flex items-center justify-between bg-[#FAF7F2]">
+        <div className="p-4 sm:p-5 border-b border-gray-100 flex items-center justify-between bg-[#FAF7F0]">
           <div className="flex items-center space-x-3">
-            <div className="p-2.5 rounded-2xl bg-[#174B35] text-white shadow-xs">
-              <Binary className="w-5 h-5 text-[#D9B76A]" />
+            <div className="p-2.5 rounded-2xl bg-[#166554] text-white shadow-xs">
+              <Binary className="w-5 h-5 text-[#2EAF90]" />
             </div>
             <div>
               <div className="flex items-center space-x-2">
-                <h3 className="font-bold text-sm sm:text-base text-[#174B35]">
+                <h3 className="font-bold text-sm sm:text-base text-[#166554]">
                   Cari &amp; Pilih Referensi Master DDC
                 </h3>
-                <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#174B35]/10 text-[#174B35]">
+                <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#166554]/10 text-[#166554]">
                   Edisi 23
                 </span>
               </div>
-              <p className="text-[11px] text-[#594A3B] line-clamp-1">
+              <p className="text-[11px] text-[#2E5244] line-clamp-1">
                 Pilih notasi resmi dari standar OCLC DDC 23 atau adaptasi Perpusnas untuk mengklasifikasikan buku
               </p>
             </div>
@@ -190,8 +190,8 @@ export function DdcReferenceSelectorModal({
                 onClick={() => setActiveTab('search')}
                 className={`flex items-center space-x-1.5 py-1.5 px-3.5 rounded-lg transition-all ${
                   activeTab === 'search' 
-                    ? 'bg-[#174B35] text-white shadow-xs' 
-                    : 'text-[#594A3B] hover:text-[#174B35]'
+                    ? 'bg-[#166554] text-white shadow-xs' 
+                    : 'text-[#2E5244] hover:text-[#166554]'
                 }`}
               >
                 <Search className="w-3.5 h-3.5" />
@@ -204,8 +204,8 @@ export function DdcReferenceSelectorModal({
                 }}
                 className={`flex items-center space-x-1.5 py-1.5 px-3.5 rounded-lg transition-all ${
                   activeTab === 'main_classes' 
-                    ? 'bg-[#174B35] text-white shadow-xs' 
-                    : 'text-[#594A3B] hover:text-[#174B35]'
+                    ? 'bg-[#166554] text-white shadow-xs' 
+                    : 'text-[#2E5244] hover:text-[#166554]'
                 }`}
               >
                 <FolderTree className="w-3.5 h-3.5" />
@@ -221,7 +221,7 @@ export function DdcReferenceSelectorModal({
                   <select
                     value={authorityScope}
                     onChange={(e) => setAuthorityScope(e.target.value)}
-                    className="px-2.5 py-1.5 rounded-lg border border-gray-200 bg-white font-medium text-xs focus:outline-none focus:border-[#174B35]"
+                    className="px-2.5 py-1.5 rounded-lg border border-gray-200 bg-white font-medium text-xs focus:outline-none focus:border-[#166554]"
                   >
                     <option value="all">Semua Otoritas</option>
                     <option value="international_standard">OCLC Standard (Internasional)</option>
@@ -233,7 +233,7 @@ export function DdcReferenceSelectorModal({
                 <select
                   value={referenceStatus}
                   onChange={(e) => setReferenceStatus(e.target.value)}
-                  className="px-2.5 py-1.5 rounded-lg border border-gray-200 bg-white font-medium text-xs focus:outline-none focus:border-[#174B35]"
+                  className="px-2.5 py-1.5 rounded-lg border border-gray-200 bg-white font-medium text-xs focus:outline-none focus:border-[#166554]"
                 >
                   <option value="all">Semua Status</option>
                   <option value="verified">Terverifikasi (Verified)</option>
@@ -252,7 +252,7 @@ export function DdcReferenceSelectorModal({
                 value={searchInput}
                 onChange={(e) => setSearchInput(e.target.value)}
                 placeholder="Ketik nomor notasi (misal: 297, 912.598) atau tajuk subjek (misal: Komputer, Sejarah, Peta, Banda Aceh)..."
-                className="w-full pl-10 pr-9 py-2.5 rounded-xl border border-gray-200 text-xs text-[#211E19] placeholder:text-gray-400 focus:outline-none focus:border-[#174B35] focus:ring-1 focus:ring-[#174B35]"
+                className="w-full pl-10 pr-9 py-2.5 rounded-xl border border-gray-200 text-xs text-[#0D3222] placeholder:text-gray-400 focus:outline-none focus:border-[#166554] focus:ring-1 focus:ring-[#166554]"
                 autoFocus
               />
               {searchInput && (
@@ -282,23 +282,23 @@ export function DdcReferenceSelectorModal({
             <>
               {loadingSearch ? (
                 <div className="py-16 text-center text-gray-500 space-y-2">
-                  <Loader2 className="w-7 h-7 animate-spin mx-auto text-[#174B35]" />
-                  <p className="text-xs font-semibold text-[#174B35]">Mencari referensi notasi DDC...</p>
+                  <Loader2 className="w-7 h-7 animate-spin mx-auto text-[#166554]" />
+                  <p className="text-xs font-semibold text-[#166554]">Mencari referensi notasi DDC...</p>
                   <p className="text-[11px] text-gray-400">Menyaring 14.000+ data referensi resmi</p>
                 </div>
               ) : references.length === 0 ? (
-                <div className="py-16 text-center text-[#594A3B] space-y-2">
-                  <div className="w-12 h-12 rounded-full bg-[#FAF7F2] border border-[#D9B76A]/30 flex items-center justify-center mx-auto text-[#D9B76A]">
+                <div className="py-16 text-center text-[#2E5244] space-y-2">
+                  <div className="w-12 h-12 rounded-full bg-[#FAF7F0] border border-[#2EAF90]/30 flex items-center justify-center mx-auto text-[#2EAF90]">
                     <Binary className="w-6 h-6" />
                   </div>
-                  <p className="font-bold text-sm text-[#211E19]">Tidak ada referensi DDC yang cocok.</p>
+                  <p className="font-bold text-sm text-[#0D3222]">Tidak ada referensi DDC yang cocok.</p>
                   <p className="text-xs text-gray-400 max-w-md mx-auto">
                     Coba sesuaikan kata kunci (misal: "Sejarah", "Filsafat", "297") atau jelajahi melalui tab <strong>10 Kelas Utama DDC</strong>.
                   </p>
                 </div>
               ) : (
                 <div className="space-y-2">
-                  <div className="flex items-center justify-between text-[11px] text-[#594A3B] px-1 pb-1">
+                  <div className="flex items-center justify-between text-[11px] text-[#2E5244] px-1 pb-1">
                     <span>Ditemukan <strong>{totalCount}</strong> referensi DDC</span>
                     <span className="text-gray-400 italic">Klik kartu atau tombol "Pilih" untuk memilih notasi</span>
                   </div>
@@ -313,16 +313,16 @@ export function DdcReferenceSelectorModal({
                         onClick={() => onSelectReference(ref)}
                         className={`p-3.5 rounded-2xl border transition-all cursor-pointer flex flex-col sm:flex-row sm:items-center justify-between gap-3 group ${
                           isVerified 
-                            ? 'bg-white border-stone-200 hover:border-[#174B35] hover:bg-[#FAF7F2]/40 hover:shadow-xs' 
+                            ? 'bg-white border-stone-200 hover:border-[#166554] hover:bg-[#FAF7F0]/40 hover:shadow-xs' 
                             : 'bg-amber-50/40 border-amber-200/70 hover:border-amber-400'
                         }`}
                       >
                         <div className="space-y-1.5 flex-1 min-w-0">
                           <div className="flex flex-wrap items-center gap-2">
-                            <span className="font-mono font-bold text-sm text-[#174B35] px-2.5 py-0.5 rounded-lg bg-[#F5F0E6] border border-[#D9B76A]/30 group-hover:border-[#174B35]/40 transition-colors">
+                            <span className="font-mono font-bold text-sm text-[#166554] px-2.5 py-0.5 rounded-lg bg-[#FAF7F0] border border-[#2EAF90]/30 group-hover:border-[#166554]/40 transition-colors">
                               {ref.ddc_code}
                             </span>
-                            <span className="font-bold text-xs text-[#211E19]">
+                            <span className="font-bold text-xs text-[#0D3222]">
                               {ref.canonical_heading_id}
                             </span>
                             {ref.canonical_heading_en && (
@@ -376,7 +376,7 @@ export function DdcReferenceSelectorModal({
                               e.stopPropagation();
                               onSelectReference(ref);
                             }}
-                            className="py-1 px-3.5 rounded-xl bg-[#174B35] text-white text-xs font-semibold hover:bg-[#123d2b] transition-all shadow-2xs flex items-center space-x-1 group-hover:scale-102"
+                            className="py-1 px-3.5 rounded-xl bg-[#166554] text-white text-xs font-semibold hover:bg-[#0D3222] transition-all shadow-2xs flex items-center space-x-1 group-hover:scale-102"
                           >
                             <Check className="w-3.5 h-3.5" />
                             <span>Pilih</span>
@@ -402,8 +402,8 @@ export function DdcReferenceSelectorModal({
                   }}
                 >
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs border-b border-[#382718] pb-3.5">
-                    <div className="flex items-center space-x-2 text-[#FAF6EC]">
-                      <FolderTree className="w-4 h-4 text-[#D9B76A] shrink-0" />
+                    <div className="flex items-center space-x-2 text-[#FAF7F0]">
+                      <FolderTree className="w-4 h-4 text-[#2EAF90] shrink-0" />
                       <span className="font-serif font-bold text-sm sm:text-base">
                         {isIndonesian
                           ? 'Lemari Laci Kartu Katalog Dewey 3D (OCLC DDC 23)'
@@ -419,7 +419,7 @@ export function DdcReferenceSelectorModal({
 
                   {loadingMainClasses ? (
                     <div className="py-12 text-center text-[#C8B9A6]">
-                      <Loader2 className="w-6 h-6 animate-spin mx-auto text-[#D9B76A] mb-2" />
+                      <Loader2 className="w-6 h-6 animate-spin mx-auto text-[#2EAF90] mb-2" />
                       <span className="text-xs">
                         {isIndonesian ? 'Memuat 10 Kelas Utama DDC...' : 'Loading 10 DDC Main Classes...'}
                       </span>
@@ -436,8 +436,8 @@ export function DdcReferenceSelectorModal({
                             className="relative group cursor-pointer select-none"
                           >
                             {/* Efek Kertas Indeks Muncul saat Hover */}
-                            <div className="absolute left-1/2 -translate-x-1/2 w-[78%] rounded-t-lg bg-[#FAF6EC] border-x border-t border-[#D9B76A]/70 shadow-md transition-all duration-300 ease-out pointer-events-none z-0 top-1 h-2 opacity-0 translate-y-2 group-hover:-top-4 group-hover:h-6 group-hover:opacity-100 group-hover:translate-y-0 overflow-hidden">
-                              <div className="w-full h-1 bg-[#D9B76A]/45" />
+                            <div className="absolute left-1/2 -translate-x-1/2 w-[78%] rounded-t-lg bg-[#FAF7F0] border-x border-t border-[#2EAF90]/70 shadow-md transition-all duration-300 ease-out pointer-events-none z-0 top-1 h-2 opacity-0 translate-y-2 group-hover:-top-4 group-hover:h-6 group-hover:opacity-100 group-hover:translate-y-0 overflow-hidden">
+                              <div className="w-full h-1 bg-[#2EAF90]/45" />
                               <div className="px-2 py-1 space-y-1">
                                 <div className="w-full h-[1px] bg-[#D5CCB8]" />
                                 <div className="w-5/6 h-[1px] bg-[#D5CCB8]" />
@@ -446,21 +446,21 @@ export function DdcReferenceSelectorModal({
 
                             {/* Laci Kayu 3D */}
                             <div
-                              className="relative z-10 rounded-2xl p-3 border border-[#4A3522] group-hover:border-[#D9B76A] group-hover:-translate-y-0.5 transition-all duration-300 shadow-[0_6px_14px_rgba(0,0,0,0.45)] flex flex-col justify-between"
+                              className="relative z-10 rounded-2xl p-3 border border-[#4A3522] group-hover:border-[#2EAF90] group-hover:-translate-y-0.5 transition-all duration-300 shadow-[0_6px_14px_rgba(0,0,0,0.45)] flex flex-col justify-between"
                               style={{
                                 background: 'linear-gradient(180deg, #332417 0%, #271B11 100%)'
                               }}
                             >
                               <div className="flex items-center justify-between mb-2 px-0.5">
                                 <span className="w-1.5 h-1.5 rounded-full bg-[#B5924B]" />
-                                <span className="px-2 py-0.5 rounded bg-[#1D140C] border border-[#473422] font-mono text-[10px] font-bold text-[#D9B76A]">
+                                <span className="px-2 py-0.5 rounded bg-[#1D140C] border border-[#473422] font-mono text-[10px] font-bold text-[#2EAF90]">
                                   {isIndonesian ? `Kelas ${mc.display_order}` : `Class ${mc.display_order}`}
                                 </span>
                                 <span className="w-1.5 h-1.5 rounded-full bg-[#B5924B]" />
                               </div>
 
                               <div className="rounded-xl bg-[#F7F3E8] border-2 border-[#C8A45D] px-2 py-2 text-center shadow-inner">
-                                <div className="font-mono font-extrabold text-xs sm:text-sm text-[#174B35]">
+                                <div className="font-mono font-extrabold text-xs sm:text-sm text-[#166554]">
                                   {formattedRange}
                                 </div>
                                 <div className="font-serif text-[11px] font-medium text-[#2A231B] mt-0.5 line-clamp-1" title={displayTitle}>
@@ -487,12 +487,12 @@ export function DdcReferenceSelectorModal({
                 /* TAMPILAN 2: SATU HALAMAN DAFTAR REFERENSI PANJANG YANG DAPAT DI-SCROLL */
                 <div className="space-y-3">
                   {/* Header Kelas Terpilih & Tombol Kembali */}
-                  <div className="p-3.5 rounded-2xl bg-gradient-to-r from-[#174B35]/10 via-[#FAF7F2] to-amber-50/30 border border-[#D9B76A]/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="p-3.5 rounded-2xl bg-gradient-to-r from-[#166554]/10 via-[#FAF7F0] to-amber-50/30 border border-[#2EAF90]/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div className="flex items-center space-x-3">
                       <button
                         type="button"
                         onClick={() => setSelectedMainClass(null)}
-                        className="py-1.5 px-3 rounded-xl bg-white border border-stone-300 text-xs font-semibold text-[#174B35] hover:bg-stone-50 transition-colors flex items-center space-x-1 shadow-2xs"
+                        className="py-1.5 px-3 rounded-xl bg-white border border-stone-300 text-xs font-semibold text-[#166554] hover:bg-stone-50 transition-colors flex items-center space-x-1 shadow-2xs"
                       >
                         <ChevronLeft className="w-3.5 h-3.5" />
                         <span>10 Kelas Utama</span>
@@ -500,10 +500,10 @@ export function DdcReferenceSelectorModal({
 
                       <div>
                         <div className="flex items-center space-x-2">
-                          <span className="font-mono font-bold text-xs text-[#174B35] px-2 py-0.5 rounded-md bg-white border border-[#D9B76A]/40">
+                          <span className="font-mono font-bold text-xs text-[#166554] px-2 py-0.5 rounded-md bg-white border border-[#2EAF90]/40">
                             {selectedMainClass.class_range}
                           </span>
-                          <h4 className="font-bold text-xs sm:text-sm text-[#211E19]">
+                          <h4 className="font-bold text-xs sm:text-sm text-[#0D3222]">
                             {selectedMainClass.title_id}
                           </h4>
                         </div>
@@ -517,9 +517,9 @@ export function DdcReferenceSelectorModal({
                       <button
                         type="button"
                         onClick={() => onSelectReference(selectedMainClass.reference!)}
-                        className="py-1.5 px-3 rounded-xl bg-[#174B35] text-white text-xs font-semibold hover:bg-[#123d2b] transition-all shadow-2xs flex items-center space-x-1 shrink-0"
+                        className="py-1.5 px-3 rounded-xl bg-[#166554] text-white text-xs font-semibold hover:bg-[#0D3222] transition-all shadow-2xs flex items-center space-x-1 shrink-0"
                       >
-                        <Check className="w-3.5 h-3.5 text-[#D9B76A]" />
+                        <Check className="w-3.5 h-3.5 text-[#2EAF90]" />
                         <span>Pilih Kelas Utama ({selectedMainClass.class_number})</span>
                       </button>
                     )}
@@ -533,7 +533,7 @@ export function DdcReferenceSelectorModal({
                       value={classSearchFilter}
                       onChange={(e) => setClassSearchFilter(e.target.value)}
                       placeholder={`Cari notasi atau tajuk dalam Kelas ${selectedMainClass.class_range}...`}
-                      className="w-full pl-9 pr-8 py-2 rounded-xl border border-gray-200 text-xs text-[#211E19] placeholder:text-gray-400 focus:outline-none focus:border-[#174B35]"
+                      className="w-full pl-9 pr-8 py-2 rounded-xl border border-gray-200 text-xs text-[#0D3222] placeholder:text-gray-400 focus:outline-none focus:border-[#166554]"
                     />
                     {classSearchFilter && (
                       <button
@@ -548,8 +548,8 @@ export function DdcReferenceSelectorModal({
                   {/* Scrollable Single List */}
                   {loadingClassReferences ? (
                     <div className="py-16 text-center text-gray-500 space-y-2">
-                      <Loader2 className="w-7 h-7 animate-spin mx-auto text-[#174B35]" />
-                      <p className="text-xs font-semibold text-[#174B35]">
+                      <Loader2 className="w-7 h-7 animate-spin mx-auto text-[#166554]" />
+                      <p className="text-xs font-semibold text-[#166554]">
                         Memuat seluruh daftar referensi Kelas {selectedMainClass.class_range}...
                       </p>
                     </div>
@@ -570,14 +570,14 @@ export function DdcReferenceSelectorModal({
                           <div
                             key={ref.id || ref.ddc_code}
                             onClick={() => onSelectReference(ref)}
-                            className="p-3 rounded-2xl bg-white border border-stone-200 hover:border-[#174B35] transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-3 group hover:shadow-2xs cursor-pointer"
+                            className="p-3 rounded-2xl bg-white border border-stone-200 hover:border-[#166554] transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-3 group hover:shadow-2xs cursor-pointer"
                           >
                             <div className="space-y-1 flex-1 min-w-0">
                               <div className="flex flex-wrap items-center gap-2">
-                                <span className="font-mono font-bold text-xs text-[#174B35] px-2 py-0.5 rounded-md bg-[#F5F0E6] border border-[#D9B76A]/30">
+                                <span className="font-mono font-bold text-xs text-[#166554] px-2 py-0.5 rounded-md bg-[#FAF7F0] border border-[#2EAF90]/30">
                                   {ref.ddc_code}
                                 </span>
-                                <span className="font-bold text-xs text-[#211E19]">
+                                <span className="font-bold text-xs text-[#0D3222]">
                                   {ref.canonical_heading_id}
                                 </span>
                                 {ref.canonical_heading_en && (
@@ -616,7 +616,7 @@ export function DdcReferenceSelectorModal({
                                   e.stopPropagation();
                                   onSelectReference(ref);
                                 }}
-                                className="py-1 px-3.5 rounded-xl bg-[#174B35] text-white text-xs font-semibold hover:bg-[#123d2b] transition-all flex items-center space-x-1 shadow-2xs group-hover:scale-102"
+                                className="py-1 px-3.5 rounded-xl bg-[#166554] text-white text-xs font-semibold hover:bg-[#0D3222] transition-all flex items-center space-x-1 shadow-2xs group-hover:scale-102"
                               >
                                 <Check className="w-3.5 h-3.5" />
                                 <span>Pilih</span>
@@ -634,9 +634,9 @@ export function DdcReferenceSelectorModal({
         </div>
 
         {/* Footer Info & Modal Close */}
-        <div className="p-3.5 bg-[#FAF7F2] border-t border-stone-100 flex items-center justify-between text-xs text-[#594A3B]">
+        <div className="p-3.5 bg-[#FAF7F0] border-t border-stone-100 flex items-center justify-between text-xs text-[#2E5244]">
           <div className="flex items-center space-x-2">
-            <Info className="w-4 h-4 text-[#D9B76A] shrink-0" />
+            <Info className="w-4 h-4 text-[#2EAF90] shrink-0" />
             <span className="text-[11px]">
               Memilih notasi terverifikasi otomatis menautkan <code>ddc_reference_id</code> resmi dan tajuk kanonik.
             </span>

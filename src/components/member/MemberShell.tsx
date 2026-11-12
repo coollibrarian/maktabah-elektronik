@@ -44,6 +44,7 @@ import { Book, Category } from '../../types/database';
 import { triggerMaktabahRefresh } from '../../lib/navigation-helpers';
 import { Sparkles } from 'lucide-react';
 import { MobileScreenScrollButtons } from '../common/MobileScreenScrollButtons';
+import { MaktabahLogo } from '../common/MaktabahLogo';
 
 export function MemberShell() {
   const { user, profile, signOut, refreshProfile } = useAuth();
@@ -297,7 +298,7 @@ export function MemberShell() {
 
 
   return (
-    <div className="h-[100dvh] max-h-[100dvh] overflow-hidden bg-[#F5F0E6] flex flex-col md:flex-row text-[#211E19] font-sans">
+    <div className="h-[100dvh] max-h-[100dvh] overflow-hidden bg-[#FAF7F0] flex flex-col md:flex-row text-[#0D3222] font-sans">
       {/* Mobile Drawer Backdrop */}
       {mobileMenuOpen && (
         <div 
@@ -308,32 +309,25 @@ export function MemberShell() {
       )}
 
       {/* Mobile Header (Compact Single Bar) */}
-      <header className="md:hidden flex items-center justify-between px-3 py-1.5 h-12 bg-white border-b border-[#D9B76A]/20 shrink-0 z-30">
-        <button
-          type="button"
+      <header className="md:hidden flex items-center justify-between px-3 py-1.5 h-16 bg-white border-b border-[#2EAF90]/25 shrink-0 z-30">
+        <MaktabahLogo
+          size="sm"
+          imageClassName="h-13 sm:h-14 w-auto"
           onClick={triggerMaktabahRefresh}
           title="Klik untuk memuat ulang halaman (Refresh)"
-          className="flex items-center space-x-2 cursor-pointer hover:opacity-85 active:scale-95 transition-all"
-        >
-          <div className="w-7 h-7 rounded-lg bg-[#174B35] flex items-center justify-center text-[#D9B76A]">
-            <BookOpen className="w-3.5 h-3.5" />
-          </div>
-          <span className="font-arabic text-base font-bold text-[#174B35]" dir="rtl">
-            مَكْتَبَةٌ إِلِكْتُرُونِيَّةٌ
-          </span>
-        </button>
+        />
         <div className="flex items-center space-x-1.5">
           <button
             onClick={cycleTheme}
-            className="p-1.5 rounded-lg bg-[#F5F0E6] text-[#174B35] border border-[#D9B76A]/30 flex items-center space-x-1 text-xs font-semibold cursor-pointer"
+            className="p-1.5 rounded-lg bg-[#FAF7F0] text-[#166554] border border-[#2EAF90]/35 flex items-center space-x-1 text-xs font-semibold cursor-pointer"
             title={`Mode saat ini: ${theme}. Klik untuk mengganti tema.`}
           >
-            {theme === 'light' ? <Sun className="w-3.5 h-3.5 text-amber-600" /> : theme === 'brown' ? <Palette className="w-3.5 h-3.5 text-amber-800" /> : <Moon className="w-3.5 h-3.5 text-indigo-400" />}
+            {theme === 'light' ? <Sun className="w-3.5 h-3.5 text-[#166554]" /> : theme === 'brown' ? <Palette className="w-3.5 h-3.5 text-[#166554]" /> : <Moon className="w-3.5 h-3.5 text-[#2EAF90]" />}
             <span className="capitalize text-[10px] hidden sm:inline">{theme}</span>
           </button>
           <button
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-            className="p-1.5 rounded-lg text-[#174B35] hover:bg-[#F5F0E6] cursor-pointer"
+            className="p-1.5 rounded-lg text-[#0D3222] hover:bg-[#FAF7F0] cursor-pointer"
             aria-label="Buka Menu"
           >
             {mobileMenuOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
@@ -349,27 +343,17 @@ export function MemberShell() {
           ? 'hidden md:flex md:w-64' 
           : 'hidden'
         }
-        h-full md:h-screen md:sticky md:top-0 bg-white border-r border-[#D9B76A]/20 p-5 flex-col justify-between shrink-0 overflow-y-auto transition-all duration-300
+        h-full md:h-screen md:sticky md:top-0 bg-white border-r border-[#2EAF90]/25 p-5 flex-col justify-between shrink-0 overflow-y-auto transition-all duration-300
       `}>
         <div className="space-y-6">
-          {/* Logo Arab & Tombol Hamburger Buka-Tutup Sidebar */}
-          <div className="flex items-center justify-between px-1 pt-1">
-            <button
-              type="button"
+          {/* Logo 3D Transparan Resmi (Tanpa Bungkus Kotak, Lebih Besar) & Tombol Hamburger */}
+          <div className="flex items-center justify-between px-1 pt-1 gap-2">
+            <MaktabahLogo
+              size="md"
+              imageClassName="h-20 sm:h-24 w-auto"
               onClick={triggerMaktabahRefresh}
               title="Klik untuk memuat ulang halaman (Refresh)"
-              className="flex items-center space-x-3 text-left cursor-pointer hover:opacity-85 active:scale-95 transition-all"
-            >
-              <div className="w-9 h-9 rounded-2xl bg-[#174B35] flex items-center justify-center shadow-sm border border-[#D9B76A]/30 shrink-0">
-                <BookOpen className="w-5 h-5 text-[#D9B76A]" />
-              </div>
-              <div>
-                <span className="font-arabic text-xl font-bold text-[#174B35] block" dir="rtl">
-                  مَكْتَبَةٌ إِلِكْتُرُونِيَّةٌ
-                </span>
-                <p className="text-[10px] text-[#594A3B] uppercase font-semibold tracking-wider">{t('memberRole')}</p>
-              </div>
-            </button>
+            />
 
             {/* Tombol Hamburger di Header Sidebar */}
             <button
@@ -380,11 +364,11 @@ export function MemberShell() {
                   setDesktopSidebarOpen(false);
                 }
               }}
-              className="p-1.5 rounded-xl text-[#174B35] hover:bg-[#F5F0E6] transition-all cursor-pointer border border-[#D9B76A]/25 hover:border-[#174B35]/40 shrink-0 ml-1"
+              className="p-1.5 rounded-xl text-[#166554] hover:bg-[#FAF7F0] transition-all cursor-pointer border border-[#2EAF90]/30 hover:border-[#166554] shrink-0"
               title={isIndonesian ? "Tutup Sidebar Menu" : "Collapse Sidebar Menu"}
               aria-label="Tutup Sidebar Menu"
             >
-              <Menu className="w-4 h-4 text-[#174B35]" />
+              <Menu className="w-4 h-4 text-[#166554]" />
             </button>
           </div>
 
@@ -394,8 +378,8 @@ export function MemberShell() {
               onClick={() => { setActiveMenu('dashboard'); setMobileMenuOpen(false); }}
               className={`w-full flex items-center space-x-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all ${
                 activeMenu === 'dashboard'
-                  ? 'bg-[#174B35] text-white shadow-sm'
-                  : 'text-[#594A3B] hover:bg-[#F5F0E6] hover:text-[#174B35]'
+                  ? 'bg-[#166554] text-white shadow-sm'
+                  : 'text-[#2E5244] hover:bg-[#FAF7F0] hover:text-[#166554]'
               }`}
             >
               <LayoutDashboard className="w-4 h-4" />
@@ -406,8 +390,8 @@ export function MemberShell() {
               onClick={() => { setActiveMenu('discover'); setMobileMenuOpen(false); }}
               className={`w-full flex items-center space-x-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all ${
                 activeMenu === 'discover'
-                  ? 'bg-[#174B35] text-white shadow-sm'
-                  : 'text-[#594A3B] hover:bg-[#F5F0E6] hover:text-[#174B35]'
+                  ? 'bg-[#166554] text-white shadow-sm'
+                  : 'text-[#2E5244] hover:bg-[#FAF7F0] hover:text-[#166554]'
               }`}
             >
               <Compass className="w-4 h-4" />
@@ -418,8 +402,8 @@ export function MemberShell() {
               onClick={() => { setActiveMenu('categories'); setMobileMenuOpen(false); }}
               className={`w-full flex items-center space-x-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all ${
                 activeMenu === 'categories'
-                  ? 'bg-[#174B35] text-white shadow-sm'
-                  : 'text-[#594A3B] hover:bg-[#F5F0E6] hover:text-[#174B35]'
+                  ? 'bg-[#166554] text-white shadow-sm'
+                  : 'text-[#2E5244] hover:bg-[#FAF7F0] hover:text-[#166554]'
               }`}
             >
               <Tag className="w-4 h-4" />
@@ -430,8 +414,8 @@ export function MemberShell() {
               onClick={() => { setActiveMenu('library'); setMobileMenuOpen(false); }}
               className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all ${
                 activeMenu === 'library'
-                  ? 'bg-[#174B35] text-white shadow-sm'
-                  : 'text-[#594A3B] hover:bg-[#F5F0E6] hover:text-[#174B35]'
+                  ? 'bg-[#166554] text-white shadow-sm'
+                  : 'text-[#2E5244] hover:bg-[#FAF7F0] hover:text-[#166554]'
               }`}
             >
               <div className="flex items-center space-x-3">
@@ -440,7 +424,7 @@ export function MemberShell() {
               </div>
               {libraryBookIds.length > 0 && (
                 <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-bold ${
-                  activeMenu === 'library' ? 'bg-[#D9B76A] text-[#174B35]' : 'bg-[#174B35]/10 text-[#174B35]'
+                  activeMenu === 'library' ? 'bg-[#2EAF90] text-[#166554]' : 'bg-[#166554]/10 text-[#166554]'
                 }`}>
                   {libraryBookIds.length}
                 </span>
@@ -451,8 +435,8 @@ export function MemberShell() {
               onClick={() => { setActiveMenu('favourites'); setMobileMenuOpen(false); }}
               className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all ${
                 activeMenu === 'favourites'
-                  ? 'bg-[#174B35] text-white shadow-sm'
-                  : 'text-[#594A3B] hover:bg-[#F5F0E6] hover:text-[#174B35]'
+                  ? 'bg-[#166554] text-white shadow-sm'
+                  : 'text-[#2E5244] hover:bg-[#FAF7F0] hover:text-[#166554]'
               }`}
             >
               <div className="flex items-center space-x-3">
@@ -461,7 +445,7 @@ export function MemberShell() {
               </div>
               {favouriteBookIds.length > 0 && (
                 <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-bold ${
-                  activeMenu === 'favourites' ? 'bg-[#D9B76A] text-[#174B35]' : 'bg-rose-100 text-rose-700'
+                  activeMenu === 'favourites' ? 'bg-[#2EAF90] text-[#166554]' : 'bg-rose-100 text-rose-700'
                 }`}>
                   {favouriteBookIds.length}
                 </span>
@@ -473,8 +457,8 @@ export function MemberShell() {
                 onClick={() => { setActiveMenu('settings'); setMobileMenuOpen(false); }}
                 className={`w-full flex items-center space-x-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all ${
                   activeMenu === 'settings'
-                    ? 'bg-[#174B35] text-white shadow-sm'
-                    : 'text-[#594A3B] hover:bg-[#F5F0E6] hover:text-[#174B35]'
+                    ? 'bg-[#166554] text-white shadow-sm'
+                    : 'text-[#2E5244] hover:bg-[#FAF7F0] hover:text-[#166554]'
                 }`}
               >
                 <Settings className="w-4 h-4" />
@@ -493,15 +477,15 @@ export function MemberShell() {
         </div>
 
         {/* Profil Singkat & Theme Switcher di Bawah Sidebar */}
-        <div className="p-3 rounded-2xl bg-[#F5F0E6]/50 border border-[#D9B76A]/20 mt-6 space-y-2.5">
+        <div className="p-3 rounded-2xl bg-[#FAF7F0]/50 border border-[#2EAF90]/20 mt-6 space-y-2.5">
           {/* Quick Theme Switcher */}
-          <div className="flex items-center justify-between p-1 rounded-xl bg-white/70 border border-[#D9B76A]/30 shadow-2xs">
+          <div className="flex items-center justify-between p-1 rounded-xl bg-white/70 border border-[#2EAF90]/30 shadow-2xs">
             <button
               onClick={() => setTheme('light')}
               className={`flex-1 py-1 rounded-lg text-[10px] font-semibold flex items-center justify-center space-x-1 transition-all ${
                 theme === 'light'
-                  ? 'bg-[#174B35] text-[#D9B76A] shadow-xs font-bold'
-                  : 'text-[#594A3B] hover:text-[#174B35]'
+                  ? 'bg-[#166554] text-[#2EAF90] shadow-xs font-bold'
+                  : 'text-[#2E5244] hover:text-[#166554]'
               }`}
               title={t('themeLight')}
             >
@@ -512,8 +496,8 @@ export function MemberShell() {
               onClick={() => setTheme('brown')}
               className={`flex-1 py-1 rounded-lg text-[10px] font-semibold flex items-center justify-center space-x-1 transition-all ${
                 theme === 'brown'
-                  ? 'bg-[#594A3B] text-white shadow-xs font-bold'
-                  : 'text-[#594A3B] hover:text-[#174B35]'
+                  ? 'bg-[#2E5244] text-white shadow-xs font-bold'
+                  : 'text-[#2E5244] hover:text-[#166554]'
               }`}
               title={t('themeBrown')}
             >
@@ -524,8 +508,8 @@ export function MemberShell() {
               onClick={() => setTheme('dark')}
               className={`flex-1 py-1 rounded-lg text-[10px] font-semibold flex items-center justify-center space-x-1 transition-all ${
                 theme === 'dark'
-                  ? 'bg-[#211E19] text-[#D9B76A] shadow-xs font-bold'
-                  : 'text-[#594A3B] hover:text-[#174B35]'
+                  ? 'bg-[#0D3222] text-[#2EAF90] shadow-xs font-bold'
+                  : 'text-[#2E5244] hover:text-[#166554]'
               }`}
               title={t('themeDark')}
             >
@@ -541,7 +525,7 @@ export function MemberShell() {
               setActiveMenu('settings');
               setMobileMenuOpen(false);
             }}
-            className="w-full flex items-center space-x-3 p-2 rounded-xl bg-white/70 hover:bg-white border border-[#D9B76A]/30 hover:border-[#174B35]/50 hover:shadow-xs transition-all cursor-pointer group text-left"
+            className="w-full flex items-center space-x-3 p-2 rounded-xl bg-white/70 hover:bg-white border border-[#2EAF90]/30 hover:border-[#166554]/50 hover:shadow-xs transition-all cursor-pointer group text-left"
             title={isIndonesian ? "Klik untuk menuju Pengaturan Profil" : "Click to go to Profile Settings"}
           >
             <div className="relative shrink-0 group-hover:scale-105 transition-transform">
@@ -549,31 +533,31 @@ export function MemberShell() {
                 avatarPath={profile?.avatar_path}
                 name={profile?.display_name || user?.email}
                 size="md"
-                borderClassName="border-[#D9B76A]/40 group-hover:border-[#174B35]"
-                fallbackClassName="text-[#D9B76A]"
-                className="bg-[#174B35]"
+                borderClassName="border-[#2EAF90]/40 group-hover:border-[#166554]"
+                fallbackClassName="text-[#2EAF90]"
+                className="bg-[#166554]"
               />
-              <div className="absolute -bottom-1 -right-1 w-4 h-4 rounded-full bg-[#174B35] text-[#D9B76A] border border-white flex items-center justify-center opacity-85 group-hover:opacity-100 transition-opacity shadow-2xs">
-                <Settings className="w-2.5 h-2.5 text-[#D9B76A]" />
+              <div className="absolute -bottom-1 -right-1 w-4 h-4 rounded-full bg-[#166554] text-[#2EAF90] border border-white flex items-center justify-center opacity-85 group-hover:opacity-100 transition-opacity shadow-2xs">
+                <Settings className="w-2.5 h-2.5 text-[#2EAF90]" />
               </div>
             </div>
             <div className="overflow-hidden flex-1 min-w-0">
               <div className="flex items-center justify-between">
-                <p className="text-xs font-bold text-[#211E19] group-hover:text-[#174B35] transition-colors truncate">
+                <p className="text-xs font-bold text-[#0D3222] group-hover:text-[#166554] transition-colors truncate">
                   {profile?.display_name || t('memberRole')}
                 </p>
-                <ChevronRight className="w-3.5 h-3.5 text-[#D9B76A] group-hover:translate-x-0.5 transition-transform shrink-0 ml-1" />
+                <ChevronRight className="w-3.5 h-3.5 text-[#2EAF90] group-hover:translate-x-0.5 transition-transform shrink-0 ml-1" />
               </div>
-              <p className="text-[10px] text-[#594A3B] truncate font-mono">{user?.email}</p>
+              <p className="text-[10px] text-[#2E5244] truncate font-mono">{user?.email}</p>
             </div>
           </button>
 
           <button
             onClick={() => refreshProfile()}
-            className="w-full py-1.5 px-2 rounded-lg bg-white hover:bg-[#F5F0E6] text-[10px] font-semibold text-[#174B35] border border-[#D9B76A]/30 flex items-center justify-center space-x-1.5 transition-all shadow-2xs cursor-pointer"
+            className="w-full py-1.5 px-2 rounded-lg bg-white hover:bg-[#FAF7F0] text-[10px] font-semibold text-[#166554] border border-[#2EAF90]/30 flex items-center justify-center space-x-1.5 transition-all shadow-2xs cursor-pointer"
             title="Klik untuk memuat ulang status role dari database"
           >
-            <RefreshCw className="w-3 h-3 text-[#D9B76A]" />
+            <RefreshCw className="w-3 h-3 text-[#2EAF90]" />
             <span>{t('checkRoleUpdateBtn')}</span>
           </button>
         </div>
@@ -582,27 +566,27 @@ export function MemberShell() {
       {/* Konten Utama Area Pemustaka (Smooth Scrollable di Semua Ukuran Layar) */}
       <main
         ref={mainScrollRef}
-        className="flex-1 h-full min-h-0 overflow-y-auto overflow-x-hidden overscroll-y-contain touch-pan-y p-2.5 sm:p-3.5 md:p-4 lg:p-6 pb-20 lg:pb-6"
+        className="flex-1 h-full min-h-0 overflow-y-auto overflow-x-hidden overscroll-y-contain touch-pan-y p-2 sm:p-3.5 md:p-4 lg:p-6 pb-2 sm:pb-4 lg:pb-6"
       >
         <div className="min-h-full flex flex-col justify-between">
-          <div className="w-full flex-1">
+          <div className="w-full flex-1 flex flex-col min-h-0">
           {/* Tombol Hamburger Buka Sidebar di Desktop (Hanya muncul saat sidebar ditutup) */}
         {!desktopSidebarOpen && (
           <div className="hidden md:flex items-center mb-2 lg:mb-3 shrink-0">
             <button
               onClick={() => setDesktopSidebarOpen(true)}
-              className="p-2 rounded-xl bg-white border border-[#D9B76A]/35 text-[#174B35] hover:bg-[#FAF8F5] shadow-xs transition-all cursor-pointer hover:border-[#174B35]/50 group"
+              className="p-2 rounded-xl bg-white border border-[#2EAF90]/35 text-[#166554] hover:bg-[#FAF7F0] shadow-xs transition-all cursor-pointer hover:border-[#166554]/50 group"
               title={isIndonesian ? "Buka Menu Sidebar" : "Open Sidebar Menu"}
               aria-label={isIndonesian ? "Buka Menu Sidebar" : "Open Sidebar Menu"}
             >
-              <Menu className="w-4 h-4 lg:w-5 lg:h-5 text-[#174B35] group-hover:scale-110 transition-transform" />
+              <Menu className="w-4 h-4 lg:w-5 lg:h-5 text-[#166554] group-hover:scale-110 transition-transform" />
             </button>
           </div>
         )}
         {/* Banner Toast Notifikasi Koleksi */}
         {collectionMsg && (
-          <div className="fixed bottom-6 right-6 z-50 p-3.5 px-4 rounded-2xl bg-[#174B35] text-[#D9B76A] border border-[#D9B76A]/40 shadow-xl text-xs font-bold flex items-center space-x-2 animate-bounce">
-            <Check className="w-4 h-4 text-[#D9B76A]" />
+          <div className="fixed bottom-6 right-6 z-50 p-3.5 px-4 rounded-2xl bg-[#166554] text-[#2EAF90] border border-[#2EAF90]/40 shadow-xl text-xs font-bold flex items-center space-x-2 animate-bounce">
+            <Check className="w-4 h-4 text-[#2EAF90]" />
             <span>{collectionMsg}</span>
           </div>
         )}
@@ -616,7 +600,7 @@ export function MemberShell() {
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder={t('searchBookPlaceholder')}
-                className="w-full pl-8 lg:pl-10 pr-7 lg:pr-9 py-1.5 lg:py-2.5 rounded-xl lg:rounded-2xl bg-white border border-[#D9B76A]/20 text-[11px] lg:text-xs text-[#211E19] focus:outline-none focus:border-[#174B35] focus:ring-1 focus:ring-[#174B35] shadow-xs placeholder:text-gray-400"
+                className="w-full pl-8 lg:pl-10 pr-7 lg:pr-9 py-1.5 lg:py-2.5 rounded-xl lg:rounded-2xl bg-white border border-[#2EAF90]/20 text-[11px] lg:text-xs text-[#0D3222] focus:outline-none focus:border-[#166554] focus:ring-1 focus:ring-[#166554] shadow-xs placeholder:text-gray-400"
               />
               {searchQuery && (
                 <button
@@ -629,12 +613,12 @@ export function MemberShell() {
               )}
             </div>
 
-            <div className="flex items-center space-x-1.5 lg:space-x-2 text-xs text-[#594A3B] shrink-0">
+            <div className="flex items-center space-x-1.5 lg:space-x-2 text-xs text-[#2E5244] shrink-0">
               <span className="hidden sm:inline">{t('categoryFilterLabel')}</span>
               <select
                 value={selectedCategory}
                 onChange={(e) => setSelectedCategory(e.target.value)}
-                className="py-1.5 lg:py-2 px-2.5 lg:px-3 rounded-xl bg-white border border-[#D9B76A]/20 text-[11px] lg:text-xs font-medium text-[#211E19] focus:outline-none focus:border-[#174B35] max-w-[130px] sm:max-w-none"
+                className="py-1.5 lg:py-2 px-2.5 lg:px-3 rounded-xl bg-white border border-[#2EAF90]/20 text-[11px] lg:text-xs font-medium text-[#0D3222] focus:outline-none focus:border-[#166554] max-w-[130px] sm:max-w-none"
               >
                 <option value="all">{t('allCategories')}</option>
                 {categories.map((c) => (
@@ -648,10 +632,10 @@ export function MemberShell() {
                     setSearchQuery('');
                     setSelectedCategory('all');
                   }}
-                  className="py-1.5 lg:py-2 px-2.5 lg:px-3 rounded-xl bg-[#174B35]/10 text-[#174B35] hover:bg-[#174B35]/20 text-[11px] lg:text-xs font-semibold flex items-center space-x-1 transition-all shrink-0"
+                  className="py-1.5 lg:py-2 px-2.5 lg:px-3 rounded-xl bg-[#166554]/10 text-[#166554] hover:bg-[#166554]/20 text-[11px] lg:text-xs font-semibold flex items-center space-x-1 transition-all shrink-0"
                   title={t('resetFilters')}
                 >
-                  <RotateCcw className="w-3 h-3 lg:w-3.5 lg:h-3.5 text-[#D9B76A]" />
+                  <RotateCcw className="w-3 h-3 lg:w-3.5 lg:h-3.5 text-[#2EAF90]" />
                   <span className="hidden sm:inline">{t('resetFilters')}</span>
                 </button>
               )}
@@ -678,33 +662,33 @@ export function MemberShell() {
           const mobileBooks = books.slice((safeDiscoverPage - 1) * mobilePageSize, safeDiscoverPage * mobilePageSize);
 
           return (
-            <div className="w-full space-y-4 lg:space-y-6">
-              <div className="flex items-center justify-between gap-2 mb-2 lg:mb-0 shrink-0">
+            <div className="w-full flex-1 flex flex-col justify-between gap-2.5 sm:gap-4 lg:gap-6 min-h-0">
+              <div className="flex items-center justify-between gap-2 mb-0.5 lg:mb-0 shrink-0">
                 <div className="min-w-0">
-                  <h2 className="text-base sm:text-lg lg:text-2xl font-bold text-[#174B35] tracking-tight truncate">{t('discoverTitle')}</h2>
-                  <p className="hidden sm:block text-[11px] lg:text-xs text-[#594A3B] mt-0.5 truncate">
+                  <h2 className="text-base sm:text-lg lg:text-2xl font-bold text-[#166554] tracking-tight truncate">{t('discoverTitle')}</h2>
+                  <p className="hidden sm:block text-[11px] lg:text-xs text-[#2E5244] mt-0.5 truncate">
                     {t('discoverSubtitle')}
                   </p>
                 </div>
-                <span className="text-[10px] sm:text-xs font-semibold text-[#174B35] bg-[#174B35]/10 px-2.5 py-1 rounded-full border border-[#174B35]/20 shrink-0">
+                <span className="text-[10px] sm:text-xs font-semibold text-[#166554] bg-[#166554]/10 px-2.5 py-1 rounded-full border border-[#166554]/20 shrink-0">
                   {books.length} {t('readyBooksBadge')}
                 </span>
               </div>
 
               {/* Banner Indikator Kategori Terpilih */}
               {selectedCategory !== 'all' && (
-                <div className="p-2 lg:p-3.5 px-3 lg:px-4 mb-2 lg:mb-0 rounded-xl lg:rounded-2xl bg-[#174B35]/10 border border-[#174B35]/20 flex items-center justify-between gap-2 text-[11px] lg:text-xs text-[#174B35] shadow-2xs shrink-0">
+                <div className="p-2 lg:p-3.5 px-3 lg:px-4 mb-2 lg:mb-0 rounded-xl lg:rounded-2xl bg-[#166554]/10 border border-[#166554]/20 flex items-center justify-between gap-2 text-[11px] lg:text-xs text-[#166554] shadow-2xs shrink-0">
                   <div className="flex items-center space-x-1.5 min-w-0">
-                    <Tag className="w-3.5 h-3.5 text-[#D9B76A] shrink-0" />
+                    <Tag className="w-3.5 h-3.5 text-[#2EAF90] shrink-0" />
                     <span className="truncate">
                       {t('displayingCategory')} <strong>{categories.find(c => c.id === selectedCategory)?.name || selectedCategory}</strong> ({books.length})
                     </span>
                   </div>
                   <button
                     onClick={() => setSelectedCategory('all')}
-                    className="py-1 px-2.5 rounded-lg bg-white border border-[#174B35]/30 hover:bg-[#174B35] hover:text-white transition-all font-semibold text-[10px] flex items-center space-x-1 shrink-0 shadow-2xs"
+                    className="py-1 px-2.5 rounded-lg bg-white border border-[#166554]/30 hover:bg-[#166554] hover:text-white transition-all font-semibold text-[10px] flex items-center space-x-1 shrink-0 shadow-2xs"
                   >
-                    <RotateCcw className="w-3 h-3 text-[#D9B76A]" />
+                    <RotateCcw className="w-3 h-3 text-[#2EAF90]" />
                     <span>{t('showAllCategories')}</span>
                   </button>
                 </div>
@@ -719,14 +703,14 @@ export function MemberShell() {
 
               {/* Empty State Riil & Filtered Empty State */}
               {!loadingCatalog && books.length === 0 && (
-                <div className="flex-1 flex flex-col items-center justify-center p-6 lg:p-12 rounded-3xl bg-white border border-[#D9B76A]/20 text-center space-y-2.5 shadow-sm">
-                  <div className="w-12 h-12 rounded-2xl bg-[#F5F0E6] flex items-center justify-center mx-auto text-[#174B35]">
-                    <BookOpen className="w-6 h-6 text-[#D9B76A]" />
+                <div className="flex-1 flex flex-col items-center justify-center p-6 lg:p-12 rounded-3xl bg-white border border-[#2EAF90]/20 text-center space-y-2.5 shadow-sm">
+                  <div className="w-12 h-12 rounded-2xl bg-[#FAF7F0] flex items-center justify-center mx-auto text-[#166554]">
+                    <BookOpen className="w-6 h-6 text-[#2EAF90]" />
                   </div>
                   {searchQuery || selectedCategory !== 'all' ? (
                     <>
-                      <h3 className="text-sm lg:text-base font-bold text-[#211E19]">Tidak Ada Buku yang Cocok</h3>
-                      <p className="text-xs text-[#594A3B] max-w-md mx-auto leading-relaxed">
+                      <h3 className="text-sm lg:text-base font-bold text-[#0D3222]">Tidak Ada Buku yang Cocok</h3>
+                      <p className="text-xs text-[#2E5244] max-w-md mx-auto leading-relaxed">
                         Tidak ditemukan koleksi naskah dengan kata kunci <code className="font-mono font-semibold bg-gray-100 px-1 py-0.5 rounded">{searchQuery || 'kategori terpilih'}</code>.
                       </p>
                       <button
@@ -734,16 +718,16 @@ export function MemberShell() {
                           setSearchQuery('');
                           setSelectedCategory('all');
                         }}
-                        className="py-1.5 px-3.5 rounded-xl bg-[#174B35] text-white text-xs font-bold inline-flex items-center space-x-1.5 hover:bg-[#123d2b] transition-all"
+                        className="py-1.5 px-3.5 rounded-xl bg-[#166554] text-white text-xs font-bold inline-flex items-center space-x-1.5 hover:bg-[#0D3222] transition-all"
                       >
-                        <RotateCcw className="w-3.5 h-3.5 text-[#D9B76A]" />
+                        <RotateCcw className="w-3.5 h-3.5 text-[#2EAF90]" />
                         <span>Bersihkan Filter</span>
                       </button>
                     </>
                   ) : (
                     <>
-                      <h3 className="text-sm lg:text-base font-bold text-[#211E19]">Belum Ada Buku Diterbitkan</h3>
-                      <p className="text-xs text-[#594A3B] max-w-md mx-auto leading-relaxed">
+                      <h3 className="text-sm lg:text-base font-bold text-[#0D3222]">Belum Ada Buku Diterbitkan</h3>
+                      <p className="text-xs text-[#2E5244] max-w-md mx-auto leading-relaxed">
                         Buku yang berstatus <code className="font-mono font-semibold bg-gray-100 px-1 py-0.5 rounded">published</code> akan tampil di sini.
                       </p>
                     </>
@@ -755,7 +739,12 @@ export function MemberShell() {
               {books.length > 0 && (
                 <>
                   {/* Mobile & Tablet (< 1024px) 2x2 Full-Height Grid (4 Buku per Tampilan) */}
-                  <div key={`discover-page-${safeDiscoverPage}`} className="lg:hidden flex-1 min-h-0 overflow-hidden grid grid-cols-2 grid-rows-2 gap-2.5 sm:gap-3.5 animate-slide-smooth">
+                  <div
+                    key={`discover-page-${safeDiscoverPage}`}
+                    className={`lg:hidden flex-1 min-h-0 overflow-hidden grid grid-cols-2 ${
+                      mobileBooks.length <= 2 ? 'grid-rows-1' : 'grid-rows-2'
+                    } gap-2.5 sm:gap-3.5 animate-slide-smooth`}
+                  >
                     {mobileBooks.map((b) => (
                       <Book3DCard
                         key={b.id}
@@ -774,23 +763,23 @@ export function MemberShell() {
 
                   {/* Mobile & Tablet Pagination Bar */}
                   {totalMobilePages > 1 && (
-                    <div className="lg:hidden relative z-20 flex items-center justify-between px-3 py-1.5 bg-white rounded-xl border border-[#D9B76A]/30 shadow-2xs shrink-0 mt-2">
+                    <div className="lg:hidden relative z-20 flex items-center justify-between px-3 py-1.5 bg-white rounded-xl border border-[#2EAF90]/30 shadow-2xs shrink-0 mt-2">
                       <button
                         type="button"
                         onClick={() => setDiscoverPage(p => Math.max(1, p - 1))}
                         disabled={safeDiscoverPage <= 1}
-                        className="px-3 py-1 rounded-lg bg-[#F5F0E6] text-[#174B35] font-bold text-xs disabled:opacity-40 cursor-pointer"
+                        className="px-3 py-1 rounded-lg bg-[#FAF7F0] text-[#166554] font-bold text-xs disabled:opacity-40 cursor-pointer"
                       >
                         ← {isIndonesian ? 'Sebelumnya' : 'Prev'}
                       </button>
-                      <span className="text-[11px] font-mono font-bold text-[#594A3B]">
+                      <span className="text-[11px] font-mono font-bold text-[#2E5244]">
                         {isIndonesian ? 'Hal' : 'Page'} {safeDiscoverPage} / {totalMobilePages}
                       </span>
                       <button
                         type="button"
                         onClick={() => setDiscoverPage(p => Math.min(totalMobilePages, p + 1))}
                         disabled={safeDiscoverPage >= totalMobilePages}
-                        className="px-3 py-1 rounded-lg bg-[#174B35] text-[#D9B76A] font-bold text-xs disabled:opacity-40 cursor-pointer"
+                        className="px-3 py-1 rounded-lg bg-[#166554] text-[#2EAF90] font-bold text-xs disabled:opacity-40 cursor-pointer"
                       >
                         {isIndonesian ? 'Selanjutnya' : 'Next'} →
                       </button>
@@ -829,24 +818,24 @@ export function MemberShell() {
           };
 
           return (
-            <div className="w-full space-y-4 lg:space-y-6">
-              <div className="flex items-center justify-between gap-2 mb-2 lg:mb-0 shrink-0">
+            <div className="w-full flex-1 flex flex-col justify-between gap-3 sm:gap-4 lg:gap-6 min-h-0">
+              <div className="flex items-center justify-between gap-2 mb-0.5 lg:mb-0 shrink-0">
                 <div>
-                  <h2 className="text-base sm:text-xl lg:text-2xl font-bold text-[#174B35] tracking-tight">{t('categoriesTitle')}</h2>
-                  <p className="hidden sm:block text-xs text-[#594A3B] mt-0.5">
+                  <h2 className="text-base sm:text-xl lg:text-2xl font-bold text-[#166554] tracking-tight">{t('categoriesTitle')}</h2>
+                  <p className="hidden sm:block text-xs text-[#2E5244] mt-0.5">
                     {t('categoriesSubtitle')}
                   </p>
                 </div>
-                <span className="text-[10px] sm:text-xs font-semibold text-[#174B35] bg-[#174B35]/10 px-2.5 py-1 rounded-full border border-[#174B35]/20 shrink-0">
+                <span className="text-[10px] sm:text-xs font-semibold text-[#166554] bg-[#166554]/10 px-2.5 py-1 rounded-full border border-[#166554]/20 shrink-0">
                   {categories.length} {t('fieldsOfStudyBadge')}
                 </span>
               </div>
 
               {/* Rak Arsip Dokumen & Folder Keilmuan 3D Bertingkat (Maks 6 Folder per Tingkat Rak) */}
-              <div className="rounded-3xl bg-[#19120D] border border-[#D9B76A]/30 p-4 sm:p-6 lg:p-7 shadow-xl space-y-4 sm:space-y-5">
+              <div className="flex-1 flex flex-col justify-between rounded-2xl sm:rounded-3xl bg-[#19120D] border border-[#2EAF90]/30 p-3.5 sm:p-6 lg:p-7 shadow-xl space-y-3.5 sm:space-y-5">
                 <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-4 border-b border-white/10">
                   <div className="flex items-start sm:items-center space-x-3.5">
-                    <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-2xl bg-[#174B35] border border-[#D9B76A]/50 flex items-center justify-center text-[#D9B76A] shrink-0 shadow-md">
+                    <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-2xl bg-[#166554] border border-[#2EAF90]/50 flex items-center justify-center text-[#2EAF90] shrink-0 shadow-md">
                       <span className="font-mono font-extrabold text-sm sm:text-base tracking-tighter">
                         |||\
                       </span>
@@ -858,7 +847,7 @@ export function MemberShell() {
                             ? 'Rak Arsip Dokumen & Folder Keilmuan 3D'
                             : '3D Document Archive & Knowledge Folder Shelf'}
                         </h3>
-                        <span className="px-2.5 py-0.5 rounded-md bg-[#2E2213] border border-[#B8923A]/60 text-[#D9B76A] font-mono font-bold text-[9px] sm:text-[10px] tracking-widest uppercase">
+                        <span className="px-2.5 py-0.5 rounded-md bg-[#2E2213] border border-[#2EAF90]/60 text-[#2EAF90] font-mono font-bold text-[9px] sm:text-[10px] tracking-widest uppercase">
                           {isIndonesian ? 'INTERAKTIF' : 'INTERACTIVE'}
                         </span>
                       </div>
@@ -870,8 +859,8 @@ export function MemberShell() {
                     </div>
                   </div>
 
-                  <div className="flex items-center space-x-2 text-[#D9B76A] font-mono text-[11px] sm:text-xs shrink-0 self-end lg:self-center">
-                    <Sparkles className="w-3.5 h-3.5 text-[#D9B76A]" />
+                  <div className="flex items-center space-x-2 text-[#2EAF90] font-mono text-[11px] sm:text-xs shrink-0 self-end lg:self-center">
+                    <Sparkles className="w-3.5 h-3.5 text-[#2EAF90]" />
                     <span>
                       {isIndonesian ? 'Pilih Folder untuk Membuka' : 'Select a Folder to Open'}
                     </span>
@@ -917,24 +906,24 @@ export function MemberShell() {
             : books.filter(b => libraryBookIds.includes(b.id));
 
           return (
-            <div className="w-full space-y-4 lg:space-y-6">
-              <div className="flex items-center justify-between gap-2 mb-2 lg:mb-0 shrink-0">
+            <div className="w-full flex-1 flex flex-col justify-between gap-3 sm:gap-4 lg:gap-6 min-h-0">
+              <div className="flex items-center justify-between gap-2 mb-0.5 lg:mb-0 shrink-0">
                 <div>
-                  <h2 className="text-base sm:text-xl lg:text-2xl font-bold text-[#174B35] tracking-tight">{t('navMyLibrary')}</h2>
-                  <p className="hidden sm:block text-xs text-[#594A3B] mt-0.5">
+                  <h2 className="text-base sm:text-xl lg:text-2xl font-bold text-[#166554] tracking-tight">{t('navMyLibrary')}</h2>
+                  <p className="hidden sm:block text-xs text-[#2E5244] mt-0.5">
                     {t('myLibrarySubtitle')}
                   </p>
                 </div>
-                <span className="text-[10px] sm:text-xs font-semibold text-[#174B35] bg-[#174B35]/10 px-2.5 py-1 rounded-full border border-[#174B35]/20 shrink-0">
+                <span className="text-[10px] sm:text-xs font-semibold text-[#166554] bg-[#166554]/10 px-2.5 py-1 rounded-full border border-[#166554]/20 shrink-0">
                   {displayedLib.length} {isIndonesian ? 'Buku Tersimpan' : 'Saved Books'}
                 </span>
               </div>
 
               {displayedLib.length === 0 ? (
-                <div className="flex-1 flex flex-col items-center justify-center p-6 lg:p-12 rounded-3xl bg-white border border-[#D9B76A]/20 text-center space-y-3 shadow-sm">
-                  <Bookmark className="w-10 h-10 text-[#D9B76A] mx-auto" />
-                  <h3 className="text-base font-bold text-[#211E19]">{t('myLibraryEmptyTitle')}</h3>
-                  <p className="text-xs text-[#594A3B] max-w-md mx-auto leading-relaxed">
+                <div className="flex-1 flex flex-col items-center justify-center p-6 lg:p-12 rounded-3xl bg-white border border-[#2EAF90]/20 text-center space-y-3 shadow-sm">
+                  <Bookmark className="w-10 h-10 text-[#2EAF90] mx-auto" />
+                  <h3 className="text-base font-bold text-[#0D3222]">{t('myLibraryEmptyTitle')}</h3>
+                  <p className="text-xs text-[#2E5244] max-w-md mx-auto leading-relaxed">
                     {t('myLibraryEmptyDesc')}
                   </p>
                 </div>
@@ -962,24 +951,24 @@ export function MemberShell() {
             : books.filter(b => favouriteBookIds.includes(b.id));
 
           return (
-            <div className="w-full space-y-4 lg:space-y-6">
-              <div className="flex items-center justify-between gap-2 mb-2 lg:mb-0 shrink-0">
+            <div className="w-full flex-1 flex flex-col justify-between gap-3 sm:gap-4 lg:gap-6 min-h-0">
+              <div className="flex items-center justify-between gap-2 mb-0.5 lg:mb-0 shrink-0">
                 <div>
-                  <h2 className="text-base sm:text-xl lg:text-2xl font-bold text-[#174B35] tracking-tight">{t('navFavourites')}</h2>
-                  <p className="hidden sm:block text-xs text-[#594A3B] mt-0.5">
+                  <h2 className="text-base sm:text-xl lg:text-2xl font-bold text-[#166554] tracking-tight">{t('navFavourites')}</h2>
+                  <p className="hidden sm:block text-xs text-[#2E5244] mt-0.5">
                     {t('myFavouritesSubtitle')}
                   </p>
                 </div>
-                <span className="text-[10px] sm:text-xs font-semibold text-[#174B35] bg-[#174B35]/10 px-2.5 py-1 rounded-full border border-[#174B35]/20 shrink-0">
+                <span className="text-[10px] sm:text-xs font-semibold text-[#166554] bg-[#166554]/10 px-2.5 py-1 rounded-full border border-[#166554]/20 shrink-0">
                   {displayedFav.length} {isIndonesian ? 'Buku Favorit' : 'Favourite Books'}
                 </span>
               </div>
 
               {displayedFav.length === 0 ? (
-                <div className="flex-1 flex flex-col items-center justify-center p-6 lg:p-12 rounded-3xl bg-white border border-[#D9B76A]/20 text-center space-y-3 shadow-sm">
-                  <Heart className="w-10 h-10 text-[#D9B76A] mx-auto" />
-                  <h3 className="text-base font-bold text-[#211E19]">{t('myFavouritesEmptyTitle')}</h3>
-                  <p className="text-xs text-[#594A3B] max-w-md mx-auto leading-relaxed">
+                <div className="flex-1 flex flex-col items-center justify-center p-6 lg:p-12 rounded-3xl bg-white border border-[#2EAF90]/20 text-center space-y-3 shadow-sm">
+                  <Heart className="w-10 h-10 text-[#2EAF90] mx-auto" />
+                  <h3 className="text-base font-bold text-[#0D3222]">{t('myFavouritesEmptyTitle')}</h3>
+                  <p className="text-xs text-[#2E5244] max-w-md mx-auto leading-relaxed">
                     {t('myFavouritesEmptyDesc')}
                   </p>
                 </div>

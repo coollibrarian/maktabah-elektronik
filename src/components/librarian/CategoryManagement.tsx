@@ -460,10 +460,10 @@ export function CategoryManagement({ onSelectCategory }: CategoryManagementProps
       {/* Header Halaman */}
       <div className="flex flex-wrap items-center justify-between gap-2 shrink-0">
         <div className="min-w-0">
-          <h2 className="text-base sm:text-xl lg:text-2xl font-bold text-[#174B35] tracking-tight truncate">
+          <h2 className="text-base sm:text-xl lg:text-2xl font-bold text-[#166554] tracking-tight truncate">
             {t('manageCategoryTitle')}
           </h2>
-          <p className="hidden sm:block text-xs text-[#594A3B] mt-0.5 truncate">
+          <p className="hidden sm:block text-xs text-[#2E5244] mt-0.5 truncate">
             {t('manageCategorySubtitle')}
           </p>
         </div>
@@ -485,23 +485,23 @@ export function CategoryManagement({ onSelectCategory }: CategoryManagementProps
               setColorSettingsSuccess(null);
               setShowColorSettingsModal(true);
             }}
-            className="py-1.5 sm:py-2.5 px-2.5 sm:px-3.5 rounded-xl bg-white border border-[#D9B76A]/40 hover:bg-[#FAF7F0] text-[#174B35] text-[11px] sm:text-xs font-semibold flex items-center space-x-1.5 transition-all shadow-2xs cursor-pointer"
+            className="py-1.5 sm:py-2.5 px-2.5 sm:px-3.5 rounded-xl bg-white border border-[#2EAF90]/40 hover:bg-[#FAF7F0] text-[#166554] text-[11px] sm:text-xs font-semibold flex items-center space-x-1.5 transition-all shadow-2xs cursor-pointer"
             title={
               isIndonesian
                 ? 'Atur warna preset maupun warna custom unik untuk masing-masing folder kategori'
                 : 'Configure preset or custom unique colors for each category folder'
             }
           >
-            <Palette className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#B8923A]" />
+            <Palette className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#2EAF90]" />
             <span>{isIndonesian ? 'Warna Folder' : 'Folder Colors'}</span>
           </button>
 
           <button
             type="button"
             onClick={handleOpenAdd}
-            className="py-1.5 sm:py-2.5 px-3 sm:px-4 rounded-xl bg-[#174B35] hover:bg-[#123d2b] active:bg-[#0e271c] text-white text-[11px] sm:text-xs font-semibold flex items-center justify-center space-x-1.5 sm:space-x-2 transition-all shadow-sm cursor-pointer shrink-0"
+            className="py-1.5 sm:py-2.5 px-3 sm:px-4 rounded-xl bg-[#166554] hover:bg-[#0D3222] active:bg-[#0e271c] text-white text-[11px] sm:text-xs font-semibold flex items-center justify-center space-x-1.5 sm:space-x-2 transition-all shadow-sm cursor-pointer shrink-0"
           >
-            <Plus className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#D9B76A]" />
+            <Plus className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#2EAF90]" />
             <span>{t('addNewCategoryBtn')}</span>
           </button>
         </div>
@@ -509,41 +509,41 @@ export function CategoryManagement({ onSelectCategory }: CategoryManagementProps
 
       {/* Ringkasan Statistik Singkat (3 Kolom Sejajar) */}
       <div className="grid grid-cols-3 gap-2 sm:gap-3 shrink-0">
-        <div className="p-2.5 sm:p-4 rounded-2xl bg-white border border-[#D9B76A]/20 shadow-2xs flex items-center space-x-2 sm:space-x-3.5">
-          <div className="w-7 h-7 sm:w-10 sm:h-10 rounded-xl bg-[#174B35]/10 flex items-center justify-center text-[#174B35] shrink-0">
-            <FolderTree className="w-3.5 h-3.5 sm:w-5 sm:h-5 text-[#174B35]" />
+        <div className="p-2.5 sm:p-4 rounded-2xl bg-white border border-[#2EAF90]/20 shadow-2xs flex items-center space-x-2 sm:space-x-3.5">
+          <div className="w-7 h-7 sm:w-10 sm:h-10 rounded-xl bg-[#166554]/10 flex items-center justify-center text-[#166554] shrink-0">
+            <FolderTree className="w-3.5 h-3.5 sm:w-5 sm:h-5 text-[#166554]" />
           </div>
           <div className="min-w-0">
-            <p className="text-[9px] sm:text-[11px] font-semibold text-[#594A3B] truncate">
+            <p className="text-[9px] sm:text-[11px] font-semibold text-[#2E5244] truncate">
               {t('totalCategoriesLabel')}
             </p>
-            <p className="text-sm sm:text-lg font-bold text-[#211E19]">{stats.totalCategories}</p>
+            <p className="text-sm sm:text-lg font-bold text-[#0D3222]">{stats.totalCategories}</p>
           </div>
         </div>
 
-        <div className="p-2.5 sm:p-4 rounded-2xl bg-white border border-[#D9B76A]/20 shadow-2xs flex items-center space-x-2 sm:space-x-3.5">
-          <div className="w-7 h-7 sm:w-10 sm:h-10 rounded-xl bg-[#D9B76A]/20 flex items-center justify-center text-[#174B35] shrink-0">
-            <BookOpen className="w-3.5 h-3.5 sm:w-5 sm:h-5 text-[#174B35]" />
+        <div className="p-2.5 sm:p-4 rounded-2xl bg-white border border-[#2EAF90]/20 shadow-2xs flex items-center space-x-2 sm:space-x-3.5">
+          <div className="w-7 h-7 sm:w-10 sm:h-10 rounded-xl bg-[#2EAF90]/20 flex items-center justify-center text-[#166554] shrink-0">
+            <BookOpen className="w-3.5 h-3.5 sm:w-5 sm:h-5 text-[#166554]" />
           </div>
           <div className="min-w-0">
-            <p className="text-[9px] sm:text-[11px] font-semibold text-[#594A3B] truncate">
+            <p className="text-[9px] sm:text-[11px] font-semibold text-[#2E5244] truncate">
               {t('categorizedBooksLabel')}
             </p>
-            <p className="text-sm sm:text-lg font-bold text-[#211E19] truncate">
+            <p className="text-sm sm:text-lg font-bold text-[#0D3222] truncate">
               {stats.totalBooksAssigned}
             </p>
           </div>
         </div>
 
-        <div className="p-2.5 sm:p-4 rounded-2xl bg-white border border-[#D9B76A]/20 shadow-2xs flex items-center space-x-2 sm:space-x-3.5">
+        <div className="p-2.5 sm:p-4 rounded-2xl bg-white border border-[#2EAF90]/20 shadow-2xs flex items-center space-x-2 sm:space-x-3.5">
           <div className="w-7 h-7 sm:w-10 sm:h-10 rounded-xl bg-amber-50 flex items-center justify-center text-amber-800 shrink-0">
             <Layers className="w-3.5 h-3.5 sm:w-5 sm:h-5 text-amber-700" />
           </div>
           <div className="min-w-0">
-            <p className="text-[9px] sm:text-[11px] font-semibold text-[#594A3B] truncate">
+            <p className="text-[9px] sm:text-[11px] font-semibold text-[#2E5244] truncate">
               {t('hasDdcCodeLabel')}
             </p>
-            <p className="text-sm sm:text-lg font-bold text-[#211E19] truncate">
+            <p className="text-sm sm:text-lg font-bold text-[#0D3222] truncate">
               {stats.withDdcCount}
             </p>
           </div>
@@ -577,7 +577,7 @@ export function CategoryManagement({ onSelectCategory }: CategoryManagementProps
       )}
 
       {/* Bar Pencarian Kategori */}
-      <div className="p-2.5 sm:p-3.5 rounded-2xl bg-white border border-[#D9B76A]/20 shadow-xs flex items-center justify-between gap-2 shrink-0">
+      <div className="p-2.5 sm:p-3.5 rounded-2xl bg-white border border-[#2EAF90]/20 shadow-xs flex items-center justify-between gap-2 shrink-0">
         <div className="relative flex-1 sm:max-w-md">
           <Search className="w-3.5 h-3.5 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
           <input
@@ -585,7 +585,7 @@ export function CategoryManagement({ onSelectCategory }: CategoryManagementProps
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder={t('searchCategoryPlaceholder')}
-            className="w-full pl-9 pr-8 py-1.5 sm:py-2 rounded-xl border border-gray-200 text-xs text-[#211E19] focus:outline-none focus:border-[#174B35]"
+            className="w-full pl-9 pr-8 py-1.5 sm:py-2 rounded-xl border border-gray-200 text-xs text-[#0D3222] focus:outline-none focus:border-[#166554]"
           />
           {searchQuery && (
             <button
@@ -598,7 +598,7 @@ export function CategoryManagement({ onSelectCategory }: CategoryManagementProps
           )}
         </div>
 
-        <div className="hidden sm:flex text-xs text-[#594A3B] items-center gap-2 shrink-0">
+        <div className="hidden sm:flex text-xs text-[#2E5244] items-center gap-2 shrink-0">
           <span>
             {t('showingRecords')} <strong>{filteredCategories.length}</strong> / {categories.length}
           </span>
@@ -608,12 +608,12 @@ export function CategoryManagement({ onSelectCategory }: CategoryManagementProps
       {/* ===================================================================== */}
       {/* RAK ARSIP DOKUMEN & FOLDER KEILMUAN 3D BERTINGKAT                     */}
       {/* ===================================================================== */}
-      <div className="rounded-3xl bg-[#19120D] border border-[#D9B76A]/30 p-4 sm:p-6 lg:p-7 shadow-xl space-y-4 sm:space-y-5 shrink-0">
+      <div className="rounded-3xl bg-[#19120D] border border-[#2EAF90]/30 p-4 sm:p-6 lg:p-7 shadow-xl space-y-4 sm:space-y-5 shrink-0">
         {/* Header Rak Arsip 3D */}
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-4 border-b border-white/10">
           <div className="flex items-start sm:items-center space-x-3.5">
             {/* Ikon Rak Buku Hijau Berbingkai Emas */}
-            <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-2xl bg-[#174B35] border border-[#D9B76A]/50 flex items-center justify-center text-[#D9B76A] shrink-0 shadow-md">
+            <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-2xl bg-[#166554] border border-[#2EAF90]/50 flex items-center justify-center text-[#2EAF90] shrink-0 shadow-md">
               <span className="font-mono font-extrabold text-sm sm:text-base tracking-tighter">
                 |||\
               </span>
@@ -626,7 +626,7 @@ export function CategoryManagement({ onSelectCategory }: CategoryManagementProps
                     ? 'Rak Arsip Dokumen & Folder Keilmuan 3D'
                     : '3D Document Archive & Knowledge Folder Shelf'}
                 </h3>
-                <span className="px-2.5 py-0.5 rounded-md bg-[#2E2213] border border-[#B8923A]/60 text-[#D9B76A] font-mono font-bold text-[9px] sm:text-[10px] tracking-widest uppercase">
+                <span className="px-2.5 py-0.5 rounded-md bg-[#2E2213] border border-[#2EAF90]/60 text-[#2EAF90] font-mono font-bold text-[9px] sm:text-[10px] tracking-widest uppercase">
                   {isIndonesian ? 'INTERAKTIF' : 'INTERACTIVE'}
                 </span>
               </div>
@@ -638,8 +638,8 @@ export function CategoryManagement({ onSelectCategory }: CategoryManagementProps
             </div>
           </div>
 
-          <div className="flex items-center space-x-2 text-[#D9B76A] font-mono text-[11px] sm:text-xs shrink-0 self-end lg:self-center">
-            <Sparkles className="w-3.5 h-3.5 text-[#D9B76A]" />
+          <div className="flex items-center space-x-2 text-[#2EAF90] font-mono text-[11px] sm:text-xs shrink-0 self-end lg:self-center">
+            <Sparkles className="w-3.5 h-3.5 text-[#2EAF90]" />
             <span>
               {isIndonesian ? 'Pilih Folder untuk Membuka' : 'Select a Folder to Open'}
             </span>
@@ -648,8 +648,8 @@ export function CategoryManagement({ onSelectCategory }: CategoryManagementProps
 
         {/* Konten Rak Buku 3D */}
         {loading ? (
-          <div className="py-16 text-center text-[#D9B76A] bg-[#0F0B08] rounded-2xl border border-white/5">
-            <Loader2 className="w-7 h-7 animate-spin mx-auto text-[#D9B76A] mb-2.5" />
+          <div className="py-16 text-center text-[#2EAF90] bg-[#0F0B08] rounded-2xl border border-white/5">
+            <Loader2 className="w-7 h-7 animate-spin mx-auto text-[#2EAF90] mb-2.5" />
             <span className="text-xs font-mono">
               {isIndonesian
                 ? 'Memuat jilid folder keilmuan 3D...'
@@ -658,13 +658,13 @@ export function CategoryManagement({ onSelectCategory }: CategoryManagementProps
           </div>
         ) : filteredCategories.length === 0 ? (
           <div className="py-14 px-4 text-center text-stone-300 bg-[#0F0B08] rounded-2xl border border-white/5 space-y-2">
-            <FolderTree className="w-10 h-10 text-[#D9B76A] mx-auto mb-1" />
+            <FolderTree className="w-10 h-10 text-[#2EAF90] mx-auto mb-1" />
             <p className="font-bold text-sm text-white">{t('noCategoriesFound')}</p>
             {searchQuery && (
               <button
                 type="button"
                 onClick={() => setSearchQuery('')}
-                className="text-xs font-bold text-[#D9B76A] underline cursor-pointer"
+                className="text-xs font-bold text-[#2EAF90] underline cursor-pointer"
               >
                 {t('reset')}
               </button>
@@ -709,19 +709,19 @@ export function CategoryManagement({ onSelectCategory }: CategoryManagementProps
       {/* ===================================================================== */}
       {showColorSettingsModal && (
         <div className="fixed inset-0 bg-black/65 backdrop-blur-xs z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-2xl w-full p-5 sm:p-6 shadow-2xl border border-[#D9B76A]/30 space-y-4 max-h-[92vh] overflow-y-auto">
+          <div className="bg-white rounded-3xl max-w-2xl w-full p-5 sm:p-6 shadow-2xl border border-[#2EAF90]/30 space-y-4 max-h-[92vh] overflow-y-auto">
             <div className="flex items-center justify-between pb-3 border-b border-gray-100">
               <div className="flex items-center space-x-2.5">
-                <div className="w-8 h-8 rounded-xl bg-[#174B35] flex items-center justify-center text-[#D9B76A]">
+                <div className="w-8 h-8 rounded-xl bg-[#166554] flex items-center justify-center text-[#2EAF90]">
                   <Palette className="w-4 h-4" />
                 </div>
                 <div>
-                  <h3 className="font-bold text-sm sm:text-base text-[#174B35]">
+                  <h3 className="font-bold text-sm sm:text-base text-[#166554]">
                     {isIndonesian
                       ? 'Pengaturan Warna Folder Kategori 3D'
                       : '3D Category Folder Color Settings'}
                   </h3>
-                  <p className="text-[11px] text-[#594A3B]">
+                  <p className="text-[11px] text-[#2E5244]">
                     {isIndonesian ? (
                       <>
                         Pilih dari palet atau buat <strong>Warna Custom</strong> sendiri (sistem otomatis menolak warna yang sama).
@@ -759,7 +759,7 @@ export function CategoryManagement({ onSelectCategory }: CategoryManagementProps
 
             {/* 1. Pilih Kategori yang Akan Diatur Warnanya */}
             <div>
-              <label className="block text-xs font-bold text-[#211E19] mb-1.5">
+              <label className="block text-xs font-bold text-[#0D3222] mb-1.5">
                 {isIndonesian ? '1. Pilih Kategori' : '1. Select Category'}
               </label>
               <select
@@ -775,7 +775,7 @@ export function CategoryManagement({ onSelectCategory }: CategoryManagementProps
                   setColorSettingsError(null);
                   setColorSettingsSuccess(null);
                 }}
-                className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-xs font-semibold text-[#211E19] bg-[#FAF8F4] focus:outline-none focus:border-[#174B35]"
+                className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-xs font-semibold text-[#0D3222] bg-[#FAF7F0] focus:outline-none focus:border-[#166554]"
               >
                 {categories.map((c) => {
                   const assignedTheme = getThemeForCategory(c);
@@ -790,17 +790,17 @@ export function CategoryManagement({ onSelectCategory }: CategoryManagementProps
             </div>
 
             {/* 2. FITUR WARNA CUSTOM PUSTAKAWAN */}
-            <div className="p-3.5 sm:p-4 rounded-2xl bg-[#FAF8F4] border border-[#D9B76A]/40 space-y-3">
+            <div className="p-3.5 sm:p-4 rounded-2xl bg-[#FAF7F0] border border-[#2EAF90]/40 space-y-3">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center space-x-2">
-                  <Pipette className="w-4 h-4 text-[#174B35]" />
-                  <span className="text-xs font-bold text-[#174B35]">
+                  <Pipette className="w-4 h-4 text-[#166554]" />
+                  <span className="text-xs font-bold text-[#166554]">
                     {isIndonesian
                       ? '2. Buat & Atur Warna Custom Pustakawan'
                       : '2. Create & Set Librarian Custom Color'}
                   </span>
                 </div>
-                <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-[#174B35]/10 text-[#174B35] font-semibold">
+                <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-[#166554]/10 text-[#166554] font-semibold">
                   {isIndonesian ? 'Bebas Pilih HEX' : 'Custom HEX Picker'}
                 </span>
               </div>
@@ -808,7 +808,7 @@ export function CategoryManagement({ onSelectCategory }: CategoryManagementProps
               <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end">
                 {/* Color Picker + Input HEX */}
                 <div className="sm:col-span-5">
-                  <label className="block text-[11px] font-semibold text-[#594A3B] mb-1">
+                  <label className="block text-[11px] font-semibold text-[#2E5244] mb-1">
                     {isIndonesian ? 'Pilih Warna / Kode HEX' : 'Pick Color / HEX Code'}
                   </label>
                   <div className="flex items-center space-x-2">
@@ -819,7 +819,7 @@ export function CategoryManagement({ onSelectCategory }: CategoryManagementProps
                       }
                       value={normalizeHexColor(customHexSettings) || '#2B5B46'}
                       onChange={(e) => setCustomHexSettings(e.target.value.toUpperCase())}
-                      className="w-10 h-9 rounded-lg border border-[#D9B76A]/60 cursor-pointer bg-white p-0.5 shrink-0"
+                      className="w-10 h-9 rounded-lg border border-[#2EAF90]/60 cursor-pointer bg-white p-0.5 shrink-0"
                     />
                     <input
                       type="text"
@@ -827,14 +827,14 @@ export function CategoryManagement({ onSelectCategory }: CategoryManagementProps
                       onChange={(e) => setCustomHexSettings(e.target.value)}
                       placeholder="#2B5B46"
                       maxLength={7}
-                      className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs font-mono font-bold text-[#211E19] bg-white focus:outline-none focus:border-[#174B35]"
+                      className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs font-mono font-bold text-[#0D3222] bg-white focus:outline-none focus:border-[#166554]"
                     />
                   </div>
                 </div>
 
                 {/* Nama Warna Custom (Opsional) */}
                 <div className="sm:col-span-4">
-                  <label className="block text-[11px] font-semibold text-[#594A3B] mb-1">
+                  <label className="block text-[11px] font-semibold text-[#2E5244] mb-1">
                     {isIndonesian
                       ? 'Nama Warna Custom (Opsional)'
                       : 'Custom Color Name (Optional)'}
@@ -844,7 +844,7 @@ export function CategoryManagement({ onSelectCategory }: CategoryManagementProps
                     value={customNameSettings}
                     onChange={(e) => setCustomNameSettings(e.target.value)}
                     placeholder={isIndonesian ? 'Mis: Hijau Andalusia' : 'e.g. Andalusian Green'}
-                    className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs text-[#211E19] bg-white focus:outline-none focus:border-[#174B35]"
+                    className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs text-[#0D3222] bg-white focus:outline-none focus:border-[#166554]"
                   />
                 </div>
 
@@ -853,7 +853,7 @@ export function CategoryManagement({ onSelectCategory }: CategoryManagementProps
                   <button
                     type="button"
                     onClick={handleApplyCustomColorSetting}
-                    className="w-full py-2 px-3 rounded-xl bg-[#174B35] hover:bg-[#123d2b] text-[#D9B76A] text-xs font-bold flex items-center justify-center space-x-1.5 shadow-xs transition-all cursor-pointer"
+                    className="w-full py-2 px-3 rounded-xl bg-[#166554] hover:bg-[#0D3222] text-[#2EAF90] text-xs font-bold flex items-center justify-center space-x-1.5 shadow-xs transition-all cursor-pointer"
                   >
                     <Check className="w-3.5 h-3.5" />
                     <span>{isIndonesian ? 'Pakai Custom' : 'Apply Custom'}</span>
@@ -862,21 +862,21 @@ export function CategoryManagement({ onSelectCategory }: CategoryManagementProps
               </div>
 
               {/* Pratinjau Mini Jilid 3D Warna Custom */}
-              <div className="flex items-center justify-between pt-2 border-t border-[#D9B76A]/20 text-[11px]">
+              <div className="flex items-center justify-between pt-2 border-t border-[#2EAF90]/20 text-[11px]">
                 <div className="flex items-center space-x-2.5">
                   <span
-                    className="w-6 h-6 rounded-lg border border-[#D9B76A] shadow-xs shrink-0"
+                    className="w-6 h-6 rounded-lg border border-[#2EAF90] shadow-xs shrink-0"
                     style={{ background: previewCustomSettingsTheme.bgGradient }}
                   />
-                  <span className="text-[#594A3B]">
+                  <span className="text-[#2E5244]">
                     {isIndonesian ? 'Pratinjau Custom:' : 'Custom Preview:'}{' '}
-                    <strong className="text-[#211E19]">{previewCustomSettingsTheme.name}</strong>{' '}
+                    <strong className="text-[#0D3222]">{previewCustomSettingsTheme.name}</strong>{' '}
                     <span className="font-mono text-[10px] text-gray-500">
                       ({previewCustomSettingsTheme.swatchHex})
                     </span>
                   </span>
                 </div>
-                <span className="text-[10px] text-[#594A3B] italic hidden sm:inline">
+                <span className="text-[10px] text-[#2E5244] italic hidden sm:inline">
                   {isIndonesian
                     ? 'Otomatis dicek agar tidak sama dengan kategori lain'
                     : 'Automatically checked to prevent duplicate colors'}
@@ -886,7 +886,7 @@ export function CategoryManagement({ onSelectCategory }: CategoryManagementProps
 
             {/* 3. Daftar Palet Warna Folder 3D (Bawaan + Custom Tersimpan) */}
             <div>
-              <label className="block text-xs font-bold text-[#211E19] mb-2">
+              <label className="block text-xs font-bold text-[#0D3222] mb-2">
                 {isIndonesian
                   ? `3. Atau Pilih dari Katalog Palet Warna Folder (${allFolderThemes.length} Warna)`
                   : `3. Or Choose from Folder Color Palette (${allFolderThemes.length} Colors)`}
@@ -920,20 +920,20 @@ export function CategoryManagement({ onSelectCategory }: CategoryManagementProps
                       onClick={() => handleApplyColorSetting(paletteItem.id, paletteItem.name)}
                       className={`p-2.5 rounded-xl border text-left flex items-center justify-between gap-2 transition-all cursor-pointer ${
                         isCurrentSelected
-                          ? 'border-[#174B35] bg-emerald-50/70 ring-2 ring-[#174B35]/30'
+                          ? 'border-[#166554] bg-emerald-50/70 ring-2 ring-[#166554]/30'
                           : usedByOtherCategory
                           ? 'border-gray-200 bg-gray-50/80 opacity-80 hover:border-red-300'
-                          : 'border-gray-200 bg-white hover:border-[#174B35]/50'
+                          : 'border-gray-200 bg-white hover:border-[#166554]/50'
                       }`}
                     >
                       <div className="flex items-center space-x-2.5 min-w-0">
                         <span
-                          className="w-6 h-6 rounded-lg shrink-0 border border-[#D9B76A]/60 shadow-xs"
+                          className="w-6 h-6 rounded-lg shrink-0 border border-[#2EAF90]/60 shadow-xs"
                           style={{ background: paletteItem.bgGradient }}
                         />
                         <div className="min-w-0">
                           <div className="flex items-center gap-1.5">
-                            <p className="text-xs font-bold text-[#211E19] truncate">
+                            <p className="text-xs font-bold text-[#0D3222] truncate">
                               {paletteItem.name}
                             </p>
                             {paletteItem.isCustom && (
@@ -961,7 +961,7 @@ export function CategoryManagement({ onSelectCategory }: CategoryManagementProps
                       </div>
 
                       {isCurrentSelected ? (
-                        <Check className="w-4 h-4 text-[#174B35] shrink-0" />
+                        <Check className="w-4 h-4 text-[#166554] shrink-0" />
                       ) : usedByOtherCategory ? (
                         <Lock className="w-3.5 h-3.5 text-amber-700 shrink-0" />
                       ) : null}
@@ -975,7 +975,7 @@ export function CategoryManagement({ onSelectCategory }: CategoryManagementProps
               <button
                 type="button"
                 onClick={() => setShowColorSettingsModal(false)}
-                className="px-4 py-2 rounded-xl bg-[#174B35] text-[#D9B76A] text-xs font-bold cursor-pointer"
+                className="px-4 py-2 rounded-xl bg-[#166554] text-[#2EAF90] text-xs font-bold cursor-pointer"
               >
                 {isIndonesian ? 'Selesai' : 'Done'}
               </button>
@@ -989,13 +989,13 @@ export function CategoryManagement({ onSelectCategory }: CategoryManagementProps
       {/* ===================================================================== */}
       {showModal && (
         <div className="fixed inset-0 bg-black/60 backdrop-blur-xs z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-[#D9B76A]/20 space-y-4 max-h-[92vh] overflow-y-auto">
+          <div className="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-[#2EAF90]/20 space-y-4 max-h-[92vh] overflow-y-auto">
             <div className="flex items-center justify-between pb-3 border-b border-gray-100">
               <div className="flex items-center space-x-2">
-                <div className="w-7 h-7 rounded-lg bg-[#174B35] flex items-center justify-center text-[#D9B76A]">
+                <div className="w-7 h-7 rounded-lg bg-[#166554] flex items-center justify-center text-[#2EAF90]">
                   <FolderTree className="w-4 h-4" />
                 </div>
-                <h3 className="font-bold text-base text-[#174B35]">
+                <h3 className="font-bold text-base text-[#166554]">
                   {editingCategory
                     ? isIndonesian
                       ? 'Edit Kategori & Warna Folder'
@@ -1022,7 +1022,7 @@ export function CategoryManagement({ onSelectCategory }: CategoryManagementProps
 
             <form onSubmit={handleSubmit} className="space-y-3.5">
               <div>
-                <label className="block text-xs font-semibold text-[#211E19] mb-1">
+                <label className="block text-xs font-semibold text-[#0D3222] mb-1">
                   {isIndonesian ? 'Nama Kategori' : 'Category Name'}{' '}
                   <span className="text-red-500">*</span>
                 </label>
@@ -1034,12 +1034,12 @@ export function CategoryManagement({ onSelectCategory }: CategoryManagementProps
                   placeholder={
                     isIndonesian ? 'Contoh: Fiqih & Ushul Fiqih' : 'e.g. Fiqh & Jurisprudence'
                   }
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-xs text-[#211E19] focus:outline-none focus:border-[#174B35]"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-xs text-[#0D3222] focus:outline-none focus:border-[#166554]"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-[#211E19] mb-1">
+                <label className="block text-xs font-semibold text-[#0D3222] mb-1">
                   Slug URL <span className="text-red-500">*</span>
                 </label>
                 <input
@@ -1053,7 +1053,7 @@ export function CategoryManagement({ onSelectCategory }: CategoryManagementProps
                     })
                   }
                   placeholder="fiqih-ushul-fiqih"
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-xs font-mono text-[#211E19] focus:outline-none focus:border-[#174B35]"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-xs font-mono text-[#0D3222] focus:outline-none focus:border-[#166554]"
                 />
                 <p className="text-[10px] text-gray-400 mt-1">
                   {isIndonesian
@@ -1064,7 +1064,7 @@ export function CategoryManagement({ onSelectCategory }: CategoryManagementProps
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-[#211E19] mb-1">
+                  <label className="block text-xs font-semibold text-[#0D3222] mb-1">
                     {isIndonesian ? 'Kode Kelas DDC' : 'DDC Class Code'}
                   </label>
                   <input
@@ -1074,7 +1074,7 @@ export function CategoryManagement({ onSelectCategory }: CategoryManagementProps
                       setFormData({ ...formData, ddc_class_code: e.target.value })
                     }
                     placeholder={isIndonesian ? 'Contoh: 297.4' : 'e.g. 297.4'}
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-xs font-mono text-[#211E19] focus:outline-none focus:border-[#174B35]"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-xs font-mono text-[#0D3222] focus:outline-none focus:border-[#166554]"
                   />
                   <p className="text-[10px] text-gray-400 mt-1">
                     {isIndonesian ? 'Notasi klasifikasi Dewey.' : 'Dewey classification notation.'}
@@ -1082,7 +1082,7 @@ export function CategoryManagement({ onSelectCategory }: CategoryManagementProps
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-[#211E19] mb-1">
+                  <label className="block text-xs font-semibold text-[#0D3222] mb-1">
                     {isIndonesian ? 'Kategori Induk (Opsional)' : 'Parent Category (Optional)'}
                   </label>
                   <select
@@ -1090,7 +1090,7 @@ export function CategoryManagement({ onSelectCategory }: CategoryManagementProps
                     onChange={(e) =>
                       setFormData({ ...formData, parent_id: e.target.value })
                     }
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-xs text-[#211E19] bg-white focus:outline-none focus:border-[#174B35]"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-xs text-[#0D3222] bg-white focus:outline-none focus:border-[#166554]"
                   >
                     <option value="">
                       {isIndonesian
@@ -1111,16 +1111,16 @@ export function CategoryManagement({ onSelectCategory }: CategoryManagementProps
               {/* Pengaturan Warna Folder 3D (Palet + Warna Custom Pustakawan) */}
               <div className="space-y-2.5">
                 <div className="flex items-center justify-between">
-                  <label className="block text-xs font-semibold text-[#211E19]">
+                  <label className="block text-xs font-semibold text-[#0D3222]">
                     {isIndonesian ? 'Warna Folder Buku 3D' : '3D Book Folder Color'}{' '}
                     <span className="text-red-500">*</span>
                   </label>
                   <div className="flex items-center space-x-1.5">
                     <span
-                      className="w-3.5 h-3.5 rounded border border-[#D9B76A]"
+                      className="w-3.5 h-3.5 rounded border border-[#2EAF90]"
                       style={{ background: selectedFormTheme.bgGradient }}
                     />
-                    <span className="text-[10px] font-mono text-[#174B35] font-bold">
+                    <span className="text-[10px] font-mono text-[#166554] font-bold">
                       {isIndonesian ? 'Terpilih:' : 'Selected:'} {selectedFormTheme.name} (
                       {selectedFormTheme.swatchHex})
                     </span>
@@ -1128,9 +1128,9 @@ export function CategoryManagement({ onSelectCategory }: CategoryManagementProps
                 </div>
 
                 {/* Kotak Buat Warna Custom di dalam Form Kategori */}
-                <div className="p-2.5 rounded-xl bg-[#FAF8F4] border border-[#D9B76A]/40 space-y-2">
+                <div className="p-2.5 rounded-xl bg-[#FAF7F0] border border-[#2EAF90]/40 space-y-2">
                   <div className="flex items-center justify-between">
-                    <span className="text-[11px] font-bold text-[#174B35] flex items-center gap-1.5">
+                    <span className="text-[11px] font-bold text-[#166554] flex items-center gap-1.5">
                       <Pipette className="w-3.5 h-3.5" />
                       <span>
                         {isIndonesian
@@ -1138,7 +1138,7 @@ export function CategoryManagement({ onSelectCategory }: CategoryManagementProps
                           : 'Set Custom Color'}
                       </span>
                     </span>
-                    <span className="text-[9px] font-mono text-[#594A3B]">
+                    <span className="text-[9px] font-mono text-[#2E5244]">
                       {isIndonesian ? 'Wajib Unik per Kategori' : 'Must Be Unique per Category'}
                     </span>
                   </div>
@@ -1152,7 +1152,7 @@ export function CategoryManagement({ onSelectCategory }: CategoryManagementProps
                         }
                         value={normalizeHexColor(customHexForm) || '#2B5B46'}
                         onChange={(e) => setCustomHexForm(e.target.value.toUpperCase())}
-                        className="w-8 h-8 rounded border border-[#D9B76A]/60 cursor-pointer bg-white p-0.5 shrink-0"
+                        className="w-8 h-8 rounded border border-[#2EAF90]/60 cursor-pointer bg-white p-0.5 shrink-0"
                       />
                       <input
                         type="text"
@@ -1160,7 +1160,7 @@ export function CategoryManagement({ onSelectCategory }: CategoryManagementProps
                         onChange={(e) => setCustomHexForm(e.target.value)}
                         placeholder="#2B5B46"
                         maxLength={7}
-                        className="w-full px-2.5 py-1.5 rounded-lg border border-gray-200 text-xs font-mono font-bold text-[#211E19] bg-white"
+                        className="w-full px-2.5 py-1.5 rounded-lg border border-gray-200 text-xs font-mono font-bold text-[#0D3222] bg-white"
                       />
                     </div>
                     <div className="sm:col-span-4">
@@ -1171,14 +1171,14 @@ export function CategoryManagement({ onSelectCategory }: CategoryManagementProps
                         placeholder={
                           isIndonesian ? 'Nama warna (opsional)' : 'Color name (optional)'
                         }
-                        className="w-full px-2.5 py-1.5 rounded-lg border border-gray-200 text-xs text-[#211E19] bg-white"
+                        className="w-full px-2.5 py-1.5 rounded-lg border border-gray-200 text-xs text-[#0D3222] bg-white"
                       />
                     </div>
                     <div className="sm:col-span-3">
                       <button
                         type="button"
                         onClick={handleApplyCustomColorInForm}
-                        className="w-full py-1.5 px-2.5 rounded-lg bg-[#174B35] hover:bg-[#123d2b] text-[#D9B76A] text-[11px] font-bold cursor-pointer"
+                        className="w-full py-1.5 px-2.5 rounded-lg bg-[#166554] hover:bg-[#0D3222] text-[#2EAF90] text-[11px] font-bold cursor-pointer"
                       >
                         {isIndonesian ? 'Pakai Custom' : 'Apply Custom'}
                       </button>
@@ -1187,7 +1187,7 @@ export function CategoryManagement({ onSelectCategory }: CategoryManagementProps
                 </div>
 
                 {/* Daftar Pilihan Palet + Custom */}
-                <div className="grid grid-cols-2 gap-1.5 max-h-40 overflow-y-auto p-1.5 rounded-xl bg-[#FAF8F4] border border-gray-200">
+                <div className="grid grid-cols-2 gap-1.5 max-h-40 overflow-y-auto p-1.5 rounded-xl bg-[#FAF7F0] border border-gray-200">
                   {allFolderThemes.map((paletteItem) => {
                     const isSelected =
                       formData.folder_color_id === paletteItem.id ||
@@ -1211,19 +1211,19 @@ export function CategoryManagement({ onSelectCategory }: CategoryManagementProps
                         onClick={() => handleSelectColorInForm(paletteItem.id, paletteItem.name)}
                         className={`p-2 rounded-lg border text-left flex items-center justify-between gap-1.5 transition-all cursor-pointer ${
                           isSelected
-                            ? 'border-[#174B35] bg-emerald-50 ring-1 ring-[#174B35]'
+                            ? 'border-[#166554] bg-emerald-50 ring-1 ring-[#166554]'
                             : usedByOther
                             ? 'border-gray-200 bg-gray-100/70 opacity-75 hover:border-red-300'
-                            : 'border-gray-200 bg-white hover:border-[#174B35]/50'
+                            : 'border-gray-200 bg-white hover:border-[#166554]/50'
                         }`}
                       >
                         <div className="flex items-center space-x-2 min-w-0">
                           <span
-                            className="w-4 h-4 rounded shrink-0 border border-[#D9B76A]/60"
+                            className="w-4 h-4 rounded shrink-0 border border-[#2EAF90]/60"
                             style={{ background: paletteItem.bgGradient }}
                           />
                           <div className="min-w-0">
-                            <p className="text-[11px] font-bold text-[#211E19] truncate">
+                            <p className="text-[11px] font-bold text-[#0D3222] truncate">
                               {paletteItem.name}
                             </p>
                             {usedByOther ? (
@@ -1238,7 +1238,7 @@ export function CategoryManagement({ onSelectCategory }: CategoryManagementProps
                           </div>
                         </div>
                         {isSelected ? (
-                          <Check className="w-3.5 h-3.5 text-[#174B35] shrink-0" />
+                          <Check className="w-3.5 h-3.5 text-[#166554] shrink-0" />
                         ) : usedByOther ? (
                           <Lock className="w-3 h-3 text-amber-700 shrink-0" />
                         ) : null}
@@ -1249,7 +1249,7 @@ export function CategoryManagement({ onSelectCategory }: CategoryManagementProps
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-[#211E19] mb-1">
+                <label className="block text-xs font-semibold text-[#0D3222] mb-1">
                   {isIndonesian ? 'Deskripsi Singkat' : 'Short Description'}
                 </label>
                 <textarea
@@ -1263,7 +1263,7 @@ export function CategoryManagement({ onSelectCategory }: CategoryManagementProps
                       ? 'Cakupan pembahasan dan taksonomi naskah dalam bidang ini...'
                       : 'Scope and manuscript taxonomy in this subject area...'
                   }
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-xs text-[#211E19] focus:outline-none focus:border-[#174B35]"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-xs text-[#0D3222] focus:outline-none focus:border-[#166554]"
                 />
               </div>
 
@@ -1271,19 +1271,19 @@ export function CategoryManagement({ onSelectCategory }: CategoryManagementProps
                 <button
                   type="button"
                   onClick={() => setShowModal(false)}
-                  className="py-2.5 px-4 rounded-xl border border-gray-200 text-xs font-semibold text-[#594A3B] hover:bg-gray-50 transition-all cursor-pointer"
+                  className="py-2.5 px-4 rounded-xl border border-gray-200 text-xs font-semibold text-[#2E5244] hover:bg-gray-50 transition-all cursor-pointer"
                 >
                   {t('cancel')}
                 </button>
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="py-2.5 px-5 rounded-xl bg-[#174B35] hover:bg-[#123d2b] active:bg-[#0e271c] text-white text-xs font-semibold flex items-center space-x-1.5 shadow-sm disabled:opacity-50 transition-all cursor-pointer"
+                  className="py-2.5 px-5 rounded-xl bg-[#166554] hover:bg-[#0D3222] active:bg-[#0e271c] text-white text-xs font-semibold flex items-center space-x-1.5 shadow-sm disabled:opacity-50 transition-all cursor-pointer"
                 >
                   {submitting ? (
                     <Loader2 className="w-3.5 h-3.5 animate-spin" />
                   ) : (
-                    <Check className="w-3.5 h-3.5 text-[#D9B76A]" />
+                    <Check className="w-3.5 h-3.5 text-[#2EAF90]" />
                   )}
                   <span>
                     {editingCategory
@@ -1312,7 +1312,7 @@ export function CategoryManagement({ onSelectCategory }: CategoryManagementProps
                 <Trash2 className="w-5 h-5" />
               </div>
               <div>
-                <h3 className="font-bold text-base text-[#211E19]">
+                <h3 className="font-bold text-base text-[#0D3222]">
                   {isIndonesian ? 'Hapus Kategori Koleksi' : 'Delete Collection Category'}
                 </h3>
                 <p className="text-xs text-gray-500">
@@ -1371,7 +1371,7 @@ export function CategoryManagement({ onSelectCategory }: CategoryManagementProps
                 type="button"
                 disabled={deleting}
                 onClick={() => setDeleteTargetCategory(null)}
-                className="py-2.5 px-4 rounded-xl border border-gray-200 text-xs font-semibold text-[#594A3B] hover:bg-gray-50 transition-all disabled:opacity-50 cursor-pointer"
+                className="py-2.5 px-4 rounded-xl border border-gray-200 text-xs font-semibold text-[#2E5244] hover:bg-gray-50 transition-all disabled:opacity-50 cursor-pointer"
               >
                 {t('cancel')}
               </button>

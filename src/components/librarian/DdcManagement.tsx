@@ -695,15 +695,15 @@ export function DdcManagement() {
   };
 
   return (
-    <div className="w-full space-y-4 lg:space-y-6">
+    <div className="w-full flex-1 flex flex-col justify-between gap-3 sm:gap-4 lg:gap-6 min-h-0">
       {/* Header Halaman Utama */}
       <div className="flex items-center justify-between gap-2 shrink-0">
         <div className="min-w-0">
-          <h2 className="text-base sm:text-xl lg:text-2xl font-bold text-[#174B35] tracking-tight flex items-center space-x-2">
-            <Binary className="w-5 h-5 sm:w-6 sm:h-6 text-[#D9B76A] shrink-0" />
+          <h2 className="text-base sm:text-xl lg:text-2xl font-bold text-[#166554] tracking-tight flex items-center space-x-2">
+            <Binary className="w-5 h-5 sm:w-6 sm:h-6 text-[#2EAF90] shrink-0" />
             <span className="truncate">{t('librarianDdcTitle')}</span>
           </h2>
-          <p className="hidden sm:block text-xs text-[#594A3B] mt-0.5 truncate">
+          <p className="hidden sm:block text-xs text-[#2E5244] mt-0.5 truncate">
             {t('librarianDdcSubtitle')}
           </p>
         </div>
@@ -712,23 +712,23 @@ export function DdcManagement() {
         <div className="flex items-center space-x-2 shrink-0">
           <button
             onClick={() => setShowReportModal(true)}
-            className="inline-flex items-center space-x-1.5 py-1.5 sm:py-2 px-2.5 sm:px-3.5 rounded-xl bg-white border border-[#D9B76A]/30 text-[11px] sm:text-xs font-semibold text-[#174B35] hover:bg-gray-50 shadow-2xs transition-all cursor-pointer"
+            className="inline-flex items-center space-x-1.5 py-1.5 sm:py-2 px-2.5 sm:px-3.5 rounded-xl bg-white border border-[#2EAF90]/30 text-[11px] sm:text-xs font-semibold text-[#166554] hover:bg-gray-50 shadow-2xs transition-all cursor-pointer"
             title="Cetak atau unduh laporan audit klasifikasi DDC"
           >
-            <Printer className="w-3.5 h-3.5 text-[#D9B76A]" />
+            <Printer className="w-3.5 h-3.5 text-[#2EAF90]" />
             <span className="hidden sm:inline">{t('ddcExportBtn')}</span>
           </button>
         </div>
       </div>
 
       {/* Primary Navigation Tabs */}
-      <div className="grid grid-cols-3 sm:flex sm:flex-wrap items-center gap-1 sm:gap-2 p-1 sm:p-1.5 bg-white border border-[#D9B76A]/20 rounded-2xl shadow-2xs text-[11px] sm:text-xs font-semibold shrink-0">
+      <div className="grid grid-cols-3 sm:flex sm:flex-wrap items-center gap-1 sm:gap-2 p-1 sm:p-1.5 bg-white border border-[#2EAF90]/20 rounded-2xl shadow-2xs text-[11px] sm:text-xs font-semibold shrink-0">
         <button
           onClick={() => setMainNavTab('buku')}
           className={`py-1.5 sm:py-2 px-2 sm:px-4 rounded-xl flex items-center justify-center space-x-1.5 transition-all cursor-pointer ${
             mainNavTab === 'buku'
-              ? 'bg-[#174B35] text-white shadow-xs font-bold'
-              : 'text-[#594A3B] hover:text-[#174B35] hover:bg-stone-50'
+              ? 'bg-[#166554] text-white shadow-xs font-bold'
+              : 'text-[#2E5244] hover:text-[#166554] hover:bg-stone-50'
           }`}
         >
           <FileCheck className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
@@ -739,11 +739,11 @@ export function DdcManagement() {
           onClick={() => setMainNavTab('master_ref')}
           className={`py-1.5 sm:py-2 px-2 sm:px-4 rounded-xl flex items-center justify-center space-x-1.5 transition-all cursor-pointer ${
             mainNavTab === 'master_ref'
-              ? 'bg-[#174B35] text-white shadow-xs font-bold'
-              : 'text-[#594A3B] hover:text-[#174B35] hover:bg-stone-50'
+              ? 'bg-[#166554] text-white shadow-xs font-bold'
+              : 'text-[#2E5244] hover:text-[#166554] hover:bg-stone-50'
           }`}
         >
-          <Binary className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#D9B76A] shrink-0" />
+          <Binary className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#2EAF90] shrink-0" />
           <span className="truncate">{t('ddcTabMaster')}</span>
         </button>
 
@@ -751,8 +751,8 @@ export function DdcManagement() {
           onClick={() => setMainNavTab('sources')}
           className={`py-1.5 sm:py-2 px-2 sm:px-4 rounded-xl flex items-center justify-center space-x-1.5 transition-all cursor-pointer ${
             mainNavTab === 'sources'
-              ? 'bg-[#174B35] text-white shadow-xs font-bold'
-              : 'text-[#594A3B] hover:text-[#174B35] hover:bg-stone-50'
+              ? 'bg-[#166554] text-white shadow-xs font-bold'
+              : 'text-[#2E5244] hover:text-[#166554] hover:bg-stone-50'
           }`}
         >
           <Globe className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
@@ -780,13 +780,13 @@ export function DdcManagement() {
       {/* ======================================================================= */}
       {mainNavTab === 'buku' && (
         <div className="flex flex-col gap-2.5 lg:block lg:space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-white p-2.5 sm:p-3.5 rounded-2xl border border-[#D9B76A]/20 shadow-2xs shrink-0">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-white p-2.5 sm:p-3.5 rounded-2xl border border-[#2EAF90]/20 shadow-2xs shrink-0">
             {/* Filter Tab Status Buku */}
             <div className="flex flex-wrap gap-1 text-[11px] sm:text-xs font-semibold">
               <button
                 onClick={() => setStatusTab('unverified')}
                 className={`py-1 sm:py-1.5 px-2.5 rounded-lg transition-all ${
-                  statusTab === 'unverified' ? 'bg-[#174B35] text-white shadow-2xs' : 'text-[#594A3B] hover:text-[#174B35]'
+                  statusTab === 'unverified' ? 'bg-[#166554] text-white shadow-2xs' : 'text-[#2E5244] hover:text-[#166554]'
                 }`}
               >
                 {isIndonesian ? 'Antrean' : 'Queue'}
@@ -794,7 +794,7 @@ export function DdcManagement() {
               <button
                 onClick={() => setStatusTab('verified')}
                 className={`py-1 sm:py-1.5 px-2.5 rounded-lg transition-all ${
-                  statusTab === 'verified' ? 'bg-[#174B35] text-white shadow-2xs' : 'text-[#594A3B] hover:text-[#174B35]'
+                  statusTab === 'verified' ? 'bg-[#166554] text-white shadow-2xs' : 'text-[#2E5244] hover:text-[#166554]'
                 }`}
               >
                 {isIndonesian ? 'Terverifikasi' : 'Verified'}
@@ -802,7 +802,7 @@ export function DdcManagement() {
               <button
                 onClick={() => setStatusTab('rejected')}
                 className={`py-1 sm:py-1.5 px-2.5 rounded-lg transition-all ${
-                  statusTab === 'rejected' ? 'bg-[#174B35] text-white shadow-2xs' : 'text-[#594A3B] hover:text-[#174B35]'
+                  statusTab === 'rejected' ? 'bg-[#166554] text-white shadow-2xs' : 'text-[#2E5244] hover:text-[#166554]'
                 }`}
               >
                 {isIndonesian ? 'Ditolak' : 'Rejected'}
@@ -810,7 +810,7 @@ export function DdcManagement() {
               <button
                 onClick={() => setStatusTab('all')}
                 className={`py-1 sm:py-1.5 px-2.5 rounded-lg transition-all ${
-                  statusTab === 'all' ? 'bg-[#174B35] text-white shadow-2xs' : 'text-[#594A3B] hover:text-[#174B35]'
+                  statusTab === 'all' ? 'bg-[#166554] text-white shadow-2xs' : 'text-[#2E5244] hover:text-[#166554]'
                 }`}
               >
                 {isIndonesian ? 'Semua' : 'All'}
@@ -818,7 +818,7 @@ export function DdcManagement() {
               <button
                 onClick={() => setStatusTab('audit_log')}
                 className={`py-1 sm:py-1.5 px-2.5 rounded-lg flex items-center space-x-1 transition-all ${
-                  statusTab === 'audit_log' ? 'bg-[#D9B76A] text-[#174B35] shadow-2xs font-bold' : 'text-[#594A3B] hover:text-[#174B35]'
+                  statusTab === 'audit_log' ? 'bg-[#2EAF90] text-[#166554] shadow-2xs font-bold' : 'text-[#2E5244] hover:text-[#166554]'
                 }`}
               >
                 <History className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
@@ -835,7 +835,7 @@ export function DdcManagement() {
                   value={bookSearchQuery}
                   onChange={(e) => setBookSearchQuery(e.target.value)}
                   placeholder={isIndonesian ? 'Cari judul, pengarang, nomor...' : 'Search title, author, number...'}
-                  className="w-full pl-8 pr-3 py-1.5 rounded-xl border border-gray-200 text-xs text-[#211E19] focus:outline-none focus:border-[#174B35]"
+                  className="w-full pl-8 pr-3 py-1.5 rounded-xl border border-gray-200 text-xs text-[#0D3222] focus:outline-none focus:border-[#166554]"
                 />
               </div>
             )}
@@ -843,28 +843,28 @@ export function DdcManagement() {
 
           {statusTab !== 'audit_log' ? (
             /* Tabel / Card Buku */
-            <div className="flex flex-col bg-white rounded-2xl lg:rounded-3xl border border-[#D9B76A]/20 shadow-sm overflow-hidden">
+            <div className="flex flex-col bg-white rounded-2xl lg:rounded-3xl border border-[#2EAF90]/20 shadow-sm overflow-hidden">
               {/* Responsive Cards for Mobile & Tablet */}
               <div className="xl:hidden p-2.5 sm:p-3.5">
                 {loadingBooks ? (
                   <div className="py-12 px-4 text-center text-gray-500">
-                    <Loader2 className="w-6 h-6 animate-spin mx-auto text-[#174B35] mb-2" />
+                    <Loader2 className="w-6 h-6 animate-spin mx-auto text-[#166554] mb-2" />
                     <span>Memeriksa antrean klasifikasi DDC...</span>
                   </div>
                 ) : filteredBooks.length === 0 ? (
-                  <div className="py-12 px-4 text-center text-[#594A3B]">
-                    <Binary className="w-10 h-10 text-[#D9B76A] mx-auto mb-2" />
-                    <p className="font-bold text-sm text-[#211E19]">Tidak ada buku dalam kategori status ini.</p>
+                  <div className="py-12 px-4 text-center text-[#2E5244]">
+                    <Binary className="w-10 h-10 text-[#2EAF90] mx-auto mb-2" />
+                    <p className="font-bold text-sm text-[#0D3222]">Tidak ada buku dalam kategori status ini.</p>
                   </div>
                 ) : (
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                     {filteredBooks.map((b) => (
-                      <div key={b.id} className="p-4 rounded-2xl bg-[#FAF7F2]/60 border border-[#D9B76A]/20 space-y-2.5 hover:bg-white hover:border-[#174B35]/30 transition-all flex flex-col justify-between">
+                      <div key={b.id} className="p-4 rounded-2xl bg-[#FAF7F0]/60 border border-[#2EAF90]/20 space-y-2.5 hover:bg-white hover:border-[#166554]/30 transition-all flex flex-col justify-between">
                         <div>
                           <div className="flex items-start justify-between gap-2">
                             <div className="min-w-0">
-                              <h4 className="font-bold text-xs text-[#211E19] line-clamp-1">{b.title}</h4>
-                              <p className="text-[11px] text-[#594A3B] truncate">Oleh: {b.author}</p>
+                              <h4 className="font-bold text-xs text-[#0D3222] line-clamp-1">{b.title}</h4>
+                              <p className="text-[11px] text-[#2E5244] truncate">Oleh: {b.author}</p>
                             </div>
                             <span className={`text-[10px] px-2 py-0.5 rounded-full font-semibold capitalize shrink-0 ${
                               b.ddc_status === 'verified'
@@ -880,11 +880,11 @@ export function DdcManagement() {
                           <div className="mt-2.5 p-2 rounded-xl bg-white border border-gray-100 space-y-1 text-xs">
                             <div className="flex items-center justify-between">
                               <span className="text-[11px] text-gray-400">Nomor DDC:</span>
-                              <span className="font-mono font-bold text-[#174B35]">{b.ddc_number || 'Belum ada'}</span>
+                              <span className="font-mono font-bold text-[#166554]">{b.ddc_number || 'Belum ada'}</span>
                             </div>
                             <div className="flex items-center justify-between">
                               <span className="text-[11px] text-gray-400">Subjek:</span>
-                              <span className="text-[#594A3B] text-[11px] font-medium truncate max-w-[150px]">{b.ddc_subject_label || '-'}</span>
+                              <span className="text-[#2E5244] text-[11px] font-medium truncate max-w-[150px]">{b.ddc_subject_label || '-'}</span>
                             </div>
                             {b.ddc_reference_id && (
                               <div className="flex items-center justify-between text-[10px] text-emerald-700">
@@ -898,14 +898,14 @@ export function DdcManagement() {
                         <div className="flex items-center justify-end space-x-2 pt-1 border-t border-gray-100">
                           <button
                             onClick={() => handleOpenHistory(b)}
-                            className="p-1.5 rounded-lg text-[#594A3B] hover:bg-[#F5F0E6] hover:text-[#174B35] transition-all"
+                            className="p-1.5 rounded-lg text-[#2E5244] hover:bg-[#FAF7F0] hover:text-[#166554] transition-all"
                             title="Lihat Riwayat Audit DDC"
                           >
                             <History className="w-4 h-4" />
                           </button>
                           <button
                             onClick={() => handleOpenVerify(b)}
-                            className="py-1.5 px-3 rounded-xl bg-[#174B35] text-white text-xs font-semibold hover:bg-[#123d2b] transition-all shadow-2xs"
+                            className="py-1.5 px-3 rounded-xl bg-[#166554] text-white text-xs font-semibold hover:bg-[#0D3222] transition-all shadow-2xs"
                           >
                             Verifikasi DDC
                           </button>
@@ -919,7 +919,7 @@ export function DdcManagement() {
               {/* Desktop Table View */}
               <div className="hidden xl:block overflow-x-auto">
                 <table className="w-full text-left text-xs">
-                  <thead className="bg-[#F5F0E6] text-[#174B35] font-bold border-b border-[#D9B76A]/20">
+                  <thead className="bg-[#FAF7F0] text-[#166554] font-bold border-b border-[#2EAF90]/20">
                     <tr>
                       <th className="py-3 px-4">Judul &amp; Penulis</th>
                       <th className="py-3 px-4">Nomor DDC</th>
@@ -933,25 +933,25 @@ export function DdcManagement() {
                     {loadingBooks ? (
                       <tr>
                         <td colSpan={6} className="py-12 text-center text-gray-500">
-                          <Loader2 className="w-6 h-6 animate-spin mx-auto text-[#174B35] mb-2" />
+                          <Loader2 className="w-6 h-6 animate-spin mx-auto text-[#166554] mb-2" />
                           <span>Memeriksa antrean klasifikasi DDC...</span>
                         </td>
                       </tr>
                     ) : filteredBooks.length === 0 ? (
                       <tr>
-                        <td colSpan={6} className="py-12 text-center text-[#594A3B]">
-                          <Binary className="w-10 h-10 text-[#D9B76A] mx-auto mb-2" />
-                          <p className="font-bold text-sm text-[#211E19]">Tidak ada buku dalam kategori status ini.</p>
+                        <td colSpan={6} className="py-12 text-center text-[#2E5244]">
+                          <Binary className="w-10 h-10 text-[#2EAF90] mx-auto mb-2" />
+                          <p className="font-bold text-sm text-[#0D3222]">Tidak ada buku dalam kategori status ini.</p>
                         </td>
                       </tr>
                     ) : (
                       filteredBooks.map((b) => (
                         <tr key={b.id} className="hover:bg-gray-50/70 transition-colors">
                           <td className="py-3 px-4">
-                            <div className="font-bold text-[#211E19]">{b.title}</div>
-                            <div className="text-[11px] text-[#594A3B]">Oleh: {b.author}</div>
+                            <div className="font-bold text-[#0D3222]">{b.title}</div>
+                            <div className="text-[11px] text-[#2E5244]">Oleh: {b.author}</div>
                           </td>
-                          <td className="py-3 px-4 font-mono font-bold text-[#174B35]">
+                          <td className="py-3 px-4 font-mono font-bold text-[#166554]">
                             {b.ddc_number || <span className="text-gray-400 font-normal italic">Belum ditentukan</span>}
                             {b.ddc_reference_id && (
                               <div className="text-[10px] text-emerald-700 font-sans font-normal flex items-center space-x-1">
@@ -960,7 +960,7 @@ export function DdcManagement() {
                               </div>
                             )}
                           </td>
-                          <td className="py-3 px-4 text-[#594A3B]">
+                          <td className="py-3 px-4 text-[#2E5244]">
                             {b.ddc_subject_label || '-'}
                           </td>
                           <td className="py-3 px-4 text-[11px] text-gray-500">
@@ -981,14 +981,14 @@ export function DdcManagement() {
                             <div className="flex items-center justify-end space-x-2">
                               <button
                                 onClick={() => handleOpenHistory(b)}
-                                className="p-1.5 rounded-lg text-[#594A3B] hover:bg-[#F5F0E6] hover:text-[#174B35] transition-all"
+                                className="p-1.5 rounded-lg text-[#2E5244] hover:bg-[#FAF7F0] hover:text-[#166554] transition-all"
                                 title="Lihat Riwayat Audit DDC Buku Ini"
                               >
                                 <History className="w-4 h-4" />
                               </button>
                               <button
                                 onClick={() => handleOpenVerify(b)}
-                                className="py-1 px-3 rounded-lg bg-[#174B35] text-white text-[11px] font-semibold hover:bg-[#123d2b] transition-all shadow-2xs"
+                                className="py-1 px-3 rounded-lg bg-[#166554] text-white text-[11px] font-semibold hover:bg-[#0D3222] transition-all shadow-2xs"
                               >
                                 Verifikasi DDC
                               </button>
@@ -1003,11 +1003,11 @@ export function DdcManagement() {
             </div>
           ) : (
             /* Global Audit History Tab */
-            <div className="bg-white rounded-2xl lg:rounded-3xl border border-[#D9B76A]/20 shadow-sm p-4 sm:p-6 space-y-3 lg:space-y-4">
+            <div className="bg-white rounded-2xl lg:rounded-3xl border border-[#2EAF90]/20 shadow-sm p-4 sm:p-6 space-y-3 lg:space-y-4">
               <div className="flex items-center justify-between pb-3 border-b border-gray-100">
                 <div className="flex items-center space-x-2">
-                  <ShieldCheck className="w-5 h-5 text-[#174B35]" />
-                  <h3 className="font-bold text-sm text-[#174B35]">Log Audit Perubahan DDC (Append-Only)</h3>
+                  <ShieldCheck className="w-5 h-5 text-[#166554]" />
+                  <h3 className="font-bold text-sm text-[#166554]">Log Audit Perubahan DDC (Append-Only)</h3>
                 </div>
                 <span className="text-[11px] text-gray-500 font-mono">
                   Total {globalHistory.length} Catatan
@@ -1016,23 +1016,23 @@ export function DdcManagement() {
 
               {loadingGlobalHistory ? (
                 <div className="py-12 text-center text-gray-500">
-                  <Loader2 className="w-6 h-6 animate-spin mx-auto text-[#174B35] mb-2" />
+                  <Loader2 className="w-6 h-6 animate-spin mx-auto text-[#166554] mb-2" />
                   <span>Memuat jejak audit dari tabel ddc_change_history...</span>
                 </div>
               ) : globalHistory.length === 0 ? (
-                <div className="py-12 text-center text-[#594A3B]">
-                  <History className="w-10 h-10 text-[#D9B76A] mx-auto mb-2" />
-                  <p className="font-bold text-sm text-[#211E19]">Belum ada riwayat audit DDC tercatat.</p>
+                <div className="py-12 text-center text-[#2E5244]">
+                  <History className="w-10 h-10 text-[#2EAF90] mx-auto mb-2" />
+                  <p className="font-bold text-sm text-[#0D3222]">Belum ada riwayat audit DDC tercatat.</p>
                 </div>
               ) : (
                 <div className="space-y-3">
                   {globalHistory.map((item) => (
-                    <div key={item.id} className="p-4 rounded-2xl bg-[#F5F0E6]/50 border border-[#D9B76A]/20 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-[#F5F0E6]/80 transition-all">
+                    <div key={item.id} className="p-4 rounded-2xl bg-[#FAF7F0]/50 border border-[#2EAF90]/20 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-[#FAF7F0]/80 transition-all">
                       <div className="space-y-1">
                         <div className="flex items-center space-x-2">
-                          <span className="text-xs font-bold text-[#174B35]">{item.action}</span>
+                          <span className="text-xs font-bold text-[#166554]">{item.action}</span>
                           <span className="text-gray-300">&bull;</span>
-                          <span className="text-xs font-mono font-bold text-[#211E19]">
+                          <span className="text-xs font-mono font-bold text-[#0D3222]">
                             {item.new_number || 'Tanpa Nomor'}
                           </span>
                           <span className="text-gray-400 text-xs">({item.new_status})</span>
@@ -1047,14 +1047,14 @@ export function DdcManagement() {
                         )}
 
                         {item.notes && (
-                          <p className="text-[11px] text-[#594A3B] italic">
+                          <p className="text-[11px] text-[#2E5244] italic">
                             {item.notes}
                           </p>
                         )}
                       </div>
 
                       <div className="text-right text-[11px] text-gray-500 shrink-0 space-y-0.5">
-                        <div className="flex items-center sm:justify-end space-x-1 text-[#174B35] font-semibold">
+                        <div className="flex items-center sm:justify-end space-x-1 text-[#166554] font-semibold">
                           <User className="w-3.5 h-3.5" />
                           <span>{item.actor_name || 'Pustakawan'}</span>
                         </div>
@@ -1114,14 +1114,14 @@ export function DdcManagement() {
       {/* SEKSI TAB 3: PENGELOLAAN SUMBER OTORITAS (ddc_sources)                   */}
       {/* ======================================================================= */}
       {mainNavTab === 'sources' && (
-        <div className="bg-white rounded-2xl lg:rounded-3xl border border-[#D9B76A]/20 shadow-sm p-4 sm:p-6 space-y-3 lg:space-y-4">
+        <div className="bg-white rounded-2xl lg:rounded-3xl border border-[#2EAF90]/20 shadow-sm p-4 sm:p-6 space-y-3 lg:space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-gray-100">
             <div>
-              <h3 className="font-bold text-sm text-[#174B35] flex items-center space-x-2">
-                <Globe className="w-4 h-4 text-[#D9B76A]" />
+              <h3 className="font-bold text-sm text-[#166554] flex items-center space-x-2">
+                <Globe className="w-4 h-4 text-[#2EAF90]" />
                 <span>Master Sumber Otoritas Bibliografi (`public.ddc_sources`)</span>
               </h3>
-              <p className="text-xs text-[#594A3B] mt-0.5">
+              <p className="text-xs text-[#2E5244] mt-0.5">
                 Pencatatan resmi keabsahan dokumen sumber acuan (OCLC DDC 23 &amp; Perpusnas 2024)
               </p>
             </div>
@@ -1129,9 +1129,9 @@ export function DdcManagement() {
             {isLibrarian && (
               <button
                 onClick={handleOpenAddSource}
-                className="py-2 px-3.5 rounded-xl bg-[#174B35] hover:bg-[#123d2b] text-white text-xs font-semibold flex items-center space-x-1.5 shadow-2xs self-start sm:self-auto"
+                className="py-2 px-3.5 rounded-xl bg-[#166554] hover:bg-[#0D3222] text-white text-xs font-semibold flex items-center space-x-1.5 shadow-2xs self-start sm:self-auto"
               >
-                <Plus className="w-4 h-4 text-[#D9B76A]" />
+                <Plus className="w-4 h-4 text-[#2EAF90]" />
                 <span>Tambah Sumber DDC</span>
               </button>
             )}
@@ -1139,24 +1139,24 @@ export function DdcManagement() {
 
           {loadingSources ? (
             <div className="py-12 text-center text-gray-500">
-              <Loader2 className="w-6 h-6 animate-spin mx-auto text-[#174B35] mb-2" />
+              <Loader2 className="w-6 h-6 animate-spin mx-auto text-[#166554] mb-2" />
               <span>Memuat data sumber otoritas DDC...</span>
             </div>
           ) : sources.length === 0 ? (
-            <div className="py-12 text-center text-[#594A3B]">
-              <Globe className="w-10 h-10 text-[#D9B76A] mx-auto mb-2" />
-              <p className="font-bold text-sm text-[#211E19]">Belum ada sumber otoritas tercatat.</p>
+            <div className="py-12 text-center text-[#2E5244]">
+              <Globe className="w-10 h-10 text-[#2EAF90] mx-auto mb-2" />
+              <p className="font-bold text-sm text-[#0D3222]">Belum ada sumber otoritas tercatat.</p>
             </div>
           ) : (
             <div className="space-y-3">
               {sources.map((src) => (
-                <div key={src.id} className="p-4 rounded-2xl bg-[#FAF7F2] border border-[#D9B76A]/20 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div key={src.id} className="p-4 rounded-2xl bg-[#FAF7F0] border border-[#2EAF90]/20 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div className="space-y-1">
                     <div className="flex items-center space-x-2">
-                      <span className="font-mono font-bold text-xs text-[#174B35] px-2 py-0.5 rounded-md bg-[#F5F0E6]">
+                      <span className="font-mono font-bold text-xs text-[#166554] px-2 py-0.5 rounded-md bg-[#FAF7F0]">
                         {src.source_code}
                       </span>
-                      <h4 className="font-bold text-xs text-[#211E19]">{src.source_name}</h4>
+                      <h4 className="font-bold text-xs text-[#0D3222]">{src.source_name}</h4>
                       <span className={`text-[10px] px-2 py-0.5 rounded font-semibold ${
                         src.is_verified ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'
                       }`}>
@@ -1164,7 +1164,7 @@ export function DdcManagement() {
                       </span>
                     </div>
 
-                    <p className="text-xs text-[#594A3B]">
+                    <p className="text-xs text-[#2E5244]">
                       Dokumen Resmi: <strong>{src.document_title}</strong> (Edisi: {src.edition_or_version})
                     </p>
 
@@ -1183,7 +1183,7 @@ export function DdcManagement() {
                   {isLibrarian && (
                     <button
                       onClick={() => handleOpenEditSource(src)}
-                      className="py-1.5 px-3 rounded-xl border border-gray-200 bg-white hover:bg-stone-50 text-xs font-semibold text-[#174B35] self-end sm:self-center"
+                      className="py-1.5 px-3 rounded-xl border border-gray-200 bg-white hover:bg-stone-50 text-xs font-semibold text-[#166554] self-end sm:self-center"
                     >
                       Edit Sumber
                     </button>
@@ -1200,20 +1200,20 @@ export function DdcManagement() {
       {/* ======================================================================= */}
       {selectedBook && (
         <div className="fixed inset-0 bg-black/60 backdrop-blur-xs z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-[#D9B76A]/20 space-y-4">
+          <div className="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-[#2EAF90]/20 space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-gray-100">
               <div className="flex items-center space-x-2">
-                <FileCheck className="w-5 h-5 text-[#174B35]" />
-                <h3 className="font-bold text-sm text-[#174B35]">Verifikasi Klasifikasi DDC Buku</h3>
+                <FileCheck className="w-5 h-5 text-[#166554]" />
+                <h3 className="font-bold text-sm text-[#166554]">Verifikasi Klasifikasi DDC Buku</h3>
               </div>
               <button onClick={() => setSelectedBook(null)} className="text-gray-400 hover:text-gray-700">
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <div className="p-3 rounded-xl bg-[#F5F0E6] text-xs space-y-0.5">
-              <p className="font-bold text-[#211E19]">{selectedBook.title}</p>
-              <p className="text-[#594A3B]">Penulis: {selectedBook.author}</p>
+            <div className="p-3 rounded-xl bg-[#FAF7F0] text-xs space-y-0.5">
+              <p className="font-bold text-[#0D3222]">{selectedBook.title}</p>
+              <p className="text-[#2E5244]">Penulis: {selectedBook.author}</p>
             </div>
 
             {verifyModalError && (
@@ -1226,13 +1226,13 @@ export function DdcManagement() {
             <form onSubmit={handleVerifySubmit} className="space-y-3">
               <div>
                 <div className="flex items-center justify-between mb-1">
-                  <label className="text-xs font-semibold text-[#211E19]">Nomor Notasi DDC</label>
+                  <label className="text-xs font-semibold text-[#0D3222]">Nomor Notasi DDC</label>
                   <button
                     type="button"
                     onClick={() => setShowMasterDdcSelector(true)}
-                    className="text-[11px] text-[#174B35] font-bold hover:underline flex items-center space-x-1"
+                    className="text-[11px] text-[#166554] font-bold hover:underline flex items-center space-x-1"
                   >
-                    <Search className="w-3 h-3 text-[#D9B76A]" />
+                    <Search className="w-3 h-3 text-[#2EAF90]" />
                     <span>Cari dari Master DDC</span>
                   </button>
                 </div>
@@ -1242,23 +1242,23 @@ export function DdcManagement() {
                   value={ddcNumber}
                   onChange={(e) => setDdcNumber(e.target.value)}
                   placeholder="813.54"
-                  className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs font-mono focus:outline-none focus:border-[#174B35]"
+                  className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs font-mono focus:outline-none focus:border-[#166554]"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-[#211E19] mb-1">Label Subjek DDC</label>
+                <label className="block text-xs font-semibold text-[#0D3222] mb-1">Label Subjek DDC</label>
                 <input
                   type="text"
                   value={ddcSubject}
                   onChange={(e) => setDdcSubject(e.target.value)}
                   placeholder="Contoh: Kesusastraan Amerika"
-                  className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs focus:outline-none focus:border-[#174B35]"
+                  className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs focus:outline-none focus:border-[#166554]"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-[#211E19] mb-1">Keputusan Status DDC</label>
+                <label className="block text-xs font-semibold text-[#0D3222] mb-1">Keputusan Status DDC</label>
                 <select
                   value={ddcStatus}
                   onChange={(e) => setDdcStatus(e.target.value as DdcStatus)}
@@ -1271,7 +1271,7 @@ export function DdcManagement() {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-[#211E19] mb-1">
+                <label className="block text-xs font-semibold text-[#0D3222] mb-1">
                   Sumber Rujukan Otoritatif Resmi
                 </label>
                 <input
@@ -1280,7 +1280,7 @@ export function DdcManagement() {
                   value={sourceName}
                   onChange={(e) => setSourceName(e.target.value)}
                   placeholder="Perpustakaan Nasional RI (Perpusnas) / WebDewey"
-                  className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs focus:outline-none focus:border-[#174B35]"
+                  className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs focus:outline-none focus:border-[#166554]"
                 />
               </div>
 
@@ -1288,14 +1288,14 @@ export function DdcManagement() {
                 <button
                   type="button"
                   onClick={() => setSelectedBook(null)}
-                  className="py-2 px-3.5 rounded-xl border border-gray-200 text-xs font-semibold text-[#594A3B]"
+                  className="py-2 px-3.5 rounded-xl border border-gray-200 text-xs font-semibold text-[#2E5244]"
                 >
                   Batal
                 </button>
                 <button
                   type="submit"
                   disabled={submittingBookVerify}
-                  className="py-2 px-4 rounded-xl bg-[#174B35] text-white text-xs font-semibold flex items-center space-x-1.5 shadow-sm disabled:opacity-50"
+                  className="py-2 px-4 rounded-xl bg-[#166554] text-white text-xs font-semibold flex items-center space-x-1.5 shadow-sm disabled:opacity-50"
                 >
                   {submittingBookVerify ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}
                   <span>Simpan Verifikasi DDC</span>
@@ -1317,25 +1317,25 @@ export function DdcManagement() {
       {/* Modal Detail Referensi Master */}
       {detailRef && (
         <div className="fixed inset-0 bg-black/60 backdrop-blur-xs z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-[#D9B76A]/20 space-y-4">
+          <div className="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-[#2EAF90]/20 space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-gray-100">
               <div className="flex items-center space-x-2">
-                <Binary className="w-5 h-5 text-[#174B35]" />
-                <h3 className="font-bold text-sm text-[#174B35]">Detail Master Referensi DDC</h3>
+                <Binary className="w-5 h-5 text-[#166554]" />
+                <h3 className="font-bold text-sm text-[#166554]">Detail Master Referensi DDC</h3>
               </div>
               <button onClick={() => setDetailRef(null)} className="text-gray-400 hover:text-gray-700">
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <div className="p-4 rounded-2xl bg-[#FAF7F2] border border-[#D9B76A]/20 space-y-2 text-xs">
+            <div className="p-4 rounded-2xl bg-[#FAF7F0] border border-[#2EAF90]/20 space-y-2 text-xs">
               <div className="flex items-center justify-between">
-                <span className="font-mono font-bold text-base text-[#174B35]">{detailRef.ddc_code}</span>
+                <span className="font-mono font-bold text-base text-[#166554]">{detailRef.ddc_code}</span>
                 <span className="capitalize px-2 py-0.5 rounded font-semibold bg-emerald-100 text-emerald-800">
                   {detailRef.reference_status}
                 </span>
               </div>
-              <h4 className="font-bold text-sm text-[#211E19]">{detailRef.canonical_heading_id}</h4>
+              <h4 className="font-bold text-sm text-[#0D3222]">{detailRef.canonical_heading_id}</h4>
               {detailRef.canonical_heading_en && (
                 <p className="text-gray-500 italic">{detailRef.canonical_heading_en}</p>
               )}
@@ -1356,7 +1356,7 @@ export function DdcManagement() {
             <div className="flex justify-end pt-2">
               <button
                 onClick={() => setDetailRef(null)}
-                className="py-1.5 px-4 rounded-xl border border-gray-200 text-xs font-semibold text-[#594A3B]"
+                className="py-1.5 px-4 rounded-xl border border-gray-200 text-xs font-semibold text-[#2E5244]"
               >
                 Tutup
               </button>
@@ -1368,11 +1368,11 @@ export function DdcManagement() {
       {/* Modal Tambah / Edit Master Referensi DDC */}
       {showRefModal && (
         <div className="fixed inset-0 bg-black/60 backdrop-blur-xs z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-[#D9B76A]/20 space-y-4">
+          <div className="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-[#2EAF90]/20 space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-gray-100">
               <div className="flex items-center space-x-2">
-                <Binary className="w-5 h-5 text-[#174B35]" />
-                <h3 className="font-bold text-sm text-[#174B35]">
+                <Binary className="w-5 h-5 text-[#166554]" />
+                <h3 className="font-bold text-sm text-[#166554]">
                   {editingRef ? 'Edit Master Referensi DDC' : 'Tambah Master Referensi DDC Baru'}
                 </h3>
               </div>
@@ -1389,7 +1389,7 @@ export function DdcManagement() {
 
             <form onSubmit={handleRefFormSubmit} className="space-y-3">
               <div>
-                <label className="block text-xs font-semibold text-[#211E19] mb-1">Sumber Otoritas</label>
+                <label className="block text-xs font-semibold text-[#0D3222] mb-1">Sumber Otoritas</label>
                 <select
                   value={refFormData.source_id}
                   disabled={Boolean(editingRef)}
@@ -1413,7 +1413,7 @@ export function DdcManagement() {
 
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="block text-xs font-semibold text-[#211E19] mb-1">Nomor Notasi DDC</label>
+                  <label className="block text-xs font-semibold text-[#0D3222] mb-1">Nomor Notasi DDC</label>
                   <input
                     type="text"
                     required
@@ -1425,7 +1425,7 @@ export function DdcManagement() {
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-[#211E19] mb-1">Level Notasi (1-5)</label>
+                  <label className="block text-xs font-semibold text-[#0D3222] mb-1">Level Notasi (1-5)</label>
                   <input
                     type="number"
                     min={1}
@@ -1440,7 +1440,7 @@ export function DdcManagement() {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-[#211E19] mb-1">Tajuk Kanonikal Indonesia</label>
+                <label className="block text-xs font-semibold text-[#0D3222] mb-1">Tajuk Kanonikal Indonesia</label>
                 <input
                   type="text"
                   required
@@ -1452,7 +1452,7 @@ export function DdcManagement() {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-[#211E19] mb-1">Tajuk Kanonikal Inggris (Opsional)</label>
+                <label className="block text-xs font-semibold text-[#0D3222] mb-1">Tajuk Kanonikal Inggris (Opsional)</label>
                 <input
                   type="text"
                   value={refFormData.canonical_heading_en}
@@ -1463,7 +1463,7 @@ export function DdcManagement() {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-[#211E19] mb-1">Status Verifikasi Referensi</label>
+                <label className="block text-xs font-semibold text-[#0D3222] mb-1">Status Verifikasi Referensi</label>
                 <select
                   value={refFormData.reference_status}
                   onChange={(e) => setRefFormData({ ...refFormData, reference_status: e.target.value as DdcReferenceStatus })}
@@ -1476,7 +1476,7 @@ export function DdcManagement() {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-[#211E19] mb-1">Catatan Rujukan</label>
+                <label className="block text-xs font-semibold text-[#0D3222] mb-1">Catatan Rujukan</label>
                 <textarea
                   rows={2}
                   value={refFormData.notes}
@@ -1490,14 +1490,14 @@ export function DdcManagement() {
                 <button
                   type="button"
                   onClick={() => setShowRefModal(false)}
-                  className="py-2 px-3.5 rounded-xl border border-gray-200 text-xs font-semibold text-[#594A3B]"
+                  className="py-2 px-3.5 rounded-xl border border-gray-200 text-xs font-semibold text-[#2E5244]"
                 >
                   Batal
                 </button>
                 <button
                   type="submit"
                   disabled={submittingRef}
-                  className="py-2 px-4 rounded-xl bg-[#174B35] text-white text-xs font-semibold flex items-center space-x-1.5 shadow-sm disabled:opacity-50"
+                  className="py-2 px-4 rounded-xl bg-[#166554] text-white text-xs font-semibold flex items-center space-x-1.5 shadow-sm disabled:opacity-50"
                 >
                   {submittingRef ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}
                   <span>Simpan Referensi DDC</span>
@@ -1511,11 +1511,11 @@ export function DdcManagement() {
       {/* Modal Tambah / Edit Sumber Otoritas */}
       {showSourceModal && (
         <div className="fixed inset-0 bg-black/60 backdrop-blur-xs z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-[#D9B76A]/20 space-y-4">
+          <div className="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-[#2EAF90]/20 space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-gray-100">
               <div className="flex items-center space-x-2">
-                <Globe className="w-5 h-5 text-[#174B35]" />
-                <h3 className="font-bold text-sm text-[#174B35]">
+                <Globe className="w-5 h-5 text-[#166554]" />
+                <h3 className="font-bold text-sm text-[#166554]">
                   {editingSource ? 'Edit Sumber Otoritas DDC' : 'Tambah Sumber Otoritas DDC Baru'}
                 </h3>
               </div>
@@ -1532,7 +1532,7 @@ export function DdcManagement() {
 
             <form onSubmit={handleSourceFormSubmit} className="space-y-3">
               <div>
-                <label className="block text-xs font-semibold text-[#211E19] mb-1">Kode Unik Sumber</label>
+                <label className="block text-xs font-semibold text-[#0D3222] mb-1">Kode Unik Sumber</label>
                 <input
                   type="text"
                   required
@@ -1545,7 +1545,7 @@ export function DdcManagement() {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-[#211E19] mb-1">Nama Lembaga Otoritas</label>
+                <label className="block text-xs font-semibold text-[#0D3222] mb-1">Nama Lembaga Otoritas</label>
                 <input
                   type="text"
                   required
@@ -1557,7 +1557,7 @@ export function DdcManagement() {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-[#211E19] mb-1">Judul Dokumen Resmi</label>
+                <label className="block text-xs font-semibold text-[#0D3222] mb-1">Judul Dokumen Resmi</label>
                 <input
                   type="text"
                   required
@@ -1570,7 +1570,7 @@ export function DdcManagement() {
 
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="block text-xs font-semibold text-[#211E19] mb-1">Edisi / Versi</label>
+                  <label className="block text-xs font-semibold text-[#0D3222] mb-1">Edisi / Versi</label>
                   <input
                     type="text"
                     required
@@ -1582,7 +1582,7 @@ export function DdcManagement() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-[#211E19] mb-1">Scope Otoritas</label>
+                  <label className="block text-xs font-semibold text-[#0D3222] mb-1">Scope Otoritas</label>
                   <select
                     value={sourceFormData.authority_scope}
                     onChange={(e) => setSourceFormData({ ...sourceFormData, authority_scope: e.target.value as DdcAuthorityScope })}
@@ -1596,7 +1596,7 @@ export function DdcManagement() {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-[#211E19] mb-1">URL Rujukan Resmi (Opsional)</label>
+                <label className="block text-xs font-semibold text-[#0D3222] mb-1">URL Rujukan Resmi (Opsional)</label>
                 <input
                   type="url"
                   value={sourceFormData.document_url}
@@ -1612,9 +1612,9 @@ export function DdcManagement() {
                   id="is_verified_doc"
                   checked={sourceFormData.is_verified}
                   onChange={(e) => setSourceFormData({ ...sourceFormData, is_verified: e.target.checked })}
-                  className="rounded text-[#174B35] focus:ring-[#174B35]"
+                  className="rounded text-[#166554] focus:ring-[#166554]"
                 />
-                <label htmlFor="is_verified_doc" className="text-xs font-semibold text-[#211E19] cursor-pointer">
+                <label htmlFor="is_verified_doc" className="text-xs font-semibold text-[#0D3222] cursor-pointer">
                   Dokumen fisik/elektronik resmi telah diverifikasi keabsahannya
                 </label>
               </div>
@@ -1623,14 +1623,14 @@ export function DdcManagement() {
                 <button
                   type="button"
                   onClick={() => setShowSourceModal(false)}
-                  className="py-2 px-3.5 rounded-xl border border-gray-200 text-xs font-semibold text-[#594A3B]"
+                  className="py-2 px-3.5 rounded-xl border border-gray-200 text-xs font-semibold text-[#2E5244]"
                 >
                   Batal
                 </button>
                 <button
                   type="submit"
                   disabled={submittingSource}
-                  className="py-2 px-4 rounded-xl bg-[#174B35] text-white text-xs font-semibold flex items-center space-x-1.5 shadow-sm disabled:opacity-50"
+                  className="py-2 px-4 rounded-xl bg-[#166554] text-white text-xs font-semibold flex items-center space-x-1.5 shadow-sm disabled:opacity-50"
                 >
                   {submittingSource ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}
                   <span>Simpan Sumber Otoritas</span>

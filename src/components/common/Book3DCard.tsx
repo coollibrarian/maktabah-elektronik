@@ -149,12 +149,12 @@ export function Book3DCard({
       onTouchStart={handleTouchStart}
       onTouchMove={handleTouchMove}
       onTouchEnd={handleTouchEnd}
-      className={`h-full p-2 sm:p-3 lg:p-3.5 rounded-2xl bg-white border border-[#D9B76A]/35 hover:border-[#174B35]/60 shadow-xs hover:shadow-xl active:scale-[0.99] transition-all duration-300 flex flex-col justify-between cursor-pointer group min-w-0 w-full overflow-hidden select-none touch-pan-y touch-manipulation ${className}`}
+      className={`h-full p-2 sm:p-3 lg:p-3.5 rounded-2xl bg-white border border-[#2EAF90]/35 hover:border-[#166554]/60 shadow-xs hover:shadow-xl active:scale-[0.99] transition-all duration-300 flex flex-col justify-between cursor-pointer group min-w-0 w-full overflow-hidden select-none touch-pan-y touch-manipulation ${className}`}
     >
       <div className="flex-1 min-h-0 flex flex-col">
         {/* Header Atas Kartu: Status Badge & Kontrol Putar 3D */}
         <div className="flex items-center justify-between gap-1 mb-1.5 sm:mb-2 z-20 shrink-0">
-          <span className="inline-flex items-center space-x-1 px-1.5 sm:px-2 py-0.5 rounded-md text-[8.5px] sm:text-[9.5px] lg:text-[10px] font-bold bg-[#174B35]/10 text-[#174B35] border border-[#174B35]/20 truncate max-w-[56%]">
+          <span className="inline-flex items-center space-x-1 px-1.5 sm:px-2 py-0.5 rounded-md text-[8.5px] sm:text-[9.5px] lg:text-[10px] font-bold bg-[#166554]/10 text-[#166554] border border-[#166554]/20 truncate max-w-[56%]">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-600 animate-pulse shrink-0" />
             <span className="uppercase tracking-wider truncate">{book.status === 'published' ? 'PUBLISHED' : categoryName}</span>
           </span>
@@ -164,10 +164,10 @@ export function Book3DCard({
               <button
                 type="button"
                 onClick={handleReset3D}
-                className="p-0.5 lg:p-1 rounded-md text-stone-500 hover:text-[#174B35] hover:bg-stone-100 transition-colors text-[8.5px] sm:text-[9.5px] lg:text-[10px] font-semibold flex items-center space-x-0.5 cursor-pointer touch-manipulation"
+                className="p-0.5 lg:p-1 rounded-md text-stone-500 hover:text-[#166554] hover:bg-stone-100 transition-colors text-[8.5px] sm:text-[9.5px] lg:text-[10px] font-semibold flex items-center space-x-0.5 cursor-pointer touch-manipulation"
                 title={t('reset3D')}
               >
-                <RotateCcw className="w-2.5 h-2.5 sm:w-3 sm:h-3 text-[#D9B76A]" />
+                <RotateCcw className="w-2.5 h-2.5 sm:w-3 sm:h-3 text-[#2EAF90]" />
               </button>
             )}
 
@@ -176,12 +176,12 @@ export function Book3DCard({
               onClick={handleToggleRotate3D}
               className={`px-1.5 sm:px-2 py-0.5 rounded-md text-[8.5px] sm:text-[9.5px] lg:text-[10px] font-bold flex items-center space-x-1 transition-all shadow-2xs border cursor-pointer touch-manipulation ${
                 isRotateActive
-                  ? 'bg-[#174B35] text-[#D9B76A] border-[#D9B76A]/50 ring-1 ring-[#D9B76A]/40'
-                  : 'bg-[#FAF8F5] text-[#594A3B] hover:text-[#174B35] hover:bg-[#174B35]/10 border-[#D9B76A]/30'
+                  ? 'bg-[#166554] text-[#2EAF90] border-[#2EAF90]/50 ring-1 ring-[#2EAF90]/40'
+                  : 'bg-[#FAF7F0] text-[#2E5244] hover:text-[#166554] hover:bg-[#166554]/10 border-[#2EAF90]/30'
               }`}
               title={isRotateActive ? `${t('mode3DActive')} (${Math.round(customYAngle)}°)` : t('rotate3D')}
             >
-              <Rotate3D className={`w-2.5 h-2.5 lg:w-3 lg:h-3 ${isRotateActive ? 'animate-spin-slow text-[#D9B76A]' : 'text-[#174B35]'}`} />
+              <Rotate3D className={`w-2.5 h-2.5 lg:w-3 lg:h-3 ${isRotateActive ? 'animate-spin-slow text-[#2EAF90]' : 'text-[#166554]'}`} />
               <span>{isRotateActive ? `${Math.round(customYAngle)}°` : t('rotate3D')}</span>
             </button>
           </div>
@@ -189,14 +189,14 @@ export function Book3DCard({
 
         {/* Panggung Studio 3D Book (Sesuai Konsep Referensi: Permukaan Krem Hangat #F2EFE9 + Buku 3D Perspective 500px) */}
         <div
-          className="relative w-full flex-1 min-h-[124px] sm:min-h-[160px] lg:h-[212px] lg:flex-none bg-[#F2EFE9] border border-[#D9B76A]/25 rounded-xl flex items-center justify-center p-2 sm:p-3 overflow-hidden group/canvas mb-1.5 sm:mb-2 touch-pan-y touch-manipulation"
+          className="relative w-full flex-1 min-h-[124px] sm:min-h-[160px] lg:h-[212px] lg:flex-none bg-[#F2EFE9] border border-[#2EAF90]/25 rounded-xl flex items-center justify-center p-2 sm:p-3 overflow-hidden group/canvas mb-1.5 sm:mb-2 touch-pan-y touch-manipulation"
           onMouseDown={handleMouseDown}
           onMouseMove={handleMouseMoveDrag}
           onMouseUp={handleMouseUp}
         >
           {/* Badge DDC Kiri Atas */}
           <div className="absolute top-1.5 left-1.5 sm:top-2 sm:left-2 z-20 pointer-events-none">
-            <span className="px-1.5 py-0.5 rounded-md bg-[#174B35]/90 text-[#D9B76A] font-mono font-bold text-[8px] sm:text-[9px] shadow-2xs border border-[#D9B76A]/40">
+            <span className="px-1.5 py-0.5 rounded-md bg-[#166554]/90 text-[#2EAF90] font-mono font-bold text-[8px] sm:text-[9px] shadow-2xs border border-[#2EAF90]/40">
               DDC {ddcCode}
             </span>
           </div>
@@ -211,12 +211,12 @@ export function Book3DCard({
               }}
               className={`p-1.5 rounded-full shadow-md transition-all cursor-pointer ${
                 isLib
-                  ? 'bg-[#174B35] text-[#D9B76A] ring-2 ring-[#D9B76A]'
-                  : 'bg-white/95 text-stone-400 hover:bg-[#174B35] hover:text-[#D9B76A] border border-stone-200/80'
+                  ? 'bg-[#166554] text-[#2EAF90] ring-2 ring-[#2EAF90]'
+                  : 'bg-white/95 text-stone-400 hover:bg-[#166554] hover:text-[#2EAF90] border border-stone-200/80'
               }`}
               title={isLib ? t('savedInLibrary') : t('saveToLibrary')}
             >
-              {isLib ? <Check className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-[#D9B76A]" /> : <Bookmark className="w-3 h-3 sm:w-3.5 sm:h-3.5" />}
+              {isLib ? <Check className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-[#2EAF90]" /> : <Bookmark className="w-3 h-3 sm:w-3.5 sm:h-3.5" />}
             </button>
 
             <button
@@ -248,9 +248,9 @@ export function Book3DCard({
 
           {/* Indikator Memori Terakhir Dibaca */}
           {progress && progress.page > 1 && (
-            <div className="absolute bottom-0 inset-x-0 bg-gradient-to-t from-black/85 via-black/55 to-transparent p-1.5 pt-3.5 text-[8.5px] sm:text-[9px] text-[#D9B76A] font-bold flex items-center justify-between z-30 pointer-events-none">
+            <div className="absolute bottom-0 inset-x-0 bg-gradient-to-t from-black/85 via-black/55 to-transparent p-1.5 pt-3.5 text-[8.5px] sm:text-[9px] text-[#2EAF90] font-bold flex items-center justify-between z-30 pointer-events-none">
               <span className="flex items-center gap-1 font-mono">
-                <BookmarkCheck className="w-2.5 h-2.5 sm:w-3 sm:h-3 text-[#D9B76A]" />
+                <BookmarkCheck className="w-2.5 h-2.5 sm:w-3 sm:h-3 text-[#2EAF90]" />
                 {t('pageProgress')} {progress.page}
               </span>
               <span className="font-mono text-stone-200">{progress.progressPercent}%</span>
@@ -260,24 +260,24 @@ export function Book3DCard({
       </div>
 
       {/* Bagian Bawah Kartu: Kategori, Tahun, Judul & Penulis */}
-      <div className="min-w-0 shrink-0 pt-1 border-t border-[#D9B76A]/15">
+      <div className="min-w-0 shrink-0 pt-1 border-t border-[#2EAF90]/15">
         <div className="flex items-center justify-between gap-1">
-          <span className="text-[9px] sm:text-[10px] font-extrabold text-[#B8923A] uppercase block truncate tracking-wider leading-tight">
+          <span className="text-[9px] sm:text-[10px] font-extrabold text-[#2EAF90] uppercase block truncate tracking-wider leading-tight">
             {categoryName}
           </span>
-          <span className="text-[8.5px] sm:text-[9px] font-mono font-semibold text-[#594A3B]/80 shrink-0">
+          <span className="text-[8.5px] sm:text-[9px] font-mono font-semibold text-[#2E5244]/80 shrink-0">
             {pubYear}
           </span>
         </div>
         <h4
           title={book.title}
-          className="text-[11px] sm:text-xs font-bold text-[#211E19] line-clamp-2 group-hover:text-[#174B35] transition-colors leading-snug mt-0.5 break-words"
+          className="text-[11px] sm:text-xs font-bold text-[#0D3222] line-clamp-2 group-hover:text-[#166554] transition-colors leading-snug mt-0.5 break-words"
         >
           {book.title}
         </h4>
         <p
           title={book.author}
-          className="text-[10px] sm:text-[11px] text-[#594A3B] line-clamp-1 mt-0.5 leading-tight font-medium break-words"
+          className="text-[10px] sm:text-[11px] text-[#2E5244] line-clamp-1 mt-0.5 leading-tight font-medium break-words"
         >
           {book.author}
         </p>

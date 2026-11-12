@@ -233,9 +233,9 @@ export function getIndentClass(indentLevel: number): string {
     case 0:
       return 'pl-0 border-l-0';
     case 1:
-      return 'pl-3 sm:pl-5 border-l-2 border-[#D9B76A]/40';
+      return 'pl-3 sm:pl-5 border-l-2 border-[#2EAF90]/40';
     case 2:
-      return 'pl-6 sm:pl-9 border-l-2 border-[#174B35]/25';
+      return 'pl-6 sm:pl-9 border-l-2 border-[#166554]/25';
     case 3:
       return 'pl-9 sm:pl-12 border-l-2 border-stone-300';
     case 4:

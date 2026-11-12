@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Book } from '../../types/database';
 import { BookOpen } from 'lucide-react';
 import { getSyncCachedCoverUrl, resolveBookCoverSignedUrl } from '../common/BookCoverImage';
+import { OFFICIAL_LOGO_3D_URL } from '../common/MaktabahLogo';
 
 export interface Css3DBookProps {
   book: Book;
@@ -99,7 +100,7 @@ export function Css3DBook({
         >
           {/* 1. MUKA SAMPUL DEPAN (Front Cover: 200x300, translateZ(25px), Radius: 3px) */}
           <div
-            className="absolute inset-0 overflow-hidden bg-[#174B35]"
+            className="absolute inset-0 overflow-hidden bg-[#166554]"
             style={{
               width: '200px',
               height: '300px',
@@ -110,7 +111,7 @@ export function Css3DBook({
             }}
           >
             {resolvedCoverUrl && !imageError ? (
-              <div className="relative w-full h-full bg-[#0E3825]">
+              <div className="relative w-full h-full bg-[#0D3222]">
                 <img
                   src={resolvedCoverUrl}
                   alt={book.title}
@@ -135,32 +136,32 @@ export function Css3DBook({
                 className="w-full h-full p-5 flex flex-col justify-between text-white relative"
                 style={{
                   background:
-                    'linear-gradient(135deg, #2B2118 0%, #174B35 52%, #0E3825 100%)',
+                    'linear-gradient(135deg, #2B2118 0%, #166554 52%, #0D3222 100%)',
                   borderRadius: '0 3px 3px 0'
                 }}
               >
-                <div className="absolute inset-3 border border-[#D9B76A]/45 rounded-xs pointer-events-none" />
+                <div className="absolute inset-3 border border-[#2EAF90]/45 rounded-xs pointer-events-none" />
 
                 <div className="flex items-center justify-between z-10">
-                  <span className="text-[11px] font-bold tracking-widest text-[#D9B76A] uppercase truncate max-w-[100px]">
+                  <span className="text-[11px] font-bold tracking-widest text-[#2EAF90] uppercase truncate max-w-[100px]">
                     {book.author?.split(' ')[0] || 'MAKTABAH'}
                   </span>
-                  <span className="text-xs font-mono font-bold bg-[#D9B76A]/20 text-[#D9B76A] px-2 py-0.5 rounded border border-[#D9B76A]/40">
+                  <span className="text-xs font-mono font-bold bg-[#2EAF90]/20 text-[#2EAF90] px-2 py-0.5 rounded border border-[#2EAF90]/40">
                     {ddcCode}
                   </span>
                 </div>
 
                 <div className="my-auto text-center z-10 px-2 space-y-2.5">
-                  <div className="w-10 h-1 bg-[#D9B76A] mx-auto rounded-full" />
+                  <div className="w-10 h-1 bg-[#2EAF90] mx-auto rounded-full" />
                   <h3 className="text-lg font-bold text-white leading-snug line-clamp-3 drop-shadow-sm font-serif">
                     {book.title}
                   </h3>
-                  <p className="text-xs text-[#D9B76A]/90 italic truncate">
+                  <p className="text-xs text-[#2EAF90]/90 italic truncate">
                     {book.author}
                   </p>
                 </div>
 
-                <div className="flex items-center justify-between text-[11px] font-mono text-[#D9B76A]/75 z-10 border-t border-[#D9B76A]/25 pt-2">
+                <div className="flex items-center justify-between text-[11px] font-mono text-[#2EAF90]/75 z-10 border-t border-[#2EAF90]/25 pt-2">
                   <span>MAKTABAH</span>
                   <span>{pubYear}</span>
                 </div>
@@ -177,7 +178,7 @@ export function Css3DBook({
 
             {badgeText && (
               <div className="absolute top-3 right-3 z-20">
-                <span className="px-2.5 py-1 rounded-md bg-black/80 backdrop-blur-xs text-[#D9B76A] font-mono font-bold text-sm border border-[#D9B76A]/50 shadow-md">
+                <span className="px-2.5 py-1 rounded-md bg-black/80 backdrop-blur-xs text-[#2EAF90] font-mono font-bold text-sm border border-[#2EAF90]/50 shadow-md">
                   {badgeText}
                 </span>
               </div>
@@ -230,13 +231,13 @@ export function Css3DBook({
               width: '50px',
               height: '300px',
               transform: 'translateX(-25px) rotateY(-90deg)',
-              background: 'linear-gradient(to right, #081c13 0%, #174B35 50%, #0b261a 100%)',
-              borderLeft: '1px solid rgba(217, 183, 106, 0.35)',
+              background: 'linear-gradient(to right, #081c13 0%, #166554 50%, #0b261a 100%)',
+              borderLeft: '1px solid rgba(46, 175, 144, 0.35)',
               borderRight: '1px solid rgba(0, 0, 0, 0.45)'
             }}
           >
-            <div className="flex items-center space-x-2 rotate-90 whitespace-nowrap text-xs font-bold text-[#D9B76A] tracking-widest uppercase font-serif">
-              <BookOpen className="w-3.5 h-3.5 text-[#D9B76A] -rotate-90 shrink-0" />
+            <div className="flex items-center space-x-2 rotate-90 whitespace-nowrap text-xs font-bold text-[#2EAF90] tracking-widest uppercase font-serif">
+              <BookOpen className="w-3.5 h-3.5 text-[#2EAF90] -rotate-90 shrink-0" />
               <span className="truncate max-w-[220px]">{book.title}</span>
             </div>
           </div>
@@ -267,21 +268,23 @@ export function Css3DBook({
               backfaceVisibility: 'hidden'
             }}
           >
-            <div className="border border-[#D9B76A]/35 p-3.5 rounded h-full flex flex-col justify-between text-[11px] font-mono">
-              <div className="flex justify-between text-[#D9B76A]">
+            <div className="border border-[#2EAF90]/35 p-3.5 rounded h-full flex flex-col justify-between text-[11px] font-mono">
+              <div className="flex justify-between text-[#2EAF90]">
                 <span>CATALOG ID</span>
                 <span>{book.id.slice(0, 6)}</span>
               </div>
-              <div className="text-center my-auto space-y-2">
-                <p className="font-arabic text-xl text-[#D9B76A] block" dir="rtl">
-                  مَكْتَبَةٌ إِلِكْتُرُونِيَّةٌ
-                </p>
+              <div className="text-center my-auto space-y-2 flex flex-col items-center">
+                <img
+                  src={OFFICIAL_LOGO_3D_URL}
+                  alt="مَكْتَبَةٌ إِلِكْتُرُونِيَّةٌ"
+                  className="h-16 w-auto object-contain select-none"
+                />
                 <p className="text-[10px] text-stone-300 line-clamp-4 leading-relaxed font-sans">
                   {book.description ||
                     'Naskah terverifikasi dalam katalog perpustakaan digital Maktabah Elektronik.'}
                 </p>
               </div>
-              <div className="text-right text-[#D9B76A]/85">
+              <div className="text-right text-[#2EAF90]/85">
                 ISBN: {book.isbn || 'TERPROTEKSI'}
               </div>
             </div>

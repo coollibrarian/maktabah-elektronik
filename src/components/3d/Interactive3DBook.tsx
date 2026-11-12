@@ -57,19 +57,19 @@ export function Interactive3DBook({
 
       {/* METADATA INFO BELOW 3D BOOK */}
       <div className="mt-2 text-center space-y-1 w-full px-1">
-        <h5 className="text-xs font-bold font-serif text-[#FAF8F5] sm:text-white truncate leading-tight group-hover:text-[#D9B76A] transition-colors drop-shadow-xs">
+        <h5 className="text-xs font-bold font-serif text-[#FAF7F0] sm:text-white truncate leading-tight group-hover:text-[#2EAF90] transition-colors drop-shadow-xs">
           {book.title}
         </h5>
-        <div className="flex items-center justify-center space-x-1 text-[10px] text-[#D9B76A]/90 font-mono">
+        <div className="flex items-center justify-center space-x-1 text-[10px] text-[#2EAF90]/90 font-mono">
           <span>Hal. {currentPage}</span>
           <span>&bull;</span>
           <span className="font-bold text-amber-300">{progressPercent}%</span>
         </div>
 
         {/* Progress bar */}
-        <div className="w-full bg-black/40 h-1.5 rounded-full overflow-hidden border border-[#D9B76A]/40 mt-1">
+        <div className="w-full bg-black/40 h-1.5 rounded-full overflow-hidden border border-[#2EAF90]/40 mt-1">
           <div
-            className="bg-gradient-to-r from-emerald-500 to-[#D9B76A] h-full rounded-full transition-all duration-500"
+            className="bg-gradient-to-r from-emerald-500 to-[#2EAF90] h-full rounded-full transition-all duration-500"
             style={{ width: `${progressPercent}%` }}
           />
         </div>

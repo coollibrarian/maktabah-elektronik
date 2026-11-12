@@ -32,6 +32,7 @@ import { getSupabaseClient } from '../../lib/supabase';
 import { readingProgressService } from '../../services/readingProgressService';
 import { readingStreakService } from '../../services/readingStreakService';
 import { CitationModal } from '../common/CitationModal';
+import { MaktabahLogo } from '../common/MaktabahLogo';
 import { 
   calculateNextPage, 
   calculatePrevPage, 
@@ -462,7 +463,9 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
           totalPages,
           userId,
           book.title,
-          book.ddc_number || undefined
+          book.ddc_number || undefined,
+          book.cover_path || null,
+          book.author || null
         );
         if (currentPage > lastRecordedPageRef.current) {
           const delta = currentPage - lastRecordedPageRef.current;
@@ -473,6 +476,8 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
             bookId: book.id,
             bookTitle: book.title,
             ddcCode: book.ddc_number || undefined,
+            coverPath: book.cover_path || null,
+            author: book.author || null,
             pagesRead: delta,
             durationSeconds: 0,
             skipSupabaseSync: true
@@ -481,7 +486,7 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
       }, 350);
       return () => clearTimeout(timer);
     }
-  }, [book.id, book.title, book.ddc_number, currentPage, totalPages, loading, userId, resumePrompt]);
+  }, [book.id, book.title, book.ddc_number, book.cover_path, book.author, currentPage, totalPages, loading, userId, resumePrompt]);
 
   // Record active reading session duration:
   // - Every 1s: in-memory / local storage update (skipSupabaseSync: true) for smooth real-time dashboard progress
@@ -530,6 +535,8 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
         bookId: book.id,
         bookTitle: book.title,
         ddcCode: book.ddc_number || undefined,
+        coverPath: book.cover_path || null,
+        author: book.author || null,
         pagesRead: 0,
         durationSeconds: 1,
         skipSupabaseSync: true
@@ -1001,9 +1008,9 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
       pageFilter: 'sepia(0.18) brightness(0.99) contrast(1.02)',
       headerBg: 'bg-[#1D1915] border-stone-800 text-[#EADFCB]',
       toolbarBg: 'bg-[#1D1915]/95 border-stone-800 text-[#EADFCB]',
-      btnActive: 'bg-[#174B35] text-[#D9B76A] border border-[#D9B76A]/40 font-semibold',
+      btnActive: 'bg-[#166554] text-[#2EAF90] border border-[#2EAF90]/40 font-semibold',
       btnHover: 'hover:bg-white/10 text-stone-300',
-      timerCard: 'bg-gradient-to-b from-[#1A1A1A] via-[#111111] to-[#050505] border border-[#D9B76A]/65 shadow-[0_2px_10px_rgba(0,0,0,0.4)]',
+      timerCard: 'bg-gradient-to-b from-[#1A1A1A] via-[#111111] to-[#050505] border border-[#2EAF90]/65 shadow-[0_2px_10px_rgba(0,0,0,0.4)]',
       timerIcon: 'text-[#F5D77F]',
       timerText: 'bg-gradient-to-r from-[#FFF2B2] via-[#E5C158] to-[#B8860B] bg-clip-text text-transparent font-extrabold',
     },
@@ -1015,9 +1022,9 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
       pageFilter: 'none',
       headerBg: 'bg-[#FAFAFA] border-stone-300 text-stone-900',
       toolbarBg: 'bg-[#FAFAFA]/95 border-stone-300 text-stone-900',
-      btnActive: 'bg-[#174B35] text-white font-semibold',
+      btnActive: 'bg-[#166554] text-white font-semibold',
       btnHover: 'hover:bg-stone-200/70 text-stone-700',
-      timerCard: 'bg-gradient-to-b from-[#1C1C1C] via-[#111111] to-[#050505] border border-[#D9B76A]/75 shadow-[0_2px_10px_rgba(0,0,0,0.28)]',
+      timerCard: 'bg-gradient-to-b from-[#1C1C1C] via-[#111111] to-[#050505] border border-[#2EAF90]/75 shadow-[0_2px_10px_rgba(0,0,0,0.28)]',
       timerIcon: 'text-[#F5D77F]',
       timerText: 'bg-gradient-to-r from-[#FFF2B2] via-[#E5C158] to-[#B8860B] bg-clip-text text-transparent font-extrabold',
     },
@@ -1029,10 +1036,10 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
       pageFilter: 'brightness(0.95) contrast(1.03)',
       headerBg: 'bg-[#141518] border-neutral-800 text-neutral-100',
       toolbarBg: 'bg-[#141518]/95 border-neutral-800 text-neutral-100',
-      btnActive: 'bg-[#D9B76A] text-[#174B35] font-bold',
+      btnActive: 'bg-[#2EAF90] text-[#166554] font-bold',
       btnHover: 'hover:bg-neutral-800 text-neutral-300',
       // Mode Gelap menggunakan warna sebaliknya: Card Gradasi Emas dengan Angka Waktu Hitam Pekat
-      timerCard: 'bg-gradient-to-r from-[#FFE89E] via-[#D9B76A] to-[#B8860B] border border-[#FFF6D6]/90 shadow-[0_2px_12px_rgba(217,183,106,0.35)]',
+      timerCard: 'bg-gradient-to-r from-[#FFE89E] via-[#2EAF90] to-[#B8860B] border border-[#FFF6D6]/90 shadow-[0_2px_12px_rgba(46, 175, 144,0.35)]',
       timerIcon: 'text-[#111111]',
       timerText: 'text-[#111111] font-extrabold',
     },
@@ -1054,17 +1061,19 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
       <header className={`${themeConfig.headerBg} border-b shadow-sm z-20 shrink-0`}>
         {/* Baris Utama Header */}
         <div className="px-2.5 sm:px-4 py-2 flex items-center justify-between gap-2">
-          {/* Kiri: Judul & Penulis Buku */}
-          <div className="flex items-center space-x-2 sm:space-x-3 min-w-0 flex-1">
-            <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-[#174B35] flex items-center justify-center text-[#D9B76A] shrink-0 border border-[#D9B76A]/30 shadow-xs">
-              <BookOpen className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-            </div>
+          {/* Kiri: Logo 3D Transparan (Tanpa Bungkus Kotak) + Judul & Penulis Buku */}
+          <div className="flex items-center space-x-2.5 sm:space-x-3.5 min-w-0 flex-1">
+            <MaktabahLogo
+              size="xs"
+              imageClassName="h-10 sm:h-12 w-auto"
+              interactive={false}
+            />
             <div className="min-w-0 flex-1">
               <h2 className="text-xs sm:text-sm font-bold truncate leading-tight">{book.title}</h2>
               <div className="flex items-center space-x-1.5 text-[10px] opacity-75 truncate">
                 <span className="truncate">{book.author}</span>
                 <span className="hidden sm:inline">&bull;</span>
-                <span className="hidden sm:inline-flex text-[#D9B76A] font-semibold items-center gap-1 shrink-0">
+                <span className="hidden sm:inline-flex text-[#2EAF90] font-semibold items-center gap-1 shrink-0">
                   <Layers className="w-3 h-3" />
                   Flipbook HTML5
                 </span>
@@ -1115,7 +1124,7 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
               onClick={() => setSoundEnabled(prev => !prev)}
               title={soundEnabled ? 'Suara Desiran Kertas Aktif [Tekan S]' : 'Suara Desiran Kertas Senyap [Tekan S]'}
               className={`hidden md:flex p-1.5 rounded-lg border border-current/10 transition-all cursor-pointer ${
-                soundEnabled ? 'text-[#D9B76A] bg-[#174B35]' : themeConfig.btnHover
+                soundEnabled ? 'text-[#2EAF90] bg-[#166554]' : themeConfig.btnHover
               }`}
             >
               {soundEnabled ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
@@ -1159,8 +1168,8 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
               className={`hidden md:flex p-1.5 sm:p-2 rounded-xl transition-all cursor-pointer ${themeConfig.btnHover} items-center space-x-1`}
               title="Kutip naskah ilmiah / salin sitasi halaman ini (APA, Chicago, MLA, Turats, BibTeX)"
             >
-              <Quote className="w-4 h-4 text-[#D9B76A]" />
-              <span className="hidden xl:inline text-[11px] font-semibold text-[#D9B76A]">Kutip</span>
+              <Quote className="w-4 h-4 text-[#2EAF90]" />
+              <span className="hidden xl:inline text-[11px] font-semibold text-[#2EAF90]">Kutip</span>
             </button>
 
             {/* Fullscreen Toggle (Desktop/Tablet) */}
@@ -1250,7 +1259,7 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
               type="button"
               onClick={() => setSoundEnabled(prev => !prev)}
               className={`p-1 rounded-lg border border-current/10 cursor-pointer ${
-                soundEnabled ? 'text-[#D9B76A] bg-[#174B35]' : themeConfig.btnHover
+                soundEnabled ? 'text-[#2EAF90] bg-[#166554]' : themeConfig.btnHover
               }`}
               title="Suara Lembaran"
             >
@@ -1262,7 +1271,7 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
               className={`p-1 rounded-lg border border-current/10 cursor-pointer ${themeConfig.btnHover}`}
               title="Kutip Naskah"
             >
-              <Quote className="w-3.5 h-3.5 text-[#D9B76A]" />
+              <Quote className="w-3.5 h-3.5 text-[#2EAF90]" />
             </button>
           </div>
         </div>
@@ -1294,14 +1303,14 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
       {resumePrompt && !loading && (
         <div 
           data-testid="resume-reading-banner"
-          className="bg-gradient-to-r from-[#174B35] via-[#1b3b2b] to-[#122b1f] border-b border-[#D9B76A]/40 px-4 py-2 flex flex-wrap items-center justify-between text-white text-xs shrink-0 z-30 shadow-md"
+          className="bg-gradient-to-r from-[#166554] via-[#1b3b2b] to-[#122b1f] border-b border-[#2EAF90]/40 px-4 py-2 flex flex-wrap items-center justify-between text-white text-xs shrink-0 z-30 shadow-md"
         >
           <div className="flex items-center space-x-2">
-            <div className="w-6 h-6 rounded-lg bg-[#D9B76A]/20 border border-[#D9B76A]/40 flex items-center justify-center text-[#D9B76A] shrink-0">
+            <div className="w-6 h-6 rounded-lg bg-[#2EAF90]/20 border border-[#2EAF90]/40 flex items-center justify-center text-[#2EAF90] shrink-0">
               <BookmarkCheck className="w-3.5 h-3.5" />
             </div>
             <div>
-              <span className="font-bold text-[#D9B76A]">Lanjutkan Membaca:</span>
+              <span className="font-bold text-[#2EAF90]">Lanjutkan Membaca:</span>
               <span className="text-stone-200 ml-1.5 hidden sm:inline">
                 Sesi sebelumnya tersimpan di <strong>Halaman {resumePrompt.page}</strong> ({resumePrompt.progressPercent}% naskah).
               </span>
@@ -1318,7 +1327,7 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
                 setResumePrompt(null);
               }}
               data-testid="resume-reading-jump-btn"
-              className="px-3 py-1 rounded-lg bg-[#D9B76A] hover:bg-[#c9a759] text-[#174B35] text-[11px] font-bold flex items-center space-x-1 shadow-sm transition-all active:scale-95 cursor-pointer"
+              className="px-3 py-1 rounded-lg bg-[#2EAF90] hover:bg-[#c9a759] text-[#166554] text-[11px] font-bold flex items-center space-x-1 shadow-sm transition-all active:scale-95 cursor-pointer"
             >
               <span>Lompat ke Hal. {resumePrompt.page}</span>
             </button>
@@ -1350,7 +1359,7 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
       {/* Progress Bar Baca */}
       <div className="w-full bg-black/30 h-1 relative shrink-0">
         <div 
-          className="bg-gradient-to-r from-[#174B35] to-[#D9B76A] h-1 transition-all duration-300" 
+          className="bg-gradient-to-r from-[#166554] to-[#2EAF90] h-1 transition-all duration-300" 
           style={{ width: `${progressPercentage}%` }} 
         />
       </div>
@@ -1364,8 +1373,8 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
         {/* Loading Spinner */}
         {loading && (
           <div className="absolute inset-0 flex items-center justify-center bg-black/60 backdrop-blur-sm z-30">
-            <div className="flex flex-col items-center justify-center space-y-3 p-8 rounded-2xl bg-neutral-900/90 border border-[#D9B76A]/20 shadow-2xl">
-              <Loader2 className="w-8 h-8 animate-spin text-[#D9B76A]" />
+            <div className="flex flex-col items-center justify-center space-y-3 p-8 rounded-2xl bg-neutral-900/90 border border-[#2EAF90]/20 shadow-2xl">
+              <Loader2 className="w-8 h-8 animate-spin text-[#2EAF90]" />
               <p className="text-xs font-medium text-stone-200">
                 Membuka naskah digital Maktabah Elektronik...
               </p>
@@ -1386,7 +1395,7 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
             <div className="flex justify-center space-x-3 pt-2">
               <button
                 onClick={loadPdfDocument}
-                className="px-4 py-2 rounded-xl bg-[#174B35] border border-[#D9B76A]/40 text-[#D9B76A] text-xs font-semibold flex items-center space-x-1.5 shadow-sm hover:bg-[#123d2b]"
+                className="px-4 py-2 rounded-xl bg-[#166554] border border-[#2EAF90]/40 text-[#2EAF90] text-xs font-semibold flex items-center space-x-1.5 shadow-sm hover:bg-[#0D3222]"
               >
                 <RotateCw className="w-3.5 h-3.5" />
                 <span>Coba Lagi</span>
@@ -1594,20 +1603,20 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
               type="button"
               onClick={handlePrevPage}
               disabled={currentPage <= 1 || isFlipping}
-              className="absolute left-1 sm:-left-11 top-1/2 -translate-y-1/2 w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-black/70 hover:bg-[#174B35] text-white border border-[#D9B76A]/45 flex items-center justify-center shadow-xl disabled:opacity-20 transition-all hover:scale-105 active:scale-95 z-20 cursor-pointer"
+              className="absolute left-1 sm:-left-11 top-1/2 -translate-y-1/2 w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-black/70 hover:bg-[#166554] text-white border border-[#2EAF90]/45 flex items-center justify-center shadow-xl disabled:opacity-20 transition-all hover:scale-105 active:scale-95 z-20 cursor-pointer"
               title="Balik ke Halaman Sebelumnya (Panah Kiri)"
             >
-              <ChevronLeft className="w-4 h-4 sm:w-5 sm:h-5 text-[#D9B76A]" />
+              <ChevronLeft className="w-4 h-4 sm:w-5 sm:h-5 text-[#2EAF90]" />
             </button>
 
             <button
               type="button"
               onClick={handleNextPage}
               disabled={currentPage >= totalPages || isFlipping}
-              className="absolute right-1 sm:-right-11 top-1/2 -translate-y-1/2 w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-black/70 hover:bg-[#174B35] text-white border border-[#D9B76A]/45 flex items-center justify-center shadow-xl disabled:opacity-20 transition-all hover:scale-105 active:scale-95 z-20 cursor-pointer"
+              className="absolute right-1 sm:-right-11 top-1/2 -translate-y-1/2 w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-black/70 hover:bg-[#166554] text-white border border-[#2EAF90]/45 flex items-center justify-center shadow-xl disabled:opacity-20 transition-all hover:scale-105 active:scale-95 z-20 cursor-pointer"
               title="Balik ke Halaman Berikutnya (Panah Kanan)"
             >
-              <ChevronRight className="w-4 h-4 sm:w-5 sm:h-5 text-[#D9B76A]" />
+              <ChevronRight className="w-4 h-4 sm:w-5 sm:h-5 text-[#2EAF90]" />
             </button>
           </div>
         )}
@@ -1655,19 +1664,19 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
               type="button"
               onClick={handlePrevPage}
               disabled={currentPage <= 1}
-              className="absolute left-2 sm:left-6 top-1/2 -translate-y-1/2 w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-black/70 hover:bg-[#174B35] text-white border border-[#D9B76A]/45 flex items-center justify-center shadow-xl disabled:opacity-20 transition-all hover:scale-105 active:scale-95 z-20 cursor-pointer"
+              className="absolute left-2 sm:left-6 top-1/2 -translate-y-1/2 w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-black/70 hover:bg-[#166554] text-white border border-[#2EAF90]/45 flex items-center justify-center shadow-xl disabled:opacity-20 transition-all hover:scale-105 active:scale-95 z-20 cursor-pointer"
               title="Halaman Sebelumnya"
             >
-              <ChevronLeft className="w-4 h-4 sm:w-5 sm:h-5 text-[#D9B76A]" />
+              <ChevronLeft className="w-4 h-4 sm:w-5 sm:h-5 text-[#2EAF90]" />
             </button>
             <button
               type="button"
               onClick={handleNextPage}
               disabled={currentPage >= totalPages}
-              className="absolute right-2 sm:right-6 top-1/2 -translate-y-1/2 w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-black/70 hover:bg-[#174B35] text-white border border-[#D9B76A]/45 flex items-center justify-center shadow-xl disabled:opacity-20 transition-all hover:scale-105 active:scale-95 z-20 cursor-pointer"
+              className="absolute right-2 sm:right-6 top-1/2 -translate-y-1/2 w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-black/70 hover:bg-[#166554] text-white border border-[#2EAF90]/45 flex items-center justify-center shadow-xl disabled:opacity-20 transition-all hover:scale-105 active:scale-95 z-20 cursor-pointer"
               title="Halaman Berikutnya"
             >
-              <ChevronRight className="w-4 h-4 sm:w-5 sm:h-5 text-[#D9B76A]" />
+              <ChevronRight className="w-4 h-4 sm:w-5 sm:h-5 text-[#2EAF90]" />
             </button>
           </div>
         )}
@@ -1732,7 +1741,7 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
               type="text"
               value={pageInput}
               onChange={(e) => setPageInput(e.target.value)}
-              className="w-10 sm:w-12 px-1 py-0.5 sm:py-1 rounded-lg text-center font-mono font-bold bg-black/20 border border-current/20 text-[11px] sm:text-xs focus:outline-none focus:border-[#D9B76A]"
+              className="w-10 sm:w-12 px-1 py-0.5 sm:py-1 rounded-lg text-center font-mono font-bold bg-black/20 border border-current/20 text-[11px] sm:text-xs focus:outline-none focus:border-[#2EAF90]"
             />
             <span className="opacity-70">/ {totalPages || '-'}</span>
           </form>

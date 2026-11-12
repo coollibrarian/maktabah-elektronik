@@ -74,19 +74,19 @@ export function MemberCardModal({ isOpen, onClose, profile }: MemberCardModalPro
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
       {/* Container Modal */}
-      <div className="relative w-full max-w-2xl bg-white rounded-3xl shadow-2xl border border-[#D9B76A]/30 overflow-hidden flex flex-col max-h-[92vh]">
+      <div className="relative w-full max-w-2xl bg-white rounded-3xl shadow-2xl border border-[#2EAF90]/30 overflow-hidden flex flex-col max-h-[92vh]">
         {/* Header Modal */}
-        <div className="px-5 py-4 bg-gradient-to-r from-[#174B35] to-[#0E3825] text-white flex items-center justify-between border-b border-[#D9B76A]/40 shrink-0">
+        <div className="px-5 py-4 bg-gradient-to-r from-[#166554] to-[#0D3222] text-white flex items-center justify-between border-b border-[#2EAF90]/40 shrink-0">
           <div className="flex items-center space-x-2.5">
-            <div className="w-8 h-8 rounded-xl bg-[#D9B76A]/20 border border-[#D9B76A] flex items-center justify-center text-[#D9B76A]">
+            <div className="w-8 h-8 rounded-xl bg-[#2EAF90]/20 border border-[#2EAF90] flex items-center justify-center text-[#2EAF90]">
               <CreditCard className="w-4 h-4" />
             </div>
             <div>
               <h3 className="font-bold text-sm sm:text-base text-white flex items-center space-x-1.5">
                 <span>{t('memberCardModalTitle')}</span>
-                <Sparkles className="w-3.5 h-3.5 text-[#D9B76A]" />
+                <Sparkles className="w-3.5 h-3.5 text-[#2EAF90]" />
               </h3>
-              <p className="text-[11px] text-[#E5C378]">
+              <p className="text-[11px] text-[#2EAF90]">
                 {isLibrarian ? t('memberCardLibrarianSubtitle') : t('memberCardMemberSubtitle')}
               </p>
             </div>
@@ -102,19 +102,19 @@ export function MemberCardModal({ isOpen, onClose, profile }: MemberCardModalPro
         </div>
 
         {/* Body Modal: Area Pratinjau Kartu Interaktif */}
-        <div className="p-4 sm:p-6 overflow-y-auto space-y-5 bg-[#FAF7F2]">
+        <div className="p-4 sm:p-6 overflow-y-auto space-y-5 bg-[#FAF7F0]">
           {/* Bar Info Nomor & Salin Cepat */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 p-3.5 rounded-2xl bg-white border border-[#D9B76A]/20 shadow-xs">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 p-3.5 rounded-2xl bg-white border border-[#2EAF90]/20 shadow-xs">
             <div className="flex items-center space-x-2.5">
-              <span className="text-xs font-semibold text-[#594A3B]">{t('officialMemberNumber')}:</span>
-              <span className="font-mono font-bold text-sm text-[#174B35] bg-[#174B35]/10 px-2.5 py-0.5 rounded-lg border border-[#174B35]/20">
+              <span className="text-xs font-semibold text-[#2E5244]">{t('officialMemberNumber')}:</span>
+              <span className="font-mono font-bold text-sm text-[#166554] bg-[#166554]/10 px-2.5 py-0.5 rounded-lg border border-[#166554]/20">
                 {memberNumber}
               </span>
             </div>
 
             <button
               onClick={handleCopyNumber}
-              className="py-1.5 px-3 rounded-xl bg-gray-100 hover:bg-[#174B35]/10 text-[#174B35] text-xs font-semibold flex items-center justify-center space-x-1.5 transition-all self-start sm:self-auto border border-gray-200"
+              className="py-1.5 px-3 rounded-xl bg-gray-100 hover:bg-[#166554]/10 text-[#166554] text-xs font-semibold flex items-center justify-center space-x-1.5 transition-all self-start sm:self-auto border border-gray-200"
             >
               {copied ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
               <span>{copied ? t('copied') : t('copyNumberBtn')}</span>
@@ -131,9 +131,9 @@ export function MemberCardModal({ isOpen, onClose, profile }: MemberCardModalPro
           </div>
 
           {/* Petunjuk Cetak & Legalitas */}
-          <div className="p-3.5 rounded-2xl bg-white border border-gray-200/80 text-[11px] text-[#594A3B] space-y-1.5">
-            <div className="flex items-center space-x-1.5 font-bold text-[#174B35]">
-              <ShieldCheck className="w-4 h-4 text-[#D9B76A]" />
+          <div className="p-3.5 rounded-2xl bg-white border border-gray-200/80 text-[11px] text-[#2E5244] space-y-1.5">
+            <div className="flex items-center space-x-1.5 font-bold text-[#166554]">
+              <ShieldCheck className="w-4 h-4 text-[#2EAF90]" />
               <span>{t('memberCardTermsTitle')}</span>
             </div>
             <ul className="list-disc list-inside space-y-0.5 pl-1 text-[11px] leading-relaxed text-gray-600">
@@ -158,16 +158,16 @@ export function MemberCardModal({ isOpen, onClose, profile }: MemberCardModalPro
             type="button"
             disabled={isDownloading}
             onClick={handleDownload}
-            className="py-2.5 px-5 rounded-xl bg-[#174B35] hover:bg-[#123d2b] text-white text-xs font-bold flex items-center space-x-2 transition-all shadow-md disabled:opacity-50 cursor-pointer"
+            className="py-2.5 px-5 rounded-xl bg-[#166554] hover:bg-[#0D3222] text-white text-xs font-bold flex items-center space-x-2 transition-all shadow-md disabled:opacity-50 cursor-pointer"
           >
             {isDownloading ? (
               <>
-                <Loader2 className="w-4 h-4 animate-spin text-[#D9B76A]" />
+                <Loader2 className="w-4 h-4 animate-spin text-[#2EAF90]" />
                 <span>{t('preparingPng')}</span>
               </>
             ) : (
               <>
-                <Download className="w-4 h-4 text-[#D9B76A]" />
+                <Download className="w-4 h-4 text-[#2EAF90]" />
                 <span>{t('downloadPngBtn')}</span>
               </>
             )}

@@ -17,6 +17,7 @@ import { Librarian3DBook } from './Librarian3DBook';
 import { PdfReaderModal } from '../reader/PdfReaderModal';
 import { CoverPreviewModal } from './CoverPreviewModal';
 import { useLanguage } from '../../contexts/LanguageContext';
+import { MaktabahLogo } from '../common/MaktabahLogo';
 
 export interface CategoryOpenFolderModalProps {
   category: (Category & { book_count?: number }) | null;
@@ -122,19 +123,19 @@ export function CategoryOpenFolderModal({
       {/* BINGKAI KULIT FOLDER BUKU TERBUKA */}
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-5xl rounded-2xl sm:rounded-3xl bg-[#261B13] border border-[#D9B76A]/35 shadow-2xl overflow-hidden flex flex-col max-h-[94vh] animate-in fade-in zoom-in-95 duration-300"
+        className="w-full max-w-5xl rounded-2xl sm:rounded-3xl bg-[#261B13] border border-[#2EAF90]/35 shadow-2xl overflow-hidden flex flex-col max-h-[94vh] animate-in fade-in zoom-in-95 duration-300"
       >
         {/* ================================================================= */}
         {/* HEADER ATAS FOLDER TERBUKA                                        */}
         {/* ================================================================= */}
-        <div className="px-3.5 sm:px-6 py-3 sm:py-3.5 bg-[#221710] border-b border-[#D9B76A]/20 flex flex-wrap items-center justify-between gap-2.5 shrink-0">
+        <div className="px-3.5 sm:px-6 py-3 sm:py-3.5 bg-[#221710] border-b border-[#2EAF90]/20 flex flex-wrap items-center justify-between gap-2.5 shrink-0">
           <div className="flex items-start sm:items-center space-x-2.5 sm:space-x-3.5 min-w-0 flex-1">
-            <span className="px-2.5 sm:px-3 py-1 rounded-lg bg-[#174B35] text-[#D9B76A] border border-[#D9B76A]/45 font-mono font-bold text-[11px] sm:text-xs shrink-0">
+            <span className="px-2.5 sm:px-3 py-1 rounded-lg bg-[#166554] text-[#2EAF90] border border-[#2EAF90]/45 font-mono font-bold text-[11px] sm:text-xs shrink-0">
               DDC {ddcCode}
             </span>
 
             <div className="min-w-0 flex-1">
-              <p className="font-mono text-[9px] sm:text-[10px] tracking-widest text-[#D9B76A] uppercase">
+              <p className="font-mono text-[9px] sm:text-[10px] tracking-widest text-[#2EAF90] uppercase">
                 {isIndonesian ? 'FOLDER ARSIP KEILMUAN TERBUKA' : 'OPEN ACADEMIC ARCHIVE FOLDER'}
               </p>
               <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mt-0.5">
@@ -150,7 +151,7 @@ export function CategoryOpenFolderModal({
                       : `Folder Color: ${theme.name}`
                   }
                 >
-                  <span className="w-2 h-2 rounded-full bg-[#D9B76A] shrink-0" />
+                  <span className="w-2 h-2 rounded-full bg-[#2EAF90] shrink-0" />
                   <span>{theme.name}</span>
                 </span>
               </div>
@@ -162,14 +163,14 @@ export function CategoryOpenFolderModal({
               <button
                 type="button"
                 onClick={() => onEditCategory(category)}
-                className="px-2.5 sm:px-3 py-1.5 rounded-xl bg-[#34261B] hover:bg-[#463325] text-[#D9B76A] border border-[#D9B76A]/35 text-[11px] sm:text-xs font-semibold flex items-center space-x-1.5 transition-colors cursor-pointer"
+                className="px-2.5 sm:px-3 py-1.5 rounded-xl bg-[#34261B] hover:bg-[#463325] text-[#2EAF90] border border-[#2EAF90]/35 text-[11px] sm:text-xs font-semibold flex items-center space-x-1.5 transition-colors cursor-pointer"
                 title={
                   isIndonesian
                     ? 'Edit Kategori & Pengaturan Warna Folder'
                     : 'Edit Category & Folder Color Settings'
                 }
               >
-                <Palette className="w-3.5 h-3.5 text-[#D9B76A]" />
+                <Palette className="w-3.5 h-3.5 text-[#2EAF90]" />
                 <span className="hidden md:inline">
                   {isIndonesian ? 'Warna & Edit' : 'Color & Edit'}
                 </span>
@@ -224,46 +225,45 @@ export function CategoryOpenFolderModal({
           {/* --------------------------------------------------------------- */}
           {/* HALAMAN KIRI: LEMBAR INDEKS KATEGORI                            */}
           {/* --------------------------------------------------------------- */}
-          <div className="lg:col-span-5 min-h-0 lg:overflow-y-auto p-4 sm:p-5 lg:p-6 bg-[#F6F2E7] border-b lg:border-b-0 lg:border-r border-[#D9B76A]/30 flex flex-col justify-between gap-4">
+          <div className="lg:col-span-5 min-h-0 lg:overflow-y-auto p-4 sm:p-5 lg:p-6 bg-[#FAF7F0] border-b lg:border-b-0 lg:border-r border-[#2EAF90]/30 flex flex-col justify-between gap-4">
             <div className="space-y-3.5">
-              {/* Baris Atas Halaman Kiri: Logo Arab & Label Indeks */}
-              <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-[#D9B76A]/25">
-                <span
-                  dir="rtl"
-                  className="font-serif text-base sm:text-lg font-bold text-[#174B35] select-none"
-                >
-                  مَكْتَبَةٌ إِلِكْتُرُونِيَّةٌ
-                </span>
-                <span className="font-mono text-[10px] tracking-widest text-[#7A6B58] uppercase">
+              {/* Baris Atas Halaman Kiri: Logo 3D & Label Indeks */}
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-[#2EAF90]/25">
+                <MaktabahLogo
+                  size="sm"
+                  imageClassName="h-14 sm:h-16 w-auto"
+                  interactive={false}
+                />
+                <span className="font-mono text-[10px] tracking-widest text-[#2E5244] uppercase">
                   {isIndonesian ? 'LEMBAR INDEKS KATEGORI' : 'CATEGORY INDEX SHEET'}
                 </span>
               </div>
 
               {/* Badge Notasi DDC & Judul Besar Kategori */}
               <div>
-                <div className="inline-flex items-center space-x-1.5 px-2.5 py-1 rounded-lg bg-[#E5E0D3] text-[#174B35] font-mono text-[11px] sm:text-xs font-bold">
-                  <Folder className="w-3.5 h-3.5 text-[#174B35] shrink-0" />
+                <div className="inline-flex items-center space-x-1.5 px-2.5 py-1 rounded-lg bg-[#E5E0D3] text-[#166554] font-mono text-[11px] sm:text-xs font-bold">
+                  <Folder className="w-3.5 h-3.5 text-[#166554] shrink-0" />
                   <span>
                     {isIndonesian ? 'NOTASI DDC' : 'DDC NOTATION'}: {ddcCode}
                   </span>
                 </div>
 
-                <h2 className="font-serif font-bold text-lg sm:text-xl lg:text-2xl text-[#211E19] mt-2.5 tracking-tight uppercase break-words leading-snug">
+                <h2 className="font-serif font-bold text-lg sm:text-xl lg:text-2xl text-[#0D3222] mt-2.5 tracking-tight uppercase break-words leading-snug">
                   {category.name}
                 </h2>
-                <p className="font-mono text-[11px] sm:text-xs text-[#7A6B58] mt-1 break-all">
+                <p className="font-mono text-[11px] sm:text-xs text-[#2E5244] mt-1 break-all">
                   Slug URL: /{category.slug}
                 </p>
               </div>
 
               {/* Kotak Deskripsi Taksonomi & Cakupan Ilmu */}
-              <div className="p-3.5 sm:p-4 rounded-2xl bg-[#FAF8F4] border border-[#D9B76A]/25 space-y-1.5 shadow-2xs">
-                <p className="font-mono text-[9.5px] sm:text-[10px] tracking-wider text-[#7A6B58] uppercase">
+              <div className="p-3.5 sm:p-4 rounded-2xl bg-[#FAF7F0] border border-[#2EAF90]/25 space-y-1.5 shadow-2xs">
+                <p className="font-mono text-[9.5px] sm:text-[10px] tracking-wider text-[#2E5244] uppercase">
                   {isIndonesian
                     ? 'DESKRIPSI TAKSONOMI & CAKUPAN ILMU'
                     : 'TAXONOMY DESCRIPTION & KNOWLEDGE SCOPE'}
                 </p>
-                <p className="font-serif text-xs sm:text-[13px] text-[#211E19] leading-relaxed break-words">
+                <p className="font-serif text-xs sm:text-[13px] text-[#0D3222] leading-relaxed break-words">
                   {category.description ||
                     (isIndonesian
                       ? 'Koleksi naskah dan literatur keilmuan terkurasi dalam bidang klasifikasi ini.'
@@ -273,21 +273,21 @@ export function CategoryOpenFolderModal({
 
               {/* 2 Kartu Metrik Indeks: Dokumen Tersimpan & Status Otoritas (Responsif Tanpa Memotong Teks) */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-3">
-                <div className="p-3 sm:p-3.5 rounded-2xl bg-[#EFECE2] border border-[#D9B76A]/25 flex flex-col justify-between">
-                  <p className="font-mono text-[9px] sm:text-[10px] tracking-wider text-[#7A6B58] uppercase leading-tight">
+                <div className="p-3 sm:p-3.5 rounded-2xl bg-[#EFECE2] border border-[#2EAF90]/25 flex flex-col justify-between">
+                  <p className="font-mono text-[9px] sm:text-[10px] tracking-wider text-[#2E5244] uppercase leading-tight">
                     {isIndonesian ? 'DOKUMEN TERSIMPAN' : 'STORED DOCUMENTS'}
                   </p>
-                  <p className="font-serif font-bold text-base sm:text-lg xl:text-xl text-[#211E19] mt-1.5 leading-snug break-words">
+                  <p className="font-serif font-bold text-base sm:text-lg xl:text-xl text-[#0D3222] mt-1.5 leading-snug break-words">
                     {totalCount} {manuscriptUnitLabel}
                   </p>
                 </div>
 
-                <div className="p-3 sm:p-3.5 rounded-2xl bg-[#EFECE2] border border-[#D9B76A]/25 flex flex-col justify-between">
-                  <p className="font-mono text-[9px] sm:text-[10px] tracking-wider text-[#7A6B58] uppercase leading-tight">
+                <div className="p-3 sm:p-3.5 rounded-2xl bg-[#EFECE2] border border-[#2EAF90]/25 flex flex-col justify-between">
+                  <p className="font-mono text-[9px] sm:text-[10px] tracking-wider text-[#2E5244] uppercase leading-tight">
                     {isIndonesian ? 'STATUS OTORITAS' : 'AUTHORITY STATUS'}
                   </p>
-                  <div className="flex items-center space-x-1.5 text-[#174B35] font-bold text-xs sm:text-[13px] mt-1.5 leading-snug">
-                    <CheckCircle2 className="w-4 h-4 text-[#174B35] shrink-0" />
+                  <div className="flex items-center space-x-1.5 text-[#166554] font-bold text-xs sm:text-[13px] mt-1.5 leading-snug">
+                    <CheckCircle2 className="w-4 h-4 text-[#166554] shrink-0" />
                     <span className="break-words">
                       {isIndonesian ? 'Terverifikasi OCLC' : 'OCLC Verified'}
                     </span>
@@ -297,7 +297,7 @@ export function CategoryOpenFolderModal({
             </div>
 
             {/* Tombol Bawah Halaman Kiri: Buka di Katalog Utama & Tutup (ESC) */}
-            <div className="flex flex-wrap items-center justify-between gap-2 pt-3.5 border-t border-[#D9B76A]/25 shrink-0">
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-3.5 border-t border-[#2EAF90]/25 shrink-0">
               {onNavigateToCatalog ? (
                 <button
                   type="button"
@@ -305,7 +305,7 @@ export function CategoryOpenFolderModal({
                     onClose();
                     onNavigateToCatalog(category.id);
                   }}
-                  className="px-3.5 sm:px-4 py-2 sm:py-2.5 rounded-xl bg-[#174B35] hover:bg-[#123d2b] text-[#D9B76A] text-xs font-bold flex items-center space-x-2 shadow-sm transition-all cursor-pointer"
+                  className="px-3.5 sm:px-4 py-2 sm:py-2.5 rounded-xl bg-[#166554] hover:bg-[#0D3222] text-[#2EAF90] text-xs font-bold flex items-center space-x-2 shadow-sm transition-all cursor-pointer"
                 >
                   <ExternalLink className="w-3.5 h-3.5 shrink-0" />
                   <span>
@@ -319,7 +319,7 @@ export function CategoryOpenFolderModal({
               <button
                 type="button"
                 onClick={onClose}
-                className="px-3.5 sm:px-4 py-2 sm:py-2.5 rounded-xl bg-white hover:bg-stone-100 text-[#211E19] border border-[#D9B76A]/35 text-xs font-bold transition-all cursor-pointer ml-auto"
+                className="px-3.5 sm:px-4 py-2 sm:py-2.5 rounded-xl bg-white hover:bg-stone-100 text-[#0D3222] border border-[#2EAF90]/35 text-xs font-bold transition-all cursor-pointer ml-auto"
               >
                 {isIndonesian ? 'Tutup (ESC)' : 'Close (ESC)'}
               </button>
@@ -331,13 +331,13 @@ export function CategoryOpenFolderModal({
           {/* --------------------------------------------------------------- */}
           <div className="lg:col-span-7 min-h-[320px] lg:min-h-0 p-4 sm:p-5 lg:p-6 bg-[#FAF8F3] flex flex-col justify-between lg:overflow-hidden">
             {/* Header Halaman Kanan */}
-            <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-[#D9B76A]/25 shrink-0">
-              <span className="font-mono text-[10px] sm:text-xs tracking-wider text-[#7A6B58] uppercase">
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-[#2EAF90]/25 shrink-0">
+              <span className="font-mono text-[10px] sm:text-xs tracking-wider text-[#2E5244] uppercase">
                 {isIndonesian
                   ? 'DAFTAR DOKUMEN & NASKAH TERSIMPAN'
                   : 'STORED DOCUMENTS & MANUSCRIPTS'}
               </span>
-              <span className="font-mono text-[10px] sm:text-xs font-bold tracking-wider text-[#7A6B58] uppercase">
+              <span className="font-mono text-[10px] sm:text-xs font-bold tracking-wider text-[#2E5244] uppercase">
                 TOTAL: {totalCount} {documentUnitLabel}
               </span>
             </div>
@@ -345,8 +345,8 @@ export function CategoryOpenFolderModal({
             {/* Daftar Naskah Buku di Dalam Folder */}
             <div className="flex-1 min-h-0 overflow-y-auto space-y-3 my-3 pr-1">
               {loadingBooks ? (
-                <div className="py-16 text-center text-[#594A3B]">
-                  <Loader2 className="w-6 h-6 animate-spin mx-auto text-[#174B35] mb-2" />
+                <div className="py-16 text-center text-[#2E5244]">
+                  <Loader2 className="w-6 h-6 animate-spin mx-auto text-[#166554] mb-2" />
                   <p className="text-xs font-medium">
                     {isIndonesian
                       ? 'Memuat daftar dokumen dalam folder ini...'
@@ -354,14 +354,14 @@ export function CategoryOpenFolderModal({
                   </p>
                 </div>
               ) : books.length === 0 ? (
-                <div className="py-12 px-4 text-center rounded-2xl bg-white border border-dashed border-[#D9B76A]/40 space-y-2">
-                  <BookOpen className="w-8 h-8 text-[#D9B76A] mx-auto" />
-                  <p className="font-serif font-bold text-sm text-[#211E19]">
+                <div className="py-12 px-4 text-center rounded-2xl bg-white border border-dashed border-[#2EAF90]/40 space-y-2">
+                  <BookOpen className="w-8 h-8 text-[#2EAF90] mx-auto" />
+                  <p className="font-serif font-bold text-sm text-[#0D3222]">
                     {isIndonesian
                       ? 'Belum Ada Dokumen Naskah di Folder Ini'
                       : 'No Manuscript Documents in This Folder Yet'}
                   </p>
-                  <p className="text-xs text-[#7A6B58]">
+                  <p className="text-xs text-[#2E5244]">
                     {isIndonesian ? (
                       <>
                         Tambahkan atau kaitkan buku ke kategori <strong>{category.name}</strong> melalui menu Books.
@@ -377,7 +377,7 @@ export function CategoryOpenFolderModal({
                 books.map((b, index) => (
                   <div
                     key={b.id}
-                    className="p-3.5 sm:p-4 rounded-2xl bg-white border border-[#D9B76A]/25 shadow-2xs hover:border-[#174B35]/40 transition-all flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3.5"
+                    className="p-3.5 sm:p-4 rounded-2xl bg-white border border-[#2EAF90]/25 shadow-2xs hover:border-[#166554]/40 transition-all flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3.5"
                   >
                     <div className="flex items-start sm:items-center space-x-3.5 min-w-0 flex-1 w-full">
                       <Librarian3DBook
@@ -400,19 +400,19 @@ export function CategoryOpenFolderModal({
                       {/* Informasi Bibliografi Buku Tampil Utuh Tanpa Terpotong */}
                       <div className="min-w-0 flex-1 space-y-1">
                         <div className="flex items-center gap-2 flex-wrap">
-                          <span className="px-2 py-0.5 rounded bg-emerald-50 border border-emerald-200/80 text-[#174B35] font-mono font-bold text-[10px]">
+                          <span className="px-2 py-0.5 rounded bg-emerald-50 border border-emerald-200/80 text-[#166554] font-mono font-bold text-[10px]">
                             {isIndonesian ? 'Dokumen' : 'Document'} #{index + 1}
                           </span>
-                          <span className="font-mono text-[11px] text-[#7A6B58] font-semibold">
+                          <span className="font-mono text-[11px] text-[#2E5244] font-semibold">
                             DDC {b.ddc_number || ddcCode}
                           </span>
                         </div>
 
-                        <h4 className="font-serif font-bold text-sm sm:text-base text-[#211E19] leading-snug break-words">
+                        <h4 className="font-serif font-bold text-sm sm:text-base text-[#0D3222] leading-snug break-words">
                           {b.title}
                         </h4>
 
-                        <p className="text-xs text-[#594A3B] leading-relaxed break-words">
+                        <p className="text-xs text-[#2E5244] leading-relaxed break-words">
                           {b.author}
                           {b.publisher ? ` • ${b.publisher}` : ''}
                           {b.publication_year ? ` (${b.publication_year})` : ''}
@@ -440,9 +440,9 @@ export function CategoryOpenFolderModal({
                             setDetailBook(b);
                           }
                         }}
-                        className="flex-1 sm:w-32 px-3 py-1.5 rounded-xl bg-[#174B35] hover:bg-[#123d2b] text-[#D9B76A] text-xs font-bold flex items-center justify-center space-x-1.5 shadow-2xs transition-all cursor-pointer"
+                        className="flex-1 sm:w-32 px-3 py-1.5 rounded-xl bg-[#166554] hover:bg-[#0D3222] text-[#2EAF90] text-xs font-bold flex items-center justify-center space-x-1.5 shadow-2xs transition-all cursor-pointer"
                       >
-                        <BookOpen className="w-3.5 h-3.5 text-[#D9B76A] shrink-0" />
+                        <BookOpen className="w-3.5 h-3.5 text-[#2EAF90] shrink-0" />
                         <span>{isIndonesian ? 'Baca Naskah' : 'Read Book'}</span>
                       </button>
 
@@ -455,9 +455,9 @@ export function CategoryOpenFolderModal({
                             setDetailBook(b);
                           }
                         }}
-                        className="flex-1 sm:w-32 px-3 py-1.5 rounded-xl bg-[#F4F1EA] hover:bg-[#E8E2D5] text-[#211E19] border border-[#D9B76A]/30 text-xs font-bold flex items-center justify-center space-x-1.5 transition-all cursor-pointer"
+                        className="flex-1 sm:w-32 px-3 py-1.5 rounded-xl bg-[#F4F1EA] hover:bg-[#E8E2D5] text-[#0D3222] border border-[#2EAF90]/30 text-xs font-bold flex items-center justify-center space-x-1.5 transition-all cursor-pointer"
                       >
-                        <Eye className="w-3.5 h-3.5 text-[#594A3B] shrink-0" />
+                        <Eye className="w-3.5 h-3.5 text-[#2E5244] shrink-0" />
                         <span>{isIndonesian ? 'Detail 3D' : '3D Details'}</span>
                       </button>
                     </div>
@@ -467,8 +467,8 @@ export function CategoryOpenFolderModal({
             </div>
 
             {/* Footer Halaman Kanan (Selalu Tampil Utuh) */}
-            <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-[#D9B76A]/25 text-[10px] sm:text-xs shrink-0">
-              <span className="font-mono text-[#7A6B58] uppercase tracking-wider">
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-[#2EAF90]/25 text-[10px] sm:text-xs shrink-0">
+              <span className="font-mono text-[#2E5244] uppercase tracking-wider">
                 {isIndonesian
                   ? 'STANDAR KLASIFIKASI DDC 23 OCLC'
                   : 'OCLC DDC 23 CLASSIFICATION STANDARD'}
@@ -476,7 +476,7 @@ export function CategoryOpenFolderModal({
               <button
                 type="button"
                 onClick={onClose}
-                className="font-bold text-[#174B35] hover:underline cursor-pointer"
+                className="font-bold text-[#166554] hover:underline cursor-pointer"
               >
                 &times;{' '}
                 {isIndonesian

@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Flame, Compass, BookOpen } from 'lucide-react';
+import { Compass, BookOpen } from 'lucide-react';
+import { StreakFlameMiniIcon } from './Flame3DCanvas';
 
 interface Medallion3DCanvasProps {
   unlocked?: boolean;
@@ -42,9 +43,9 @@ export function Medallion3DCanvas({
     if (badgeId === 'penjaga_obor' || badgeId === 'torch_keeper' || (title && title.includes('Obor'))) {
       return {
         bgGradient: 'from-[#2E1800] via-[#593400] to-[#1F0F00]',
-        ringBorder: 'from-[#FFE599] via-[#D9B76A] to-[#8C6218]',
+        ringBorder: 'from-[#FFE599] via-[#2EAF90] to-[#8C6218]',
         glowColor: 'rgba(245, 158, 11, 0.5)',
-        icon: <Flame className="w-6 h-6 text-amber-300 fill-amber-400 animate-pulse drop-shadow-[0_0_8px_rgba(245,158,11,0.8)]" />,
+        icon: <StreakFlameMiniIcon state="active" size={28} />,
         defaultTitle: 'Penjaga Obor'
       };
     }
@@ -59,17 +60,17 @@ export function Medallion3DCanvas({
     }
     if (badgeId === 'penuntas_naskah' || badgeId === 'manuscript_finisher' || (title && title.includes('Naskah'))) {
       return {
-        bgGradient: 'from-[#174B35] via-[#246B4E] to-[#0A2217]',
-        ringBorder: 'from-[#FFE599] via-[#D9B76A] to-[#9E7A2B]',
-        glowColor: 'rgba(217, 183, 106, 0.5)',
-        icon: <BookOpen className="w-6 h-6 text-amber-200 fill-amber-400/40 drop-shadow-[0_0_8px_rgba(217,183,106,0.8)]" />,
+        bgGradient: 'from-[#166554] via-[#246B4E] to-[#0A2217]',
+        ringBorder: 'from-[#FFE599] via-[#2EAF90] to-[#9E7A2B]',
+        glowColor: 'rgba(46, 175, 144, 0.5)',
+        icon: <BookOpen className="w-6 h-6 text-amber-200 fill-amber-400/40 drop-shadow-[0_0_8px_rgba(46, 175, 144,0.8)]" />,
         defaultTitle: 'Penuntas Naskah'
       };
     }
     return {
-      bgGradient: 'from-[#174B35] via-[#246B4E] to-[#0A2217]',
-      ringBorder: 'from-[#FFE599] via-[#D9B76A] to-[#8C6218]',
-      glowColor: 'rgba(217, 183, 106, 0.5)',
+      bgGradient: 'from-[#166554] via-[#246B4E] to-[#0A2217]',
+      ringBorder: 'from-[#FFE599] via-[#2EAF90] to-[#8C6218]',
+      glowColor: 'rgba(46, 175, 144, 0.5)',
       icon: typeof iconSymbol === 'string' ? <span className="text-xl">{iconSymbol}</span> : iconSymbol,
       defaultTitle: title
     };
@@ -116,7 +117,7 @@ export function Medallion3DCanvas({
               }`}
               style={{
                 filter: isHovered && unlocked
-                  ? 'drop-shadow(0 12px 25px rgba(217, 183, 106, 0.6))'
+                  ? 'drop-shadow(0 12px 25px rgba(46, 175, 144, 0.6))'
                   : 'drop-shadow(0 6px 14px rgba(0,0,0,0.5))'
               }}
             />
@@ -146,7 +147,7 @@ export function Medallion3DCanvas({
 
             {displayTitle && size !== 'sm' && (
               <div
-                className={`mt-1.5 px-2.5 py-0.5 rounded-full bg-[#174B35] text-[#D9B76A] border border-[#D9B76A]/40 font-serif font-bold text-[10px] text-center shadow-md whitespace-nowrap max-w-[110px] truncate ${
+                className={`mt-1.5 px-2.5 py-0.5 rounded-full bg-[#166554] text-[#2EAF90] border border-[#2EAF90]/40 font-serif font-bold text-[10px] text-center shadow-md whitespace-nowrap max-w-[110px] truncate ${
                   unlocked ? '' : 'grayscale opacity-70'
                 }`}
               >

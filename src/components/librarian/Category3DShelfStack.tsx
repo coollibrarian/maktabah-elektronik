@@ -127,7 +127,7 @@ export const Category3DShelfStack: React.FC<Category3DShelfStackProps> = ({
         className="sm:hidden rounded-2xl bg-[#0F0B08] border border-white/5 pt-4 pb-2.5 px-3 shadow-inner"
         data-testid="category-3d-shelf-mobile-single"
       >
-        <div className="w-full overflow-x-auto pb-2 pt-1 scrollbar-thin scrollbar-thumb-[#D9B76A]/40">
+        <div className="w-full overflow-x-auto pb-2 pt-1 scrollbar-thin scrollbar-thumb-[#2EAF90]/40">
           <div className="min-w-max flex items-end justify-around gap-4 mx-auto px-1">
             {categories.map((c) => (
               <Category3DArchiveFolder
@@ -149,7 +149,7 @@ export const Category3DShelfStack: React.FC<Category3DShelfStackProps> = ({
           style={{
             background: 'linear-gradient(180deg, #4A3423 0%, #362518 60%, #24170E 100%)',
             boxShadow:
-              '0 6px 14px rgba(0, 0, 0, 0.7), inset 0 1px 0 rgba(217, 183, 106, 0.25)'
+              '0 6px 14px rgba(0, 0, 0, 0.7), inset 0 1px 0 rgba(46, 175, 144, 0.25)'
           }}
         />
       </div>
@@ -164,7 +164,7 @@ export const Category3DShelfStack: React.FC<Category3DShelfStackProps> = ({
           ref={shelfScrollRef}
           onScroll={handleScroll}
           data-testid="category-3d-single-shelf-scroll"
-          className="h-[246px] lg:h-[260px] overflow-y-auto overscroll-contain snap-y snap-mandatory scroll-smooth rounded-2xl bg-[#0F0B08] border border-white/5 shadow-inner scrollbar-thin scrollbar-thumb-[#D9B76A]/40"
+          className="h-[246px] lg:h-[260px] overflow-y-auto overscroll-contain snap-y snap-mandatory scroll-smooth rounded-2xl bg-[#0F0B08] border border-white/5 shadow-inner scrollbar-thin scrollbar-thumb-[#2EAF90]/40"
         >
           {shelfTiers.map((tierCategories, tierIdx) => {
             const tierNumber = tierIdx + 1;
@@ -175,7 +175,7 @@ export const Category3DShelfStack: React.FC<Category3DShelfStackProps> = ({
                 className="h-[246px] lg:h-[260px] w-full snap-start snap-always shrink-0 pt-5 pb-3 px-4 lg:px-5 flex flex-col justify-end relative"
               >
                 {/* Deretan Maksimal 6 Folder di Atas Rak */}
-                <div className="w-full overflow-x-auto lg:overflow-x-visible pb-2 pt-1 scrollbar-thin scrollbar-thumb-[#D9B76A]/40">
+                <div className="w-full overflow-x-auto lg:overflow-x-visible pb-2 pt-1 scrollbar-thin scrollbar-thumb-[#2EAF90]/40">
                   <div className="min-w-max lg:min-w-0 grid grid-cols-6 gap-3 lg:gap-4 xl:gap-6 items-end justify-items-center mx-auto px-1">
                     {tierCategories.map((c) => (
                       <Category3DArchiveFolder
@@ -198,11 +198,11 @@ export const Category3DShelfStack: React.FC<Category3DShelfStackProps> = ({
                     background:
                       'linear-gradient(180deg, #4A3423 0%, #362518 60%, #24170E 100%)',
                     boxShadow:
-                      '0 8px 18px rgba(0, 0, 0, 0.7), inset 0 1px 0 rgba(217, 183, 106, 0.25)'
+                      '0 8px 18px rgba(0, 0, 0, 0.7), inset 0 1px 0 rgba(46, 175, 144, 0.25)'
                   }}
                 >
                   {totalTiers > 1 && (
-                    <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[8px] font-mono font-bold text-[#D9B76A]/80 tracking-widest uppercase">
+                    <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[8px] font-mono font-bold text-[#2EAF90]/80 tracking-widest uppercase">
                       {isIndonesian ? 'Tingkat' : 'Tier'} {tierNumber} / {totalTiers}
                     </span>
                   )}

@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import { Flame, Clock, Sparkles, ChevronRight, X, BookOpen } from 'lucide-react';
+import { Clock, Sparkles, ChevronRight, X, BookOpen } from 'lucide-react';
 import { useLanguage } from '../../contexts/LanguageContext';
+import { StreakFlameMiniIcon } from '../3d/Flame3DCanvas';
 
 interface ReadingTimeReminderProps {
   userId?: string;
@@ -71,8 +72,8 @@ export function ReadingTimeReminder({
     <div className="fixed bottom-5 right-5 z-50 max-w-sm w-[calc(100vw-2.5rem)] sm:w-96 animate-slide-up select-none">
       {isTargetMet && celebrated ? (
         /* BANNER SELEBRASI OBOR API MENYALA */
-        <div className="p-4 rounded-3xl bg-gradient-to-r from-[#174B35] via-[#1c5c42] to-[#0A2217] border-2 border-[#D9B76A] shadow-2xl text-white space-y-2 relative overflow-hidden">
-          <div className="absolute top-0 right-0 w-32 h-32 bg-[#D9B76A]/20 rounded-full blur-2xl pointer-events-none" />
+        <div className="p-4 rounded-3xl bg-gradient-to-r from-[#166554] via-[#1c5c42] to-[#0A2217] border-2 border-[#2EAF90] shadow-2xl text-white space-y-2 relative overflow-hidden">
+          <div className="absolute top-0 right-0 w-32 h-32 bg-[#2EAF90]/20 rounded-full blur-2xl pointer-events-none" />
           <button
             onClick={handleDismiss}
             className="absolute top-3 right-3 p-1 rounded-full bg-black/40 hover:bg-black/70 text-stone-300 hover:text-white transition-all cursor-pointer"
@@ -81,11 +82,9 @@ export function ReadingTimeReminder({
           </button>
 
           <div className="flex items-center space-x-3">
-            <div className="w-10 h-10 rounded-2xl bg-amber-500/20 border border-amber-400/50 flex items-center justify-center shrink-0">
-              <Flame className="w-6 h-6 text-amber-400 fill-amber-400 animate-bounce" />
-            </div>
+            <StreakFlameMiniIcon state="active" size={44} />
             <div>
-              <span className="text-[10px] font-mono font-bold text-[#D9B76A] uppercase tracking-wider block">
+              <span className="text-[10px] font-mono font-bold text-[#2EAF90] uppercase tracking-wider block">
                 {t('reminderTitle')}
               </span>
               <h4 className="text-sm font-bold font-serif text-white leading-tight">
@@ -98,7 +97,7 @@ export function ReadingTimeReminder({
             {t('reminderTorchLitDesc')}
           </p>
 
-          <div className="pt-1 flex items-center justify-between text-[11px] font-mono text-[#D9B76A]">
+          <div className="pt-1 flex items-center justify-between text-[11px] font-mono text-[#2EAF90]">
             <span className="flex items-center space-x-1">
               <Sparkles className="w-3.5 h-3.5 text-amber-400 animate-spin" />
               <span>{t('reminderTarget100')}</span>
@@ -108,7 +107,7 @@ export function ReadingTimeReminder({
         </div>
       ) : (
         /* BANNER PENGINGAT OTOMATIS TARGET 5 MENIT (READING TIME REMINDER) */
-        <div className="p-4 rounded-3xl bg-[#0E2E20] border-2 border-[#D9B76A]/60 shadow-[0_20px_50px_rgba(0,0,0,0.6)] text-white space-y-3 relative overflow-hidden">
+        <div className="p-4 rounded-3xl bg-[#0E2E20] border-2 border-[#2EAF90]/60 shadow-[0_20px_50px_rgba(0,0,0,0.6)] text-white space-y-3 relative overflow-hidden">
           <div className="absolute top-0 right-0 w-32 h-32 bg-amber-500/10 rounded-full blur-2xl pointer-events-none" />
           
           <button
@@ -146,9 +145,9 @@ export function ReadingTimeReminder({
               <span>{t('reminderProgressToday')}</span>
               <span className="font-bold text-amber-300">{Math.floor(todaySeconds / 60)} / 5 min ({progressPercent}%)</span>
             </div>
-            <div className="w-full bg-stone-900 h-2 rounded-full overflow-hidden border border-[#D9B76A]/30 p-0.5">
+            <div className="w-full bg-stone-900 h-2 rounded-full overflow-hidden border border-[#2EAF90]/30 p-0.5">
               <div
-                className="bg-gradient-to-r from-amber-500 to-[#D9B76A] h-full rounded-full transition-all duration-500 shadow-xs"
+                className="bg-gradient-to-r from-amber-500 to-[#2EAF90] h-full rounded-full transition-all duration-500 shadow-xs"
                 style={{ width: `${progressPercent}%` }}
               />
             </div>
@@ -161,7 +160,7 @@ export function ReadingTimeReminder({
                 onNavigateDiscover();
                 handleDismiss();
               }}
-              className="flex-1 py-2 px-3 rounded-xl bg-gradient-to-r from-[#D9B76A] to-[#cbb061] text-[#174B35] font-extrabold text-xs shadow-md transition-all hover:brightness-110 flex items-center justify-center space-x-1 cursor-pointer"
+              className="flex-1 py-2 px-3 rounded-xl bg-gradient-to-r from-[#2EAF90] to-[#cbb061] text-[#166554] font-extrabold text-xs shadow-md transition-all hover:brightness-110 flex items-center justify-center space-x-1 cursor-pointer"
             >
               <BookOpen className="w-3.5 h-3.5" />
               <span>{t('reminderContinueBtn')}</span>

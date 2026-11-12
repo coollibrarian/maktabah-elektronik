@@ -57,15 +57,15 @@ export function ResetPasswordForm({ onSuccess }: ResetPasswordFormProps) {
   return (
     <div className="space-y-4 animate-in fade-in-50 duration-500">
       {/* Bar Atas: Toggle Bahasa */}
-      <div className="flex items-center justify-end pb-2 border-b border-[#F5F0E6]">
+      <div className="flex items-center justify-end pb-2 border-b border-[#FAF7F0]">
         <LanguageSwitcher />
       </div>
 
       <div>
-        <h2 className="text-2xl font-bold text-[#174B35] tracking-tight">
+        <h2 className="text-2xl font-bold text-[#166554] tracking-tight">
           {isIndonesian ? 'Atur Kata Sandi Baru' : 'Set New Password'}
         </h2>
-        <p className="text-xs text-[#594A3B] mt-1 leading-relaxed">
+        <p className="text-xs text-[#2E5244] mt-1 leading-relaxed">
           {isIndonesian 
             ? 'Masukkan kata sandi baru yang kuat untuk akun Maktabah Elektronik Anda.'
             : 'Enter a strong new password for your Maktabah Elektronik account.'}
@@ -83,7 +83,7 @@ export function ResetPasswordForm({ onSuccess }: ResetPasswordFormProps) {
         <div className="p-4 rounded-2xl bg-emerald-50/90 border border-emerald-200 text-emerald-900 text-xs space-y-2 shadow-xs">
           <div className="flex items-center space-x-2">
             <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
-            <p className="font-semibold text-sm text-[#174B35]">
+            <p className="font-semibold text-sm text-[#166554]">
               {isIndonesian ? 'Kata Sandi Berhasil Diperbarui!' : 'Password Successfully Updated!'}
             </p>
           </div>
@@ -94,7 +94,7 @@ export function ResetPasswordForm({ onSuccess }: ResetPasswordFormProps) {
       ) : (
         <form onSubmit={handleSubmit} className="space-y-3">
           <div>
-            <label className="block text-xs font-semibold text-[#211E19] mb-1" htmlFor="new-password">
+            <label className="block text-xs font-semibold text-[#0D3222] mb-1" htmlFor="new-password">
               {isIndonesian ? 'Kata Sandi Baru (Minimal 8 Karakter)' : 'New Password (Min. 8 Characters)'}
             </label>
             <div className="relative">
@@ -105,12 +105,12 @@ export function ResetPasswordForm({ onSuccess }: ResetPasswordFormProps) {
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
                 placeholder="••••••••"
-                className="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 text-xs text-[#211E19] bg-[#FAF8F5] hover:border-stone-300 focus:bg-white focus:outline-none focus:border-[#174B35] focus:ring-2 focus:ring-[#174B35]/15 transition-all pr-10 shadow-xs"
+                className="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 text-xs text-[#0D3222] bg-[#FAF7F0] hover:border-stone-300 focus:bg-white focus:outline-none focus:border-[#166554] focus:ring-2 focus:ring-[#166554]/15 transition-all pr-10 shadow-xs"
               />
               <button
                 type="button"
                 onClick={() => setShowPassword(!showPassword)}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-stone-400 hover:text-[#174B35] focus:outline-none p-1 rounded-md transition-colors"
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-stone-400 hover:text-[#166554] focus:outline-none p-1 rounded-md transition-colors"
                 aria-label={showPassword ? 'Sembunyikan password' : 'Tampilkan password'}
               >
                 {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -119,7 +119,7 @@ export function ResetPasswordForm({ onSuccess }: ResetPasswordFormProps) {
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-[#211E19] mb-1" htmlFor="confirm-new-password">
+            <label className="block text-xs font-semibold text-[#0D3222] mb-1" htmlFor="confirm-new-password">
               {isIndonesian ? 'Konfirmasi Kata Sandi Baru' : 'Confirm New Password'}
             </label>
             <input
@@ -129,7 +129,7 @@ export function ResetPasswordForm({ onSuccess }: ResetPasswordFormProps) {
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
               placeholder="••••••••"
-              className="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 text-xs text-[#211E19] bg-[#FAF8F5] hover:border-stone-300 focus:bg-white focus:outline-none focus:border-[#174B35] focus:ring-2 focus:ring-[#174B35]/15 transition-all shadow-xs"
+              className="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 text-xs text-[#0D3222] bg-[#FAF7F0] hover:border-stone-300 focus:bg-white focus:outline-none focus:border-[#166554] focus:ring-2 focus:ring-[#166554]/15 transition-all shadow-xs"
             />
           </div>
 
@@ -137,16 +137,16 @@ export function ResetPasswordForm({ onSuccess }: ResetPasswordFormProps) {
             <button
               type="submit"
               disabled={isSubmitting}
-              className="relative w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-[#174B35] to-[#0E3825] hover:from-[#133F2D] hover:to-[#0A2619] text-white text-xs font-semibold flex items-center justify-center space-x-2 transition-all duration-200 shadow-md hover:shadow-lg active:scale-[0.98] disabled:opacity-50 border border-[#D9B76A]/30 overflow-hidden group cursor-pointer"
+              className="relative w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-[#166554] to-[#0D3222] hover:from-[#0D3222] hover:to-[#0D3222] text-white text-xs font-semibold flex items-center justify-center space-x-2 transition-all duration-200 shadow-md hover:shadow-lg active:scale-[0.98] disabled:opacity-50 border border-[#2EAF90]/30 overflow-hidden group cursor-pointer"
             >
               {isSubmitting ? (
                 <>
-                  <Loader2 className="w-4 h-4 animate-spin text-[#D9B76A]" />
+                  <Loader2 className="w-4 h-4 animate-spin text-[#2EAF90]" />
                   <span>{isIndonesian ? 'Menyimpan Kata Sandi...' : 'Saving Password...'}</span>
                 </>
               ) : (
                 <>
-                  <KeyRound className="w-4 h-4 text-[#D9B76A]" />
+                  <KeyRound className="w-4 h-4 text-[#2EAF90]" />
                   <span>{isIndonesian ? 'Simpan Kata Sandi Baru' : 'Save New Password'}</span>
                 </>
               )}

@@ -154,7 +154,7 @@ export async function generateMemberQrCode(verificationData: {
     width: 256,
     margin: 1,
     color: {
-      dark: '#0E3825',
+      dark: '#0D3222',
       light: '#FFFFFF'
     },
     errorCorrectionLevel: 'M'

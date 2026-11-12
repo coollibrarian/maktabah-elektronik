@@ -9,6 +9,7 @@ export interface MasteryTier {
   minStreak: number;
   maxStreak: number;
   icon: string;
+  logoUrl: string;
   color: string;
   bgColor: string;
   borderColor: string;
@@ -58,6 +59,7 @@ export const MAKTABAH_MASTERY_TIERS: MasteryTier[] = [
     minStreak: 0,
     maxStreak: 3,
     icon: '🌱',
+    logoUrl: '/assets/aistudio/rank_level_1.png',
     color: '#10B981',
     bgColor: 'bg-emerald-50 text-emerald-800',
     borderColor: 'border-emerald-300',
@@ -72,7 +74,8 @@ export const MAKTABAH_MASTERY_TIERS: MasteryTier[] = [
     minStreak: 4,
     maxStreak: 7,
     icon: '📜',
-    color: '#D9B76A',
+    logoUrl: '/assets/aistudio/rank_level_2.png',
+    color: '#2EAF90',
     bgColor: 'bg-amber-50 text-amber-900',
     borderColor: 'border-amber-300',
     description: 'Pencari ilmu yang istikamah menjelajahi lembaran naskah ilmu perpustakaan.',
@@ -86,6 +89,7 @@ export const MAKTABAH_MASTERY_TIERS: MasteryTier[] = [
     minStreak: 8,
     maxStreak: 21,
     icon: '💡',
+    logoUrl: '/assets/aistudio/rank_level_3.png',
     color: '#F59E0B',
     bgColor: 'bg-yellow-50 text-yellow-900',
     borderColor: 'border-yellow-400',
@@ -100,9 +104,10 @@ export const MAKTABAH_MASTERY_TIERS: MasteryTier[] = [
     minStreak: 22,
     maxStreak: 45,
     icon: '📖',
+    logoUrl: '/assets/aistudio/rank_level_4.png',
     color: '#059669',
-    bgColor: 'bg-[#174B35]/15 text-[#174B35]',
-    borderColor: 'border-[#174B35]',
+    bgColor: 'bg-[#166554]/15 text-[#166554]',
+    borderColor: 'border-[#166554]',
     description: 'Pembaca berpengalaman dengan kedisiplinan membaca tinggi dan konsistensi kuat.',
     descriptionEn: 'A seasoned reader with high literacy discipline and enduring consistency.'
   },
@@ -114,6 +119,7 @@ export const MAKTABAH_MASTERY_TIERS: MasteryTier[] = [
     minStreak: 46,
     maxStreak: 90,
     icon: '🏛️',
+    logoUrl: '/assets/aistudio/rank_level_5.png',
     color: '#047857',
     bgColor: 'bg-teal-50 text-teal-900',
     borderColor: 'border-teal-400',
@@ -128,6 +134,7 @@ export const MAKTABAH_MASTERY_TIERS: MasteryTier[] = [
     minStreak: 91,
     maxStreak: 9999,
     icon: '👑',
+    logoUrl: '/assets/aistudio/rank_level_6.png',
     color: '#EAB308',
     bgColor: 'bg-gradient-to-r from-amber-100 to-yellow-200 text-amber-950',
     borderColor: 'border-amber-500',
@@ -152,6 +159,9 @@ export interface DailyBookDetail {
   bookTitle: string;
   lastReadPage: number;
   totalPages?: number;
+  coverPath?: string | null;
+  author?: string | null;
+  ddcCode?: string | null;
 }
 
 export interface ReadingDailySummary {
@@ -491,6 +501,8 @@ class ReadingStreakService {
     bookId: string;
     bookTitle?: string;
     ddcCode?: string;
+    coverPath?: string | null;
+    author?: string | null;
     pagesRead: number;
     durationSeconds: number;
     skipSupabaseSync?: boolean;
@@ -531,15 +543,30 @@ class ReadingStreakService {
         bookId: params.bookId,
         bookTitle: params.bookTitle || 'Naskah Digital',
         lastReadPage: 1,
-        totalPages: 0
+        totalPages: 0,
+        coverPath: params.coverPath || null,
+        author: params.author || null,
+        ddcCode: params.ddcCode || null
       };
       if (params.bookTitle) {
         existingDetail.bookTitle = params.bookTitle;
+      }
+      if (params.coverPath) {
+        existingDetail.coverPath = params.coverPath;
+      }
+      if (params.author) {
+        existingDetail.author = params.author;
+      }
+      if (params.ddcCode) {
+        existingDetail.ddcCode = params.ddcCode;
       }
       const currentProg = readingProgressService.getProgress(params.bookId, userId);
       if (currentProg) {
         existingDetail.lastReadPage = Math.max(existingDetail.lastReadPage, currentProg.page);
         if (currentProg.totalPages) existingDetail.totalPages = currentProg.totalPages;
+        if (!existingDetail.coverPath && currentProg.coverPath) existingDetail.coverPath = currentProg.coverPath;
+        if (!existingDetail.author && currentProg.author) existingDetail.author = currentProg.author;
+        if (!existingDetail.ddcCode && currentProg.ddcCode) existingDetail.ddcCode = currentProg.ddcCode;
       } else if (params.pagesRead && params.pagesRead > 0) {
         existingDetail.lastReadPage = Math.max(existingDetail.lastReadPage, params.pagesRead);
       }
@@ -907,7 +934,10 @@ class ReadingStreakService {
           bookId: row.book_id,
           bookTitle,
           lastReadPage,
-          totalPages
+          totalPages,
+          coverPath: row.book?.cover_path || existingBook?.coverPath || null,
+          author: row.book?.author || existingBook?.author || null,
+          ddcCode: row.book?.ddc_number ? String(row.book.ddc_number) : (existingBook?.ddcCode || null)
         };
       }
 
@@ -945,7 +975,10 @@ class ReadingStreakService {
           bookId: row.book_id,
           bookTitle: row.book?.title || existingBook?.bookTitle || 'Naskah Digital',
           lastReadPage: Math.max(existingBook?.lastReadPage || 1, libPage),
-          totalPages: Number(row.book?.page_count) || existingBook?.totalPages || 0
+          totalPages: Number(row.book?.page_count) || existingBook?.totalPages || 0,
+          coverPath: row.book?.cover_path || existingBook?.coverPath || null,
+          author: row.book?.author || existingBook?.author || null,
+          ddcCode: row.book?.ddc_number ? String(row.book.ddc_number) : (existingBook?.ddcCode || null)
         };
       }
     });
@@ -1133,7 +1166,15 @@ class ReadingStreakService {
 
     if (summary && summary.bookDetails) {
       Object.values(summary.bookDetails).forEach(detail => {
-        detailsMap[detail.bookId] = { ...detail };
+        const prog = readingProgressService.getProgress(detail.bookId, userId);
+        detailsMap[detail.bookId] = {
+          ...detail,
+          lastReadPage: Math.max(detail.lastReadPage || 1, prog?.page || 1),
+          totalPages: detail.totalPages || prog?.totalPages || 0,
+          coverPath: detail.coverPath || prog?.coverPath || null,
+          author: detail.author || prog?.author || null,
+          ddcCode: detail.ddcCode || prog?.ddcCode || null
+        };
       });
     }
 
@@ -1145,11 +1186,17 @@ class ReadingStreakService {
             bookId,
             bookTitle: prog?.bookTitle || 'Naskah Digital',
             lastReadPage: prog?.page || 1,
-            totalPages: prog?.totalPages || 0
+            totalPages: prog?.totalPages || 0,
+            coverPath: prog?.coverPath || null,
+            author: prog?.author || null,
+            ddcCode: prog?.ddcCode || null
           };
         } else if (prog && prog.page) {
           detailsMap[bookId].lastReadPage = Math.max(detailsMap[bookId].lastReadPage, prog.page);
           if (prog.totalPages) detailsMap[bookId].totalPages = prog.totalPages;
+          if (!detailsMap[bookId].coverPath && prog.coverPath) detailsMap[bookId].coverPath = prog.coverPath;
+          if (!detailsMap[bookId].author && prog.author) detailsMap[bookId].author = prog.author;
+          if (!detailsMap[bookId].ddcCode && prog.ddcCode) detailsMap[bookId].ddcCode = prog.ddcCode;
         }
       });
     }
@@ -1644,11 +1691,11 @@ class ReadingStreakService {
         ? `${highestRatioPercent}% / 100% Selesai` 
         : '0 / 1 Naskah Tamat (0%)',
       badgeColor: finisherUnlocked 
-        ? 'bg-[#174B35]/10 border-[#174B35]/50 text-[#174B35]' 
+        ? 'bg-[#166554]/10 border-[#166554]/50 text-[#166554]' 
         : finisherStatus === 'IN_PROGRESS' 
         ? 'bg-amber-500/10 border-amber-500/40 text-amber-800' 
         : 'bg-stone-100 border-stone-200 text-stone-400 opacity-60',
-      accentGradient: 'from-[#174B35] via-[#2D7352] to-[#123d2b]',
+      accentGradient: 'from-[#166554] via-[#2D7352] to-[#0D3222]',
       requirementsText: 'Menamatkan 100% seluruh halaman dari minimal 1 naskah buku (rasio halaman dibaca 100%).',
       details: [
         { label: 'Syarat Target', value: '1 Buku Selesai 100%' },

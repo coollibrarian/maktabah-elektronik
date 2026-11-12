@@ -11,14 +11,14 @@ export function DashboardGuide({ defaultOpen = false }: DashboardGuideProps = {}
   const [isOpen, setIsOpen] = useState(defaultOpen);
 
   return (
-    <div className="bg-gradient-to-br from-[#174B35] via-[#123d2b] to-[#0A281A] rounded-2xl p-3 sm:p-4 lg:p-5 text-white border border-[#D9B76A]/40 shadow-lg relative overflow-hidden space-y-2.5 sm:space-y-3">
+    <div className="bg-gradient-to-br from-[#166554] via-[#0D3222] to-[#0A281A] rounded-2xl p-3 sm:p-4 lg:p-5 text-white border border-[#2EAF90]/40 shadow-lg relative overflow-hidden space-y-2.5 sm:space-y-3">
       {/* Ambient background glow */}
-      <div className="absolute top-0 right-0 w-48 h-48 bg-[#D9B76A]/10 rounded-full blur-3xl pointer-events-none" />
+      <div className="absolute top-0 right-0 w-48 h-48 bg-[#2EAF90]/10 rounded-full blur-3xl pointer-events-none" />
 
       {/* Header Guide */}
       <div className="flex items-center justify-between relative z-10 cursor-pointer" onClick={() => setIsOpen(!isOpen)}>
         <div className="flex items-center space-x-3">
-          <div className="w-9 h-9 rounded-xl bg-[#D9B76A]/20 border border-[#D9B76A]/40 flex items-center justify-center text-[#D9B76A] shrink-0 shadow-sm">
+          <div className="w-9 h-9 rounded-xl bg-[#2EAF90]/20 border border-[#2EAF90]/40 flex items-center justify-center text-[#2EAF90] shrink-0 shadow-sm">
             <ShieldCheck className="w-5 h-5" />
           </div>
           <div>
@@ -26,7 +26,7 @@ export function DashboardGuide({ defaultOpen = false }: DashboardGuideProps = {}
               <h3 className="text-sm sm:text-base font-bold font-serif tracking-tight text-white">
                 {isIndonesian ? 'Panduan Keamanan & Operasional Pustakawan' : 'Librarian Operational & Security Guide'}
               </h3>
-              <span className="px-2 py-0.5 rounded-md bg-[#D9B76A] text-[#174B35] font-mono text-[9px] font-extrabold uppercase">
+              <span className="px-2 py-0.5 rounded-md bg-[#2EAF90] text-[#166554] font-mono text-[9px] font-extrabold uppercase">
                 SOP Maktabah
               </span>
             </div>
@@ -38,7 +38,7 @@ export function DashboardGuide({ defaultOpen = false }: DashboardGuideProps = {}
 
         <button 
           type="button"
-          className="p-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-[#D9B76A] transition-all cursor-pointer border border-white/10 shrink-0"
+          className="p-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-[#2EAF90] transition-all cursor-pointer border border-white/10 shrink-0"
           aria-label={isOpen ? "Sembunyikan Panduan" : "Tampilkan Panduan"}
         >
           {isOpen ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
@@ -50,8 +50,8 @@ export function DashboardGuide({ defaultOpen = false }: DashboardGuideProps = {}
         <div className="pt-3 border-t border-white/15 space-y-3 text-xs text-stone-200 relative z-10 animate-fade-in">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             {/* Kolom 1: Pengelolaan Katalog Buku */}
-            <div className="p-3 rounded-xl bg-black/35 border border-[#D9B76A]/25 space-y-2">
-              <div className="flex items-center space-x-2 text-[#D9B76A] font-bold">
+            <div className="p-3 rounded-xl bg-black/35 border border-[#2EAF90]/25 space-y-2">
+              <div className="flex items-center space-x-2 text-[#2EAF90] font-bold">
                 <BookOpen className="w-4 h-4 shrink-0" />
                 <span>1. Pengelolaan & Publikasi Buku</span>
               </div>
@@ -64,7 +64,7 @@ export function DashboardGuide({ defaultOpen = false }: DashboardGuideProps = {}
             </div>
 
             {/* Kolom 2: Verifikasi Klasifikasi DDC */}
-            <div className="p-3 rounded-xl bg-black/35 border border-[#D9B76A]/25 space-y-2">
+            <div className="p-3 rounded-xl bg-black/35 border border-[#2EAF90]/25 space-y-2">
               <div className="flex items-center space-x-2 text-emerald-400 font-bold">
                 <CheckCircle className="w-4 h-4 shrink-0" />
                 <span>2. Klasifikasi & Audit DDC 23</span>

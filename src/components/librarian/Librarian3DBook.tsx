@@ -27,7 +27,7 @@ const HARDCOVER_PALETTES: HardcoverPalette[] = [
     textColor: '#FAF7F0',
     subTextColor: 'rgba(250, 247, 240, 0.85)',
     ruleColor: 'rgba(250, 247, 240, 0.22)',
-    dotColor: '#D9B76A',
+    dotColor: '#2EAF90',
     borderColor: 'rgba(255, 255, 255, 0.08)'
   },
   {
@@ -36,25 +36,25 @@ const HARDCOVER_PALETTES: HardcoverPalette[] = [
     textColor: '#FAF7F0',
     subTextColor: 'rgba(250, 247, 240, 0.85)',
     ruleColor: 'rgba(250, 247, 240, 0.20)',
-    dotColor: '#D9B76A',
+    dotColor: '#2EAF90',
     borderColor: 'rgba(255, 255, 255, 0.08)'
   },
   {
     bgGradient: 'linear-gradient(145deg, #F3F0E6 0%, #E8E3D5 60%, #DDD7C6 100%)',
     spineColor: '#CFC8B5',
-    textColor: '#211E19',
+    textColor: '#0D3222',
     subTextColor: '#4A4339',
     ruleColor: 'rgba(33, 30, 25, 0.18)',
-    dotColor: '#B8923A',
+    dotColor: '#2EAF90',
     borderColor: 'rgba(33, 30, 25, 0.12)'
   },
   {
-    bgGradient: 'linear-gradient(145deg, #164932 0%, #103825 55%, #0A2619 100%)',
+    bgGradient: 'linear-gradient(145deg, #164932 0%, #103825 55%, #0D3222 100%)',
     spineColor: '#071C12',
     textColor: '#FAF7F0',
     subTextColor: 'rgba(250, 247, 240, 0.85)',
     ruleColor: 'rgba(250, 247, 240, 0.22)',
-    dotColor: '#D9B76A',
+    dotColor: '#2EAF90',
     borderColor: 'rgba(255, 255, 255, 0.08)'
   },
   {
@@ -63,7 +63,7 @@ const HARDCOVER_PALETTES: HardcoverPalette[] = [
     textColor: '#FAF7F0',
     subTextColor: 'rgba(250, 247, 240, 0.85)',
     ruleColor: 'rgba(250, 247, 240, 0.20)',
-    dotColor: '#D9B76A',
+    dotColor: '#2EAF90',
     borderColor: 'rgba(255, 255, 255, 0.08)'
   },
   {
@@ -72,7 +72,7 @@ const HARDCOVER_PALETTES: HardcoverPalette[] = [
     textColor: '#FAF7F0',
     subTextColor: 'rgba(250, 247, 240, 0.85)',
     ruleColor: 'rgba(250, 247, 240, 0.20)',
-    dotColor: '#D9B76A',
+    dotColor: '#2EAF90',
     borderColor: 'rgba(255, 255, 255, 0.08)'
   }
 ];
@@ -208,7 +208,7 @@ export function Librarian3DBook({
       {/* Badge Peringkat Top 10 (Opsional pada Rak / Tabel) */}
       {typeof rankBadge === 'number' && (
         <div
-          className="absolute -top-1.5 -left-1 z-30 w-5 h-5 rounded-full bg-[#211E19] text-[#D9B76A] border border-[#D9B76A]/60 font-mono font-extrabold text-[9px] flex items-center justify-center shadow-md pointer-events-none"
+          className="absolute -top-1.5 -left-1 z-30 w-5 h-5 rounded-full bg-[#0D3222] text-[#2EAF90] border border-[#2EAF90]/60 font-mono font-extrabold text-[9px] flex items-center justify-center shadow-md pointer-events-none"
           title={`Urutan #${rankBadge} di Rak Katalog 3D`}
         >
           {rankBadge}
@@ -247,7 +247,7 @@ export function Librarian3DBook({
           }}
         >
           {hasOriginalCover ? (
-            <div className="relative w-full h-full bg-[#174B35]">
+            <div className="relative w-full h-full bg-[#166554]">
               <img
                 src={coverUrl!}
                 alt={book.title}

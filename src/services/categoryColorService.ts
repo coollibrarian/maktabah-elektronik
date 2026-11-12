@@ -22,19 +22,19 @@ export const FOLDER_COLOR_PALETTE: FolderColorTheme[] = [
   {
     id: 'emerald',
     name: 'Hijau Zamrud Maktabah',
-    bgGradient: 'linear-gradient(155deg, #1B4D36 0%, #143B29 55%, #0D291C 100%)',
-    spineColor: '#0A2116',
-    borderColor: 'rgba(217, 183, 106, 0.28)',
-    accentColor: '#D9B76A',
-    swatchHex: '#16422F'
+    bgGradient: 'linear-gradient(155deg, #166554 0%, #0D3222 55%, #0D3222 100%)',
+    spineColor: '#0D3222',
+    borderColor: 'rgba(46, 175, 144, 0.28)',
+    accentColor: '#2EAF90',
+    swatchHex: '#166554'
   },
   {
     id: 'crimson',
     name: 'Merah Marun Klasik',
     bgGradient: 'linear-gradient(155deg, #5A1E1A 0%, #461512 55%, #330E0C 100%)',
     spineColor: '#280A08',
-    borderColor: 'rgba(217, 183, 106, 0.28)',
-    accentColor: '#D9B76A',
+    borderColor: 'rgba(46, 175, 144, 0.28)',
+    accentColor: '#2EAF90',
     swatchHex: '#4E1915'
   },
   {
@@ -42,8 +42,8 @@ export const FOLDER_COLOR_PALETTE: FolderColorTheme[] = [
     name: 'Biru Dongker Akademik',
     bgGradient: 'linear-gradient(155deg, #1C314A 0%, #142438 55%, #0D1826 100%)',
     spineColor: '#09111C',
-    borderColor: 'rgba(217, 183, 106, 0.28)',
-    accentColor: '#D9B76A',
+    borderColor: 'rgba(46, 175, 144, 0.28)',
+    accentColor: '#2EAF90',
     swatchHex: '#182A3E'
   },
   {
@@ -51,8 +51,8 @@ export const FOLDER_COLOR_PALETTE: FolderColorTheme[] = [
     name: 'Cokelat Perunggu Turats',
     bgGradient: 'linear-gradient(155deg, #4B3520 0%, #3A2817 55%, #291B0F 100%)',
     spineColor: '#20150B',
-    borderColor: 'rgba(217, 183, 106, 0.28)',
-    accentColor: '#D9B76A',
+    borderColor: 'rgba(46, 175, 144, 0.28)',
+    accentColor: '#2EAF90',
     swatchHex: '#44301D'
   },
   {
@@ -60,8 +60,8 @@ export const FOLDER_COLOR_PALETTE: FolderColorTheme[] = [
     name: 'Hijau Pinus Gelap',
     bgGradient: 'linear-gradient(155deg, #243C32 0%, #1B2E26 55%, #12201A 100%)',
     spineColor: '#0D1813',
-    borderColor: 'rgba(217, 183, 106, 0.28)',
-    accentColor: '#D9B76A',
+    borderColor: 'rgba(46, 175, 144, 0.28)',
+    accentColor: '#2EAF90',
     swatchHex: '#1F342B'
   },
   {
@@ -69,8 +69,8 @@ export const FOLDER_COLOR_PALETTE: FolderColorTheme[] = [
     name: 'Ungu Aubergine Klasik',
     bgGradient: 'linear-gradient(155deg, #432635 0%, #331C28 55%, #24121C 100%)',
     spineColor: '#1B0D15',
-    borderColor: 'rgba(217, 183, 106, 0.28)',
-    accentColor: '#D9B76A',
+    borderColor: 'rgba(46, 175, 144, 0.28)',
+    accentColor: '#2EAF90',
     swatchHex: '#3B212E'
   },
   {
@@ -78,8 +78,8 @@ export const FOLDER_COLOR_PALETTE: FolderColorTheme[] = [
     name: 'Biru Toska Samudra',
     bgGradient: 'linear-gradient(155deg, #17464A 0%, #103538 55%, #0A2426 100%)',
     spineColor: '#071B1C',
-    borderColor: 'rgba(217, 183, 106, 0.28)',
-    accentColor: '#D9B76A',
+    borderColor: 'rgba(46, 175, 144, 0.28)',
+    accentColor: '#2EAF90',
     swatchHex: '#133B3E'
   },
   {
@@ -87,8 +87,8 @@ export const FOLDER_COLOR_PALETTE: FolderColorTheme[] = [
     name: 'Merah Anggur Andalusia',
     bgGradient: 'linear-gradient(155deg, #54182B 0%, #3F1120 55%, #2B0A15 100%)',
     spineColor: '#210710',
-    borderColor: 'rgba(217, 183, 106, 0.28)',
-    accentColor: '#D9B76A',
+    borderColor: 'rgba(46, 175, 144, 0.28)',
+    accentColor: '#2EAF90',
     swatchHex: '#4A1525'
   },
   {
@@ -96,8 +96,8 @@ export const FOLDER_COLOR_PALETTE: FolderColorTheme[] = [
     name: 'Nila Malam Cordova',
     bgGradient: 'linear-gradient(155deg, #2B2850 0%, #201D3E 55%, #15132B 100%)',
     spineColor: '#0F0D20',
-    borderColor: 'rgba(217, 183, 106, 0.28)',
-    accentColor: '#D9B76A',
+    borderColor: 'rgba(46, 175, 144, 0.28)',
+    accentColor: '#2EAF90',
     swatchHex: '#232142'
   },
   {
@@ -105,8 +105,8 @@ export const FOLDER_COLOR_PALETTE: FolderColorTheme[] = [
     name: 'Hijau Zaitun Kuno',
     bgGradient: 'linear-gradient(155deg, #3C4624 0%, #2E361B 55%, #1F2511 100%)',
     spineColor: '#171C0C',
-    borderColor: 'rgba(217, 183, 106, 0.28)',
-    accentColor: '#D9B76A',
+    borderColor: 'rgba(46, 175, 144, 0.28)',
+    accentColor: '#2EAF90',
     swatchHex: '#333B1E'
   },
   {
@@ -114,8 +114,8 @@ export const FOLDER_COLOR_PALETTE: FolderColorTheme[] = [
     name: 'Tembaga Terakota',
     bgGradient: 'linear-gradient(155deg, #5E301C 0%, #482314 55%, #33180C 100%)',
     spineColor: '#261108',
-    borderColor: 'rgba(217, 183, 106, 0.28)',
-    accentColor: '#D9B76A',
+    borderColor: 'rgba(46, 175, 144, 0.28)',
+    accentColor: '#2EAF90',
     swatchHex: '#522918'
   },
   {
@@ -123,8 +123,8 @@ export const FOLDER_COLOR_PALETTE: FolderColorTheme[] = [
     name: 'Hitam Arang Baghdad',
     bgGradient: 'linear-gradient(155deg, #2F2C28 0%, #22201D 55%, #161513 100%)',
     spineColor: '#100F0D',
-    borderColor: 'rgba(217, 183, 106, 0.28)',
-    accentColor: '#D9B76A',
+    borderColor: 'rgba(46, 175, 144, 0.28)',
+    accentColor: '#2EAF90',
     swatchHex: '#262421'
   },
   {
@@ -132,8 +132,8 @@ export const FOLDER_COLOR_PALETTE: FolderColorTheme[] = [
     name: 'Biru Safir Timur',
     bgGradient: 'linear-gradient(155deg, #1B3C63 0%, #132C4A 55%, #0C1D33 100%)',
     spineColor: '#081526',
-    borderColor: 'rgba(217, 183, 106, 0.28)',
-    accentColor: '#D9B76A',
+    borderColor: 'rgba(46, 175, 144, 0.28)',
+    accentColor: '#2EAF90',
     swatchHex: '#163252'
   },
   {
@@ -141,8 +141,8 @@ export const FOLDER_COLOR_PALETTE: FolderColorTheme[] = [
     name: 'Hijau Lumut Atlas',
     bgGradient: 'linear-gradient(155deg, #2A4F2B 0%, #1E3B1F 55%, #132714 100%)',
     spineColor: '#0D1C0E',
-    borderColor: 'rgba(217, 183, 106, 0.28)',
-    accentColor: '#D9B76A',
+    borderColor: 'rgba(46, 175, 144, 0.28)',
+    accentColor: '#2EAF90',
     swatchHex: '#234224'
   },
   {
@@ -150,8 +150,8 @@ export const FOLDER_COLOR_PALETTE: FolderColorTheme[] = [
     name: 'Cokelat Mahoni Tua',
     bgGradient: 'linear-gradient(155deg, #4E2720 0%, #3B1C17 55%, #28120E 100%)',
     spineColor: '#1E0C0A',
-    borderColor: 'rgba(217, 183, 106, 0.28)',
-    accentColor: '#D9B76A',
+    borderColor: 'rgba(46, 175, 144, 0.28)',
+    accentColor: '#2EAF90',
     swatchHex: '#42211B'
   },
   {
@@ -159,8 +159,8 @@ export const FOLDER_COLOR_PALETTE: FolderColorTheme[] = [
     name: 'Ungu Kecubung Kerajaan',
     bgGradient: 'linear-gradient(155deg, #382247 0%, #2A1836 55%, #1C0F24 100%)',
     spineColor: '#130919',
-    borderColor: 'rgba(217, 183, 106, 0.28)',
-    accentColor: '#D9B76A',
+    borderColor: 'rgba(46, 175, 144, 0.28)',
+    accentColor: '#2EAF90',
     swatchHex: '#2E1C3B'
   }
 ];
@@ -214,8 +214,8 @@ export function createCustomFolderTheme(
     name: cleanLabel,
     bgGradient: `linear-gradient(155deg, ${lighterHex} 0%, ${normalizedHex} 55%, ${darkerHex} 100%)`,
     spineColor: spineHex,
-    borderColor: 'rgba(217, 183, 106, 0.32)',
-    accentColor: '#D9B76A',
+    borderColor: 'rgba(46, 175, 144, 0.32)',
+    accentColor: '#2EAF90',
     swatchHex: normalizedHex,
     isCustom: true
   };

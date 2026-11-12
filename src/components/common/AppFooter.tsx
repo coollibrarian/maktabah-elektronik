@@ -1,5 +1,6 @@
 import React from 'react';
 import { useLanguage } from '../../contexts/LanguageContext';
+import { MaktabahLogo } from './MaktabahLogo';
 
 export interface AppFooterProps {
   role: 'librarian' | 'member';
@@ -14,7 +15,6 @@ export const AppFooter: React.FC<AppFooterProps> = ({
 }) => {
   const { isIndonesian } = useLanguage();
 
-  // Teks deskripsi footer spesifik per role dan per menu (disinkronkan ID & EN)
   const getFooterDescription = (): string => {
     if (role === 'librarian') {
       switch (activeMenu) {
@@ -52,7 +52,6 @@ export const AppFooter: React.FC<AppFooterProps> = ({
             : 'Digital Library Management & DDC 23 Classification Authorization System';
       }
     } else {
-      // Role Member (Pemustaka)
       switch (activeMenu) {
         case 'dashboard':
           return isIndonesian
@@ -88,17 +87,16 @@ export const AppFooter: React.FC<AppFooterProps> = ({
 
   return (
     <footer
-      className={`hidden sm:flex items-center gap-2.5 text-xs text-[#6E6254] border-t border-[#D9B76A]/30 pt-3 pb-3 mt-6 w-full shrink-0 select-none transition-colors px-1 ${className}`}
+      className={`flex items-center gap-2 sm:gap-3 text-[10px] sm:text-xs text-[#2E5244] border-t border-[#2EAF90]/30 pt-2 sm:pt-3 pb-1 sm:pb-3 mt-2.5 sm:mt-5 w-full shrink-0 select-none transition-colors px-1 ${className}`}
       aria-label="Footer Maktabah Elektronik"
     >
-      <bdi
-        dir="rtl"
-        className="font-serif text-sm sm:text-base font-bold text-[#B8923A] tracking-wide select-none shrink-0"
-      >
-        مَكْتَبَةٌ إِلِكْتُرُونِيَّةٌ
-      </bdi>
-      <span className="text-[#B8923A]/80 font-normal select-none shrink-0">&mdash;</span>
-      <span className="text-xs sm:text-[13px] text-[#6E6254] font-medium tracking-normal truncate min-w-0 flex-1">
+      <MaktabahLogo
+        size="sm"
+        imageClassName="h-9 sm:h-14 w-auto shrink-0"
+        interactive={true}
+      />
+      <span className="text-[#2EAF90] font-normal select-none shrink-0">&mdash;</span>
+      <span className="text-[10px] sm:text-[13px] text-[#0D3222]/85 font-medium tracking-normal line-clamp-1 sm:truncate min-w-0 flex-1">
         {getFooterDescription()}
       </span>
     </footer>

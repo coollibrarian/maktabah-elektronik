@@ -1,7 +1,7 @@
 import React, { useState, useRef } from 'react';
 import { ShieldCheck, Award, BookMarked, Sparkles } from 'lucide-react';
 import { useLanguage } from '../../contexts/LanguageContext';
-import { triggerMaktabahRefresh } from '../../lib/navigation-helpers';
+import { MaktabahLogo, OFFICIAL_LOGO_3D_URL } from '../common/MaktabahLogo';
 
 export interface VisualBadgeItem {
   id: number;
@@ -39,12 +39,11 @@ export function Login3DVisual({
   const [isHovered, setIsHovered] = useState(false);
   const [activeBadge, setActiveBadge] = useState<number | null>(null);
 
-  // Hitung parallax mengikuti koordinat kursor mouse
   const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
     if (!containerRef.current) return;
     const rect = containerRef.current.getBoundingClientRect();
-    const x = (e.clientX - rect.left) / rect.width - 0.5; // -0.5 sampai 0.5
-    const y = (e.clientY - rect.top) / rect.height - 0.5; // -0.5 sampai 0.5
+    const x = (e.clientX - rect.left) / rect.width - 0.5;
+    const y = (e.clientY - rect.top) / rect.height - 0.5;
     setMouseOffset({ x, y });
   };
 
@@ -57,9 +56,8 @@ export function Login3DVisual({
     setMouseOffset({ x: 0, y: 0 });
   };
 
-  // Efek rotasi dinamis 3D berdasarkan gerakan mouse & touch
-  const rotateX = -mouseOffset.y * 18;
-  const rotateY = mouseOffset.x * 24;
+  const rotateX = -mouseOffset.y * 16;
+  const rotateY = mouseOffset.x * 20;
 
   const handleTouchStart = (e: React.TouchEvent<HTMLDivElement>) => {
     setIsHovered(true);
@@ -121,17 +119,17 @@ export function Login3DVisual({
       onTouchStart={handleTouchStart}
       onTouchMove={handleTouchMove}
       onTouchEnd={handleTouchEnd}
-      className="relative w-full h-full min-h-[580px] bg-gradient-to-br from-[#0B2E1E] via-[#174B35] to-[#0A2619] p-8 md:p-10 flex flex-col justify-between text-white overflow-hidden select-none touch-pan-y touch-manipulation"
+      className="relative w-full h-full min-h-[580px] bg-gradient-to-br from-[#0D3222] via-[#166554] to-[#0D3222] p-8 md:p-10 flex flex-col justify-between text-white overflow-hidden select-none touch-pan-y touch-manipulation"
     >
       {/* Background Radial Glow & Soft Ambient Lights */}
       <div 
-        className="absolute -top-24 -right-24 w-80 h-80 rounded-full bg-[#D9B76A]/10 blur-3xl pointer-events-none transition-transform duration-700 ease-out"
+        className="absolute -top-24 -right-24 w-80 h-80 rounded-full bg-[#2EAF90]/15 blur-3xl pointer-events-none transition-transform duration-700 ease-out"
         style={{
           transform: `translate(${mouseOffset.x * 30}px, ${mouseOffset.y * 30}px)`
         }}
       />
       <div 
-        className="absolute -bottom-20 -left-20 w-72 h-72 rounded-full bg-[#174B35]/60 blur-2xl pointer-events-none transition-transform duration-700 ease-out"
+        className="absolute -bottom-20 -left-20 w-72 h-72 rounded-full bg-[#166554]/60 blur-2xl pointer-events-none transition-transform duration-700 ease-out"
         style={{
           transform: `translate(${-mouseOffset.x * 25}px, ${-mouseOffset.y * 25}px)`
         }}
@@ -148,31 +146,30 @@ export function Login3DVisual({
           viewBox="0 0 200 200" 
           className="w-full h-full animate-spin-arabesque"
           fill="none" 
-          stroke="#D9B76A" 
+          stroke="#2EAF90" 
           strokeWidth="0.8"
         >
-          {/* Dua Bujursangkar Konsentris Membentuk Bintang 8 */}
           <rect x="50" y="50" width="100" height="100" rx="4" />
           <rect x="50" y="50" width="100" height="100" rx="4" transform="rotate(45 100 100)" />
-          <circle cx="100" cy="100" r="30" stroke="#D9B76A" strokeWidth="0.5" strokeDasharray="3 3" />
-          <circle cx="100" cy="100" r="65" stroke="#D9B76A" strokeWidth="0.5" />
-          <circle cx="100" cy="100" r="85" stroke="#D9B76A" strokeWidth="0.4" strokeDasharray="4 4" />
+          <circle cx="100" cy="100" r="30" stroke="#2EAF90" strokeWidth="0.5" strokeDasharray="3 3" />
+          <circle cx="100" cy="100" r="65" stroke="#2EAF90" strokeWidth="0.5" />
+          <circle cx="100" cy="100" r="85" stroke="#2EAF90" strokeWidth="0.4" strokeDasharray="4 4" />
         </svg>
       </div>
 
-      {/* Golden Floating Particles (Partikel Cahaya) */}
+      {/* Vibrant Mint Floating Particles */}
       <div className="absolute inset-0 pointer-events-none overflow-hidden">
-        <div className="absolute top-1/4 left-1/5 w-1.5 h-1.5 rounded-full bg-[#D9B76A] animate-pulse-glow" style={{ animationDelay: '0.2s' }} />
-        <div className="absolute top-2/3 left-1/4 w-2 h-2 rounded-full bg-[#D9B76A]/70 animate-pulse-glow" style={{ animationDelay: '1.2s' }} />
-        <div className="absolute top-1/3 right-1/4 w-1.5 h-1.5 rounded-full bg-[#D9B76A]/80 animate-pulse-glow" style={{ animationDelay: '2.1s' }} />
-        <div className="absolute bottom-1/4 right-1/6 w-1 h-1 rounded-full bg-[#D9B76A] animate-pulse-glow" style={{ animationDelay: '3s' }} />
+        <div className="absolute top-1/4 left-1/5 w-1.5 h-1.5 rounded-full bg-[#2EAF90] animate-pulse-glow" style={{ animationDelay: '0.2s' }} />
+        <div className="absolute top-2/3 left-1/4 w-2 h-2 rounded-full bg-[#2EAF90]/70 animate-pulse-glow" style={{ animationDelay: '1.2s' }} />
+        <div className="absolute top-1/3 right-1/4 w-1.5 h-1.5 rounded-full bg-[#2EAF90]/80 animate-pulse-glow" style={{ animationDelay: '2.1s' }} />
+        <div className="absolute bottom-1/4 right-1/6 w-1 h-1 rounded-full bg-[#2EAF90] animate-pulse-glow" style={{ animationDelay: '3s' }} />
       </div>
 
       {/* Bagian Atas: Badge & Deskripsi */}
       <div className="relative z-10 transition-transform duration-500 ease-out" style={{ transform: `translateY(${mouseOffset.y * -6}px)` }}>
         <div className="flex items-center space-x-2 mb-3">
-          <span className="inline-flex items-center space-x-1.5 px-3 py-1 rounded-full text-[10px] font-semibold bg-[#D9B76A]/20 text-[#D9B76A] border border-[#D9B76A]/40 backdrop-blur-md shadow-sm">
-            <Sparkles className="w-3 h-3 text-[#D9B76A]" />
+          <span className="inline-flex items-center space-x-1.5 px-3 py-1 rounded-full text-[10px] font-semibold bg-[#2EAF90]/20 text-[#2EAF90] border border-[#2EAF90]/40 backdrop-blur-md shadow-sm">
+            <Sparkles className="w-3 h-3 text-[#2EAF90]" />
             <span>{badgeText}</span>
           </span>
         </div>
@@ -180,121 +177,38 @@ export function Login3DVisual({
         <h2 className="text-xl md:text-2xl font-bold text-white tracking-tight leading-snug drop-shadow-sm">
           {titleText}
         </h2>
-        <p className="text-xs text-[#F5F0E6]/80 mt-1.5 leading-relaxed max-w-sm">
+        <p className="text-xs text-[#FAF7F0]/85 mt-1.5 leading-relaxed max-w-sm">
           {descText}
         </p>
       </div>
 
-      {/* Bagian Tengah: Visual 3D Interaktif (Buku Terbuka & Tumpukan Naskah Melayang) */}
+      {/* Bagian Tengah: Emblem Logo 3D Resmi Transparan (Tanpa Bungkus Kotak, Lebih Besar & Jelas) */}
       <div 
-        className="relative z-20 my-6 flex items-center justify-center perspective-1000 py-4"
-        style={{ minHeight: '230px' }}
+        className="relative z-20 my-2 flex items-center justify-center perspective-1000 py-2"
+        style={{ minHeight: '240px' }}
       >
-        {/* Kontak Bayangan Lembut di Bawah Buku */}
+        {/* Ambient Glow Lembut Hijau Toska di Belakang Logo 3D (Tanpa Kotak) */}
         <div 
-          className="absolute bottom-0 w-64 h-8 rounded-full bg-black/45 blur-lg transition-transform duration-500 ease-out pointer-events-none"
+          className="absolute w-64 h-64 rounded-full bg-[#2EAF90]/20 blur-3xl transition-transform duration-500 ease-out pointer-events-none"
           style={{
-            transform: `scale(${isHovered ? 1.08 : 1}) translate(${mouseOffset.x * 20}px, ${mouseOffset.y * 10}px)`
+            transform: `scale(${isHovered ? 1.12 : 1}) translate(${mouseOffset.x * 16}px, ${mouseOffset.y * 12}px)`
           }}
         />
 
-        {/* Kontainer Utama Objek 3D dengan Transform Style Preserve-3D */}
+        {/* Logo 3D Murni Melayang Tanpa Bungkus Kotak */}
         <div 
-          className="relative transform-style-3d transition-transform duration-500 ease-out cursor-pointer"
+          className="relative transform-style-3d transition-transform duration-500 ease-out cursor-pointer flex items-center justify-center"
           style={{
-            transform: `rotateX(${rotateX + 14}deg) rotateY(${rotateY - 8}deg) rotateZ(${mouseOffset.x * 4}deg) scale(${isHovered ? 1.04 : 1})`
+            transform: `rotateX(${rotateX}deg) rotateY(${rotateY}deg) scale(${isHovered ? 1.06 : 1})`
           }}
         >
-          {/* Buku Terbuka 3D Utama (Open Book 3D) */}
-          <div className="relative w-72 sm:w-80 h-44 flex transform-style-3d animate-float-slow shadow-2xl">
-            {/* Sayap Kiri Buku (Left Page) */}
-            <div 
-              className="w-1/2 h-full bg-[#FAF7F0] rounded-l-md border-l-4 border-y border-[#174B35] p-3.5 flex flex-col justify-between shadow-inner relative transform-style-3d origin-right transition-transform duration-500"
-              style={{
-                transform: `rotateY(${isHovered ? -12 : -18}deg)`,
-                background: 'linear-gradient(to right, #F4EEDC 0%, #FAF7F0 85%, #E6DDCC 100%)'
-              }}
-            >
-              {/* Garis Border Emas Halus Halaman */}
-              <div className="absolute inset-1.5 border border-[#D9B76A]/30 rounded-sm pointer-events-none" />
-              
-              {/* Ornamen Sudut Halaman Kiri */}
-              <div className="flex items-center justify-between text-[#D9B76A]/80 border-b border-[#D9B76A]/20 pb-1">
-                <span className="text-[7px] tracking-wider font-semibold text-[#174B35]/70 uppercase">
-                  {isIndonesian ? 'Juz 1 • Mukaddimah' : 'Juz 1 • Preface'}
-                </span>
-                <span className="text-[8px] font-arabic">١</span>
-              </div>
-
-              {/* Kaligrafi Naskah Kiri: Iqra Bismirabbika */}
-              <div className="my-auto text-center px-1">
-                <p className="font-arabic text-sm sm:text-base font-bold text-[#174B35] leading-relaxed tracking-wide" dir="rtl">
-                  اقْرَأْ بِاسْمِ رَبِّكَ الَّذِي خَلَقَ
-                </p>
-                <div className="w-12 h-0.5 bg-[#D9B76A] mx-auto my-1.5 rounded-full" />
-                <p className="text-[8px] text-[#594A3B] italic leading-tight">
-                  {isIndonesian 
-                    ? '“Bacalah dengan menyebut nama Tuhanmu yang menciptakan.”' 
-                    : '“Read in the name of your Lord who created.”'}
-                </p>
-              </div>
-
-              {/* Catatan Kaki Halaman Kiri */}
-              <div className="text-[7px] text-[#594A3B]/60 text-center font-mono">
-                [Maktabah Elektronik Codex #001]
-              </div>
-            </div>
-
-            {/* Tulang Punggung Buku Tengah (Center Spine Gutter) */}
-            <div className="w-2.5 h-full bg-gradient-to-r from-[#D0C4AC] via-[#3D2E1E] to-[#D0C4AC] shadow-inner relative z-20">
-              {/* Pita Penanda Buku Emas (Gold Bookmark Ribbon) */}
-              <div 
-                className="absolute top-0 left-1/2 -translate-x-1/2 w-2.5 h-28 bg-[#D9B76A] shadow-md rounded-b transition-transform duration-500"
-                style={{
-                  clipPath: 'polygon(0 0, 100% 0, 100% 85%, 50% 100%, 0 85%)',
-                  transform: `translateY(${isHovered ? 6 : 0}px)`
-                }}
-              />
-            </div>
-
-            {/* Sayap Kanan Buku (Right Page) */}
-            <div 
-              className="w-1/2 h-full bg-[#FAF7F0] rounded-r-md border-r-4 border-y border-[#174B35] p-3.5 flex flex-col justify-between shadow-inner relative transform-style-3d origin-left transition-transform duration-500"
-              style={{
-                transform: `rotateY(${isHovered ? 12 : 18}deg)`,
-                background: 'linear-gradient(to left, #F4EEDC 0%, #FAF7F0 85%, #E6DDCC 100%)'
-              }}
-            >
-              {/* Garis Border Emas Halus Halaman */}
-              <div className="absolute inset-1.5 border border-[#D9B76A]/30 rounded-sm pointer-events-none" />
-
-              {/* Ornamen Sudut Halaman Kanan */}
-              <div className="flex items-center justify-between text-[#D9B76A]/80 border-b border-[#D9B76A]/20 pb-1">
-                <span className="text-[8px] font-arabic">٢</span>
-                <span className="text-[7px] tracking-wider font-semibold text-[#174B35]/70 uppercase">
-                  {isIndonesian ? 'DDC 297 • Pustaka' : 'DDC 297 • Library'}
-                </span>
-              </div>
-
-              {/* Kepala Hiasan Islami (Unwan) & Logo Arab */}
-              <div className="my-auto text-center px-1">
-                <div className="inline-block p-1 rounded-full bg-[#174B35]/5 border border-[#D9B76A]/30 mb-1">
-                  <span className="text-[9px] font-arabic text-[#D9B76A]">۞</span>
-                </div>
-                <h3 className="font-arabic text-sm sm:text-base font-bold text-[#174B35] leading-snug" dir="rtl">
-                  مَكْتَبَةٌ إِلِكْتُرُونِيَّةٌ
-                </h3>
-                <p className="text-[8px] text-[#594A3B] font-medium tracking-wide mt-1">
-                  خِزَانَةُ الْعِلْمِ وَالْمَعْرِفَةِ
-                </p>
-              </div>
-
-              {/* Nomor Halaman */}
-              <div className="text-[7px] text-[#594A3B]/60 text-center font-mono">
-                {isIndonesian ? 'Hal. 2 • Terproteksi' : 'Page 2 • Protected'}
-              </div>
-            </div>
-          </div>
+          <img
+            src={OFFICIAL_LOGO_3D_URL}
+            alt="مَكْتَبَةٌ إِلِكْتُرُونِيَّةٌ"
+            decoding="async"
+            draggable={false}
+            className="w-64 sm:w-72 md:w-80 h-auto object-contain select-none animate-float-slow drop-shadow-[0_22px_36px_rgba(0,0,0,0.5)]"
+          />
         </div>
       </div>
 
@@ -313,15 +227,15 @@ export function Login3DVisual({
                 onClick={() => setActiveBadge(isSelected ? null : b.id)}
                 className={`p-2.5 rounded-xl border text-left transition-all duration-300 backdrop-blur-md flex flex-col justify-between ${
                   isSelected
-                    ? 'bg-black/40 border-[#D9B76A] shadow-md scale-[1.03]'
-                    : 'bg-black/20 border-[#D9B76A]/20 hover:bg-black/30 hover:border-[#D9B76A]/40'
+                    ? 'bg-[#0D3222]/80 border-[#2EAF90] shadow-md scale-[1.03]'
+                    : 'bg-[#0D3222]/45 border-[#2EAF90]/25 hover:bg-[#0D3222]/65 hover:border-[#2EAF90]/50'
                 }`}
               >
-                <div className="flex items-center space-x-1.5 text-[#D9B76A]">
+                <div className="flex items-center space-x-1.5 text-[#2EAF90]">
                   <Icon className="w-3.5 h-3.5 shrink-0" />
                   <span className="text-[10px] font-bold truncate text-white">{b.title}</span>
                 </div>
-                <p className="text-[9px] text-[#F5F0E6]/75 mt-1 leading-snug line-clamp-2">
+                <p className="text-[9px] text-[#FAF7F0]/80 mt-1 leading-snug line-clamp-2">
                   {b.desc}
                 </p>
               </button>
@@ -329,24 +243,19 @@ export function Login3DVisual({
           })}
         </div>
 
-        {/* Footer Brand Panel Kanan: Logo Arab Resmi (Klik untuk Refresh Halaman) */}
-        <div className="flex items-center justify-between border-t border-white/10 pt-3 text-[10px] text-white/60">
+        {/* Footer Brand Panel Kanan (Tanpa Bungkus Kotak) */}
+        <div className="flex items-center justify-between border-t border-white/15 pt-3 text-[10px] text-white/70">
           <span className="tracking-wide">
             {isIndonesian ? 'Koleksi Terverifikasi' : 'Verified Collection'}
           </span>
-          <div className="text-right">
-            <button
-              type="button"
-              onClick={triggerMaktabahRefresh}
-              title="Klik untuk memuat ulang halaman (Refresh)"
-              className="font-arabic text-base font-bold text-[#D9B76A] tracking-wider block ml-auto cursor-pointer hover:opacity-80 active:scale-95 transition-all"
-              dir="rtl"
-            >
-              مَكْتَبَةٌ إِلِكْتُرُونِيَّةٌ
-            </button>
-            <span className="text-[9px] text-white/40">
+          <div className="flex items-center gap-2.5">
+            <span className="text-[9px] text-white/55">
               {isIndonesian ? 'Hak Cipta' : 'Copyright'} &copy; 2026
             </span>
+            <MaktabahLogo
+              size="xs"
+              imageClassName="h-12 w-auto"
+            />
           </div>
         </div>
       </div>

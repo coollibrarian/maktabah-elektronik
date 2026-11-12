@@ -214,17 +214,17 @@ export function MemberManagement() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 shrink-0">
         <div className="flex items-center justify-between gap-2">
           <div className="min-w-0">
-            <h2 className="text-base sm:text-xl lg:text-2xl font-bold text-[#174B35] tracking-tight truncate">{t('librarianMembersTitle')}</h2>
-            <p className="hidden sm:block text-xs text-[#594A3B] mt-0.5 truncate">
+            <h2 className="text-base sm:text-xl lg:text-2xl font-bold text-[#166554] tracking-tight truncate">{t('librarianMembersTitle')}</h2>
+            <p className="hidden sm:block text-xs text-[#2E5244] mt-0.5 truncate">
               {t('librarianMembersSubtitle')}
             </p>
           </div>
 
           <button
             onClick={handleOpenAdd}
-            className="sm:hidden py-1.5 px-3 rounded-xl bg-[#174B35] text-white text-[11px] font-semibold flex items-center space-x-1 shadow-xs shrink-0 cursor-pointer"
+            className="sm:hidden py-1.5 px-3 rounded-xl bg-[#166554] text-white text-[11px] font-semibold flex items-center space-x-1 shadow-xs shrink-0 cursor-pointer"
           >
-            <Plus className="w-3.5 h-3.5 text-[#D9B76A]" />
+            <Plus className="w-3.5 h-3.5 text-[#2EAF90]" />
             <span>{t('addNewMemberBtn')}</span>
           </button>
         </div>
@@ -240,15 +240,15 @@ export function MemberManagement() {
                 setPage(1);
               }}
               placeholder={t('searchMemberPlaceholder')}
-              className="w-full pl-9 pr-3 py-1.5 sm:py-2 rounded-xl bg-white border border-[#D9B76A]/25 text-xs text-[#211E19] focus:outline-none focus:border-[#174B35]"
+              className="w-full pl-9 pr-3 py-1.5 sm:py-2 rounded-xl bg-white border border-[#2EAF90]/25 text-xs text-[#0D3222] focus:outline-none focus:border-[#166554]"
             />
           </div>
 
           <button
             onClick={handleOpenAdd}
-            className="hidden sm:flex py-2 px-3.5 rounded-xl bg-[#174B35] hover:bg-[#123d2b] text-white text-xs font-semibold items-center space-x-1.5 transition-all shadow-sm cursor-pointer shrink-0"
+            className="hidden sm:flex py-2 px-3.5 rounded-xl bg-[#166554] hover:bg-[#0D3222] text-white text-xs font-semibold items-center space-x-1.5 transition-all shadow-sm cursor-pointer shrink-0"
           >
-            <Plus className="w-4 h-4 text-[#D9B76A]" />
+            <Plus className="w-4 h-4 text-[#2EAF90]" />
             <span>{t('addNewMemberBtn')}</span>
           </button>
         </div>
@@ -279,39 +279,39 @@ export function MemberManagement() {
       )}
 
       {/* Daftar Pemustaka: Mobile & Tablet Cards (xl:hidden) & Desktop Table (hidden xl:block) */}
-      <div className="bg-white rounded-2xl lg:rounded-3xl border border-[#D9B76A]/20 shadow-sm overflow-hidden">
+      <div className="bg-white rounded-2xl lg:rounded-3xl border border-[#2EAF90]/20 shadow-sm overflow-hidden">
         {/* 1. Mobile & Tablet Card View */}
         <div className="xl:hidden p-2.5 sm:p-3.5">
           {loading ? (
             <div className="py-12 px-4 text-center text-gray-500">
-              <Loader2 className="w-6 h-6 animate-spin mx-auto text-[#174B35] mb-2" />
+              <Loader2 className="w-6 h-6 animate-spin mx-auto text-[#166554] mb-2" />
               <span>{t('loadingMembers')}</span>
             </div>
           ) : members.length === 0 ? (
-            <div className="py-12 px-4 text-center text-[#594A3B]">
-              <Users className="w-10 h-10 text-[#D9B76A] mx-auto mb-2" />
-              <p className="font-bold text-sm text-[#211E19]">{t('noMatchingMembers')}</p>
+            <div className="py-12 px-4 text-center text-[#2E5244]">
+              <Users className="w-10 h-10 text-[#2EAF90] mx-auto mb-2" />
+              <p className="font-bold text-sm text-[#0D3222]">{t('noMatchingMembers')}</p>
             </div>
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               {members.map((m) => (
-                <div key={m.id} className="p-4 rounded-2xl bg-[#FAF7F2]/60 border border-[#D9B76A]/20 flex flex-col justify-between space-y-3 hover:bg-white hover:border-[#174B35]/30 transition-all">
+                <div key={m.id} className="p-4 rounded-2xl bg-[#FAF7F0]/60 border border-[#2EAF90]/20 flex flex-col justify-between space-y-3 hover:bg-white hover:border-[#166554]/30 transition-all">
                   <div className="flex items-start space-x-3 min-w-0">
                     <UserAvatar
                       avatarPath={m.avatar_path}
                       name={m.display_name || m.email}
                       size="md"
-                      borderClassName="border-[#174B35]/20"
+                      borderClassName="border-[#166554]/20"
                     />
                     <div className="min-w-0 flex-1 space-y-0.5">
                       <div className="flex items-center justify-between">
-                        <span className="font-bold text-xs text-[#211E19] truncate">{m.display_name || 'Tanpa Nama'}</span>
+                        <span className="font-bold text-xs text-[#0D3222] truncate">{m.display_name || 'Tanpa Nama'}</span>
                         <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 font-semibold capitalize">
                           {m.role}
                         </span>
                       </div>
-                      <div className="text-[11px] text-[#594A3B] truncate font-mono">{m.email || '-'}</div>
-                      <div className="text-[10px] font-mono font-bold text-[#174B35] bg-[#174B35]/10 px-1.5 py-0.5 rounded-md inline-block">
+                      <div className="text-[11px] text-[#2E5244] truncate font-mono">{m.email || '-'}</div>
+                      <div className="text-[10px] font-mono font-bold text-[#166554] bg-[#166554]/10 px-1.5 py-0.5 rounded-md inline-block">
                         {formatMemberNumber({ role: m.role, createdAt: m.created_at, id: m.id })}
                       </div>
                       <div className="text-[10px] text-gray-400 flex items-center space-x-1 pt-0.5">
@@ -337,10 +337,10 @@ export function MemberManagement() {
                     <div className="flex items-center space-x-1.5">
                       <button
                         onClick={() => setCardModalMember(m)}
-                        className="p-1.5 rounded-lg text-[#174B35] bg-[#174B35]/10 hover:bg-[#174B35]/20 transition-colors"
+                        className="p-1.5 rounded-lg text-[#166554] bg-[#166554]/10 hover:bg-[#166554]/20 transition-colors"
                         title="Cetak Kartu Anggota Digital"
                       >
-                        <CreditCard className="w-4 h-4 text-[#D9B76A]" />
+                        <CreditCard className="w-4 h-4 text-[#2EAF90]" />
                       </button>
                       <button
                         onClick={() => setViewingMember(m)}
@@ -375,7 +375,7 @@ export function MemberManagement() {
         {/* 2. Desktop Table View */}
         <div className="hidden xl:block overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="bg-[#F5F0E6] text-[#174B35] font-bold border-b border-[#D9B76A]/20">
+            <thead className="bg-[#FAF7F0] text-[#166554] font-bold border-b border-[#2EAF90]/20">
               <tr>
                 <th className="py-3 px-4">{t('memberNameColTitle')}</th>
                 <th className="py-3 px-4">{t('memberEmailColTitle')}</th>
@@ -389,15 +389,15 @@ export function MemberManagement() {
               {loading ? (
                 <tr>
                   <td colSpan={6} className="py-12 text-center text-gray-500">
-                    <Loader2 className="w-6 h-6 animate-spin mx-auto text-[#174B35] mb-2" />
+                    <Loader2 className="w-6 h-6 animate-spin mx-auto text-[#166554] mb-2" />
                     <span>{t('loadingMembers')}</span>
                   </td>
                 </tr>
               ) : members.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="py-12 text-center text-[#594A3B]">
-                    <Users className="w-10 h-10 text-[#D9B76A] mx-auto mb-2" />
-                    <p className="font-bold text-sm text-[#211E19]">{t('noMembersFound')}</p>
+                  <td colSpan={6} className="py-12 text-center text-[#2E5244]">
+                    <Users className="w-10 h-10 text-[#2EAF90] mx-auto mb-2" />
+                    <p className="font-bold text-sm text-[#0D3222]">{t('noMembersFound')}</p>
                   </td>
                 </tr>
               ) : (
@@ -409,17 +409,17 @@ export function MemberManagement() {
                           avatarPath={m.avatar_path}
                           name={m.display_name || m.email}
                           size="sm"
-                          borderClassName="border-[#174B35]/20"
+                          borderClassName="border-[#166554]/20"
                         />
                         <div>
-                          <div className="font-bold text-[#211E19]">{m.display_name || 'Tanpa Nama'}</div>
-                          <div className="text-[10px] text-[#174B35] font-mono font-bold">
+                          <div className="font-bold text-[#0D3222]">{m.display_name || 'Tanpa Nama'}</div>
+                          <div className="text-[10px] text-[#166554] font-mono font-bold">
                             {formatMemberNumber({ role: m.role, createdAt: m.created_at, id: m.id })}
                           </div>
                         </div>
                       </div>
                     </td>
-                    <td className="py-3 px-4 font-mono text-[#594A3B]">
+                    <td className="py-3 px-4 font-mono text-[#2E5244]">
                       {m.email || '-'}
                     </td>
                     <td className="py-3 px-4">
@@ -449,10 +449,10 @@ export function MemberManagement() {
                       <div className="flex items-center justify-end space-x-1.5">
                         <button
                           onClick={() => setCardModalMember(m)}
-                          className="p-1.5 rounded-lg text-[#174B35] hover:bg-[#174B35]/10 transition-colors"
+                          className="p-1.5 rounded-lg text-[#166554] hover:bg-[#166554]/10 transition-colors"
                           title="Cetak Kartu Anggota Digital"
                         >
-                          <CreditCard className="w-4 h-4 text-[#D9B76A]" />
+                          <CreditCard className="w-4 h-4 text-[#2EAF90]" />
                         </button>
                         <button
                           onClick={() => setViewingMember(m)}
@@ -486,13 +486,13 @@ export function MemberManagement() {
 
         {/* Paginasi Toolbar */}
         {totalCount > pageSize && (
-          <div className="flex items-center justify-between p-4 border-t border-gray-100 text-xs text-[#594A3B]">
+          <div className="flex items-center justify-between p-4 border-t border-gray-100 text-xs text-[#2E5244]">
             <span>{t('showingRecords')} {members.length} {t('ofRecords')} {totalCount} {t('memberRole').toLowerCase()}</span>
             <div className="flex items-center space-x-2">
               <button
                 disabled={page <= 1 || loading}
                 onClick={() => setPage(prev => Math.max(1, prev - 1))}
-                className="px-3 py-1.5 rounded-xl border border-gray-200 text-[#594A3B] disabled:opacity-40 hover:bg-gray-50 flex items-center space-x-1 cursor-pointer"
+                className="px-3 py-1.5 rounded-xl border border-gray-200 text-[#2E5244] disabled:opacity-40 hover:bg-gray-50 flex items-center space-x-1 cursor-pointer"
               >
                 <ChevronLeft className="w-4 h-4" />
                 <span>{t('previousPage')}</span>
@@ -501,7 +501,7 @@ export function MemberManagement() {
               <button
                 disabled={page >= totalPages || loading}
                 onClick={() => setPage(prev => Math.min(totalPages, prev + 1))}
-                className="px-3 py-1.5 rounded-xl border border-gray-200 text-[#594A3B] disabled:opacity-40 hover:bg-gray-50 flex items-center space-x-1 cursor-pointer"
+                className="px-3 py-1.5 rounded-xl border border-gray-200 text-[#2E5244] disabled:opacity-40 hover:bg-gray-50 flex items-center space-x-1 cursor-pointer"
               >
                 <span>{t('nextPage')}</span>
                 <ChevronRight className="w-4 h-4" />
@@ -516,13 +516,13 @@ export function MemberManagement() {
       {/* ======================================================== */}
       {showAddModal && (
         <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-[#D9B76A]/20 space-y-5">
+          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-[#2EAF90]/20 space-y-5">
             <div className="flex items-center justify-between pb-3 border-b border-gray-100">
               <div className="flex items-center space-x-2.5">
-                <div className="w-9 h-9 rounded-xl bg-[#174B35] flex items-center justify-center text-[#D9B76A]">
+                <div className="w-9 h-9 rounded-xl bg-[#166554] flex items-center justify-center text-[#2EAF90]">
                   <UserPlus className="w-5 h-5" />
                 </div>
-                <h3 className="font-bold text-base text-[#174B35]">Tambah Pemustaka Baru</h3>
+                <h3 className="font-bold text-base text-[#166554]">Tambah Pemustaka Baru</h3>
               </div>
               <button 
                 onClick={() => setShowAddModal(false)}
@@ -541,7 +541,7 @@ export function MemberManagement() {
 
             <form onSubmit={handleAddSubmit} className="space-y-4">
               <div>
-                <label className="block text-xs font-semibold text-[#211E19] mb-1">
+                <label className="block text-xs font-semibold text-[#0D3222] mb-1">
                   Nama Lengkap Pemustaka <span className="text-red-500">*</span>
                 </label>
                 <input
@@ -550,12 +550,12 @@ export function MemberManagement() {
                   value={addFormData.fullName}
                   onChange={(e) => setAddFormData({ ...addFormData, fullName: e.target.value })}
                   placeholder="Contoh: Muhammad Dimas"
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-xs focus:outline-none focus:border-[#174B35]"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-xs focus:outline-none focus:border-[#166554]"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-[#211E19] mb-1">
+                <label className="block text-xs font-semibold text-[#0D3222] mb-1">
                   Alamat Email Akun <span className="text-red-500">*</span>
                 </label>
                 <div className="relative">
@@ -566,13 +566,13 @@ export function MemberManagement() {
                     value={addFormData.email}
                     onChange={(e) => setAddFormData({ ...addFormData, email: e.target.value })}
                     placeholder="nama@email.com"
-                    className="w-full pl-9 pr-3.5 py-2.5 rounded-xl border border-gray-200 text-xs focus:outline-none focus:border-[#174B35]"
+                    className="w-full pl-9 pr-3.5 py-2.5 rounded-xl border border-gray-200 text-xs focus:outline-none focus:border-[#166554]"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-[#211E19] mb-1">
+                <label className="block text-xs font-semibold text-[#0D3222] mb-1">
                   Kata Sandi <span className="text-red-500">*</span>
                 </label>
                 <div className="relative">
@@ -584,13 +584,13 @@ export function MemberManagement() {
                     value={addFormData.password}
                     onChange={(e) => setAddFormData({ ...addFormData, password: e.target.value })}
                     placeholder="Minimal 8 karakter"
-                    className="w-full pl-9 pr-3.5 py-2.5 rounded-xl border border-gray-200 text-xs focus:outline-none focus:border-[#174B35]"
+                    className="w-full pl-9 pr-3.5 py-2.5 rounded-xl border border-gray-200 text-xs focus:outline-none focus:border-[#166554]"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-[#211E19] mb-1">
+                <label className="block text-xs font-semibold text-[#0D3222] mb-1">
                   Konfirmasi Kata Sandi <span className="text-red-500">*</span>
                 </label>
                 <div className="relative">
@@ -601,13 +601,13 @@ export function MemberManagement() {
                     value={addFormData.confirmPassword}
                     onChange={(e) => setAddFormData({ ...addFormData, confirmPassword: e.target.value })}
                     placeholder="Ulangi kata sandi"
-                    className="w-full pl-9 pr-3.5 py-2.5 rounded-xl border border-gray-200 text-xs focus:outline-none focus:border-[#174B35]"
+                    className="w-full pl-9 pr-3.5 py-2.5 rounded-xl border border-gray-200 text-xs focus:outline-none focus:border-[#166554]"
                   />
                 </div>
               </div>
 
-              <div className="p-3 rounded-xl bg-[#FAF7F2] border border-[#D9B76A]/20 text-[11px] text-[#594A3B] flex items-center space-x-2">
-                <ShieldCheck className="w-4 h-4 text-[#174B35] shrink-0" />
+              <div className="p-3 rounded-xl bg-[#FAF7F0] border border-[#2EAF90]/20 text-[11px] text-[#2E5244] flex items-center space-x-2">
+                <ShieldCheck className="w-4 h-4 text-[#166554] shrink-0" />
                 <span>Akun baru akan otomatis mendapatkan peran sebagai <strong>Pemustaka (member)</strong>.</span>
               </div>
 
@@ -622,7 +622,7 @@ export function MemberManagement() {
                 <button
                   type="submit"
                   disabled={addSubmitting}
-                  className="px-4 py-2 rounded-xl bg-[#174B35] hover:bg-[#123d2b] text-white text-xs font-semibold flex items-center space-x-1.5 shadow-sm disabled:opacity-50"
+                  className="px-4 py-2 rounded-xl bg-[#166554] hover:bg-[#0D3222] text-white text-xs font-semibold flex items-center space-x-1.5 shadow-sm disabled:opacity-50"
                 >
                   {addSubmitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <span>Daftarkan Pemustaka</span>}
                 </button>
@@ -637,13 +637,13 @@ export function MemberManagement() {
       {/* ======================================================== */}
       {editingMember && (
         <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-[#D9B76A]/20 space-y-5">
+          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-[#2EAF90]/20 space-y-5">
             <div className="flex items-center justify-between pb-3 border-b border-gray-100">
               <div className="flex items-center space-x-2.5">
-                <div className="w-9 h-9 rounded-xl bg-[#174B35] flex items-center justify-center text-[#D9B76A]">
+                <div className="w-9 h-9 rounded-xl bg-[#166554] flex items-center justify-center text-[#2EAF90]">
                   <Edit className="w-5 h-5" />
                 </div>
-                <h3 className="font-bold text-base text-[#174B35]">Edit Identitas Pemustaka</h3>
+                <h3 className="font-bold text-base text-[#166554]">Edit Identitas Pemustaka</h3>
               </div>
               <button 
                 onClick={() => setEditingMember(null)}
@@ -672,7 +672,7 @@ export function MemberManagement() {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-[#211E19] mb-1">
+                <label className="block text-xs font-semibold text-[#0D3222] mb-1">
                   Nama Tampilan Pemustaka <span className="text-red-500">*</span>
                 </label>
                 <input
@@ -681,7 +681,7 @@ export function MemberManagement() {
                   value={editDisplayName}
                   onChange={(e) => setEditDisplayName(e.target.value)}
                   placeholder="Masukkan nama tampilan"
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-xs focus:outline-none focus:border-[#174B35]"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-xs focus:outline-none focus:border-[#166554]"
                 />
               </div>
 
@@ -696,7 +696,7 @@ export function MemberManagement() {
                 <button
                   type="submit"
                   disabled={editSubmitting}
-                  className="px-4 py-2 rounded-xl bg-[#174B35] hover:bg-[#123d2b] text-white text-xs font-semibold flex items-center space-x-1.5 shadow-sm disabled:opacity-50"
+                  className="px-4 py-2 rounded-xl bg-[#166554] hover:bg-[#0D3222] text-white text-xs font-semibold flex items-center space-x-1.5 shadow-sm disabled:opacity-50"
                 >
                   {editSubmitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <span>Simpan Perubahan</span>}
                 </button>
@@ -711,7 +711,7 @@ export function MemberManagement() {
       {/* ======================================================== */}
       {viewingMember && (
         <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl border border-[#D9B76A]/20 space-y-5 text-center">
+          <div className="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl border border-[#2EAF90]/20 space-y-5 text-center">
             <div className="flex justify-end">
               <button 
                 onClick={() => setViewingMember(null)}
@@ -726,27 +726,27 @@ export function MemberManagement() {
                 avatarPath={viewingMember.avatar_path}
                 name={viewingMember.display_name || viewingMember.email}
                 size="lg"
-                borderClassName="border-2 border-[#D9B76A]"
+                borderClassName="border-2 border-[#2EAF90]"
               />
               <div>
-                <h3 className="font-bold text-base text-[#211E19]">
+                <h3 className="font-bold text-base text-[#0D3222]">
                   {viewingMember.display_name || 'Tanpa Nama'}
                 </h3>
-                <p className="text-xs text-[#594A3B] font-mono mt-0.5">{viewingMember.email}</p>
+                <p className="text-xs text-[#2E5244] font-mono mt-0.5">{viewingMember.email}</p>
               </div>
               <span className="px-3 py-1 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 text-xs font-bold capitalize">
                 Role: {viewingMember.role}
               </span>
             </div>
 
-            <div className="p-3.5 rounded-2xl bg-[#FAF7F2] border border-[#D9B76A]/20 text-xs text-[#594A3B] space-y-2 text-left">
+            <div className="p-3.5 rounded-2xl bg-[#FAF7F0] border border-[#2EAF90]/20 text-xs text-[#2E5244] space-y-2 text-left">
               <div className="flex items-center justify-between">
                 <span className="text-gray-400">ID Anggota:</span>
-                <span className="font-mono text-[11px] font-semibold text-[#211E19]">{viewingMember.id.substring(0, 12)}...</span>
+                <span className="font-mono text-[11px] font-semibold text-[#0D3222]">{viewingMember.id.substring(0, 12)}...</span>
               </div>
               <div className="flex items-center justify-between">
                 <span className="text-gray-400">Tanggal Bergabung:</span>
-                <span className="font-semibold text-[#211E19]">
+                <span className="font-semibold text-[#0D3222]">
                   {new Date(viewingMember.created_at).toLocaleDateString('id-ID', {
                     day: 'numeric',
                     month: 'long',
@@ -765,7 +765,7 @@ export function MemberManagement() {
 
             <button
               onClick={() => setViewingMember(null)}
-              className="w-full py-2.5 rounded-xl bg-[#174B35] text-white text-xs font-semibold hover:bg-[#123d2b]"
+              className="w-full py-2.5 rounded-xl bg-[#166554] text-white text-xs font-semibold hover:bg-[#0D3222]"
             >
               Tutup
             </button>
@@ -786,8 +786,8 @@ export function MemberManagement() {
             <p className="text-xs text-gray-500 leading-relaxed">
               Apakah Anda yakin ingin menghapus data profil pemustaka <strong>"{deletingMember.display_name || deletingMember.email}"</strong>?
             </p>
-            <div className="p-3 rounded-2xl bg-[#F5F0E6] border border-[#D9B76A]/30 text-left text-[11px] text-[#594A3B] space-y-1">
-              <span className="font-bold text-[#174B35] block">Catatan Keamanan &amp; Akun:</span>
+            <div className="p-3 rounded-2xl bg-[#FAF7F0] border border-[#2EAF90]/30 text-left text-[11px] text-[#2E5244] space-y-1">
+              <span className="font-bold text-[#166554] block">Catatan Keamanan &amp; Akun:</span>
               <p className="leading-snug">
                 Tindakan ini menghapus profil keanggotaan dan riwayat perpustakaan dari aplikasi secara permanen. Kredensial akun Supabase Auth dapat dikelola atau dihapus oleh pemilik proyek melalui <strong>Supabase Dashboard &rarr; Authentication</strong>.
               </p>

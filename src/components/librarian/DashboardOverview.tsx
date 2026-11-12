@@ -153,12 +153,12 @@ export function DashboardOverview({ onNavigateToTab }: DashboardOverviewProps) {
   };
 
   return (
-    <div className="w-full space-y-4 lg:space-y-6">
+    <div className="w-full flex-1 flex flex-col justify-between gap-2.5 sm:gap-4 lg:gap-6 min-h-0">
       {/* Header Overview Ringkas */}
-      <div className="flex flex-wrap items-center justify-between gap-2 bg-white p-2.5 sm:p-3.5 lg:p-4 rounded-2xl border border-[#D9B76A]/20 shadow-2xs shrink-0">
+      <div className="flex flex-wrap items-center justify-between gap-2 bg-white p-2.5 sm:p-3.5 lg:p-4 rounded-2xl border border-[#2EAF90]/20 shadow-2xs shrink-0">
         <div className="min-w-0">
-          <h2 className="text-base sm:text-xl font-bold text-[#174B35] font-serif tracking-tight truncate">{t('librarianDashboardTitle')}</h2>
-          <p className="text-[10px] sm:text-xs text-[#594A3B] mt-0.5 line-clamp-1">
+          <h2 className="text-base sm:text-xl font-bold text-[#166554] font-serif tracking-tight truncate">{t('librarianDashboardTitle')}</h2>
+          <p className="text-[10px] sm:text-xs text-[#2E5244] mt-0.5 line-clamp-1">
             {t('librarianDashboardSubtitle')}
           </p>
         </div>
@@ -166,17 +166,17 @@ export function DashboardOverview({ onNavigateToTab }: DashboardOverviewProps) {
         <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
           <button
             onClick={() => { setReportTab('executive'); setShowReportModal(true); }}
-            className="inline-flex items-center space-x-1.5 py-1.5 px-2.5 sm:px-3 rounded-xl bg-[#174B35] hover:bg-[#123d2b] text-white text-[11px] sm:text-xs font-semibold shadow-2xs transition-all cursor-pointer"
+            className="inline-flex items-center space-x-1.5 py-1.5 px-2.5 sm:px-3 rounded-xl bg-[#166554] hover:bg-[#0D3222] text-white text-[11px] sm:text-xs font-semibold shadow-2xs transition-all cursor-pointer"
             title="Buka pratinjau cetak dan ekspor berkas laporan resmi"
           >
-            <Printer className="w-3.5 h-3.5 text-[#D9B76A]" />
+            <Printer className="w-3.5 h-3.5 text-[#2EAF90]" />
             <span>{t('exportReport')}</span>
           </button>
 
           <button
             onClick={loadDashboardData}
             disabled={loading}
-            className="inline-flex items-center space-x-1.5 py-1.5 px-2.5 sm:px-3 rounded-xl bg-[#FAF8F5] border border-[#D9B76A]/30 text-[11px] sm:text-xs font-semibold text-[#174B35] hover:bg-gray-100 shadow-2xs cursor-pointer"
+            className="inline-flex items-center space-x-1.5 py-1.5 px-2.5 sm:px-3 rounded-xl bg-[#FAF7F0] border border-[#2EAF90]/30 text-[11px] sm:text-xs font-semibold text-[#166554] hover:bg-gray-100 shadow-2xs cursor-pointer"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
             <span className="hidden xs:inline">{t('reset')}</span>
@@ -193,16 +193,16 @@ export function DashboardOverview({ onNavigateToTab }: DashboardOverviewProps) {
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-3 shrink-0">
         <div 
           onClick={() => onNavigateToTab('books')}
-          className="p-2.5 sm:p-3.5 lg:p-4 rounded-2xl bg-white border border-[#D9B76A]/20 shadow-2xs hover:shadow-xs transition-all cursor-pointer group"
+          className="p-2.5 sm:p-3.5 lg:p-4 rounded-2xl bg-white border border-[#2EAF90]/20 shadow-2xs hover:shadow-xs transition-all cursor-pointer group"
         >
-          <div className="flex items-center justify-between text-[#594A3B]">
+          <div className="flex items-center justify-between text-[#2E5244]">
             <span className="text-[10px] sm:text-xs font-semibold truncate">{t('statTotalBooks')}</span>
-            <div className="w-5 h-5 sm:w-6 sm:h-6 rounded-lg bg-[#174B35]/10 flex items-center justify-center text-[#174B35] group-hover:bg-[#174B35] group-hover:text-white transition-all shrink-0">
+            <div className="w-5 h-5 sm:w-6 sm:h-6 rounded-lg bg-[#166554]/10 flex items-center justify-center text-[#166554] group-hover:bg-[#166554] group-hover:text-white transition-all shrink-0">
               <BookMarked className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
             </div>
           </div>
-          <p className="text-xl sm:text-2xl lg:text-3xl font-bold font-serif text-[#174B35] mt-0.5 sm:mt-1.5">{activeBooksCount}</p>
-          <div className="flex items-center space-x-1 text-[9px] sm:text-[11px] text-[#594A3B] mt-0.5 font-mono truncate">
+          <p className="text-xl sm:text-2xl lg:text-3xl font-bold font-serif text-[#166554] mt-0.5 sm:mt-1.5">{activeBooksCount}</p>
+          <div className="flex items-center space-x-1 text-[9px] sm:text-[11px] text-[#2E5244] mt-0.5 font-mono truncate">
             <span>{draftBooksCount} Draft</span>
             <span>&bull;</span>
             <span>{archivedBooksCount} Arch</span>
@@ -211,16 +211,16 @@ export function DashboardOverview({ onNavigateToTab }: DashboardOverviewProps) {
 
         <div 
           onClick={() => onNavigateToTab('members')}
-          className="p-2.5 sm:p-3.5 lg:p-4 rounded-2xl bg-white border border-[#D9B76A]/20 shadow-2xs hover:shadow-xs transition-all cursor-pointer group"
+          className="p-2.5 sm:p-3.5 lg:p-4 rounded-2xl bg-white border border-[#2EAF90]/20 shadow-2xs hover:shadow-xs transition-all cursor-pointer group"
         >
-          <div className="flex items-center justify-between text-[#594A3B]">
+          <div className="flex items-center justify-between text-[#2E5244]">
             <span className="text-[10px] sm:text-xs font-semibold truncate">{t('statTotalMembers')}</span>
-            <div className="w-5 h-5 sm:w-6 sm:h-6 rounded-lg bg-[#174B35]/10 flex items-center justify-center text-[#174B35] group-hover:bg-[#174B35] group-hover:text-white transition-all shrink-0">
+            <div className="w-5 h-5 sm:w-6 sm:h-6 rounded-lg bg-[#166554]/10 flex items-center justify-center text-[#166554] group-hover:bg-[#166554] group-hover:text-white transition-all shrink-0">
               <Users className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
             </div>
           </div>
-          <p className="text-xl sm:text-2xl lg:text-3xl font-bold font-serif text-[#174B35] mt-0.5 sm:mt-1.5">{membersCount}</p>
-          <p className="text-[9px] sm:text-[11px] text-[#594A3B] mt-0.5 flex items-center space-x-1 truncate">
+          <p className="text-xl sm:text-2xl lg:text-3xl font-bold font-serif text-[#166554] mt-0.5 sm:mt-1.5">{membersCount}</p>
+          <p className="text-[9px] sm:text-[11px] text-[#2E5244] mt-0.5 flex items-center space-x-1 truncate">
             <ShieldCheck className="w-3 h-3 text-emerald-600 shrink-0" />
             <span>{t('memberRole')}: {t('activeStatus')}</span>
           </p>
@@ -228,29 +228,29 @@ export function DashboardOverview({ onNavigateToTab }: DashboardOverviewProps) {
 
         <div 
           onClick={() => onNavigateToTab('categories')}
-          className="p-2.5 sm:p-3.5 lg:p-4 rounded-2xl bg-white border border-[#D9B76A]/20 shadow-2xs hover:shadow-xs transition-all cursor-pointer group"
+          className="p-2.5 sm:p-3.5 lg:p-4 rounded-2xl bg-white border border-[#2EAF90]/20 shadow-2xs hover:shadow-xs transition-all cursor-pointer group"
         >
-          <div className="flex items-center justify-between text-[#594A3B]">
+          <div className="flex items-center justify-between text-[#2E5244]">
             <span className="text-[10px] sm:text-xs font-semibold truncate">{t('statCategories')}</span>
-            <div className="w-5 h-5 sm:w-6 sm:h-6 rounded-lg bg-[#174B35]/10 flex items-center justify-center text-[#174B35] group-hover:bg-[#174B35] group-hover:text-white transition-all shrink-0">
+            <div className="w-5 h-5 sm:w-6 sm:h-6 rounded-lg bg-[#166554]/10 flex items-center justify-center text-[#166554] group-hover:bg-[#166554] group-hover:text-white transition-all shrink-0">
               <FolderTree className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
             </div>
           </div>
-          <p className="text-xl sm:text-2xl lg:text-3xl font-bold font-serif text-[#174B35] mt-0.5 sm:mt-1.5">{categories.length}</p>
-          <p className="text-[9px] sm:text-[11px] text-[#594A3B] mt-0.5 truncate">{t('fieldsOfStudyBadge')}</p>
+          <p className="text-xl sm:text-2xl lg:text-3xl font-bold font-serif text-[#166554] mt-0.5 sm:mt-1.5">{categories.length}</p>
+          <p className="text-[9px] sm:text-[11px] text-[#2E5244] mt-0.5 truncate">{t('fieldsOfStudyBadge')}</p>
         </div>
 
         <div 
           onClick={() => onNavigateToTab('ddc')}
-          className="p-2.5 sm:p-3.5 lg:p-4 rounded-2xl bg-white border border-[#D9B76A]/20 shadow-2xs hover:shadow-xs transition-all cursor-pointer group"
+          className="p-2.5 sm:p-3.5 lg:p-4 rounded-2xl bg-white border border-[#2EAF90]/20 shadow-2xs hover:shadow-xs transition-all cursor-pointer group"
         >
-          <div className="flex items-center justify-between text-[#594A3B]">
+          <div className="flex items-center justify-between text-[#2E5244]">
             <span className="text-[10px] sm:text-xs font-semibold truncate">{t('statDdcVerified')}</span>
-            <div className="w-5 h-5 sm:w-6 sm:h-6 rounded-lg bg-[#174B35]/10 flex items-center justify-center text-[#174B35] group-hover:bg-[#174B35] group-hover:text-white transition-all shrink-0">
+            <div className="w-5 h-5 sm:w-6 sm:h-6 rounded-lg bg-[#166554]/10 flex items-center justify-center text-[#166554] group-hover:bg-[#166554] group-hover:text-white transition-all shrink-0">
               <Binary className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
             </div>
           </div>
-          <p className="text-xl sm:text-2xl lg:text-3xl font-bold font-serif text-[#174B35] mt-0.5 sm:mt-1.5">{ddcStats.verified}</p>
+          <p className="text-xl sm:text-2xl lg:text-3xl font-bold font-serif text-[#166554] mt-0.5 sm:mt-1.5">{ddcStats.verified}</p>
           <p className="text-[9px] sm:text-[11px] text-emerald-700 mt-0.5 font-medium truncate">
             {ddcStats.verified} {t('success')}
           </p>
@@ -258,14 +258,14 @@ export function DashboardOverview({ onNavigateToTab }: DashboardOverviewProps) {
       </div>
 
       {/* Segmented Panel Switcher untuk Mobile & Tablet (< 1024px) */}
-      <div className="lg:hidden grid grid-cols-4 gap-1 p-1 rounded-2xl bg-white border border-[#D9B76A]/30 shadow-2xs shrink-0">
+      <div className="lg:hidden grid grid-cols-4 gap-1 p-1 rounded-2xl bg-white border border-[#2EAF90]/30 shadow-2xs shrink-0">
         <button
           type="button"
           onClick={() => setMobilePanelTab('shelf3d')}
           className={`py-1.5 px-1.5 rounded-xl text-[10px] sm:text-xs font-bold flex items-center justify-center space-x-1 transition-all cursor-pointer ${
             mobilePanelTab === 'shelf3d'
-              ? 'bg-[#174B35] text-[#D9B76A] shadow-xs'
-              : 'text-[#594A3B] hover:bg-[#F5F0E6]'
+              ? 'bg-[#166554] text-[#2EAF90] shadow-xs'
+              : 'text-[#2E5244] hover:bg-[#FAF7F0]'
           }`}
         >
           <Box className="w-3.5 h-3.5 shrink-0" />
@@ -278,8 +278,8 @@ export function DashboardOverview({ onNavigateToTab }: DashboardOverviewProps) {
           onClick={() => setMobilePanelTab('categories')}
           className={`py-1.5 px-1.5 rounded-xl text-[10px] sm:text-xs font-bold flex items-center justify-center space-x-1 transition-all cursor-pointer ${
             mobilePanelTab === 'categories'
-              ? 'bg-[#174B35] text-[#D9B76A] shadow-xs'
-              : 'text-[#594A3B] hover:bg-[#F5F0E6]'
+              ? 'bg-[#166554] text-[#2EAF90] shadow-xs'
+              : 'text-[#2E5244] hover:bg-[#FAF7F0]'
           }`}
         >
           <FolderTree className="w-3.5 h-3.5 shrink-0" />
@@ -290,8 +290,8 @@ export function DashboardOverview({ onNavigateToTab }: DashboardOverviewProps) {
           onClick={() => setMobilePanelTab('activity')}
           className={`py-1.5 px-1.5 rounded-xl text-[10px] sm:text-xs font-bold flex items-center justify-center space-x-1 transition-all cursor-pointer ${
             mobilePanelTab === 'activity'
-              ? 'bg-[#174B35] text-[#D9B76A] shadow-xs'
-              : 'text-[#594A3B] hover:bg-[#F5F0E6]'
+              ? 'bg-[#166554] text-[#2EAF90] shadow-xs'
+              : 'text-[#2E5244] hover:bg-[#FAF7F0]'
           }`}
         >
           <Activity className="w-3.5 h-3.5 shrink-0" />
@@ -302,8 +302,8 @@ export function DashboardOverview({ onNavigateToTab }: DashboardOverviewProps) {
           onClick={() => setMobilePanelTab('guide')}
           className={`py-1.5 px-1.5 rounded-xl text-[10px] sm:text-xs font-bold flex items-center justify-center space-x-1 transition-all cursor-pointer ${
             mobilePanelTab === 'guide'
-              ? 'bg-[#174B35] text-[#D9B76A] shadow-xs'
-              : 'text-[#594A3B] hover:bg-[#F5F0E6]'
+              ? 'bg-[#166554] text-[#2EAF90] shadow-xs'
+              : 'text-[#2E5244] hover:bg-[#FAF7F0]'
           }`}
         >
           <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
@@ -321,16 +321,16 @@ export function DashboardOverview({ onNavigateToTab }: DashboardOverviewProps) {
       {/* Grid Distribusi Kategori & Status DDC */}
       <div className={`${mobilePanelTab === 'guide' || mobilePanelTab === 'shelf3d' ? 'hidden lg:grid' : 'grid flex-1 min-h-0'} grid-cols-1 lg:grid-cols-2 gap-3 lg:gap-4`}>
         {/* Distribusi Koleksi Berdasarkan Kategori */}
-        <div className={`${mobilePanelTab === 'categories' ? 'flex' : 'hidden lg:flex'} p-3.5 sm:p-4 lg:p-5 rounded-2xl bg-white border border-[#D9B76A]/20 shadow-2xs flex-col justify-between min-h-0 overflow-hidden`}>
+        <div className={`${mobilePanelTab === 'categories' ? 'flex' : 'hidden lg:flex'} p-3.5 sm:p-4 lg:p-5 rounded-2xl bg-white border border-[#2EAF90]/20 shadow-2xs flex-col justify-between min-h-0 overflow-hidden`}>
           <div className="flex flex-col h-full min-h-0">
             <div className="flex items-center justify-between pb-2 border-b border-gray-100 mb-2.5 shrink-0">
               <div className="flex items-center space-x-2">
-                <FolderTree className="w-4 h-4 text-[#174B35]" />
-                <h3 className="font-bold text-xs sm:text-sm text-[#211E19] font-serif">Distribusi Koleksi per Kategori</h3>
+                <FolderTree className="w-4 h-4 text-[#166554]" />
+                <h3 className="font-bold text-xs sm:text-sm text-[#0D3222] font-serif">Distribusi Koleksi per Kategori</h3>
               </div>
               <button
                 onClick={() => onNavigateToTab('categories')}
-                className="text-xs font-semibold text-[#174B35] hover:underline flex items-center space-x-0.5 cursor-pointer"
+                className="text-xs font-semibold text-[#166554] hover:underline flex items-center space-x-0.5 cursor-pointer"
               >
                 <span>Kelola</span>
                 <ArrowUpRight className="w-3.5 h-3.5" />
@@ -345,14 +345,14 @@ export function DashboardOverview({ onNavigateToTab }: DashboardOverviewProps) {
                   const count = categoryDistribution[c.id] || 0;
                   const percentage = activeBooksCount > 0 ? Math.round((count / activeBooksCount) * 100) : 0;
                   return (
-                    <div key={c.id} className="space-y-1 p-1.5 sm:p-2 lg:p-0 rounded-xl bg-[#FAF8F5] lg:bg-transparent border border-[#D9B76A]/15 lg:border-0">
+                    <div key={c.id} className="space-y-1 p-1.5 sm:p-2 lg:p-0 rounded-xl bg-[#FAF7F0] lg:bg-transparent border border-[#2EAF90]/15 lg:border-0">
                       <div className="flex items-center justify-between text-xs">
-                        <span className="font-semibold text-[#211E19] truncate pr-2">{c.name}</span>
-                        <span className="text-[#594A3B] shrink-0 font-mono text-[10px] sm:text-[11px]">{count} buku ({percentage}%)</span>
+                        <span className="font-semibold text-[#0D3222] truncate pr-2">{c.name}</span>
+                        <span className="text-[#2E5244] shrink-0 font-mono text-[10px] sm:text-[11px]">{count} buku ({percentage}%)</span>
                       </div>
-                      <div className="w-full bg-[#F5F0E6] h-1.5 rounded-full overflow-hidden">
+                      <div className="w-full bg-[#FAF7F0] h-1.5 rounded-full overflow-hidden">
                         <div
-                          className="bg-[#174B35] h-full rounded-full transition-all duration-500"
+                          className="bg-[#166554] h-full rounded-full transition-all duration-500"
                           style={{ width: `${Math.min(100, Math.max(activeBooksCount > 0 ? (count / activeBooksCount) * 100 : 0, 0))}%` }}
                         />
                       </div>
@@ -365,16 +365,16 @@ export function DashboardOverview({ onNavigateToTab }: DashboardOverviewProps) {
         </div>
 
         {/* Status Verifikasi Klasifikasi DDC & Riwayat Audit Terkini */}
-        <div className={`${mobilePanelTab === 'activity' ? 'flex' : 'hidden lg:flex'} p-3.5 sm:p-4 lg:p-5 rounded-2xl bg-white border border-[#D9B76A]/20 shadow-2xs flex-col justify-between min-h-0 overflow-hidden`}>
+        <div className={`${mobilePanelTab === 'activity' ? 'flex' : 'hidden lg:flex'} p-3.5 sm:p-4 lg:p-5 rounded-2xl bg-white border border-[#2EAF90]/20 shadow-2xs flex-col justify-between min-h-0 overflow-hidden`}>
           <div className="flex flex-col h-full min-h-0">
             <div className="flex items-center justify-between pb-2 border-b border-gray-100 mb-2.5 shrink-0">
               <div className="flex items-center space-x-2">
-                <Activity className="w-4 h-4 text-[#174B35]" />
-                <h3 className="font-bold text-xs sm:text-sm text-[#211E19] font-serif">Riwayat Aktivitas Terakhir</h3>
+                <Activity className="w-4 h-4 text-[#166554]" />
+                <h3 className="font-bold text-xs sm:text-sm text-[#0D3222] font-serif">Riwayat Aktivitas Terakhir</h3>
               </div>
               <button
                 onClick={() => onNavigateToTab('activity')}
-                className="text-xs font-semibold text-[#174B35] hover:underline flex items-center space-x-0.5 cursor-pointer"
+                className="text-xs font-semibold text-[#166554] hover:underline flex items-center space-x-0.5 cursor-pointer"
               >
                 <span>Selengkapnya</span>
                 <ArrowUpRight className="w-3.5 h-3.5" />
@@ -386,12 +386,12 @@ export function DashboardOverview({ onNavigateToTab }: DashboardOverviewProps) {
             ) : (
               <div className="space-y-1.5 sm:space-y-2 flex-1 min-h-0 overflow-hidden">
                 {recentActivities.slice(0, 4).map((a) => (
-                  <div key={a.id} className="p-2 sm:p-2.5 rounded-xl bg-[#F5F0E6]/50 border border-[#D9B76A]/20 flex items-center justify-between text-xs">
+                  <div key={a.id} className="p-2 sm:p-2.5 rounded-xl bg-[#FAF7F0]/50 border border-[#2EAF90]/20 flex items-center justify-between text-xs">
                     <div className="truncate mr-2">
-                      <span className="font-bold text-[#174B35] uppercase text-[9px] px-1.5 py-0.5 rounded bg-white mr-1.5 border border-[#D9B76A]/20 inline-block">
+                      <span className="font-bold text-[#166554] uppercase text-[9px] px-1.5 py-0.5 rounded bg-white mr-1.5 border border-[#2EAF90]/20 inline-block">
                         {a.action}
                       </span>
-                      <span className="font-medium text-[#211E19]">{a.summary}</span>
+                      <span className="font-medium text-[#0D3222]">{a.summary}</span>
                     </div>
                     <span className="text-[10px] text-gray-400 shrink-0 font-mono">
                       {new Date(a.created_at).toLocaleDateString('id-ID', { day: 'numeric', month: 'short' })}
@@ -410,24 +410,24 @@ export function DashboardOverview({ onNavigateToTab }: DashboardOverviewProps) {
       {/* ===================================================================== */}
       <div
         className={`${
-          mobilePanelTab === 'shelf3d' ? 'flex' : 'hidden lg:flex'
-        } flex-col justify-between p-4 sm:p-6 lg:p-7 rounded-3xl bg-[#FAF8F4] border border-[#D9B76A]/30 shadow-xs shrink-0`}
+          mobilePanelTab === 'shelf3d' ? 'flex flex-1' : 'hidden lg:flex'
+        } flex-col justify-between p-3.5 sm:p-6 lg:p-7 rounded-2xl sm:rounded-3xl bg-[#FAF7F0] border border-[#2EAF90]/30 shadow-xs shrink-0`}
       >
         {/* Header Card Rak 3D */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-5 sm:mb-6">
           <div>
             <div className="flex items-center gap-2.5 flex-wrap">
-              <h3 className="font-serif font-bold text-base sm:text-xl text-[#211E19] tracking-tight">
+              <h3 className="font-serif font-bold text-base sm:text-xl text-[#0D3222] tracking-tight">
                 {isIndonesian
                   ? 'Pratinjau Rak Katalog 3D Aktif'
                   : 'Active 3D Catalog Shelf Preview'}
               </h3>
-              <span className="px-2.5 py-0.5 rounded-full bg-[#174B35]/10 border border-[#174B35]/20 text-[#174B35] font-mono text-[10px] sm:text-xs font-bold">
+              <span className="px-2.5 py-0.5 rounded-full bg-[#166554]/10 border border-[#166554]/20 text-[#166554] font-mono text-[10px] sm:text-xs font-bold">
                 Top {featuredBooks.length}/{featuredBooksService.MAX_FEATURED_BOOKS}{' '}
                 {isIndonesian ? 'Buku' : 'Books'}
               </span>
             </div>
-            <p className="text-xs sm:text-sm text-[#6E6254] mt-0.5">
+            <p className="text-xs sm:text-sm text-[#2E5244] mt-0.5">
               {isIndonesian
                 ? 'Klik pada buku untuk melihat detail bibliografi atau membuka 3D Book Reader.'
                 : 'Click on a book to view bibliographic details or open the 3D Book Reader.'}
@@ -437,7 +437,7 @@ export function DashboardOverview({ onNavigateToTab }: DashboardOverviewProps) {
           <button
             type="button"
             onClick={() => onNavigateToTab('books')}
-            className="inline-flex items-center space-x-1 text-xs sm:text-sm font-semibold text-[#174B35] hover:text-[#0f3324] hover:underline self-start sm:self-center shrink-0 cursor-pointer"
+            className="inline-flex items-center space-x-1 text-xs sm:text-sm font-semibold text-[#166554] hover:text-[#0f3324] hover:underline self-start sm:self-center shrink-0 cursor-pointer"
           >
             <span>{isIndonesian ? 'Buka Katalog Penuh' : 'Open Full Catalog'}</span>
             <ArrowUpRight className="w-4 h-4" />
@@ -446,14 +446,14 @@ export function DashboardOverview({ onNavigateToTab }: DashboardOverviewProps) {
 
         {/* Area Rak Buku 3D (Menampilkan hingga Top 10 Buku Pilihan) */}
         {featuredBooks.length === 0 ? (
-          <div className="py-10 text-center space-y-2 bg-white/70 rounded-2xl border border-dashed border-[#D9B76A]/40">
-            <BookMarked className="w-8 h-8 text-[#D9B76A] mx-auto" />
-            <p className="text-xs sm:text-sm font-semibold text-[#211E19]">
+          <div className="py-10 text-center space-y-2 bg-white/70 rounded-2xl border border-dashed border-[#2EAF90]/40">
+            <BookMarked className="w-8 h-8 text-[#2EAF90] mx-auto" />
+            <p className="text-xs sm:text-sm font-semibold text-[#0D3222]">
               {isIndonesian
                 ? 'Belum ada buku yang ditampilkan pada Rak Katalog 3D Aktif.'
                 : 'No books are currently displayed on the Active 3D Catalog Shelf.'}
             </p>
-            <p className="text-[11px] text-[#6E6254]">
+            <p className="text-[11px] text-[#2E5244]">
               {isIndonesian ? (
                 <>
                   Buka menu <strong>Books</strong> lalu klik tombol{' '}

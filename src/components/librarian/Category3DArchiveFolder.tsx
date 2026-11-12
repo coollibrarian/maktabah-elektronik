@@ -80,7 +80,7 @@ export function Category3DArchiveFolder({
                 e.stopPropagation();
                 onEditCategory(category);
               }}
-              className="p-1 rounded-lg bg-[#1E160E]/90 hover:bg-[#174B35] text-[#D9B76A] border border-[#D9B76A]/40 shadow-md cursor-pointer transition-colors"
+              className="p-1 rounded-lg bg-[#1E160E]/90 hover:bg-[#166554] text-[#2EAF90] border border-[#2EAF90]/40 shadow-md cursor-pointer transition-colors"
               title={
                 isIndonesian
                   ? `Edit Kategori & Warna Folder (${theme.name})`
@@ -158,7 +158,7 @@ export function Category3DArchiveFolder({
             borderRadius: '2px 5px 5px 2px',
             border: `1px solid ${theme.borderColor}`,
             boxShadow: isHovered
-              ? '4px 12px 24px rgba(0, 0, 0, 0.55), 0 0 14px rgba(217, 183, 106, 0.18)'
+              ? '4px 12px 24px rgba(0, 0, 0, 0.55), 0 0 14px rgba(46, 175, 144, 0.18)'
               : '3px 8px 18px rgba(0, 0, 0, 0.45)',
             backfaceVisibility: 'hidden'
           }}
@@ -175,7 +175,7 @@ export function Category3DArchiveFolder({
           {/* Garis Vertikal Tipis Dekorasi Jilid Arsip */}
           <div
             className="absolute inset-y-0 left-3 w-[1px] pointer-events-none"
-            style={{ backgroundColor: 'rgba(217, 183, 106, 0.16)' }}
+            style={{ backgroundColor: 'rgba(46, 175, 144, 0.16)' }}
           />
 
           {/* BARIS ATAS: Icon ARSIP / ARCHIVE & Badge Jumlah Dokumen */}
@@ -183,8 +183,8 @@ export function Category3DArchiveFolder({
             className="relative z-10 flex items-center justify-between gap-1 pb-2 pl-1.5"
             style={{ borderBottom: '1px solid rgba(255, 255, 255, 0.12)' }}
           >
-            <div className="flex items-center space-x-1 text-[#D9B76A]">
-              <Folder className="w-3 h-3 text-[#D9B76A] shrink-0" />
+            <div className="flex items-center space-x-1 text-[#2EAF90]">
+              <Folder className="w-3 h-3 text-[#2EAF90] shrink-0" />
               <span className="font-mono font-bold text-[8.5px] sm:text-[9px] tracking-widest uppercase">
                 {isIndonesian ? 'ARSIP' : 'ARCHIVE'}
               </span>
@@ -214,7 +214,7 @@ export function Category3DArchiveFolder({
             <span className="font-mono text-[8px] sm:text-[8.5px] text-white/75 break-all line-clamp-1">
               /{category.slug}
             </span>
-            <span className="font-sans font-bold text-[8.5px] sm:text-[9.5px] text-[#D9B76A] group-hover/folder3d:translate-x-0.5 transition-transform shrink-0">
+            <span className="font-sans font-bold text-[8.5px] sm:text-[9.5px] text-[#2EAF90] group-hover/folder3d:translate-x-0.5 transition-transform shrink-0">
               {isIndonesian ? 'Buka' : 'Open'} &rarr;
             </span>
           </div>

@@ -62,7 +62,7 @@ export function LanguageSwitcher({ className = '', size = 'sm' }: LanguageSwitch
 
   return (
     <div 
-      className={`inline-flex items-center bg-[#F5F0E6] p-1 rounded-full border border-[#D9B76A]/40 shadow-inner select-none ${className}`}
+      className={`inline-flex items-center bg-[#FAF7F0] p-1 rounded-full border border-[#2EAF90]/40 shadow-inner select-none ${className}`}
       role="group"
       aria-label="Pilihan Bahasa / Language Selection"
     >
@@ -76,8 +76,8 @@ export function LanguageSwitcher({ className = '', size = 'sm' }: LanguageSwitch
           isSmall ? 'px-2.5 py-1 text-[11px]' : 'px-3.5 py-1.5 text-xs'
         } ${
           language === 'id'
-            ? 'bg-[#174B35] text-white shadow-md border border-[#D9B76A]/30 scale-[1.02]'
-            : 'text-[#594A3B] hover:text-[#174B35] hover:bg-black/5'
+            ? 'bg-[#166554] text-white shadow-md border border-[#2EAF90]/30 scale-[1.02]'
+            : 'text-[#2E5244] hover:text-[#166554] hover:bg-black/5'
         }`}
       >
         <FlagIndonesia className={isSmall ? "w-4 h-2.5" : "w-4.5 h-3"} />
@@ -94,8 +94,8 @@ export function LanguageSwitcher({ className = '', size = 'sm' }: LanguageSwitch
           isSmall ? 'px-2.5 py-1 text-[11px]' : 'px-3.5 py-1.5 text-xs'
         } ${
           language === 'en'
-            ? 'bg-[#174B35] text-white shadow-md border border-[#D9B76A]/30 scale-[1.02]'
-            : 'text-[#594A3B] hover:text-[#174B35] hover:bg-black/5'
+            ? 'bg-[#166554] text-white shadow-md border border-[#2EAF90]/30 scale-[1.02]'
+            : 'text-[#2E5244] hover:text-[#166554] hover:bg-black/5'
         }`}
       >
         <FlagUSA className={isSmall ? "w-4 h-2.5" : "w-4.5 h-3"} />

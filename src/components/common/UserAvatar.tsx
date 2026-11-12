@@ -40,7 +40,7 @@ export function UserAvatar({
   className = '',
   fallbackClassName = '',
   showBorder = true,
-  borderClassName = 'border-[#D9B76A]/40'
+  borderClassName = 'border-[#2EAF90]/40'
 }: UserAvatarProps) {
   const [resolvedUrl, setResolvedUrl] = useState<string | null>(previewUrl || null);
   const [loading, setLoading] = useState(false);
@@ -123,11 +123,11 @@ export function UserAvatar({
 
   return (
     <div
-      className={`relative rounded-full overflow-hidden shrink-0 flex items-center justify-center select-none bg-[#174B35]/10 text-[#174B35] font-bold ${dimensionClass} ${borderStyle} ${className}`}
+      className={`relative rounded-full overflow-hidden shrink-0 flex items-center justify-center select-none bg-[#166554]/10 text-[#166554] font-bold ${dimensionClass} ${borderStyle} ${className}`}
     >
       {loading ? (
         <div className="absolute inset-0 flex items-center justify-center bg-stone-100 animate-pulse">
-          <Loader2 className={`${iconDimension} animate-spin text-[#D9B76A]`} />
+          <Loader2 className={`${iconDimension} animate-spin text-[#2EAF90]`} />
         </div>
       ) : resolvedUrl && !hasError ? (
         <img
@@ -137,11 +137,11 @@ export function UserAvatar({
           onError={() => setHasError(true)}
         />
       ) : initial ? (
-        <span className={`font-semibold ${fallbackClassName || 'text-[#174B35]'}`}>
+        <span className={`font-semibold ${fallbackClassName || 'text-[#166554]'}`}>
           {initial}
         </span>
       ) : (
-        <User className={`${iconDimension} text-[#174B35]/60 ${fallbackClassName}`} />
+        <User className={`${iconDimension} text-[#166554]/60 ${fallbackClassName}`} />
       )}
     </div>
   );

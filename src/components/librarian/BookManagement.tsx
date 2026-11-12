@@ -470,8 +470,8 @@ export function BookManagement({ initialCategoryFilter, onClearCategoryFilter }:
       {/* Header Halaman */}
       <div className="flex items-center justify-between gap-2 shrink-0">
         <div className="min-w-0">
-          <h2 className="text-base sm:text-xl lg:text-2xl font-bold text-[#174B35] tracking-tight truncate">{t('librarianBooksTitle')}</h2>
-          <p className="hidden sm:block text-xs text-[#594A3B] mt-0.5 truncate">
+          <h2 className="text-base sm:text-xl lg:text-2xl font-bold text-[#166554] tracking-tight truncate">{t('librarianBooksTitle')}</h2>
+          <p className="hidden sm:block text-xs text-[#2E5244] mt-0.5 truncate">
             {t('librarianBooksSubtitle')}
           </p>
         </div>
@@ -479,18 +479,18 @@ export function BookManagement({ initialCategoryFilter, onClearCategoryFilter }:
         <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
           <button
             onClick={() => setShowReportModal(true)}
-            className="inline-flex items-center justify-center space-x-1.5 py-1.5 sm:py-2.5 px-2.5 sm:px-3.5 rounded-xl bg-white border border-[#D9B76A]/30 text-[11px] sm:text-xs font-semibold text-[#174B35] hover:bg-gray-50 shadow-2xs transition-all cursor-pointer"
+            className="inline-flex items-center justify-center space-x-1.5 py-1.5 sm:py-2.5 px-2.5 sm:px-3.5 rounded-xl bg-white border border-[#2EAF90]/30 text-[11px] sm:text-xs font-semibold text-[#166554] hover:bg-gray-50 shadow-2xs transition-all cursor-pointer"
             title="Cetak atau unduh laporan inventaris katalog buku"
           >
-            <Printer className="w-3.5 h-3.5 text-[#D9B76A]" />
+            <Printer className="w-3.5 h-3.5 text-[#2EAF90]" />
             <span className="hidden sm:inline">{t('exportPrintBtn')}</span>
           </button>
 
           <button
             onClick={handleOpenAdd}
-            className="py-1.5 sm:py-2.5 px-3 sm:px-4 rounded-xl bg-[#174B35] hover:bg-[#123d2b] active:bg-[#0e271c] text-white text-[11px] sm:text-xs font-semibold flex items-center justify-center space-x-1.5 sm:space-x-2 transition-all shadow-sm cursor-pointer"
+            className="py-1.5 sm:py-2.5 px-3 sm:px-4 rounded-xl bg-[#166554] hover:bg-[#0D3222] active:bg-[#0e271c] text-white text-[11px] sm:text-xs font-semibold flex items-center justify-center space-x-1.5 sm:space-x-2 transition-all shadow-sm cursor-pointer"
           >
-            <Plus className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#D9B76A]" />
+            <Plus className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#2EAF90]" />
             <span>{t('addNewBook')}</span>
           </button>
         </div>
@@ -515,15 +515,15 @@ export function BookManagement({ initialCategoryFilter, onClearCategoryFilter }:
       )}
 
       {/* Filter & Pencarian Ringkas */}
-      <div className="p-2.5 sm:p-3.5 lg:p-4 rounded-2xl bg-white border border-[#D9B76A]/20 shadow-xs space-y-2 lg:space-y-3 shrink-0">
+      <div className="p-2.5 sm:p-3.5 lg:p-4 rounded-2xl bg-white border border-[#2EAF90]/20 shadow-xs space-y-2 lg:space-y-3 shrink-0">
         <div className="flex flex-wrap items-center gap-1.5 pb-1.5 border-b border-gray-100">
-          <span className="hidden sm:inline text-xs font-bold text-[#174B35] mr-1">{t('statusCatalogLabel')}</span>
+          <span className="hidden sm:inline text-xs font-bold text-[#166554] mr-1">{t('statusCatalogLabel')}</span>
           <button
             onClick={() => { setStatusFilter('all'); setPage(1); }}
             className={`px-2.5 py-1 rounded-xl text-[11px] sm:text-xs font-semibold transition-all cursor-pointer ${
               statusFilter === 'all'
-                ? 'bg-[#174B35] text-white shadow-xs'
-                : 'bg-gray-100 text-[#594A3B] hover:bg-gray-200'
+                ? 'bg-[#166554] text-white shadow-xs'
+                : 'bg-gray-100 text-[#2E5244] hover:bg-gray-200'
             }`}
           >
             {t('allStatus')}
@@ -569,7 +569,7 @@ export function BookManagement({ initialCategoryFilter, onClearCategoryFilter }:
               value={searchQuery}
               onChange={(e) => { setSearchQuery(e.target.value); setPage(1); }}
               placeholder="Cari judul, penulis, ISBN..."
-              className="w-full pl-8 pr-3 py-1.5 sm:py-2 rounded-xl border border-gray-200 text-xs text-[#211E19] focus:outline-none focus:border-[#174B35]"
+              className="w-full pl-8 pr-3 py-1.5 sm:py-2 rounded-xl border border-gray-200 text-xs text-[#0D3222] focus:outline-none focus:border-[#166554]"
             />
           </div>
 
@@ -577,7 +577,7 @@ export function BookManagement({ initialCategoryFilter, onClearCategoryFilter }:
             <select
               value={categoryFilter}
               onChange={(e) => { setCategoryFilter(e.target.value); setPage(1); }}
-              className="py-1.5 sm:py-2 px-2.5 rounded-xl border border-gray-200 text-[11px] sm:text-xs text-[#211E19] bg-white focus:outline-none max-w-[140px] sm:max-w-none"
+              className="py-1.5 sm:py-2 px-2.5 rounded-xl border border-gray-200 text-[11px] sm:text-xs text-[#0D3222] bg-white focus:outline-none max-w-[140px] sm:max-w-none"
             >
               <option value="all">Semua Kategori</option>
               {categories.map((c) => (
@@ -590,9 +590,9 @@ export function BookManagement({ initialCategoryFilter, onClearCategoryFilter }:
 
       {/* Banner Indikator Filter Kategori Aktif */}
       {categoryFilter !== 'all' && (
-        <div className="p-2 sm:p-3 px-3 rounded-xl bg-[#174B35]/10 border border-[#174B35]/20 flex items-center justify-between gap-2 text-[11px] sm:text-xs text-[#174B35] shadow-2xs shrink-0">
+        <div className="p-2 sm:p-3 px-3 rounded-xl bg-[#166554]/10 border border-[#166554]/20 flex items-center justify-between gap-2 text-[11px] sm:text-xs text-[#166554] shadow-2xs shrink-0">
           <div className="flex items-center space-x-1.5 min-w-0">
-            <Filter className="w-3.5 h-3.5 text-[#D9B76A] shrink-0" />
+            <Filter className="w-3.5 h-3.5 text-[#2EAF90] shrink-0" />
             <span className="truncate">
               Kategori: <strong>{categories.find(c => c.id === categoryFilter)?.name || 'Terpilih'}</strong> ({totalCount})
             </span>
@@ -603,29 +603,29 @@ export function BookManagement({ initialCategoryFilter, onClearCategoryFilter }:
               setPage(1);
               onClearCategoryFilter?.();
             }}
-            className="py-1 px-2.5 rounded-lg bg-white border border-[#174B35]/30 hover:bg-[#174B35] hover:text-white transition-all font-semibold text-[10px] flex items-center space-x-1 shrink-0 shadow-2xs"
+            className="py-1 px-2.5 rounded-lg bg-white border border-[#166554]/30 hover:bg-[#166554] hover:text-white transition-all font-semibold text-[10px] flex items-center space-x-1 shrink-0 shadow-2xs"
           >
-            <RotateCcw className="w-3 h-3 text-[#D9B76A]" />
+            <RotateCcw className="w-3 h-3 text-[#2EAF90]" />
             <span>Reset</span>
           </button>
         </div>
       )}
 
       {/* Tampilan Koleksi Buku: Mobile & Tablet Cards (xl:hidden) & Desktop Table (hidden xl:block) */}
-      <div className="bg-white rounded-2xl lg:rounded-3xl border border-[#D9B76A]/20 shadow-sm overflow-hidden">
+      <div className="bg-white rounded-2xl lg:rounded-3xl border border-[#2EAF90]/20 shadow-sm overflow-hidden">
         {/* ======================================================== */}
         {/* 1. MOBILE & TABLET CARDS VIEW (xl:hidden)                */}
         {/* ======================================================== */}
         <div className="xl:hidden p-2.5 sm:p-3.5">
           {loading ? (
             <div className="py-12 px-4 text-center text-gray-500">
-              <Loader2 className="w-6 h-6 animate-spin mx-auto text-[#174B35] mb-2" />
+              <Loader2 className="w-6 h-6 animate-spin mx-auto text-[#166554] mb-2" />
               <span>Memuat data buku dari PostgreSQL...</span>
             </div>
           ) : books.length === 0 ? (
-            <div className="py-12 px-4 text-center text-[#594A3B]">
-              <BookMarked className="w-10 h-10 text-[#D9B76A] mx-auto mb-2" />
-              <p className="font-bold text-sm text-[#211E19]">Belum ada buku yang sesuai dengan filter.</p>
+            <div className="py-12 px-4 text-center text-[#2E5244]">
+              <BookMarked className="w-10 h-10 text-[#2EAF90] mx-auto mb-2" />
+              <p className="font-bold text-sm text-[#0D3222]">Belum ada buku yang sesuai dengan filter.</p>
               <p className="text-xs text-gray-400 mt-1">Klik tombol "Tambah Buku Baru" untuk memulai mengisi koleksi perpustakaan.</p>
             </div>
           ) : (
@@ -634,7 +634,7 @@ export function BookManagement({ initialCategoryFilter, onClearCategoryFilter }:
                 const isFeatured = featuredBookIds.includes(b.id);
                 const rankIndex = featuredBookIds.indexOf(b.id);
                 return (
-                  <div key={b.id} className="p-4 rounded-2xl bg-[#FAF7F2]/60 border border-[#D9B76A]/25 space-y-3 hover:bg-white hover:border-[#174B35]/30 hover:shadow-sm transition-all flex flex-col justify-between">
+                  <div key={b.id} className="p-4 rounded-2xl bg-[#FAF7F0]/60 border border-[#2EAF90]/25 space-y-3 hover:bg-white hover:border-[#166554]/30 hover:shadow-sm transition-all flex flex-col justify-between">
                     {/* Header Card: Elemen 3D Book & Identitas Buku */}
                     <div className="flex items-center space-x-3.5">
                       <Librarian3DBook
@@ -656,21 +656,21 @@ export function BookManagement({ initialCategoryFilter, onClearCategoryFilter }:
                           }`}>
                             {b.status}
                           </span>
-                          <span className="px-2 py-0.5 rounded-md bg-[#EFECE4] text-[#211E19] font-mono font-bold text-[10px] uppercase truncate max-w-[140px]">
+                          <span className="px-2 py-0.5 rounded-md bg-[#EFECE4] text-[#0D3222] font-mono font-bold text-[10px] uppercase truncate max-w-[140px]">
                             {b.category?.name || 'Tanpa Kategori'}
                           </span>
                         </div>
 
                         <h4 
                           onClick={() => b.cover_path && setSelectedCoverBook(b)}
-                          className={`font-bold text-[#211E19] text-sm leading-snug line-clamp-2 ${
-                            b.cover_path ? 'cursor-pointer active:text-[#174B35]' : ''
+                          className={`font-bold text-[#0D3222] text-sm leading-snug line-clamp-2 ${
+                            b.cover_path ? 'cursor-pointer active:text-[#166554]' : ''
                           }`}
                         >
                           {b.title}
                         </h4>
 
-                        <p className="text-xs text-[#594A3B] font-medium truncate">
+                        <p className="text-xs text-[#2E5244] font-medium truncate">
                           Penulis: {b.author}
                         </p>
 
@@ -686,11 +686,11 @@ export function BookManagement({ initialCategoryFilter, onClearCategoryFilter }:
                     </div>
 
                     {/* Baris Klasifikasi DDC & Tombol Tampilkan di Dashboard (Rak 3D Top 10) */}
-                    <div className="flex items-center justify-between gap-2 py-1.5 px-3 rounded-xl bg-white border border-[#D9B76A]/20 text-xs">
+                    <div className="flex items-center justify-between gap-2 py-1.5 px-3 rounded-xl bg-white border border-[#2EAF90]/20 text-xs">
                       <div className="flex items-center space-x-1.5 min-w-0">
-                        <span className="text-[11px] text-[#594A3B]">DDC:</span>
+                        <span className="text-[11px] text-[#2E5244]">DDC:</span>
                         {b.ddc_number ? (
-                          <span className="font-mono font-bold text-[#211E19]">{b.ddc_number}</span>
+                          <span className="font-mono font-bold text-[#0D3222]">{b.ddc_number}</span>
                         ) : (
                           <span className="text-gray-400 italic text-[11px]">Belum diisi</span>
                         )}
@@ -713,8 +713,8 @@ export function BookManagement({ initialCategoryFilter, onClearCategoryFilter }:
                         onClick={() => handleToggleDashboardShelf(b)}
                         className={`inline-flex items-center space-x-1 px-2.5 py-1 rounded-lg text-[10px] font-bold transition-all shrink-0 cursor-pointer border ${
                           isFeatured
-                            ? 'bg-[#174B35] text-[#D9B76A] border-[#174B35] shadow-2xs'
-                            : 'bg-[#FAF7F2] text-[#594A3B] border-[#D9B76A]/40 hover:border-[#174B35]/50 hover:text-[#174B35]'
+                            ? 'bg-[#166554] text-[#2EAF90] border-[#166554] shadow-2xs'
+                            : 'bg-[#FAF7F0] text-[#2E5244] border-[#2EAF90]/40 hover:border-[#166554]/50 hover:text-[#166554]'
                         }`}
                         title={
                           isFeatured
@@ -756,10 +756,10 @@ export function BookManagement({ initialCategoryFilter, onClearCategoryFilter }:
                         {b.pdf_path && (
                           <button
                             onClick={() => setPreviewBook(b)}
-                            className="inline-flex items-center space-x-1 px-2.5 py-1.5 rounded-xl bg-[#174B35] text-[#D9B76A] text-xs font-semibold active:bg-[#123d2b] transition-colors shadow-2xs cursor-pointer"
+                            className="inline-flex items-center space-x-1 px-2.5 py-1.5 rounded-xl bg-[#166554] text-[#2EAF90] text-xs font-semibold active:bg-[#0D3222] transition-colors shadow-2xs cursor-pointer"
                             title="Buka Pembaca Flipbook HTML5"
                           >
-                            <BookOpen className="w-3.5 h-3.5 text-[#D9B76A]" />
+                            <BookOpen className="w-3.5 h-3.5 text-[#2EAF90]" />
                             <span>Baca PDF</span>
                           </button>
                         )}
@@ -819,7 +819,7 @@ export function BookManagement({ initialCategoryFilter, onClearCategoryFilter }:
         {/* ======================================================== */}
         <div className="hidden xl:block overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="bg-[#FAF8F4] text-[#174B35] font-bold border-b border-[#D9B76A]/25">
+            <thead className="bg-[#FAF7F0] text-[#166554] font-bold border-b border-[#2EAF90]/25">
               <tr>
                 <th className="py-3.5 px-5">
                   {isIndonesian ? 'Buku (Pratinjau 3D)' : 'Book (3D Preview)'}
@@ -831,19 +831,19 @@ export function BookManagement({ initialCategoryFilter, onClearCategoryFilter }:
                 <th className="py-3.5 px-5 text-right">{t('actionsColTitle')}</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#D9B76A]/15">
+            <tbody className="divide-y divide-[#2EAF90]/15">
               {loading ? (
                 <tr>
                   <td colSpan={6} className="py-12 text-center text-gray-500">
-                    <Loader2 className="w-6 h-6 animate-spin mx-auto text-[#174B35] mb-2" />
+                    <Loader2 className="w-6 h-6 animate-spin mx-auto text-[#166554] mb-2" />
                     <span>{t('loadingBooks')}</span>
                   </td>
                 </tr>
               ) : books.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="py-12 text-center text-[#594A3B]">
-                    <BookMarked className="w-10 h-10 text-[#D9B76A] mx-auto mb-2" />
-                    <p className="font-bold text-sm text-[#211E19]">{t('noMatchingBooksFilter')}</p>
+                  <td colSpan={6} className="py-12 text-center text-[#2E5244]">
+                    <BookMarked className="w-10 h-10 text-[#2EAF90] mx-auto mb-2" />
+                    <p className="font-bold text-sm text-[#0D3222]">{t('noMatchingBooksFilter')}</p>
                     <p className="text-xs text-gray-400 mt-1">{t('clickAddBookHint')}</p>
                   </td>
                 </tr>
@@ -852,7 +852,7 @@ export function BookManagement({ initialCategoryFilter, onClearCategoryFilter }:
                   const isFeatured = featuredBookIds.includes(b.id);
                   const rankIndex = featuredBookIds.indexOf(b.id);
                   return (
-                    <tr key={b.id} className="hover:bg-[#FAF8F4]/70 transition-colors">
+                    <tr key={b.id} className="hover:bg-[#FAF7F0]/70 transition-colors">
                       <td className="py-4 px-5">
                         <div className="flex items-center space-x-4">
                           {/* Elemen 3D Book sesuai Gambar 2 */}
@@ -868,12 +868,12 @@ export function BookManagement({ initialCategoryFilter, onClearCategoryFilter }:
                           <div className="min-w-0 max-w-[230px]">
                             <div 
                               onClick={() => b.cover_path && setSelectedCoverBook(b)}
-                              className={`font-bold text-[#211E19] text-sm leading-snug line-clamp-2 ${b.cover_path ? 'hover:text-[#174B35] cursor-pointer' : ''}`}
+                              className={`font-bold text-[#0D3222] text-sm leading-snug line-clamp-2 ${b.cover_path ? 'hover:text-[#166554] cursor-pointer' : ''}`}
                               title={b.title}
                             >
                               {b.title}
                             </div>
-                            <div className="text-[11px] text-[#594A3B] mt-0.5 font-medium">
+                            <div className="text-[11px] text-[#2E5244] mt-0.5 font-medium">
                               Penulis: {b.author}
                             </div>
                             {b.publisher && (
@@ -890,14 +890,14 @@ export function BookManagement({ initialCategoryFilter, onClearCategoryFilter }:
                         </div>
                       </td>
                       <td className="py-4 px-4">
-                        <span className="inline-block px-3 py-1.5 rounded-xl bg-[#EFECE4] text-[#211E19] font-mono font-bold text-[11px] uppercase tracking-wide max-w-[150px] leading-snug">
+                        <span className="inline-block px-3 py-1.5 rounded-xl bg-[#EFECE4] text-[#0D3222] font-mono font-bold text-[11px] uppercase tracking-wide max-w-[150px] leading-snug">
                           {b.category?.name || 'Tanpa Kategori'}
                         </span>
                       </td>
                       <td className="py-4 px-4">
                         {b.ddc_number ? (
                           <div className="flex items-center space-x-2">
-                            <span className="font-mono font-bold text-[#211E19] text-xs">{b.ddc_number}</span>
+                            <span className="font-mono font-bold text-[#0D3222] text-xs">{b.ddc_number}</span>
                             <span className={`text-[10px] font-mono font-semibold px-2 py-0.5 rounded-md ${
                               b.ddc_status === 'verified' 
                                 ? 'bg-emerald-100/80 text-emerald-800' 
@@ -966,8 +966,8 @@ export function BookManagement({ initialCategoryFilter, onClearCategoryFilter }:
                             onClick={() => handleToggleDashboardShelf(b)}
                             className={`inline-flex items-center space-x-1 px-2.5 py-1.5 rounded-xl text-[10px] font-bold transition-all cursor-pointer border ${
                               isFeatured
-                                ? 'bg-[#174B35] text-[#D9B76A] border-[#174B35] shadow-2xs'
-                                : 'bg-[#FAF8F4] text-[#594A3B] border-[#D9B76A]/40 hover:border-[#174B35]/50 hover:text-[#174B35]'
+                                ? 'bg-[#166554] text-[#2EAF90] border-[#166554] shadow-2xs'
+                                : 'bg-[#FAF7F0] text-[#2E5244] border-[#2EAF90]/40 hover:border-[#166554]/50 hover:text-[#166554]'
                             }`}
                             title={
                               isFeatured
@@ -1053,7 +1053,7 @@ export function BookManagement({ initialCategoryFilter, onClearCategoryFilter }:
         </div>
 
         {/* Pagination Footer Responsif */}
-        <div className="p-4 border-t border-gray-100 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-[#594A3B]">
+        <div className="p-4 border-t border-gray-100 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-[#2E5244]">
           <span className="text-center sm:text-left">
             {t('showingRecords')} {books.length} {t('ofRecords')} {totalCount} {t('bookCollections')}
           </span>
@@ -1061,7 +1061,7 @@ export function BookManagement({ initialCategoryFilter, onClearCategoryFilter }:
             <button
               disabled={page <= 1 || loading}
               onClick={() => setPage(prev => Math.max(1, prev - 1))}
-              className="px-3 py-1.5 rounded-lg border border-gray-200 text-[#594A3B] hover:bg-gray-50 disabled:opacity-40 flex items-center space-x-1 cursor-pointer"
+              className="px-3 py-1.5 rounded-lg border border-gray-200 text-[#2E5244] hover:bg-gray-50 disabled:opacity-40 flex items-center space-x-1 cursor-pointer"
             >
               <ChevronLeft className="w-4 h-4" />
               <span>{t('previousPage')}</span>
@@ -1070,7 +1070,7 @@ export function BookManagement({ initialCategoryFilter, onClearCategoryFilter }:
             <button
               disabled={page >= totalPages || loading}
               onClick={() => setPage(prev => Math.min(totalPages, prev + 1))}
-              className="px-3 py-1.5 rounded-lg border border-gray-200 text-[#594A3B] hover:bg-gray-50 disabled:opacity-40 flex items-center space-x-1 cursor-pointer"
+              className="px-3 py-1.5 rounded-lg border border-gray-200 text-[#2E5244] hover:bg-gray-50 disabled:opacity-40 flex items-center space-x-1 cursor-pointer"
             >
               <span>{t('nextPage')}</span>
               <ChevronRight className="w-4 h-4" />
@@ -1082,13 +1082,13 @@ export function BookManagement({ initialCategoryFilter, onClearCategoryFilter }:
       {/* Modal Tambah / Edit Buku */}
       {showModal && (
         <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-3xl w-full max-h-[90vh] overflow-y-auto p-6 md:p-8 shadow-2xl border border-[#D9B76A]/20 space-y-6">
+          <div className="bg-white rounded-3xl max-w-3xl w-full max-h-[90vh] overflow-y-auto p-6 md:p-8 shadow-2xl border border-[#2EAF90]/20 space-y-6">
             <div className="flex items-center justify-between pb-3 border-b border-gray-100">
               <div className="flex items-center space-x-2.5">
-                <div className="w-9 h-9 rounded-xl bg-[#174B35] flex items-center justify-center text-[#D9B76A]">
+                <div className="w-9 h-9 rounded-xl bg-[#166554] flex items-center justify-center text-[#2EAF90]">
                   <BookMarked className="w-5 h-5" />
                 </div>
-                <h3 className="font-bold text-base text-[#174B35]">
+                <h3 className="font-bold text-base text-[#166554]">
                   {editingBook ? 'Edit Metadata Buku' : 'Tambah Buku Baru ke Katalog'}
                 </h3>
               </div>
@@ -1110,7 +1110,7 @@ export function BookManagement({ initialCategoryFilter, onClearCategoryFilter }:
             <form onSubmit={handleFormSubmit} className="space-y-4">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-semibold text-[#211E19] mb-1">
+                  <label className="block text-xs font-semibold text-[#0D3222] mb-1">
                     Judul Buku <span className="text-red-500">*</span>
                   </label>
                   <input
@@ -1119,12 +1119,12 @@ export function BookManagement({ initialCategoryFilter, onClearCategoryFilter }:
                     value={formData.title}
                     onChange={(e) => setFormData({ ...formData, title: e.target.value })}
                     placeholder="Contoh: Riyadhus Shalihin"
-                    className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs focus:outline-none focus:border-[#174B35]"
+                    className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs focus:outline-none focus:border-[#166554]"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-[#211E19] mb-1">
+                  <label className="block text-xs font-semibold text-[#0D3222] mb-1">
                     Penulis / Pengarang <span className="text-red-500">*</span>
                   </label>
                   <input
@@ -1133,63 +1133,63 @@ export function BookManagement({ initialCategoryFilter, onClearCategoryFilter }:
                     value={formData.author}
                     onChange={(e) => setFormData({ ...formData, author: e.target.value })}
                     placeholder="Contoh: Imam An-Nawawi"
-                    className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs focus:outline-none focus:border-[#174B35]"
+                    className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs focus:outline-none focus:border-[#166554]"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-[#211E19] mb-1">Penerbit</label>
+                  <label className="block text-xs font-semibold text-[#0D3222] mb-1">Penerbit</label>
                   <input
                     type="text"
                     value={formData.publisher}
                     onChange={(e) => setFormData({ ...formData, publisher: e.target.value })}
                     placeholder="Contoh: Darul Haq"
-                    className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs focus:outline-none focus:border-[#174B35]"
+                    className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs focus:outline-none focus:border-[#166554]"
                   />
                 </div>
 
                 <div className="grid grid-cols-2 gap-2">
                   <div>
-                    <label className="block text-xs font-semibold text-[#211E19] mb-1">Tahun Terbit</label>
+                    <label className="block text-xs font-semibold text-[#0D3222] mb-1">Tahun Terbit</label>
                     <input
                       type="number"
                       value={formData.publication_year}
                       onChange={(e) => setFormData({ ...formData, publication_year: e.target.value })}
                       placeholder="2024"
-                      className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs focus:outline-none focus:border-[#174B35]"
+                      className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs focus:outline-none focus:border-[#166554]"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-[#211E19] mb-1">Jumlah Hal.</label>
+                    <label className="block text-xs font-semibold text-[#0D3222] mb-1">Jumlah Hal.</label>
                     <input
                       type="number"
                       value={formData.page_count}
                       onChange={(e) => setFormData({ ...formData, page_count: e.target.value })}
                       placeholder="450"
-                      className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs focus:outline-none focus:border-[#174B35]"
+                      className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs focus:outline-none focus:border-[#166554]"
                     />
                   </div>
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-[#211E19] mb-1">ISBN</label>
+                  <label className="block text-xs font-semibold text-[#0D3222] mb-1">ISBN</label>
                   <input
                     type="text"
                     value={formData.isbn}
                     onChange={(e) => setFormData({ ...formData, isbn: e.target.value })}
                     placeholder="978-602-..."
-                    className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs focus:outline-none focus:border-[#174B35]"
+                    className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs focus:outline-none focus:border-[#166554]"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-[#211E19] mb-1">
+                  <label className="block text-xs font-semibold text-[#0D3222] mb-1">
                     Kategori Koleksi <span className="text-red-500">*</span>
                   </label>
                   <select
                     value={formData.category_id}
                     onChange={(e) => setFormData({ ...formData, category_id: e.target.value })}
-                    className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs bg-white focus:outline-none focus:border-[#174B35]"
+                    className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs bg-white focus:outline-none focus:border-[#166554]"
                   >
                     <option value="">Pilih Kategori...</option>
                     {categories.map((c) => (
@@ -1200,18 +1200,18 @@ export function BookManagement({ initialCategoryFilter, onClearCategoryFilter }:
               </div>
 
               {/* Seksi DDC */}
-              <div className="p-4 rounded-2xl bg-[#F5F0E6]/50 border border-[#D9B76A]/20 space-y-3">
-                <div className="flex items-center justify-between text-[#174B35] font-bold text-xs">
+              <div className="p-4 rounded-2xl bg-[#FAF7F0]/50 border border-[#2EAF90]/20 space-y-3">
+                <div className="flex items-center justify-between text-[#166554] font-bold text-xs">
                   <div className="flex items-center space-x-1.5">
-                    <BookMarked className="w-4 h-4 text-[#D9B76A]" />
+                    <BookMarked className="w-4 h-4 text-[#2EAF90]" />
                     <span>Klasifikasi DDC (Dewey Decimal Classification)</span>
                   </div>
                   <button
                     type="button"
                     onClick={() => setShowDdcSelectorModal(true)}
-                    className="py-1 px-2.5 rounded-lg bg-[#174B35] hover:bg-[#123d2b] text-white text-[11px] font-semibold flex items-center space-x-1 transition-colors shadow-2xs"
+                    className="py-1 px-2.5 rounded-lg bg-[#166554] hover:bg-[#0D3222] text-white text-[11px] font-semibold flex items-center space-x-1 transition-colors shadow-2xs"
                   >
-                    <Search className="w-3 h-3 text-[#D9B76A]" />
+                    <Search className="w-3 h-3 text-[#2EAF90]" />
                     <span>Cari Referensi DDC</span>
                   </button>
                 </div>
@@ -1234,7 +1234,7 @@ export function BookManagement({ initialCategoryFilter, onClearCategoryFilter }:
 
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                   <div>
-                    <label className="block text-[11px] font-semibold text-[#211E19] mb-1">Nomor DDC</label>
+                    <label className="block text-[11px] font-semibold text-[#0D3222] mb-1">Nomor DDC</label>
                     <div className="flex items-center space-x-1">
                       <input
                         type="text"
@@ -1246,7 +1246,7 @@ export function BookManagement({ initialCategoryFilter, onClearCategoryFilter }:
                       <button
                         type="button"
                         onClick={() => setShowDdcSelectorModal(true)}
-                        className="p-1.5 rounded-xl border border-stone-300 bg-white hover:bg-stone-100 text-[#174B35] shrink-0"
+                        className="p-1.5 rounded-xl border border-stone-300 bg-white hover:bg-stone-100 text-[#166554] shrink-0"
                         title="Buka Pencarian Master DDC"
                       >
                         <Search className="w-3.5 h-3.5" />
@@ -1255,7 +1255,7 @@ export function BookManagement({ initialCategoryFilter, onClearCategoryFilter }:
                   </div>
 
                   <div>
-                    <label className="block text-[11px] font-semibold text-[#211E19] mb-1">Label Subjek DDC</label>
+                    <label className="block text-[11px] font-semibold text-[#0D3222] mb-1">Label Subjek DDC</label>
                     <input
                       type="text"
                       value={formData.ddc_subject_label}
@@ -1266,7 +1266,7 @@ export function BookManagement({ initialCategoryFilter, onClearCategoryFilter }:
                   </div>
 
                   <div>
-                    <label className="block text-[11px] font-semibold text-[#211E19] mb-1">Status Verifikasi DDC</label>
+                    <label className="block text-[11px] font-semibold text-[#0D3222] mb-1">Status Verifikasi DDC</label>
                     <select
                       value={formData.ddc_status}
                       onChange={(e) => setFormData({ ...formData, ddc_status: e.target.value as DdcStatus })}
@@ -1280,7 +1280,7 @@ export function BookManagement({ initialCategoryFilter, onClearCategoryFilter }:
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-semibold text-[#211E19] mb-1">Sumber Otoritatif DDC</label>
+                  <label className="block text-[11px] font-semibold text-[#0D3222] mb-1">Sumber Otoritatif DDC</label>
                   <input
                     type="text"
                     value={formData.ddc_source_name}
@@ -1294,9 +1294,9 @@ export function BookManagement({ initialCategoryFilter, onClearCategoryFilter }:
               {/* Unggah Berkas Cover & PDF ke Private Storage */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="p-3.5 rounded-2xl border border-dashed border-gray-300 bg-gray-50/50 space-y-2.5">
-                  <div className="flex items-center justify-between text-xs font-semibold text-[#174B35]">
+                  <div className="flex items-center justify-between text-xs font-semibold text-[#166554]">
                     <div className="flex items-center space-x-2">
-                      <Image className="w-4 h-4 text-[#D9B76A]" />
+                      <Image className="w-4 h-4 text-[#2EAF90]" />
                       <span>Berkas Sampul / Cover (Private Bucket)</span>
                     </div>
                     {coverFile && (
@@ -1326,17 +1326,17 @@ export function BookManagement({ initialCategoryFilter, onClearCategoryFilter }:
                       </div>
                     </div>
                   ) : editingBook?.cover_path ? (
-                    <div className="flex items-center space-x-3 p-2 bg-[#F5F0E6]/60 border border-[#D9B76A]/30 rounded-xl">
+                    <div className="flex items-center space-x-3 p-2 bg-[#FAF7F0]/60 border border-[#2EAF90]/30 rounded-xl">
                       <div className="w-12 h-16 shrink-0 rounded-lg overflow-hidden shadow-sm">
                         <BookCoverImage
                           coverPath={editingBook.cover_path}
                           alt={editingBook.title}
                           containerClassName="w-full h-full bg-white flex items-center justify-center"
-                          fallbackIconClassName="w-4 h-4 text-[#D9B76A]"
+                          fallbackIconClassName="w-4 h-4 text-[#2EAF90]"
                         />
                       </div>
-                      <div className="text-[11px] text-[#211E19] leading-tight">
-                        <p className="font-bold text-[#174B35]">Sampul Tersimpan Saat Ini</p>
+                      <div className="text-[11px] text-[#0D3222] leading-tight">
+                        <p className="font-bold text-[#166554]">Sampul Tersimpan Saat Ini</p>
                         <p className="text-[10px] text-gray-500 font-mono truncate max-w-[180px]">{editingBook.cover_path}</p>
                         <p className="text-[10px] text-emerald-700 mt-0.5">Pilih berkas baru di bawah jika ingin mengganti.</p>
                       </div>
@@ -1347,20 +1347,20 @@ export function BookManagement({ initialCategoryFilter, onClearCategoryFilter }:
                     type="file"
                     accept="image/png, image/jpeg, image/webp"
                     onChange={(e) => setCoverFile(e.target.files?.[0] || null)}
-                    className="text-xs text-gray-500 w-full file:mr-2 file:py-1 file:px-2.5 file:rounded-lg file:border-0 file:text-[11px] file:font-semibold file:bg-[#174B35] file:text-white hover:file:bg-[#123828] cursor-pointer"
+                    className="text-xs text-gray-500 w-full file:mr-2 file:py-1 file:px-2.5 file:rounded-lg file:border-0 file:text-[11px] file:font-semibold file:bg-[#166554] file:text-white hover:file:bg-[#0D3222] cursor-pointer"
                   />
                 </div>
 
                 <div className="p-3.5 rounded-2xl border border-dashed border-gray-300 bg-gray-50/50 space-y-2">
-                  <div className="flex items-center space-x-2 text-xs font-semibold text-[#174B35]">
-                    <FileUp className="w-4 h-4 text-[#D9B76A]" />
+                  <div className="flex items-center space-x-2 text-xs font-semibold text-[#166554]">
+                    <FileUp className="w-4 h-4 text-[#2EAF90]" />
                     <span>File Naskah PDF (Private Bucket, Maks 50MB)</span>
                   </div>
                   <input
                     type="file"
                     accept="application/pdf"
                     onChange={(e) => setPdfFile(e.target.files?.[0] || null)}
-                    className="text-xs text-gray-500 w-full file:mr-2 file:py-1 file:px-2.5 file:rounded-lg file:border-0 file:text-[11px] file:font-semibold file:bg-[#174B35] file:text-white hover:file:bg-[#123828] cursor-pointer"
+                    className="text-xs text-gray-500 w-full file:mr-2 file:py-1 file:px-2.5 file:rounded-lg file:border-0 file:text-[11px] file:font-semibold file:bg-[#166554] file:text-white hover:file:bg-[#0D3222] cursor-pointer"
                   />
                   {editingBook?.pdf_path && !pdfFile && (
                     <p className="text-[10px] text-emerald-700">PDF tersimpan saat ini: {editingBook.pdf_path}</p>
@@ -1369,18 +1369,18 @@ export function BookManagement({ initialCategoryFilter, onClearCategoryFilter }:
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-[#211E19] mb-1">Sinopsis / Deskripsi Buku</label>
+                <label className="block text-xs font-semibold text-[#0D3222] mb-1">Sinopsis / Deskripsi Buku</label>
                 <textarea
                   rows={3}
                   value={formData.description}
                   onChange={(e) => setFormData({ ...formData, description: e.target.value })}
                   placeholder="Ringkasan isi buku..."
-                  className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs focus:outline-none focus:border-[#174B35]"
+                  className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs focus:outline-none focus:border-[#166554]"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-[#211E19] mb-1">Status Publikasi</label>
+                <label className="block text-xs font-semibold text-[#0D3222] mb-1">Status Publikasi</label>
                 <select
                   value={formData.status}
                   onChange={(e) => setFormData({ ...formData, status: e.target.value as BookStatus })}
@@ -1396,14 +1396,14 @@ export function BookManagement({ initialCategoryFilter, onClearCategoryFilter }:
                 <button
                   type="button"
                   onClick={() => setShowModal(false)}
-                  className="py-2.5 px-4 rounded-xl border border-gray-200 text-xs font-semibold text-[#594A3B] hover:bg-gray-50"
+                  className="py-2.5 px-4 rounded-xl border border-gray-200 text-xs font-semibold text-[#2E5244] hover:bg-gray-50"
                 >
                   Batal
                 </button>
                 <button
                   type="submit"
                   disabled={modalSubmitting}
-                  className="py-2.5 px-5 rounded-xl bg-[#174B35] hover:bg-[#123d2b] text-white text-xs font-semibold flex items-center space-x-2 transition-all shadow-sm disabled:opacity-50"
+                  className="py-2.5 px-5 rounded-xl bg-[#166554] hover:bg-[#0D3222] text-white text-xs font-semibold flex items-center space-x-2 transition-all shadow-sm disabled:opacity-50"
                 >
                   {modalSubmitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}
                   <span>{editingBook ? 'Simpan Perubahan' : 'Terbitkan Buku'}</span>
@@ -1444,19 +1444,19 @@ export function BookManagement({ initialCategoryFilter, onClearCategoryFilter }:
       {/* Modal Konfirmasi Arsip Buku (Bypasses Browser Native window.confirm) */}
       {archiveTargetBook && (
         <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-[#D9B76A]/20 space-y-5">
+          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-[#2EAF90]/20 space-y-5">
             <div className="flex items-center space-x-3 text-amber-600">
               <div className="w-10 h-10 rounded-2xl bg-amber-50 border border-amber-200 flex items-center justify-center shrink-0">
                 <Archive className="w-5 h-5 text-amber-600" />
               </div>
               <div>
-                <h3 className="font-bold text-base text-[#211E19]">Konfirmasi Arsipkan Buku</h3>
-                <p className="text-xs text-[#594A3B]">Simpan status buku sebagai arsip (Soft Delete)</p>
+                <h3 className="font-bold text-base text-[#0D3222]">Konfirmasi Arsipkan Buku</h3>
+                <p className="text-xs text-[#2E5244]">Simpan status buku sebagai arsip (Soft Delete)</p>
               </div>
             </div>
 
-            <div className="p-3.5 rounded-2xl bg-[#FAF7F2] border border-[#D9B76A]/20 text-xs text-[#594A3B] space-y-1">
-              <p className="font-bold text-[#211E19]">"{archiveTargetBook.title}"</p>
+            <div className="p-3.5 rounded-2xl bg-[#FAF7F0] border border-[#2EAF90]/20 text-xs text-[#2E5244] space-y-1">
+              <p className="font-bold text-[#0D3222]">"{archiveTargetBook.title}"</p>
               <p>Penulis: {archiveTargetBook.author}</p>
               <p className="text-[11px] text-gray-500 mt-2">
                 Buku ini akan disembunyikan dari katalog publik Pemustaka, namun data dan riwayat aktivitasnya tetap tersimpan di basis data dan dapat dipulihkan sewaktu-waktu oleh Pustakawan.
@@ -1468,7 +1468,7 @@ export function BookManagement({ initialCategoryFilter, onClearCategoryFilter }:
                 type="button"
                 onClick={() => setArchiveTargetBook(null)}
                 disabled={archivingSubmitting}
-                className="py-2.5 px-4 rounded-xl border border-gray-200 text-xs font-semibold text-[#594A3B] hover:bg-gray-50 disabled:opacity-50"
+                className="py-2.5 px-4 rounded-xl border border-gray-200 text-xs font-semibold text-[#2E5244] hover:bg-gray-50 disabled:opacity-50"
               >
                 Batal
               </button>
@@ -1504,7 +1504,7 @@ export function BookManagement({ initialCategoryFilter, onClearCategoryFilter }:
               </div>
             </div>
 
-            <div className="p-4 rounded-2xl bg-red-50/60 border border-red-200 text-xs text-[#594A3B] space-y-2.5">
+            <div className="p-4 rounded-2xl bg-red-50/60 border border-red-200 text-xs text-[#2E5244] space-y-2.5">
               <p className="font-bold text-red-950 text-sm">"{deleteTargetBook.title}"</p>
               <p className="text-xs text-stone-600">
                 Penulis: {deleteTargetBook.author} {deleteTargetBook.isbn ? `• ISBN: ${deleteTargetBook.isbn}` : ''}
@@ -1530,7 +1530,7 @@ export function BookManagement({ initialCategoryFilter, onClearCategoryFilter }:
                 type="button"
                 onClick={() => setDeleteTargetBook(null)}
                 disabled={deletingSubmitting}
-                className="py-2.5 px-4 rounded-xl border border-gray-200 text-xs font-semibold text-[#594A3B] hover:bg-gray-50 disabled:opacity-50"
+                className="py-2.5 px-4 rounded-xl border border-gray-200 text-xs font-semibold text-[#2E5244] hover:bg-gray-50 disabled:opacity-50"
               >
                 Batal
               </button>

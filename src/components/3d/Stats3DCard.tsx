@@ -20,7 +20,7 @@ export function Stats3DCard({
 }: Stats3DCardProps) {
   return (
     <div
-      className={`group relative p-2.5 sm:p-3.5 lg:p-4 rounded-2xl bg-[#FAF8F5] border ${accentBorder} shadow-xs hover:shadow-xl transition-all duration-300 hover:-translate-y-0.5 select-none flex items-center justify-between space-x-1.5 sm:space-x-3 overflow-hidden`}
+      className={`group relative p-2.5 sm:p-3.5 lg:p-4 rounded-2xl bg-[#FAF7F0] border ${accentBorder} shadow-xs hover:shadow-xl transition-all duration-300 hover:-translate-y-0.5 select-none flex items-center justify-between space-x-1.5 sm:space-x-3 overflow-hidden`}
       style={{
         perspective: '800px'
       }}
@@ -30,10 +30,10 @@ export function Stats3DCard({
 
       {/* Info Left */}
       <div className="min-w-0 flex-1 space-y-0.5">
-        <span className="text-[9px] sm:text-[10px] lg:text-[11px] text-[#594A3B] font-bold uppercase tracking-wider block font-sans truncate">
+        <span className="text-[9px] sm:text-[10px] lg:text-[11px] text-[#2E5244] font-bold uppercase tracking-wider block font-sans truncate">
           {title}
         </span>
-        <span className="text-base sm:text-xl lg:text-2xl font-extrabold font-serif text-[#174B35] block tracking-tight truncate">
+        <span className="text-base sm:text-xl lg:text-2xl font-extrabold font-serif text-[#166554] block tracking-tight truncate">
           {value}
         </span>
         {sublabel && (
@@ -49,7 +49,7 @@ export function Stats3DCard({
         style={{
           transformStyle: 'preserve-3d',
           transform: 'rotateY(-15deg) rotateX(10deg) translateZ(6px)',
-          boxShadow: '0 8px 16px -4px rgba(23,75,53,0.35)'
+          boxShadow: '0 8px 16px -4px rgba(13, 50, 34,0.35)'
         }}
       >
         {iconType === 'completed' && <BookmarkCheck className="w-4 h-4 sm:w-5 sm:h-5 lg:w-6 lg:h-6 text-white drop-shadow-md" />}

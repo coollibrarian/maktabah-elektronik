@@ -182,8 +182,8 @@ export const MobileScreenScrollButtons: React.FC<MobileScreenScrollButtonsProps>
           isInteracting ? 'opacity-100 scale-100' : 'opacity-70 hover:opacity-100'
         } ${
           isLibrarian
-            ? 'bg-[#1D1A15]/85 border-[#D9B76A]/40 text-[#F5E6C8]'
-            : 'bg-[#123B2A]/85 border-[#D9B76A]/40 text-[#F5F0E6]'
+            ? 'bg-[#0D3222]/85 border-[#2EAF90]/40 text-[#F5E6C8]'
+            : 'bg-[#123B2A]/85 border-[#2EAF90]/40 text-[#FAF7F0]'
         }`}
       >
         {/* Tombol Cepat ke Puncak Layar (Muncul saat sudah scroll > 35%) */}
@@ -193,7 +193,7 @@ export const MobileScreenScrollButtons: React.FC<MobileScreenScrollButtonsProps>
             onClick={() => scrollToEdge('top')}
             title="Ke Puncak Halaman"
             aria-label="Kembali ke puncak halaman"
-            className="w-6 h-4 flex items-center justify-center rounded-t-lg text-[#D9B76A] hover:bg-white/10 active:scale-90 transition-all border-b border-white/10 cursor-pointer"
+            className="w-6 h-4 flex items-center justify-center rounded-t-lg text-[#2EAF90] hover:bg-white/10 active:scale-90 transition-all border-b border-white/10 cursor-pointer"
           >
             <ChevronsUp className="w-3 h-3 stroke-[2.25]" />
           </button>
@@ -215,7 +215,7 @@ export const MobileScreenScrollButtons: React.FC<MobileScreenScrollButtonsProps>
           aria-label="Scroll layar ke atas"
           className={`w-6 h-6 flex items-center justify-center rounded-lg transition-all ${
             canScrollUp
-              ? 'text-[#F5E6C8] hover:bg-[#D9B76A]/20 active:bg-[#D9B76A] active:text-[#1D1A15] active:scale-90 cursor-pointer'
+              ? 'text-[#F5E6C8] hover:bg-[#2EAF90]/20 active:bg-[#2EAF90] active:text-[#0D3222] active:scale-90 cursor-pointer'
               : 'text-white/20 cursor-not-allowed'
           }`}
         >
@@ -224,7 +224,7 @@ export const MobileScreenScrollButtons: React.FC<MobileScreenScrollButtonsProps>
 
         {/* Indikator Posisi Scroll Mikro (%) */}
         <div
-          className="px-0.5 py-[1px] text-[7.5px] leading-none font-mono font-bold tracking-tighter text-[#D9B76A]/90 border-y border-white/10 w-full text-center"
+          className="px-0.5 py-[1px] text-[7.5px] leading-none font-mono font-bold tracking-tighter text-[#2EAF90]/90 border-y border-white/10 w-full text-center"
           aria-hidden="true"
         >
           {scrollProgress}%
@@ -246,7 +246,7 @@ export const MobileScreenScrollButtons: React.FC<MobileScreenScrollButtonsProps>
           aria-label="Scroll layar ke bawah"
           className={`w-6 h-6 flex items-center justify-center rounded-lg transition-all ${
             canScrollDown
-              ? 'text-[#F5E6C8] hover:bg-[#D9B76A]/20 active:bg-[#D9B76A] active:text-[#1D1A15] active:scale-90 cursor-pointer'
+              ? 'text-[#F5E6C8] hover:bg-[#2EAF90]/20 active:bg-[#2EAF90] active:text-[#0D3222] active:scale-90 cursor-pointer'
               : 'text-white/20 cursor-not-allowed'
           }`}
         >
@@ -260,7 +260,7 @@ export const MobileScreenScrollButtons: React.FC<MobileScreenScrollButtonsProps>
             onClick={() => scrollToEdge('bottom')}
             title="Ke Bawah Halaman"
             aria-label="Langsung ke bawah halaman"
-            className="w-6 h-4 flex items-center justify-center rounded-b-lg text-[#D9B76A] hover:bg-white/10 active:scale-90 transition-all border-t border-white/10 cursor-pointer"
+            className="w-6 h-4 flex items-center justify-center rounded-b-lg text-[#2EAF90] hover:bg-white/10 active:scale-90 transition-all border-t border-white/10 cursor-pointer"
           >
             <ChevronsDown className="w-3 h-3 stroke-[2.25]" />
           </button>

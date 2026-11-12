@@ -88,7 +88,7 @@ const ShelfBookItem: React.FC<ShelfBookItemProps> = ({
               e.stopPropagation();
               onReadBook(book, progress?.page);
             }}
-            className="p-1.5 rounded-lg bg-[#174B35] hover:bg-[#123d2b] text-[#D9B76A] border border-[#D9B76A]/50 shadow-md cursor-pointer transition-colors"
+            className="p-1.5 rounded-lg bg-[#166554] hover:bg-[#0D3222] text-[#2EAF90] border border-[#2EAF90]/50 shadow-md cursor-pointer transition-colors"
             title={isIndonesian ? 'Baca Naskah Buku' : 'Read Book Manuscript'}
           >
             <BookOpen className="w-3 h-3" />
@@ -103,8 +103,8 @@ const ShelfBookItem: React.FC<ShelfBookItemProps> = ({
           }}
           className={`p-1.5 rounded-lg border shadow-md cursor-pointer transition-colors ${
             isLib
-              ? 'bg-[#174B35] text-[#D9B76A] border-[#D9B76A]/50 hover:bg-red-950 hover:text-red-200'
-              : 'bg-[#1E160E]/90 text-stone-200 border-white/20 hover:bg-[#174B35] hover:text-[#D9B76A]'
+              ? 'bg-[#166554] text-[#2EAF90] border-[#2EAF90]/50 hover:bg-red-950 hover:text-red-200'
+              : 'bg-[#1E160E]/90 text-stone-200 border-white/20 hover:bg-[#166554] hover:text-[#2EAF90]'
           }`}
           title={
             isLib
@@ -159,7 +159,7 @@ const ShelfBookItem: React.FC<ShelfBookItemProps> = ({
 
         {/* Badge Progres Baca (Apabila Sudah Mulai Dibaca) */}
         {hasProgress && progress && (
-          <div className="absolute bottom-2.5 left-1.5 right-3.5 z-20 px-2 py-0.5 rounded-md bg-black/80 backdrop-blur-xs border border-[#D9B76A]/45 flex items-center justify-between text-[8.5px] font-mono text-[#D9B76A] pointer-events-none shadow-sm">
+          <div className="absolute bottom-2.5 left-1.5 right-3.5 z-20 px-2 py-0.5 rounded-md bg-black/80 backdrop-blur-xs border border-[#2EAF90]/45 flex items-center justify-between text-[8.5px] font-mono text-[#2EAF90] pointer-events-none shadow-sm">
             <span>
               {isIndonesian ? 'Hal.' : 'P.'} {progress.page}
             </span>
@@ -291,11 +291,11 @@ export const Member3DBookShelf: React.FC<Member3DBookShelfProps> = ({
       : 'Click any favourite 3D book volume on the shelf below to open book details or continue reading the manuscript.';
 
   return (
-    <div className="rounded-3xl bg-[#19120D] border border-[#D9B76A]/30 p-4 sm:p-6 lg:p-7 shadow-xl space-y-4 sm:space-y-5">
+    <div className="rounded-3xl bg-[#19120D] border border-[#2EAF90]/30 p-4 sm:p-6 lg:p-7 shadow-xl space-y-4 sm:space-y-5">
       {/* Header Rak Perpustakaan 3D (Serupa dengan Categories) */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-4 border-b border-white/10">
         <div className="flex items-start sm:items-center space-x-3.5">
-          <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-2xl bg-[#174B35] border border-[#D9B76A]/50 flex items-center justify-center text-[#D9B76A] shrink-0 shadow-md">
+          <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-2xl bg-[#166554] border border-[#2EAF90]/50 flex items-center justify-center text-[#2EAF90] shrink-0 shadow-md">
             <span className="font-mono font-extrabold text-sm sm:text-base tracking-tighter">
               |||\
             </span>
@@ -305,7 +305,7 @@ export const Member3DBookShelf: React.FC<Member3DBookShelfProps> = ({
               <h3 className="font-serif font-bold text-base sm:text-xl text-white tracking-tight">
                 {shelfTitle}
               </h3>
-              <span className="px-2.5 py-0.5 rounded-md bg-[#2E2213] border border-[#B8923A]/60 text-[#D9B76A] font-mono font-bold text-[9px] sm:text-[10px] tracking-widest uppercase">
+              <span className="px-2.5 py-0.5 rounded-md bg-[#2E2213] border border-[#2EAF90]/60 text-[#2EAF90] font-mono font-bold text-[9px] sm:text-[10px] tracking-widest uppercase">
                 {isIndonesian ? 'INTERAKTIF' : 'INTERACTIVE'}
               </span>
             </div>
@@ -315,8 +315,8 @@ export const Member3DBookShelf: React.FC<Member3DBookShelfProps> = ({
           </div>
         </div>
 
-        <div className="flex items-center space-x-2 text-[#D9B76A] font-mono text-[11px] sm:text-xs shrink-0 self-end lg:self-center">
-          <Sparkles className="w-3.5 h-3.5 text-[#D9B76A]" />
+        <div className="flex items-center space-x-2 text-[#2EAF90] font-mono text-[11px] sm:text-xs shrink-0 self-end lg:self-center">
+          <Sparkles className="w-3.5 h-3.5 text-[#2EAF90]" />
           <span>
             {isIndonesian ? 'Pilih Buku untuk Membuka' : 'Select a Book to Open'}
           </span>
@@ -330,7 +330,7 @@ export const Member3DBookShelf: React.FC<Member3DBookShelfProps> = ({
         className="sm:hidden rounded-2xl bg-[#0F0B08] border border-white/5 pt-4 pb-2.5 px-3 shadow-inner"
         data-testid={`member-3d-shelf-${mode}-mobile-single`}
       >
-        <div className="w-full overflow-x-auto pb-2 pt-1 scrollbar-thin scrollbar-thumb-[#D9B76A]/40">
+        <div className="w-full overflow-x-auto pb-2 pt-1 scrollbar-thin scrollbar-thumb-[#2EAF90]/40">
           <div className="min-w-max flex items-end justify-around gap-4 mx-auto px-1">
             {books.map((b) => (
               <ShelfBookItem
@@ -355,7 +355,7 @@ export const Member3DBookShelf: React.FC<Member3DBookShelfProps> = ({
           style={{
             background: 'linear-gradient(180deg, #4A3423 0%, #362518 60%, #24170E 100%)',
             boxShadow:
-              '0 6px 14px rgba(0, 0, 0, 0.7), inset 0 1px 0 rgba(217, 183, 106, 0.25)'
+              '0 6px 14px rgba(0, 0, 0, 0.7), inset 0 1px 0 rgba(46, 175, 144, 0.25)'
           }}
         />
       </div>
@@ -370,7 +370,7 @@ export const Member3DBookShelf: React.FC<Member3DBookShelfProps> = ({
           ref={shelfScrollRef}
           onScroll={handleScroll}
           data-testid={`member-3d-shelf-${mode}-single-scroll`}
-          className="h-[252px] lg:h-[264px] overflow-y-auto overscroll-contain snap-y snap-mandatory scroll-smooth rounded-2xl bg-[#0F0B08] border border-white/5 shadow-inner scrollbar-thin scrollbar-thumb-[#D9B76A]/40"
+          className="h-[252px] lg:h-[264px] overflow-y-auto overscroll-contain snap-y snap-mandatory scroll-smooth rounded-2xl bg-[#0F0B08] border border-white/5 shadow-inner scrollbar-thin scrollbar-thumb-[#2EAF90]/40"
         >
           {shelfTiers.map((tierBooks, tierIdx) => {
             const tierNumber = tierIdx + 1;
@@ -381,7 +381,7 @@ export const Member3DBookShelf: React.FC<Member3DBookShelfProps> = ({
                 className="h-[252px] lg:h-[264px] w-full snap-start snap-always shrink-0 pt-5 pb-3 px-4 lg:px-5 flex flex-col justify-end relative"
               >
                 {/* Deretan Maksimal 6 Buku 3D di Atas Rak */}
-                <div className="w-full overflow-x-auto lg:overflow-x-visible pb-2 pt-1 scrollbar-thin scrollbar-thumb-[#D9B76A]/40">
+                <div className="w-full overflow-x-auto lg:overflow-x-visible pb-2 pt-1 scrollbar-thin scrollbar-thumb-[#2EAF90]/40">
                   <div className="min-w-max lg:min-w-0 grid grid-cols-6 gap-3 lg:gap-4 xl:gap-6 items-end justify-items-center mx-auto px-1">
                     {tierBooks.map((b) => (
                       <ShelfBookItem
@@ -407,11 +407,11 @@ export const Member3DBookShelf: React.FC<Member3DBookShelfProps> = ({
                     background:
                       'linear-gradient(180deg, #4A3423 0%, #362518 60%, #24170E 100%)',
                     boxShadow:
-                      '0 8px 18px rgba(0, 0, 0, 0.7), inset 0 1px 0 rgba(217, 183, 106, 0.25)'
+                      '0 8px 18px rgba(0, 0, 0, 0.7), inset 0 1px 0 rgba(46, 175, 144, 0.25)'
                   }}
                 >
                   {totalTiers > 1 && (
-                    <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[8px] font-mono font-bold text-[#D9B76A]/80 tracking-widest uppercase">
+                    <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[8px] font-mono font-bold text-[#2EAF90]/80 tracking-widest uppercase">
                       {isIndonesian ? 'Tingkat' : 'Tier'} {tierNumber} / {totalTiers}
                     </span>
                   )}

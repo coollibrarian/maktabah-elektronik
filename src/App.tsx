@@ -15,8 +15,8 @@ import { BookOpen, Loader2, Database, X, ShieldCheck, BookMarked, Sparkles, KeyR
 import { PdfReaderModal } from './components/reader/PdfReaderModal';
 import { MemberCardModal } from './components/common/MemberCardModal';
 import { BookOpeningTransition } from './components/common/BookOpeningTransition';
+import { MaktabahLogo } from './components/common/MaktabahLogo';
 import { Book, Profile } from './types/database';
-import { triggerMaktabahRefresh } from './lib/navigation-helpers';
 
 
 
@@ -115,7 +115,7 @@ function MainApp() {
       updated_at: '2026-11-04T08:30:00Z'
     };
     return (
-      <div className="min-h-screen bg-[#F5F0E6] p-6 flex flex-col items-center justify-center">
+      <div className="min-h-screen bg-[#FAF7F0] p-6 flex flex-col items-center justify-center">
         <MemberCardModal
           isOpen={true}
           onClose={() => {
@@ -145,21 +145,14 @@ function MainApp() {
   // 1. Loading Screen selama status sesi & role diperiksa (Mencegah kedipan katalog privat)
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-[#F5F0E6] flex flex-col items-center justify-center p-4">
-        <div className="w-14 h-14 rounded-3xl bg-[#174B35] flex items-center justify-center shadow-lg border border-[#D9B76A]/40 mb-4 animate-pulse">
-          <BookOpen className="w-7 h-7 text-[#D9B76A]" />
-        </div>
-        <button
-          type="button"
-          onClick={triggerMaktabahRefresh}
+      <div className="min-h-screen bg-[#FAF7F0] flex flex-col items-center justify-center p-4">
+        <MaktabahLogo
+          size="hero"
+          imageClassName="h-32 sm:h-40 w-auto mb-3 animate-pulse"
           title="Klik untuk memuat ulang halaman (Refresh)"
-          className="font-arabic text-2xl font-bold text-[#174B35] tracking-wide cursor-pointer hover:opacity-80 active:scale-95 transition-all"
-          dir="rtl"
-        >
-          مَكْتَبَةٌ إِلِكْتُرُونِيَّةٌ
-        </button>
-        <div className="flex items-center space-x-2 text-xs text-[#594A3B] mt-3 font-medium">
-          <Loader2 className="w-4 h-4 animate-spin text-[#174B35]" />
+        />
+        <div className="flex items-center space-x-2 text-xs text-[#2E5244] mt-2 font-medium">
+          <Loader2 className="w-4 h-4 animate-spin text-[#166554]" />
           <span>{t('checkingSession')}</span>
         </div>
       </div>
@@ -218,10 +211,10 @@ function MainApp() {
         <div className="fixed bottom-4 right-4 z-50">
           <button
             onClick={() => setShowSqlMigrationModal(true)}
-            className="py-2 px-3 rounded-full bg-[#174B35] text-[#D9B76A] border border-[#D9B76A]/30 shadow-lg text-xs font-semibold flex items-center space-x-1.5 hover:bg-[#123d2b] transition-all opacity-90 hover:opacity-100"
+            className="py-2 px-3 rounded-full bg-[#166554] text-[#FAF7F0] border border-[#2EAF90]/40 shadow-lg text-xs font-semibold flex items-center space-x-1.5 hover:bg-[#0D3222] transition-all opacity-90 hover:opacity-100"
             title="Tinjau Berkas SQL Migration untuk Supabase (Hanya Mode Pengembang)"
           >
-            <Database className="w-3.5 h-3.5" />
+            <Database className="w-3.5 h-3.5 text-[#2EAF90]" />
             <span>SQL Migrations</span>
           </button>
         </div>
@@ -230,12 +223,12 @@ function MainApp() {
       {/* Modal Tinjau Migration (HANYA DITAMPILKAN PADA DEV ENVIRONMENT) */}
       {import.meta.env.DEV && showSqlMigrationModal && (
         <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-2xl w-full p-6 shadow-2xl border border-[#D9B76A]/30 max-h-[85vh] flex flex-col justify-between">
+          <div className="bg-white rounded-3xl max-w-2xl w-full p-6 shadow-2xl border border-[#2EAF90]/30 max-h-[85vh] flex flex-col justify-between">
             <div>
               <div className="flex items-center justify-between pb-3 border-b border-gray-100">
                 <div className="flex items-center space-x-2">
-                  <Database className="w-5 h-5 text-[#174B35]" />
-                  <h3 className="font-bold text-sm text-[#211E19]">Berkas SQL Migration Supabase (Phase 1)</h3>
+                  <Database className="w-5 h-5 text-[#166554]" />
+                  <h3 className="font-bold text-sm text-[#0D3222]">Berkas SQL Migration Supabase (Phase 1)</h3>
                 </div>
                 <button
                   onClick={() => setShowSqlMigrationModal(false)}
@@ -245,11 +238,11 @@ function MainApp() {
                 </button>
               </div>
 
-              <div className="my-4 space-y-3 text-xs text-[#594A3B]">
+              <div className="my-4 space-y-3 text-xs text-[#2E5244]">
                 <p>
                   Berkas migration tersimpan di repository pada direktori <code className="font-mono bg-gray-100 px-1 py-0.5 rounded">supabase/migrations/</code>:
                 </p>
-                <div className="p-3 rounded-xl bg-[#F5F0E6] space-y-1.5 font-mono text-[11px] text-[#174B35]">
+                <div className="p-3 rounded-xl bg-[#FAF7F0] space-y-1.5 font-mono text-[11px] text-[#166554]">
                   <div>1. 20261030000001_create_schema.sql (7 Tabel, Triggers, Indeks)</div>
                   <div>2. 20261030000002_rls_and_storage_policies.sql (RLS &amp; 3 Private Buckets)</div>
                   <div>3. 20261030000003_seed_librarian_guide.sql (Penetapan Pustakawan)</div>
@@ -272,7 +265,7 @@ function MainApp() {
             <div className="flex justify-end pt-3 border-t border-gray-100">
               <button
                 onClick={() => setShowSqlMigrationModal(false)}
-                className="py-2 px-4 rounded-xl bg-[#174B35] text-white text-xs font-semibold"
+                className="py-2 px-4 rounded-xl bg-[#166554] hover:bg-[#0D3222] text-white text-xs font-semibold transition-colors"
               >
                 Tutup
               </button>

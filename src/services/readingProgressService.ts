@@ -10,6 +10,8 @@ export interface BookReadingProgress {
   bookId: string;
   bookTitle?: string;
   ddcCode?: string;
+  coverPath?: string | null;
+  author?: string | null;
   page: number;
   totalPages: number;
   progressPercent: number;
@@ -41,7 +43,9 @@ export const readingProgressService = {
     totalPages: number, 
     userId?: string | null,
     bookTitle?: string,
-    ddcCode?: string
+    ddcCode?: string,
+    coverPath?: string | null,
+    author?: string | null
   ): BookReadingProgress | null {
     if (!bookId || page < 1) return null;
 
@@ -59,6 +63,8 @@ export const readingProgressService = {
       bookId,
       bookTitle: bookTitle || existing?.bookTitle,
       ddcCode: ddcCode || existing?.ddcCode,
+      coverPath: coverPath !== undefined ? coverPath : existing?.coverPath,
+      author: author !== undefined ? author : existing?.author,
       page,
       totalPages: safeTotal,
       progressPercent,
@@ -166,7 +172,9 @@ export const readingProgressService = {
       bookTitle?: string,
       ddcCode?: string,
       timestamp?: string,
-      forceCompleted?: boolean
+      forceCompleted?: boolean,
+      coverPath?: string | null,
+      author?: string | null
     ) => {
       if (!bookId) return;
       const existing = activeMap[bookId] || this.getProgress(bookId, safeUser);
@@ -203,6 +211,8 @@ export const readingProgressService = {
         bookId,
         bookTitle: bookTitle || existing?.bookTitle,
         ddcCode: ddcCode || existing?.ddcCode,
+        coverPath: coverPath || existing?.coverPath || null,
+        author: author || existing?.author || null,
         page: finalPage,
         totalPages: safeTotal,
         progressPercent,
@@ -218,7 +228,9 @@ export const readingProgressService = {
         existing.progressPercent !== nextProg.progressPercent ||
         existing.isCompleted !== nextProg.isCompleted ||
         (!existing.bookTitle && nextProg.bookTitle) ||
-        (!existing.ddcCode && nextProg.ddcCode)
+        (!existing.ddcCode && nextProg.ddcCode) ||
+        (!existing.coverPath && nextProg.coverPath) ||
+        (!existing.author && nextProg.author)
       ) {
         activeMap[bookId] = nextProg;
         try {
@@ -242,7 +254,9 @@ export const readingProgressService = {
             cp.bookTitle,
             cp.ddcCode,
             cp.updatedAt || cp.completedAt || undefined,
-            cp.isCompleted
+            cp.isCompleted,
+            cp.coverPath,
+            cp.author
           );
         }
       });
@@ -262,7 +276,9 @@ export const readingProgressService = {
           row.book?.title,
           row.book?.ddc_number ? String(row.book.ddc_number) : undefined,
           row.created_at,
-          isDone
+          isDone,
+          row.book?.cover_path || null,
+          row.book?.author || null
         );
       }
     });
@@ -282,7 +298,9 @@ export const readingProgressService = {
           row.book?.title,
           row.book?.ddc_number ? String(row.book.ddc_number) : undefined,
           row.last_read_at || row.added_at,
-          isDone
+          isDone,
+          row.book?.cover_path || null,
+          row.book?.author || null
         );
       }
     });

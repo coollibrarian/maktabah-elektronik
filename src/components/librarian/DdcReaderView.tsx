@@ -124,27 +124,27 @@ export function DdcReaderView({ dbReferences = [] }: DdcReaderViewProps) {
     return (
       <div className="space-y-6">
         {/* Banner Pengantar 10 Kelas Utama */}
-        <div className="bg-white rounded-3xl p-6 border border-[#D9B76A]/20 shadow-sm space-y-3">
+        <div className="bg-white rounded-3xl p-6 border border-[#2EAF90]/20 shadow-sm space-y-3">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-stone-100 pb-4">
             <div>
-              <div className="flex items-center space-x-2 text-[#174B35] font-bold text-sm sm:text-base">
-                <BookOpen className="w-5 h-5 text-[#D9B76A]" />
+              <div className="flex items-center space-x-2 text-[#166554] font-bold text-sm sm:text-base">
+                <BookOpen className="w-5 h-5 text-[#2EAF90]" />
                 <span>10 Kelas Utama Dewey Decimal Classification (DDC 000–900)</span>
               </div>
-              <p className="text-xs text-[#594A3B] mt-1 max-w-2xl leading-relaxed">
+              <p className="text-xs text-[#2E5244] mt-1 max-w-2xl leading-relaxed">
                 Tampilan referensi bacaan sistem klasifikasi DDC Maktabah Elektronik berdasarkan naskah kompilasi 
                 lengkap <em>DDC 000–900</em>. Pilih kelas utama di bawah dan tekan <strong>Buka Divisi</strong> untuk membaca 
                 seluruh kelompok subdivisi, catatan cakupan, dan penjelasannya secara utuh.
               </p>
             </div>
-            <div className="flex items-center space-x-2 shrink-0 self-start md:self-auto bg-[#FAF7F2] px-3 py-1.5 rounded-xl border border-[#D9B76A]/20 text-[11px] text-[#594A3B] font-medium">
-              <FileText className="w-3.5 h-3.5 text-[#174B35]" />
+            <div className="flex items-center space-x-2 shrink-0 self-start md:self-auto bg-[#FAF7F0] px-3 py-1.5 rounded-xl border border-[#2EAF90]/20 text-[11px] text-[#2E5244] font-medium">
+              <FileText className="w-3.5 h-3.5 text-[#166554]" />
               <span>Sumber: Naskah Kompilasi 395 Halaman</span>
             </div>
           </div>
 
-          <div className="text-[11px] text-[#594A3B] flex items-center space-x-1.5 text-stone-500">
-            <Info className="w-3.5 h-3.5 text-[#D9B76A] shrink-0" />
+          <div className="text-[11px] text-[#2E5244] flex items-center space-x-1.5 text-stone-500">
+            <Info className="w-3.5 h-3.5 text-[#2EAF90] shrink-0" />
             <span>Setiap kelas utama memuat ringkasan 10 kelompok subdivisi standar dengan teks statis yang dapat digulir penuh.</span>
           </div>
         </div>
@@ -154,13 +154,13 @@ export function DdcReaderView({ dbReferences = [] }: DdcReaderViewProps) {
           {DDC_MAIN_CLASSES.map((mc, idx) => (
             <div
               key={mc.code}
-              className="bg-white rounded-3xl p-5 border border-[#D9B76A]/25 hover:border-[#174B35] transition-all duration-200 shadow-2xs hover:shadow-sm flex flex-col justify-between space-y-4"
+              className="bg-white rounded-3xl p-5 border border-[#2EAF90]/25 hover:border-[#166554] transition-all duration-200 shadow-2xs hover:shadow-sm flex flex-col justify-between space-y-4"
             >
               {/* Bagian Atas: Nomor Rentang & Judul */}
               <div className="space-y-2.5">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center space-x-2">
-                    <span className="font-mono font-bold text-xs sm:text-sm text-[#174B35] px-2.5 py-1 rounded-lg bg-[#FAF7F2] border border-[#D9B76A]/30">
+                    <span className="font-mono font-bold text-xs sm:text-sm text-[#166554] px-2.5 py-1 rounded-lg bg-[#FAF7F0] border border-[#2EAF90]/30">
                       {mc.range}
                     </span>
                     <span className="text-[11px] font-semibold text-stone-400">
@@ -173,7 +173,7 @@ export function DdcReaderView({ dbReferences = [] }: DdcReaderViewProps) {
                 </div>
 
                 <div>
-                  <h3 className="font-bold text-sm sm:text-base text-[#174B35] leading-snug">
+                  <h3 className="font-bold text-sm sm:text-base text-[#166554] leading-snug">
                     {mc.titleId}
                   </h3>
                   <p className="text-xs text-stone-400 italic">
@@ -181,7 +181,7 @@ export function DdcReaderView({ dbReferences = [] }: DdcReaderViewProps) {
                   </p>
                 </div>
 
-                <p className="text-xs text-[#594A3B] leading-relaxed line-clamp-3">
+                <p className="text-xs text-[#2E5244] leading-relaxed line-clamp-3">
                   {mc.description}
                 </p>
 
@@ -194,7 +194,7 @@ export function DdcReaderView({ dbReferences = [] }: DdcReaderViewProps) {
                     {mc.divisionOverview.slice(0, 4).map((div, i) => (
                       <span 
                         key={i}
-                        className="text-[10px] px-2 py-0.5 rounded-md bg-[#FAF7F2] text-[#594A3B] border border-stone-200/60 truncate max-w-[200px]"
+                        className="text-[10px] px-2 py-0.5 rounded-md bg-[#FAF7F0] text-[#2E5244] border border-stone-200/60 truncate max-w-[200px]"
                       >
                         {div}
                       </span>
@@ -213,10 +213,10 @@ export function DdcReaderView({ dbReferences = [] }: DdcReaderViewProps) {
                 <button
                   type="button"
                   onClick={() => setSelectedClass(mc)}
-                  className="w-full py-2.5 px-4 rounded-xl bg-[#174B35] hover:bg-[#123d2b] active:scale-[0.99] text-white text-xs sm:text-sm font-semibold flex items-center justify-center space-x-2 transition-all shadow-2xs group cursor-pointer"
+                  className="w-full py-2.5 px-4 rounded-xl bg-[#166554] hover:bg-[#0D3222] active:scale-[0.99] text-white text-xs sm:text-sm font-semibold flex items-center justify-center space-x-2 transition-all shadow-2xs group cursor-pointer"
                 >
                   <span>Buka Divisi</span>
-                  <ArrowRight className="w-4 h-4 text-[#D9B76A] group-hover:translate-x-0.5 transition-transform" />
+                  <ArrowRight className="w-4 h-4 text-[#2EAF90] group-hover:translate-x-0.5 transition-transform" />
                 </button>
               </div>
             </div>
@@ -232,21 +232,21 @@ export function DdcReaderView({ dbReferences = [] }: DdcReaderViewProps) {
   return (
     <div className="space-y-6">
       {/* Bilah Atas: Tombol Kembali, Judul Divisi, & Pencarian */}
-      <div className="bg-white rounded-3xl p-5 border border-[#D9B76A]/20 shadow-sm space-y-4 sticky top-2 z-10">
+      <div className="bg-white rounded-3xl p-5 border border-[#2EAF90]/20 shadow-sm space-y-4 sticky top-2 z-10">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           {/* Tombol Kembali ke Halaman 10 Kelas Utama */}
           <button
             type="button"
             onClick={() => setSelectedClass(null)}
-            className="self-start py-2 px-3.5 rounded-xl bg-[#FAF7F2] hover:bg-stone-200/70 border border-[#D9B76A]/30 text-xs font-semibold text-[#174B35] flex items-center space-x-2 transition-all cursor-pointer"
+            className="self-start py-2 px-3.5 rounded-xl bg-[#FAF7F0] hover:bg-stone-200/70 border border-[#2EAF90]/30 text-xs font-semibold text-[#166554] flex items-center space-x-2 transition-all cursor-pointer"
           >
-            <ArrowLeft className="w-4 h-4 text-[#D9B76A]" />
+            <ArrowLeft className="w-4 h-4 text-[#2EAF90]" />
             <span>Kembali ke 10 Kelas Utama</span>
           </button>
 
           {/* Indikator Halaman PDF Asal */}
-          <div className="flex items-center space-x-2 text-[11px] text-[#594A3B] bg-[#FAF7F2] px-3 py-1.5 rounded-xl border border-stone-200">
-            <Bookmark className="w-3.5 h-3.5 text-[#D9B76A]" />
+          <div className="flex items-center space-x-2 text-[11px] text-[#2E5244] bg-[#FAF7F0] px-3 py-1.5 rounded-xl border border-stone-200">
+            <Bookmark className="w-3.5 h-3.5 text-[#2EAF90]" />
             <span>Sumber: Naskah PDF Halaman {selectedClass.startPage}–{selectedClass.endPage}</span>
           </div>
         </div>
@@ -255,14 +255,14 @@ export function DdcReaderView({ dbReferences = [] }: DdcReaderViewProps) {
         <div className="border-t border-stone-100 pt-3 flex flex-col md:flex-row md:items-end justify-between gap-3">
           <div>
             <div className="flex items-center space-x-2 mb-1">
-              <span className="font-mono font-bold text-xs sm:text-sm text-[#174B35] px-2.5 py-0.5 rounded-md bg-[#FAF7F2] border border-[#D9B76A]/30">
+              <span className="font-mono font-bold text-xs sm:text-sm text-[#166554] px-2.5 py-0.5 rounded-md bg-[#FAF7F0] border border-[#2EAF90]/30">
                 {selectedClass.range}
               </span>
               <span className="text-xs text-stone-400 font-semibold uppercase tracking-wider">
                 Daftar Subdivisi Referensi Lengkap
               </span>
             </div>
-            <h2 className="text-base sm:text-xl font-bold text-[#174B35] leading-snug">
+            <h2 className="text-base sm:text-xl font-bold text-[#166554] leading-snug">
               {selectedClass.titleId}
             </h2>
             <p className="text-xs text-stone-400 italic">
@@ -278,7 +278,7 @@ export function DdcReaderView({ dbReferences = [] }: DdcReaderViewProps) {
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Cari nomor notasi atau istilah..."
-              className="w-full pl-9 pr-8 py-2 rounded-xl border border-stone-200 bg-[#FAF7F2] text-xs text-[#211E19] placeholder:text-stone-400 focus:outline-none focus:border-[#174B35] focus:bg-white transition-all"
+              className="w-full pl-9 pr-8 py-2 rounded-xl border border-stone-200 bg-[#FAF7F0] text-xs text-[#0D3222] placeholder:text-stone-400 focus:outline-none focus:border-[#166554] focus:bg-white transition-all"
             />
             {searchQuery && (
               <button
@@ -295,14 +295,14 @@ export function DdcReaderView({ dbReferences = [] }: DdcReaderViewProps) {
 
         {/* Notifikasi Ringkas Pencarian */}
         {searchQuery.trim() && (
-          <div className="text-xs text-[#594A3B] flex items-center justify-between bg-stone-50 p-2.5 rounded-xl border border-stone-200/60">
+          <div className="text-xs text-[#2E5244] flex items-center justify-between bg-stone-50 p-2.5 rounded-xl border border-stone-200/60">
             <span>
               Hasil pencarian untuk <strong>"{searchQuery}"</strong>: {totalMatchingItems} notasi / entri cocok ditemukan
             </span>
             <button
               type="button"
               onClick={() => setSearchQuery('')}
-              className="text-[#174B35] font-semibold hover:underline text-[11px]"
+              className="text-[#166554] font-semibold hover:underline text-[11px]"
             >
               Tampilkan Semua
             </button>
@@ -312,9 +312,9 @@ export function DdcReaderView({ dbReferences = [] }: DdcReaderViewProps) {
 
       {/* State Loading Naskah */}
       {loadingDivisions && (
-        <div className="bg-white rounded-3xl p-12 text-center border border-[#D9B76A]/20 space-y-3">
-          <Loader2 className="w-7 h-7 animate-spin text-[#174B35] mx-auto" />
-          <p className="font-semibold text-sm text-[#174B35]">Memuat Naskah Subdivisi Kelas {selectedClass.range}...</p>
+        <div className="bg-white rounded-3xl p-12 text-center border border-[#2EAF90]/20 space-y-3">
+          <Loader2 className="w-7 h-7 animate-spin text-[#166554] mx-auto" />
+          <p className="font-semibold text-sm text-[#166554]">Memuat Naskah Subdivisi Kelas {selectedClass.range}...</p>
           <p className="text-xs text-stone-400">Menyusun informasi, catatan, dan pengelompokan sesuai urutan PDF.</p>
         </div>
       )}
@@ -336,24 +336,24 @@ export function DdcReaderView({ dbReferences = [] }: DdcReaderViewProps) {
       {!loadingDivisions && !errorLoading && (
         <div className="space-y-6">
           {filteredGroups.length === 0 ? (
-            <div className="bg-white rounded-3xl p-10 text-center border border-dashed border-[#D9B76A]/40 text-[#594A3B] space-y-2">
-              <Search className="w-8 h-8 text-[#D9B76A] mx-auto opacity-70" />
-              <p className="font-bold text-sm text-[#174B35]">Tidak ada notasi yang cocok</p>
+            <div className="bg-white rounded-3xl p-10 text-center border border-dashed border-[#2EAF90]/40 text-[#2E5244] space-y-2">
+              <Search className="w-8 h-8 text-[#2EAF90] mx-auto opacity-70" />
+              <p className="font-bold text-sm text-[#166554]">Tidak ada notasi yang cocok</p>
               <p className="text-xs text-stone-500">Coba gunakan kata kunci nomor notasi lain atau istilah yang lebih umum.</p>
             </div>
           ) : (
             filteredGroups.map((group, grpIdx) => (
               <div 
                 key={`${group.range}-${grpIdx}`}
-                className="bg-white rounded-3xl border border-[#D9B76A]/25 overflow-hidden shadow-2xs space-y-0"
+                className="bg-white rounded-3xl border border-[#2EAF90]/25 overflow-hidden shadow-2xs space-y-0"
               >
                 {/* Header Kelompok Subdivisi (Sesuai Urutan PDF) */}
-                <div className="bg-[#FAF7F2] p-4 sm:p-5 border-b border-[#D9B76A]/20 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div className="bg-[#FAF7F0] p-4 sm:p-5 border-b border-[#2EAF90]/20 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                   <div className="flex items-center space-x-2.5">
-                    <span className="font-mono font-bold text-xs sm:text-sm text-white bg-[#174B35] px-2.5 py-0.5 rounded-lg shrink-0">
+                    <span className="font-mono font-bold text-xs sm:text-sm text-white bg-[#166554] px-2.5 py-0.5 rounded-lg shrink-0">
                       {group.range}
                     </span>
-                    <h3 className="font-bold text-sm sm:text-base text-[#174B35]">
+                    <h3 className="font-bold text-sm sm:text-base text-[#166554]">
                       {group.title}
                     </h3>
                   </div>
@@ -366,7 +366,7 @@ export function DdcReaderView({ dbReferences = [] }: DdcReaderViewProps) {
 
                 {/* Pengantar Kelompok (Jika Ada di Teks Asli) */}
                 {group.intro && group.intro.length > 0 && (
-                  <div className="p-4 sm:p-5 bg-stone-50/50 border-b border-stone-100 text-xs text-[#594A3B] leading-relaxed space-y-1.5 italic">
+                  <div className="p-4 sm:p-5 bg-stone-50/50 border-b border-stone-100 text-xs text-[#2E5244] leading-relaxed space-y-1.5 italic">
                     {group.intro.map((txt, tIdx) => (
                       <p key={tIdx}>{txt}</p>
                     ))}
@@ -383,7 +383,7 @@ export function DdcReaderView({ dbReferences = [] }: DdcReaderViewProps) {
                       <div 
                         key={`${item.code}-${itemIdx}`}
                         className={`p-4 sm:p-5 transition-colors ${
-                          item.isNotUsed ? 'bg-stone-50/40 text-stone-500' : 'hover:bg-[#FAF7F2]/40'
+                          item.isNotUsed ? 'bg-stone-50/40 text-stone-500' : 'hover:bg-[#FAF7F0]/40'
                         }`}
                       >
                         {/* Baris Judul & Nomor Notasi */}
@@ -391,13 +391,13 @@ export function DdcReaderView({ dbReferences = [] }: DdcReaderViewProps) {
                           <div className="space-y-1 min-w-0">
                             <div className="flex items-center flex-wrap gap-2">
                               {/* Nomor DDC Monospace */}
-                              <span className="font-mono font-bold text-xs sm:text-sm text-[#174B35] px-2 py-0.5 rounded bg-[#FAF7F2] border border-[#D9B76A]/30">
+                              <span className="font-mono font-bold text-xs sm:text-sm text-[#166554] px-2 py-0.5 rounded bg-[#FAF7F0] border border-[#2EAF90]/30">
                                 {item.code}
                               </span>
 
                               {/* Judul Notasi */}
                               <span className={`font-bold text-xs sm:text-sm ${
-                                item.isNotUsed ? 'text-stone-400 italic' : 'text-[#211E19]'
+                                item.isNotUsed ? 'text-stone-400 italic' : 'text-[#0D3222]'
                               }`}>
                                 {item.title}
                               </span>
@@ -432,7 +432,7 @@ export function DdcReaderView({ dbReferences = [] }: DdcReaderViewProps) {
 
                         {/* Penjelasan, Catatan Cakupan, & Rujukan Silang */}
                         {item.descriptions && item.descriptions.length > 0 && (
-                          <div className="mt-2.5 space-y-1.5 pl-2 sm:pl-3 border-l-2 border-[#D9B76A]/40 text-xs text-[#594A3B] leading-relaxed">
+                          <div className="mt-2.5 space-y-1.5 pl-2 sm:pl-3 border-l-2 border-[#2EAF90]/40 text-xs text-[#2E5244] leading-relaxed">
                             {item.descriptions.map((desc, dIdx) => (
                               <p key={dIdx} className="leading-relaxed">
                                 {desc}
@@ -443,10 +443,10 @@ export function DdcReaderView({ dbReferences = [] }: DdcReaderViewProps) {
 
                         {/* Rincian Contoh / Sub-poin (? ...) */}
                         {item.examples && item.examples.length > 0 && (
-                          <div className="mt-2 pl-4 sm:pl-6 space-y-1 text-xs text-[#594A3B]">
+                          <div className="mt-2 pl-4 sm:pl-6 space-y-1 text-xs text-[#2E5244]">
                             {item.examples.map((ex, exIdx) => (
                               <div key={exIdx} className="flex items-start space-x-1.5">
-                                <span className="text-[#D9B76A] font-bold shrink-0">•</span>
+                                <span className="text-[#2EAF90] font-bold shrink-0">•</span>
                                 <span className="leading-relaxed">{ex}</span>
                               </div>
                             ))}
@@ -470,9 +470,9 @@ export function DdcReaderView({ dbReferences = [] }: DdcReaderViewProps) {
             setSelectedClass(null);
             window.scrollTo({ top: 0, behavior: 'smooth' });
           }}
-          className="py-2.5 px-6 rounded-xl bg-[#174B35] hover:bg-[#123d2b] text-white text-xs sm:text-sm font-semibold flex items-center space-x-2 transition-all shadow-sm cursor-pointer"
+          className="py-2.5 px-6 rounded-xl bg-[#166554] hover:bg-[#0D3222] text-white text-xs sm:text-sm font-semibold flex items-center space-x-2 transition-all shadow-sm cursor-pointer"
         >
-          <ArrowLeft className="w-4 h-4 text-[#D9B76A]" />
+          <ArrowLeft className="w-4 h-4 text-[#2EAF90]" />
           <span>Kembali ke Halaman 10 Kelas Utama</span>
         </button>
       </div>

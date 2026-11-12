@@ -180,16 +180,16 @@ export function Category3DFolderCard({
         }}
       >
         {/* 1. TAB INDEX ATAS FOLDER (Top Folder Tab - DDC Notation) */}
-        <div className="absolute top-0 left-3 z-20 flex items-center space-x-1 px-2.5 lg:px-3.5 py-0.5 lg:py-1 rounded-t-xl bg-gradient-to-r from-[#0D3323] via-[#14422F] to-[#1B523B] border-t-2 border-l border-r border-[#D9B76A]/60 text-[#D9B76A] font-mono font-bold text-[9px] lg:text-[11px] shadow-sm transform-style-3d group-hover:border-[#D9B76A] transition-colors">
-          <Binary className="w-2.5 h-2.5 lg:w-3 lg:h-3 text-[#D9B76A] shrink-0" />
+        <div className="absolute top-0 left-3 z-20 flex items-center space-x-1 px-2.5 lg:px-3.5 py-0.5 lg:py-1 rounded-t-xl bg-gradient-to-r from-[#0D3323] via-[#14422F] to-[#1B523B] border-t-2 border-l border-r border-[#2EAF90]/60 text-[#2EAF90] font-mono font-bold text-[9px] lg:text-[11px] shadow-sm transform-style-3d group-hover:border-[#2EAF90] transition-colors">
+          <Binary className="w-2.5 h-2.5 lg:w-3 lg:h-3 text-[#2EAF90] shrink-0" />
           <span>DDC {ddcCode}</span>
         </div>
 
         {/* 2. LEMBARAN DOKUMEN/NASKAH DI DALAM FOLDER (Inner Document Paper) */}
         <div 
-          className="absolute inset-x-2.5 lg:inset-x-3 top-2.5 lg:top-3.5 h-14 lg:h-20 rounded-t-xl bg-[#FAF7F0] border border-[#D9B76A]/40 p-2 lg:p-3 shadow-inner transform-style-3d transition-transform duration-300 ease-out group-hover:-translate-y-3 z-0 overflow-hidden"
+          className="absolute inset-x-2.5 lg:inset-x-3 top-2.5 lg:top-3.5 h-14 lg:h-20 rounded-t-xl bg-[#FAF7F0] border border-[#2EAF90]/40 p-2 lg:p-3 shadow-inner transform-style-3d transition-transform duration-300 ease-out group-hover:-translate-y-3 z-0 overflow-hidden"
           style={{
-            backgroundImage: 'radial-gradient(#D9B76A 0.5px, transparent 0.5px)',
+            backgroundImage: 'radial-gradient(#2EAF90 0.5px, transparent 0.5px)',
             backgroundSize: '8px 8px',
             opacity: 0.95
           }}
@@ -197,8 +197,8 @@ export function Category3DFolderCard({
           {/* Garis halus dokumen & cap emas */}
           <div className="flex items-center justify-between opacity-50">
             <div className="h-1 bg-stone-300 rounded-full w-16 lg:w-24" />
-            <div className="w-3.5 h-3.5 lg:w-4 lg:h-4 rounded-full border border-[#D9B76A] flex items-center justify-center bg-[#D9B76A]/10">
-              <Sparkles className="w-2 h-2 lg:w-2.5 lg:h-2.5 text-[#D9B76A]" />
+            <div className="w-3.5 h-3.5 lg:w-4 lg:h-4 rounded-full border border-[#2EAF90] flex items-center justify-center bg-[#2EAF90]/10">
+              <Sparkles className="w-2 h-2 lg:w-2.5 lg:h-2.5 text-[#2EAF90]" />
             </div>
           </div>
           <div className="h-1 bg-stone-200 rounded-full w-20 lg:w-32 mt-1.5 opacity-50" />
@@ -206,15 +206,15 @@ export function Category3DFolderCard({
 
         {/* 3. COVER DEPAN FOLDER 3D DENGAN UKURAN DAN TINGGI IDENTIK (Standardized Uniform Dimensions) */}
         <div 
-          className="relative z-10 w-full h-[148px] sm:h-[168px] lg:h-[235px] rounded-2xl bg-gradient-to-br from-[#1B523B] via-[#14422F] to-[#0B2A1C] border border-[#D9B76A]/40 p-3 sm:p-3.5 lg:p-5 shadow-xl flex flex-col justify-between overflow-hidden transform-style-3d group-hover:border-[#D9B76A]/90 transition-all duration-300"
+          className="relative z-10 w-full h-[148px] sm:h-[168px] lg:h-[235px] rounded-2xl bg-gradient-to-br from-[#1B523B] via-[#14422F] to-[#0B2A1C] border border-[#2EAF90]/40 p-3 sm:p-3.5 lg:p-5 shadow-xl flex flex-col justify-between overflow-hidden transform-style-3d group-hover:border-[#2EAF90]/90 transition-all duration-300"
           style={{
             boxShadow: isHovered 
-              ? '0 20px 30px -10px rgba(11, 42, 28, 0.45), 0 0 18px rgba(217, 183, 106, 0.3)' 
+              ? '0 20px 30px -10px rgba(11, 42, 28, 0.45), 0 0 18px rgba(46, 175, 144, 0.3)' 
               : '0 10px 20px -5px rgba(11, 42, 28, 0.3)'
           }}
         >
           {/* Ornamen Garis Bingkai Emas Dalam Cover */}
-          <div className="absolute inset-2 border border-[#D9B76A]/25 rounded-xl pointer-events-none group-hover:border-[#D9B76A]/50 transition-colors" />
+          <div className="absolute inset-2 border border-[#2EAF90]/25 rounded-xl pointer-events-none group-hover:border-[#2EAF90]/50 transition-colors" />
 
           {/* Tekstur Kilau Diagonal */}
           <div 
@@ -225,15 +225,15 @@ export function Category3DFolderCard({
           />
 
           {/* Sisi Kiri Lipatan Folder (Spine Fold) */}
-          <div className="absolute left-0 top-0 bottom-0 w-1.5 lg:w-2 bg-[#081F15] border-r border-[#D9B76A]/30 opacity-90" />
+          <div className="absolute left-0 top-0 bottom-0 w-1.5 lg:w-2 bg-[#081F15] border-r border-[#2EAF90]/30 opacity-90" />
 
           {/* BAGIAN ATAS COVER: ICON, SLUG, JUDUL & DESKRIPSI */}
           <div className="relative z-10 space-y-1 pl-1">
             <div className="flex items-center justify-between gap-1.5 mb-0.5">
-              <div className="p-1.5 lg:p-2 rounded-lg lg:rounded-xl bg-[#0B281B] border border-[#D9B76A]/30 text-[#D9B76A] shadow-inner group-hover:bg-[#174B35] group-hover:border-[#D9B76A] transition-colors shrink-0">
-                <Folder className="w-3.5 h-3.5 lg:w-5 lg:h-5 text-[#D9B76A]" />
+              <div className="p-1.5 lg:p-2 rounded-lg lg:rounded-xl bg-[#0B281B] border border-[#2EAF90]/30 text-[#2EAF90] shadow-inner group-hover:bg-[#166554] group-hover:border-[#2EAF90] transition-colors shrink-0">
+                <Folder className="w-3.5 h-3.5 lg:w-5 lg:h-5 text-[#2EAF90]" />
               </div>
-              <span className="text-[9px] lg:text-[10px] font-mono font-semibold text-[#D9B76A] bg-[#092217]/90 px-1.5 py-0.5 rounded border border-[#D9B76A]/30 truncate max-w-[95px] lg:max-w-[120px]">
+              <span className="text-[9px] lg:text-[10px] font-mono font-semibold text-[#2EAF90] bg-[#092217]/90 px-1.5 py-0.5 rounded border border-[#2EAF90]/30 truncate max-w-[95px] lg:max-w-[120px]">
                 /{category.slug}
               </span>
             </div>
@@ -254,21 +254,21 @@ export function Category3DFolderCard({
           </div>
 
           {/* BAGIAN BAWAH COVER: JUMLAH BUKU BADGE & TOMBOL JELAJAHI */}
-          <div className="relative z-10 pt-1.5 lg:pt-3 border-t border-[#D9B76A]/25 flex items-center justify-between pl-1">
+          <div className="relative z-10 pt-1.5 lg:pt-3 border-t border-[#2EAF90]/25 flex items-center justify-between pl-1">
             {/* Jumlah Buku Badge */}
             <span className={`text-[9px] sm:text-[10px] lg:text-[11px] font-bold px-2 py-0.5 lg:py-1 rounded-lg flex items-center space-x-1 border shadow-inner ${
               count > 0 
-                ? 'bg-[#0B251A] text-[#D9B76A] border-[#D9B76A]/40' 
+                ? 'bg-[#0B251A] text-[#2EAF90] border-[#2EAF90]/40' 
                 : 'bg-[#092016] text-stone-400 border-stone-800'
             }`}>
-              <BookOpen className="w-3 h-3 text-[#D9B76A] shrink-0" />
+              <BookOpen className="w-3 h-3 text-[#2EAF90] shrink-0" />
               <span className="font-mono">{count} {t('readyBooksBadge')}</span>
             </span>
 
             {/* Action Link: Buka Buku */}
-            <div className="flex items-center space-x-0.5 text-[10px] lg:text-xs font-bold text-white group-hover:text-[#D9B76A] transition-colors">
+            <div className="flex items-center space-x-0.5 text-[10px] lg:text-xs font-bold text-white group-hover:text-[#2EAF90] transition-colors">
               <span className="hidden xs:inline">{t('openCategoryBooks')}</span>
-              <ChevronRight className="w-3.5 h-3.5 lg:w-4 lg:h-4 text-[#D9B76A] group-hover:translate-x-1 transition-transform duration-200" />
+              <ChevronRight className="w-3.5 h-3.5 lg:w-4 lg:h-4 text-[#2EAF90] group-hover:translate-x-1 transition-transform duration-200" />
             </div>
           </div>
         </div>

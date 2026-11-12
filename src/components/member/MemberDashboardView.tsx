@@ -42,13 +42,152 @@ import { Book } from '../../types/database';
 import { dashboardService } from '../../services/dashboardService';
 import { MemberCardModal } from '../common/MemberCardModal';
 import { ReadingTimeReminder } from '../common/ReadingTimeReminder';
+import { getSyncCachedCoverUrl, resolveBookCoverSignedUrl } from '../common/BookCoverImage';
 
 // Components 3D Interaktif
 import { Bookshelf3DCanvas } from '../3d/Bookshelf3DCanvas';
 import { Interactive3DBook } from '../3d/Interactive3DBook';
-import { Flame3DCanvas } from '../3d/Flame3DCanvas';
+import { Flame3DCanvas, StreakFlameMiniIcon } from '../3d/Flame3DCanvas';
 import { Medallion3DCanvas } from '../3d/Medallion3DCanvas';
 import { Stats3DCard } from '../3d/Stats3DCard';
+
+interface ManuscriptBookCoverThumbProps {
+  title: string;
+  author?: string | null;
+  ddcCode?: string | null;
+  coverPath?: string | null;
+  initialCoverUrl?: string | null;
+  isCompleted?: boolean;
+}
+
+/**
+ * Miniature 3D Hardcover Book Cover untuk daftar "Manuscripts Read"
+ * Menampilkan sampul asli buku (jika ada cover_path) atau sampul hardcover klasik Maktabah
+ * lengkap dengan lipatan punggung buku (spine crease) di kiri dan ketebalan lembaran halaman di kanan.
+ */
+function ManuscriptBookCoverThumb({
+  title,
+  author,
+  ddcCode,
+  coverPath,
+  initialCoverUrl,
+  isCompleted
+}: ManuscriptBookCoverThumbProps) {
+  const [coverUrl, setCoverUrl] = useState<string | null>(() =>
+    initialCoverUrl || getSyncCachedCoverUrl(coverPath)
+  );
+  const [imgError, setImgError] = useState(false);
+
+  useEffect(() => {
+    setImgError(false);
+    if (initialCoverUrl) {
+      setCoverUrl(initialCoverUrl);
+      return;
+    }
+    if (!coverPath) {
+      setCoverUrl(null);
+      return;
+    }
+    const cached = getSyncCachedCoverUrl(coverPath);
+    if (cached) {
+      setCoverUrl(cached);
+      return;
+    }
+    let mounted = true;
+    resolveBookCoverSignedUrl(coverPath).then((url) => {
+      if (mounted) setCoverUrl(url);
+    });
+    return () => {
+      mounted = false;
+    };
+  }, [coverPath, initialCoverUrl]);
+
+  return (
+    <div className="relative w-12 h-[68px] sm:w-[52px] sm:h-[74px] shrink-0 select-none group-hover:-translate-y-0.5 transition-transform duration-300">
+      {/* Efek Ketebalan Kertas Kanan & Bawah (3D Book Page Block) */}
+      <div
+        className="absolute top-[2px] -right-[3.5px] bottom-[2px] w-[4px] rounded-r-[2px] pointer-events-none"
+        style={{
+          background:
+            'repeating-linear-gradient(90deg, #FAF7F0 0px, #E6DFD1 1px, #FFFFFF 2px, #D6CFC0 3px)',
+          boxShadow: '2px 2px 5px rgba(13, 50, 34, 0.25)'
+        }}
+      />
+      <div
+        className="absolute -bottom-[2.5px] left-[2px] right-0 h-[3px] rounded-b-[2px] pointer-events-none"
+        style={{
+          background: 'linear-gradient(180deg, #E6DFD1 0%, #CFC6B4 100%)',
+          boxShadow: '0 3px 6px rgba(13, 50, 34, 0.22)'
+        }}
+      />
+
+      {/* Muka Sampul Buku (Front Cover) */}
+      <div
+        className="relative w-full h-full overflow-hidden bg-[#0D3222] border border-[#0D3222]/40 shadow-md"
+        style={{
+          borderRadius: '2px 5px 5px 2px'
+        }}
+      >
+        {coverUrl && !imgError ? (
+          <img
+            src={coverUrl}
+            alt={title}
+            onError={() => setImgError(true)}
+            loading="lazy"
+            decoding="async"
+            className="w-full h-full object-cover select-none"
+          />
+        ) : (
+          /* Sampul Hardcover Klasik Maktabah (Fallback Bentuk Buku) */
+          <div
+            className="w-full h-full p-1.5 flex flex-col justify-between text-white relative"
+            style={{
+              background:
+                'linear-gradient(135deg, #2B2118 0%, #166554 54%, #0D3222 100%)'
+            }}
+          >
+            <div className="absolute inset-[3px] border border-[#2EAF90]/40 rounded-[2px] pointer-events-none" />
+            <div className="flex items-center justify-between z-10 px-0.5 pt-0.5">
+              <span className="text-[5px] font-mono font-bold text-[#2EAF90] uppercase tracking-wider truncate max-w-[26px]">
+                {author?.split(' ')[0] || 'KITAB'}
+              </span>
+              {ddcCode && (
+                <span className="text-[5px] font-mono font-bold bg-black/35 text-amber-300 px-1 rounded-[2px]">
+                  {ddcCode}
+                </span>
+              )}
+            </div>
+            <div className="my-auto text-center z-10 px-0.5">
+              <div className="w-4 h-[1px] bg-[#2EAF90]/80 mx-auto mb-0.5" />
+              <p className="text-[6.5px] font-bold font-serif text-[#FAF7F0] leading-[1.15] line-clamp-3 drop-shadow-2xs">
+                {title}
+              </p>
+            </div>
+            <div className="text-[4.5px] font-mono text-[#2EAF90]/80 text-center z-10 border-t border-[#2EAF90]/25 pt-0.5">
+              MAKTABAH
+            </div>
+          </div>
+        )}
+
+        {/* Efek Engsel Punggung Buku Kiri (Book Spine Crease & Highlight) */}
+        <div
+          className="absolute inset-0 pointer-events-none"
+          style={{
+            background:
+              'linear-gradient(90deg, rgba(0,0,0,0.42) 0%, rgba(255,255,255,0.22) 5%, rgba(0,0,0,0.15) 9%, transparent 16%)'
+          }}
+        />
+
+        {/* Indikator Selesai 100% di Sudut Sampul */}
+        {isCompleted && (
+          <div className="absolute top-1 right-1 w-3.5 h-3.5 rounded-full bg-emerald-500 text-white flex items-center justify-center shadow-sm border border-white/80 z-20">
+            <CheckCircle2 className="w-2.5 h-2.5" />
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
 
 interface MemberDashboardViewProps {
   onReadBook: (book: Book, startPage?: number) => void;
@@ -71,6 +210,7 @@ export function MemberDashboardView({
   const [libraryCount, setLibraryCount] = useState<number>(0);
 
   const [recentBooks, setRecentBooks] = useState<{ book: Book; progress: BookReadingProgress; coverUrl?: string | null }[]>([]);
+  const [catalogBooks, setCatalogBooks] = useState<Book[]>([]);
   const [loadingRecent, setLoadingRecent] = useState(true);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
@@ -207,7 +347,10 @@ export function MemberDashboardView({
     async function loadInprogressBooks() {
       setLoadingRecent(true);
       try {
-        const { books } = await catalogService.getBooks({ status: 'published', pageSize: 20 });
+        const { books } = await catalogService.getBooks({ status: 'published', pageSize: 100 });
+        if (isMounted) {
+          setCatalogBooks(books);
+        }
         const allProgress = readingProgressService.getAllProgress(user?.id);
         const inProgressItems: { book: Book; progress: BookReadingProgress; coverUrl?: string | null }[] = [];
 
@@ -216,7 +359,7 @@ export function MemberDashboardView({
           if (prog && prog.page > 1) {
             let signedCover: string | null = null;
             if (b.cover_path) {
-              signedCover = await catalogService.getSignedMediaUrl('book-covers', b.cover_path);
+              signedCover = await resolveBookCoverSignedUrl(b.cover_path);
             }
             inProgressItems.push({ book: b, progress: prog, coverUrl: signedCover });
           }
@@ -409,11 +552,11 @@ export function MemberDashboardView({
   }, [statsFilter, userStats, todaySummary, allSummaries, allUserProgress, isIndonesian]);
 
   return (
-    <div className="w-full space-y-4 lg:space-y-6 select-none">
+    <div className="w-full flex-1 flex flex-col justify-between gap-2 sm:gap-3.5 lg:gap-5 min-h-0 select-none">
       {/* Toast Notification */}
       {toastMessage && (
-        <div className="fixed top-5 right-5 z-50 bg-[#174B35] text-[#D9B76A] border border-[#D9B76A]/50 px-4 py-3 rounded-2xl shadow-2xl font-bold text-xs flex items-center space-x-2 animate-bounce">
-          <Sparkles className="w-4 h-4 text-[#D9B76A]" />
+        <div className="fixed top-5 right-5 z-50 bg-[#166554] text-[#2EAF90] border border-[#2EAF90]/50 px-4 py-3 rounded-2xl shadow-2xl font-bold text-xs flex items-center space-x-2 animate-bounce">
+          <Sparkles className="w-4 h-4 text-[#2EAF90]" />
           <span>{toastMessage}</span>
         </div>
       )}
@@ -427,30 +570,30 @@ export function MemberDashboardView({
         isIndonesian={isIndonesian}
       />
 
-      {/* 1. TOP BAR: COMPACT UNIFIED HEADER */}
-      <div className="flex items-center justify-between gap-2 bg-white p-2.5 sm:p-3.5 lg:p-4 rounded-2xl lg:rounded-3xl border border-[#D9B76A]/30 shadow-xs shrink-0">
-        <div className="hidden sm:flex items-center space-x-2.5 min-w-0">
+      {/* 1. TOP BAR: COMPACT UNIFIED HEADER (Tampil Lengkap di Mobile & Desktop) */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-white p-2.5 sm:p-3.5 lg:p-4 rounded-2xl lg:rounded-3xl border border-[#2EAF90]/30 shadow-xs shrink-0">
+        <div className="flex items-center justify-between sm:justify-start gap-2 min-w-0">
           <div className="min-w-0">
-            <div className="flex items-center space-x-2">
-              <h1 className="text-sm sm:text-base lg:text-lg font-bold text-[#174B35] font-serif tracking-tight leading-snug truncate">
-                {t('dashboardWelcomeBack')}, <span className="text-[#211E19]">{displayName}</span>
+            <div className="flex items-center gap-1.5 sm:gap-2">
+              <h1 className="text-xs sm:text-base lg:text-lg font-bold text-[#166554] font-serif tracking-tight leading-snug truncate">
+                {t('dashboardWelcomeBack')}, <span className="text-[#0D3222]">{displayName}</span>
               </h1>
-              <span className="hidden sm:inline-block font-mono text-[10px] text-[#D9B76A] bg-[#174B35] px-2 py-0.5 rounded-md font-bold shrink-0">
+              <span className="inline-block font-mono text-[9px] sm:text-[10px] text-[#2EAF90] bg-[#166554] px-1.5 sm:px-2 py-0.5 rounded-md font-bold shrink-0">
                 {memberId}
               </span>
             </div>
-            <p className="hidden sm:block text-[11px] text-[#594A3B] leading-tight mt-0.5 truncate">
+            <p className="hidden sm:block text-[11px] text-[#2E5244] leading-tight mt-0.5 truncate">
               {t('dashboardWelcomeSubtitle')}
             </p>
           </div>
         </div>
 
         {/* Action Bar Right: Cetak Kartu Digital & Target Prompt */}
-        <div className="w-full sm:w-auto flex items-center justify-between sm:justify-end space-x-1.5 sm:space-x-2 shrink-0">
+        <div className="w-full sm:w-auto flex items-center justify-between sm:justify-end gap-1.5 sm:gap-2 shrink-0">
           {remainingSeconds > 0 ? (
             <button
               onClick={onNavigateDiscover}
-              className="py-1 sm:py-1.5 px-2.5 sm:px-3 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/60 text-amber-950 font-bold text-[10px] sm:text-xs transition-all flex items-center space-x-1 cursor-pointer shadow-2xs"
+              className="flex-1 sm:flex-initial justify-center py-1 sm:py-1.5 px-2.5 sm:px-3 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/60 text-amber-950 font-bold text-[10px] sm:text-xs transition-all flex items-center space-x-1 cursor-pointer shadow-2xs"
               title={isIndonesian ? `Kurang ${timeStr} untuk mengunci streak hari ini` : `Need ${timeStr} more for daily streak`}
             >
               <Clock className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-amber-600 animate-pulse shrink-0" />
@@ -458,7 +601,7 @@ export function MemberDashboardView({
               <span className="sm:hidden">{isIndonesian ? `Target: ${remMins > 0 ? `${remMins}m` : `${remSecs}s`}` : `${remMins > 0 ? `${remMins}m` : `${remSecs}s`} left`}</span>
             </button>
           ) : (
-            <span className="py-1 sm:py-1.5 px-2.5 sm:px-2.5 rounded-xl bg-emerald-50 text-emerald-800 border border-emerald-300 font-bold text-[10px] sm:text-[11px] font-mono flex items-center space-x-1">
+            <span className="flex-1 sm:flex-initial justify-center py-1 sm:py-1.5 px-2.5 sm:px-2.5 rounded-xl bg-emerald-50 text-emerald-800 border border-emerald-300 font-bold text-[10px] sm:text-[11px] font-mono flex items-center space-x-1">
               <CheckCircle2 className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-emerald-600 shrink-0" />
               <span className="hidden sm:inline">{isIndonesian ? 'Streak Hari Ini Terkunci' : 'Daily Streak Locked'}</span>
               <span className="sm:hidden">Streak OK</span>
@@ -467,26 +610,26 @@ export function MemberDashboardView({
 
           <button
             onClick={() => setIsCardModalOpen(true)}
-            className="py-1 sm:py-1.5 px-2.5 sm:px-3 rounded-xl bg-gradient-to-r from-[#174B35] to-[#0E3825] hover:from-[#123d2b] hover:to-[#0a281a] active:scale-[0.98] text-white font-bold text-[10px] sm:text-xs shadow-2xs transition-all flex items-center space-x-1 sm:space-x-1.5 border border-[#D9B76A]/50 cursor-pointer"
+            className="flex-1 sm:flex-initial justify-center py-1 sm:py-1.5 px-2.5 sm:px-3 rounded-xl bg-gradient-to-r from-[#166554] to-[#0D3222] hover:from-[#0D3222] hover:to-[#0a281a] active:scale-[0.98] text-white font-bold text-[10px] sm:text-xs shadow-2xs transition-all flex items-center space-x-1 sm:space-x-1.5 border border-[#2EAF90]/50 cursor-pointer"
           >
-            <CreditCard className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-[#D9B76A] shrink-0" />
+            <CreditCard className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-[#2EAF90] shrink-0" />
             <span>{t('dashboardPrintCard')}</span>
           </button>
         </div>
       </div>
 
       {/* 2. MOBILE & TABLET SEGMENTED TAB BAR (< 1024px) - ZERO VERTICAL SCROLL */}
-      <div className="lg:hidden grid grid-cols-3 gap-1.5 p-1 bg-white rounded-2xl border border-[#D9B76A]/30 shadow-2xs shrink-0">
+      <div className="lg:hidden grid grid-cols-3 gap-1.5 p-1 bg-white rounded-2xl border border-[#2EAF90]/30 shadow-2xs shrink-0">
         <button
           type="button"
           onClick={() => setMobileDashTab('streak')}
           className={`py-1.5 px-2 rounded-xl text-[11px] font-bold flex items-center justify-center space-x-1.5 transition-all cursor-pointer ${
             mobileDashTab === 'streak'
-              ? 'bg-[#174B35] text-[#D9B76A] shadow-xs'
-              : 'text-[#594A3B] hover:bg-[#F5F0E6]'
+              ? 'bg-[#166554] text-[#2EAF90] shadow-xs'
+              : 'text-[#2E5244] hover:bg-[#FAF7F0]'
           }`}
         >
-          <Flame className="w-3.5 h-3.5 shrink-0" />
+          <StreakFlameMiniIcon state={flameState} size={18} />
           <span className="truncate">{isIndonesian ? 'Streak & Stat' : 'Streak & Stats'}</span>
         </button>
         <button
@@ -494,8 +637,8 @@ export function MemberDashboardView({
           onClick={() => setMobileDashTab('honors')}
           className={`py-1.5 px-2 rounded-xl text-[11px] font-bold flex items-center justify-center space-x-1.5 transition-all cursor-pointer ${
             mobileDashTab === 'honors'
-              ? 'bg-[#174B35] text-[#D9B76A] shadow-xs'
-              : 'text-[#594A3B] hover:bg-[#F5F0E6]'
+              ? 'bg-[#166554] text-[#2EAF90] shadow-xs'
+              : 'text-[#2E5244] hover:bg-[#FAF7F0]'
           }`}
         >
           <Sparkles className="w-3.5 h-3.5 shrink-0" />
@@ -506,8 +649,8 @@ export function MemberDashboardView({
           onClick={() => setMobileDashTab('bookshelf')}
           className={`py-1.5 px-2 rounded-xl text-[11px] font-bold flex items-center justify-center space-x-1.5 transition-all cursor-pointer ${
             mobileDashTab === 'bookshelf'
-              ? 'bg-[#174B35] text-[#D9B76A] shadow-xs'
-              : 'text-[#594A3B] hover:bg-[#F5F0E6]'
+              ? 'bg-[#166554] text-[#2EAF90] shadow-xs'
+              : 'text-[#2E5244] hover:bg-[#FAF7F0]'
           }`}
         >
           <BookOpen className="w-3.5 h-3.5 shrink-0" />
@@ -518,7 +661,7 @@ export function MemberDashboardView({
       {/* 3. SECTION GRID: READING STREAK (3D FLAME) & MARATIB AL-QURRA' (3D RANK) */}
       <div className={`${mobileDashTab === 'bookshelf' ? 'hidden lg:grid' : 'flex-1 min-h-0 flex flex-col lg:grid'} lg:grid-cols-12 gap-2.5 sm:gap-3 lg:gap-4 items-stretch`}>
         {/* KOLOM KIRI (6 COLS): 3D READING STREAK & ETERNAL FLAME */}
-        <div className={`${mobileDashTab === 'streak' ? 'flex-1 min-h-0 flex' : 'hidden lg:flex'} lg:col-span-6 bg-gradient-to-br from-[#0E2E20] via-[#14422F] to-[#0A2217] rounded-2xl lg:rounded-3xl p-3 sm:p-4 lg:p-5 text-white border border-[#D9B76A]/35 shadow-xl relative overflow-hidden space-y-2 sm:space-y-3 lg:space-y-3.5 flex-col justify-between`}>
+        <div className={`${mobileDashTab === 'streak' ? 'flex-1 min-h-0 flex' : 'hidden lg:flex'} lg:col-span-6 bg-gradient-to-br from-[#0E2E20] via-[#14422F] to-[#0A2217] rounded-2xl lg:rounded-3xl p-3 sm:p-4 lg:p-5 text-white border border-[#2EAF90]/35 shadow-xl relative overflow-hidden space-y-2 sm:space-y-3 lg:space-y-3.5 flex-col justify-between`}>
           {/* Ambient Background Glow */}
           <div className="absolute top-0 right-0 w-64 h-64 bg-amber-500/10 rounded-full blur-3xl pointer-events-none" />
 
@@ -526,7 +669,7 @@ export function MemberDashboardView({
           <div className="flex items-center justify-between gap-2 relative z-10 text-[11px]">
             <div className="flex items-center space-x-1.5">
               {flameState === 'active' ? (
-                <span className="px-2.5 py-0.5 rounded-lg font-bold bg-[#D9B76A]/20 text-[#D9B76A] border border-[#D9B76A]/40 flex items-center space-x-1">
+                <span className="px-2.5 py-0.5 rounded-lg font-bold bg-[#2EAF90]/20 text-[#2EAF90] border border-[#2EAF90]/40 flex items-center space-x-1">
                   <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse" />
                   <span>{t('dashboardFlameActiveBadge')}</span>
                 </span>
@@ -548,7 +691,7 @@ export function MemberDashboardView({
               </span>
             </div>
 
-            <span className="text-[10px] font-mono text-[#D9B76A]/90">
+            <span className="text-[10px] font-mono text-[#2EAF90]/90">
               WIB (Asia/Jakarta)
             </span>
           </div>
@@ -564,7 +707,11 @@ export function MemberDashboardView({
               </div>
 
               <div className="flex items-center space-x-1.5 text-xs text-stone-300">
-                <span className="text-sm">{currentTier.icon}</span>
+                <img
+                  src={currentTier.logoUrl}
+                  alt={currentTier.title}
+                  className="w-5 h-5 object-contain shrink-0 drop-shadow-xs"
+                />
                 <span className="font-bold text-white">{currentTier.title}</span>
                 <span className="text-stone-400">&bull;</span>
                 <span className="text-amber-200/90 font-mono text-[11px]">
@@ -583,14 +730,18 @@ export function MemberDashboardView({
               )}
             </div>
 
-            {/* 3D Flame Object */}
-            <div className="flex flex-col items-center justify-center p-1 rounded-2xl bg-black/40 border border-[#D9B76A]/30 shrink-0 shadow-lg">
-              <Flame3DCanvas isActive={flameState === 'active' || flameState === 'in_progress'} size={110} />
+            {/* 3D Flame Object (Tanpa Bungkus Kotak, Efek Terbakar Hidup / Padam) */}
+            <div className="flex flex-col items-center justify-center shrink-0 -my-2">
+              <Flame3DCanvas
+                isActive={flameState === 'active'}
+                intensity={flameState}
+                size={132}
+              />
             </div>
           </div>
 
           {/* Target 5 Menit Membaca Progress Bar */}
-          <div className="p-3 rounded-2xl bg-black/35 border border-[#D9B76A]/25 space-y-1.5 shadow-inner relative z-10">
+          <div className="p-3 rounded-2xl bg-black/35 border border-[#2EAF90]/25 space-y-1.5 shadow-inner relative z-10">
             <div className="flex items-center justify-between text-xs">
               <span className="font-semibold text-stone-200 text-[11px]">{t('dashboardDailyStreakRequirement')}</span>
               <span className="font-mono font-bold text-amber-300 text-[11px]">
@@ -674,13 +825,15 @@ export function MemberDashboardView({
                   >
                     <span className="text-[8px] font-mono font-bold uppercase">{isIndonesian ? item.dayName : item.dayNameEn}</span>
                     <span className="text-[8px] text-stone-400 font-mono -mt-1">{item.dayNumber}</span>
-                    <div className="my-0.5">
+                    <div className="my-0.5 flex items-center justify-center">
                       {item.status === 'qualified' ? (
-                        <Flame className="w-3.5 h-3.5 text-amber-400 fill-amber-400 animate-pulse drop-shadow-[0_0_5px_rgba(245,158,11,0.6)]" />
+                        <StreakFlameMiniIcon state="active" size={22} />
                       ) : item.status === 'in_progress' ? (
-                        <Flame className="w-3 h-3 text-amber-500 fill-amber-600/50 animate-pulse" />
-                      ) : (
+                        <StreakFlameMiniIcon state="in_progress" size={20} />
+                      ) : item.status === 'future' ? (
                         <Sparkles className="w-3 h-3 text-stone-600" />
+                      ) : (
+                        <StreakFlameMiniIcon state="inactive" size={18} />
                       )}
                     </div>
                     <span className="text-[8px] font-mono font-semibold">
@@ -694,25 +847,32 @@ export function MemberDashboardView({
         </div>
 
         {/* KOLOM KANAN (6 COLS): 3D MARATIB AL-QURRA' RANK & MAKTABAH HONORS */}
-        <div className={`${mobileDashTab === 'honors' ? 'flex-1 min-h-0 flex' : 'hidden lg:flex'} lg:col-span-6 bg-gradient-to-br from-[#174B35] via-[#13402D] to-[#0D2E20] rounded-2xl lg:rounded-3xl p-3 sm:p-4 lg:p-5 border border-[#D9B76A]/40 text-white shadow-xl relative overflow-hidden flex-col justify-between gap-2.5 sm:gap-3`}>
-          <div className="absolute top-0 right-0 w-44 h-44 bg-[#D9B76A]/10 rounded-full blur-3xl pointer-events-none" />
+        <div className={`${mobileDashTab === 'honors' ? 'flex-1 min-h-0 flex' : 'hidden lg:flex'} lg:col-span-6 bg-gradient-to-br from-[#166554] via-[#13402D] to-[#0D2E20] rounded-2xl lg:rounded-3xl p-3 sm:p-4 lg:p-5 border border-[#2EAF90]/40 text-white shadow-xl relative overflow-hidden flex-col justify-between gap-2.5 sm:gap-3`}>
+          <div className="absolute top-0 right-0 w-44 h-44 bg-[#2EAF90]/10 rounded-full blur-3xl pointer-events-none" />
 
           {/* 1. Header Maqam & Emblem Gelar Literasi */}
           <div className="relative z-10 space-y-2.5">
             <div className="flex items-start justify-between gap-2.5">
               <div className="flex items-center gap-3 min-w-0">
-                {/* Emblem Ikon Pangkat */}
-                <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-gradient-to-br from-[#D9B76A]/25 via-[#0E2E20] to-[#091F16] border border-[#D9B76A]/55 flex flex-col items-center justify-center shadow-md shrink-0">
-                  <span className="text-lg sm:text-xl leading-none">{currentTier.icon}</span>
-                  <span className="text-[8px] font-mono font-bold text-[#D9B76A] mt-0.5">LV.{currentTier.level}</span>
+                {/* Emblem Logo Pangkat Maratib Al-Qurra' */}
+                <div className="relative w-14 h-14 sm:w-16 sm:h-16 flex items-center justify-center shrink-0">
+                  <div className="absolute inset-0 bg-[#2EAF90]/20 rounded-full blur-md pointer-events-none" />
+                  <img
+                    src={currentTier.logoUrl}
+                    alt={`Level ${currentTier.level} - ${currentTier.title}`}
+                    className="w-full h-full object-contain drop-shadow-[0_4px_10px_rgba(0,0,0,0.5)] relative z-10"
+                  />
+                  <span className="absolute -bottom-1 px-1.5 py-0.2 rounded-full bg-[#091F16]/95 border border-[#2EAF90]/60 text-[8px] font-mono font-bold text-[#2EAF90] shadow-xs z-20">
+                    LV.{currentTier.level}
+                  </span>
                 </div>
 
                 <div className="min-w-0">
                   <div className="flex items-center gap-1.5 flex-wrap">
-                    <span className="text-[10px] font-mono font-bold tracking-wider text-[#D9B76A] uppercase">
+                    <span className="text-[10px] font-mono font-bold tracking-wider text-[#2EAF90] uppercase">
                       MARATIB AL-QURRA' (LEVEL {currentTier.level}/6)
                     </span>
-                    <span className="text-[10px] font-mono text-amber-200/90 px-1.5 py-0.2 rounded bg-black/25 border border-[#D9B76A]/25">
+                    <span className="text-[10px] font-mono text-amber-200/90 px-1.5 py-0.2 rounded bg-black/25 border border-[#2EAF90]/25">
                       {currentTier.titleEn}
                     </span>
                   </div>
@@ -728,7 +888,7 @@ export function MemberDashboardView({
               <button
                 type="button"
                 onClick={() => setShowAllTiersModal(true)}
-                className="px-2.5 py-1.5 rounded-xl bg-[#D9B76A]/20 hover:bg-[#D9B76A]/30 text-[#D9B76A] border border-[#D9B76A]/45 text-[11px] font-bold transition-all cursor-pointer flex items-center space-x-1 shadow-2xs shrink-0 whitespace-nowrap"
+                className="px-2.5 py-1.5 rounded-xl bg-[#2EAF90]/20 hover:bg-[#2EAF90]/30 text-[#2EAF90] border border-[#2EAF90]/45 text-[11px] font-bold transition-all cursor-pointer flex items-center space-x-1 shadow-2xs shrink-0 whitespace-nowrap"
               >
                 <span>{isIndonesian ? '6 Tingkatan' : '6 Tiers'}</span>
                 <ChevronRight className="w-3.5 h-3.5" />
@@ -736,17 +896,17 @@ export function MemberDashboardView({
             </div>
 
             {/* 2. Progress Bar Menuju Maqam Berikutnya + Ringkasan 3 Metrik Maqam */}
-            <div className="p-2.5 sm:p-3 rounded-2xl bg-[#0A2318]/85 border border-[#D9B76A]/30 space-y-2 shadow-inner">
+            <div className="p-2.5 sm:p-3 rounded-2xl bg-[#0A2318]/85 border border-[#2EAF90]/30 space-y-2 shadow-inner">
               <div className="flex items-center justify-between gap-2 text-[10px] sm:text-[11px] text-stone-200 font-mono">
                 <span className="truncate">{isIndonesian ? currentTier.description : currentTier.descriptionEn}</span>
-                <span className="font-bold text-[#D9B76A] shrink-0">
+                <span className="font-bold text-[#2EAF90] shrink-0">
                   {isMaxRank ? 'PUNCAK MAQAM' : `${daysRemaining} ${isIndonesian ? 'hari lagi' : 'days left'}`}
                 </span>
               </div>
 
-              <div className="w-full bg-[#071911] h-2 rounded-full overflow-hidden border border-[#D9B76A]/30 p-0.5">
+              <div className="w-full bg-[#071911] h-2 rounded-full overflow-hidden border border-[#2EAF90]/30 p-0.5">
                 <div
-                  className="bg-gradient-to-r from-amber-500 via-[#D9B76A] to-emerald-400 h-full rounded-full transition-all duration-500"
+                  className="bg-gradient-to-r from-amber-500 via-[#2EAF90] to-emerald-400 h-full rounded-full transition-all duration-500"
                   style={{ width: `${Math.max(6, progressToNextTier)}%` }}
                 />
               </div>
@@ -773,7 +933,7 @@ export function MemberDashboardView({
                   <span className="text-[8px] sm:text-[9px] font-mono text-stone-400 uppercase block">
                     {isIndonesian ? 'Target Maqam' : 'Next Rank'}
                   </span>
-                  <span className="text-[11px] sm:text-xs font-mono font-bold text-[#D9B76A] truncate block tabular-nums">
+                  <span className="text-[11px] sm:text-xs font-mono font-bold text-[#2EAF90] truncate block tabular-nums">
                     {nextTier ? `${currentStreak}/${nextTier.minStreak} ${isIndonesian ? 'Hr' : 'D'}` : 'MAX'}
                   </span>
                 </div>
@@ -800,19 +960,29 @@ export function MemberDashboardView({
                       key={tier.level}
                       type="button"
                       onClick={() => setShowAllTiersModal(true)}
-                      className={`p-1 sm:p-1.5 rounded-xl border text-center transition-all cursor-pointer flex flex-col items-center justify-between min-h-[52px] ${
+                      className={`p-1 sm:p-1.5 rounded-xl border text-center transition-all cursor-pointer flex flex-col items-center justify-between min-h-[64px] sm:min-h-[68px] ${
                         isCurrent
-                          ? 'bg-[#D9B76A]/25 border-[#D9B76A] text-white ring-1 ring-[#D9B76A]/60 shadow-sm'
+                          ? 'bg-[#2EAF90]/25 border-[#2EAF90] text-white ring-1 ring-[#2EAF90]/60 shadow-sm'
                           : isPassed
                           ? 'bg-emerald-950/70 border-emerald-400/40 text-emerald-200 hover:border-emerald-300'
                           : 'bg-black/25 border-white/10 text-stone-400 hover:bg-black/40 hover:text-stone-200'
                       }`}
                       title={`${tier.title} (${tier.meaning}) — Minimal ${tier.minStreak} Hari Streak`}
                     >
-                      <span className="text-[8px] font-mono font-bold uppercase text-[#D9B76A]">
+                      <span className="text-[8px] font-mono font-bold uppercase text-[#2EAF90]">
                         Lv.{tier.level}
                       </span>
-                      <span className="text-xs sm:text-sm my-0.5 leading-none">{tier.icon}</span>
+                      <img
+                        src={tier.logoUrl}
+                        alt={`Level ${tier.level} - ${tier.title}`}
+                        className={`w-8 h-8 sm:w-9 sm:h-9 object-contain my-0.5 transition-transform duration-300 ${
+                          isCurrent
+                            ? 'scale-110 drop-shadow-[0_2px_6px_rgba(46,175,144,0.5)]'
+                            : isPassed
+                            ? 'drop-shadow-xs'
+                            : 'opacity-60 grayscale-[35%]'
+                        }`}
+                      />
                       <span className="text-[8px] font-mono font-semibold tabular-nums">
                         {tier.minStreak}h
                       </span>
@@ -826,7 +996,7 @@ export function MemberDashboardView({
           {/* 4. Maktabah Honors 3 Badges (3D Medallions) */}
           <div className="relative z-10 pt-2 border-t border-white/10 space-y-1.5 sm:space-y-2">
             <div className="flex items-center justify-between">
-              <span className="text-[10px] sm:text-[11px] font-mono font-bold text-[#D9B76A] tracking-wider uppercase">
+              <span className="text-[10px] sm:text-[11px] font-mono font-bold text-[#2EAF90] tracking-wider uppercase">
                 MAKTABAH HONORS (3 LENCANA)
               </span>
               <span className="text-[10px] text-stone-300 font-mono tabular-nums">
@@ -841,7 +1011,7 @@ export function MemberDashboardView({
                   onClick={() => setSelectedHonorBadge(badge)}
                   className={`p-1.5 sm:p-2 rounded-2xl border transition-all duration-300 cursor-pointer flex flex-col items-center text-center space-y-0.5 sm:space-y-1 ${
                     badge.unlocked
-                      ? 'bg-gradient-to-b from-[#1c5c42] to-[#123d2b] border-[#D9B76A] shadow-lg hover:scale-[1.03]'
+                      ? 'bg-gradient-to-b from-[#1c5c42] to-[#0D3222] border-[#2EAF90] shadow-lg hover:scale-[1.03]'
                       : 'bg-black/30 border-white/10 opacity-70 hover:opacity-90'
                   }`}
                 >
@@ -856,7 +1026,7 @@ export function MemberDashboardView({
                   <span className="text-[10px] sm:text-[11px] font-bold font-serif leading-tight text-white block line-clamp-1">
                     {badge.title}
                   </span>
-                  <span className="text-[9px] font-mono text-[#D9B76A]">
+                  <span className="text-[9px] font-mono text-[#2EAF90]">
                     {badge.unlocked ? (isIndonesian ? 'Terbuka' : 'Unlocked') : 'Terkunci'}
                   </span>
                 </div>
@@ -867,17 +1037,17 @@ export function MemberDashboardView({
       </div>
 
       {/* 4. SECTION: LITERACY STATISTICS WITH 3D DATA OBJECTS */}
-      <div className={`${mobileDashTab === 'streak' ? 'block' : 'hidden lg:block'} bg-white rounded-2xl lg:rounded-3xl p-2.5 sm:p-3.5 lg:p-5 border border-[#D9B76A]/30 shadow-xs space-y-2 lg:space-y-3 shrink-0`}>
+      <div className={`${mobileDashTab === 'streak' ? 'block' : 'hidden lg:block'} bg-white rounded-2xl lg:rounded-3xl p-2.5 sm:p-3.5 lg:p-5 border border-[#2EAF90]/30 shadow-xs space-y-2 lg:space-y-3 shrink-0`}>
         <div className="flex items-center justify-between">
           <div className="flex items-center space-x-2">
-            <div className="p-1.5 lg:p-2 rounded-xl bg-[#174B35] text-[#D9B76A] shadow-xs">
+            <div className="p-1.5 lg:p-2 rounded-xl bg-[#166554] text-[#2EAF90] shadow-xs">
               <TrendingUp className="w-3.5 h-3.5 lg:w-4 lg:h-4" />
             </div>
             <div>
-              <h3 className="text-xs sm:text-sm font-bold font-serif text-[#174B35] uppercase tracking-wider">
+              <h3 className="text-xs sm:text-sm font-bold font-serif text-[#166554] uppercase tracking-wider">
                 {isIndonesian ? 'Statistik Literasi' : 'Literacy Statistics'}
               </h3>
-              <p className="hidden sm:block text-[10px] lg:text-[11px] text-[#594A3B]">
+              <p className="hidden sm:block text-[10px] lg:text-[11px] text-[#2E5244]">
                 {filteredStats.label}
               </p>
             </div>
@@ -886,7 +1056,7 @@ export function MemberDashboardView({
           <select
             value={statsFilter}
             onChange={(e) => setStatsFilter(e.target.value as '1d' | '1w' | '1m' | 'all')}
-            className="py-1 sm:py-1.5 px-2.5 sm:px-3 rounded-xl bg-[#FAF8F5] border border-[#D9B76A]/40 text-[11px] sm:text-xs font-bold text-[#174B35] focus:outline-none cursor-pointer shadow-2xs"
+            className="py-1 sm:py-1.5 px-2.5 sm:px-3 rounded-xl bg-[#FAF7F0] border border-[#2EAF90]/40 text-[11px] sm:text-xs font-bold text-[#166554] focus:outline-none cursor-pointer shadow-2xs"
           >
             <option value="1d">{t('dashboardFilterToday')}</option>
             <option value="1w">{t('dashboardFilterThisWeek')}</option>
@@ -900,8 +1070,8 @@ export function MemberDashboardView({
             title={t('dashboardStatCompletedBooks')}
             value={filteredStats.completedBooks}
             iconType="completed"
-            colorGradient="from-[#174B35] to-[#0E3825]"
-            accentBorder="border-[#174B35]/30"
+            colorGradient="from-[#166554] to-[#0D3222]"
+            accentBorder="border-[#166554]/30"
             sublabel={t('statsCompletedSub')}
           />
 
@@ -937,24 +1107,35 @@ export function MemberDashboardView({
 
       {/* 6. MODALS */}
       
-      {/* Modal Detail Aktivitas Kalender */}
+      {/* Modal Detail Aktivitas Kalender (Re-designed Reading Activity Details) */}
       {selectedCalendarDay && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-fade-in">
-          <div className="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl border border-[#D9B76A]/40 space-y-4 relative animate-scale-up">
-            <div className="flex items-center justify-between pb-3 border-b border-stone-200">
-              <div className="flex items-center space-x-2">
-                <div className={`p-2 rounded-xl ${
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/65 backdrop-blur-xs animate-fade-in"
+          onClick={() => setSelectedCalendarDay(null)}
+        >
+          <div
+            className="bg-white rounded-3xl max-w-md w-full p-5 sm:p-6 shadow-2xl border border-[#2EAF90]/40 space-y-4 relative animate-scale-up max-h-[90vh] flex flex-col"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Header Modal */}
+            <div className="flex items-center justify-between pb-3 border-b border-stone-200 shrink-0">
+              <div className="flex items-center space-x-2.5">
+                <div className={`p-2.5 rounded-xl border ${
                   selectedCalendarDay.status === 'qualified' 
-                    ? 'bg-emerald-100 text-emerald-800' 
+                    ? 'bg-emerald-50 text-[#166554] border-emerald-200' 
                     : selectedCalendarDay.status === 'in_progress'
-                    ? 'bg-amber-100 text-amber-800'
-                    : 'bg-stone-100 text-stone-600'
+                    ? 'bg-amber-50 text-amber-800 border-amber-200'
+                    : 'bg-stone-100 text-stone-600 border-stone-200'
                 }`}>
                   <CalendarIcon className="w-4 h-4" />
                 </div>
                 <div>
-                  <h3 className="text-sm font-bold text-[#174B35] font-serif">{t('dashboardDayDetailTitle')}</h3>
-                  <span className="text-[11px] text-[#594A3B] font-mono">{selectedCalendarDay.dateStr}</span>
+                  <h3 className="text-sm sm:text-base font-bold text-[#0D3222] font-serif leading-tight">
+                    {t('dashboardDayDetailTitle')}
+                  </h3>
+                  <span className="text-[11px] text-[#2E5244] font-mono">
+                    {selectedCalendarDay.dateStr}
+                  </span>
                 </div>
               </div>
               <button
@@ -966,7 +1147,7 @@ export function MemberDashboardView({
             </div>
 
             {/* Status Validasi Obor */}
-            <div className={`p-3.5 rounded-2xl border flex items-center space-x-3 ${
+            <div className={`p-3.5 rounded-2xl border flex items-center space-x-3 shrink-0 ${
               selectedCalendarDay.status === 'qualified'
                 ? 'bg-emerald-50/80 border-emerald-300 text-emerald-950'
                 : selectedCalendarDay.status === 'in_progress'
@@ -977,11 +1158,13 @@ export function MemberDashboardView({
             }`}>
               <div className="shrink-0">
                 {selectedCalendarDay.status === 'qualified' ? (
-                  <Flame className="w-6 h-6 text-amber-500 fill-amber-400 animate-pulse" />
+                  <StreakFlameMiniIcon state="active" size={34} />
                 ) : selectedCalendarDay.status === 'in_progress' ? (
-                  <Flame className="w-5 h-5 text-amber-600 fill-amber-500/40" />
-                ) : (
+                  <StreakFlameMiniIcon state="in_progress" size={30} />
+                ) : selectedCalendarDay.status === 'future' ? (
                   <Sparkles className="w-5 h-5 text-stone-400" />
+                ) : (
+                  <StreakFlameMiniIcon state="inactive" size={28} />
                 )}
               </div>
               <div className="space-y-0.5">
@@ -1007,65 +1190,173 @@ export function MemberDashboardView({
             </div>
 
             {/* Rincian Angka */}
-            <div className="grid grid-cols-3 gap-2 text-center pt-1">
-              <div className="p-2.5 rounded-xl bg-stone-50 border border-stone-200">
-                <span className="text-[10px] text-stone-500 block">{t('dashboardDayDetailDuration')}</span>
-                <span className="text-sm font-extrabold font-mono text-[#174B35]">
+            <div className="grid grid-cols-3 gap-2 text-center shrink-0">
+              <div className="p-2.5 rounded-xl bg-[#FAF7F0] border border-[#2EAF90]/25">
+                <span className="text-[10px] text-[#2E5244] block">{t('dashboardDayDetailDuration')}</span>
+                <span className="text-sm font-extrabold font-mono text-[#0D3222]">
                   {selectedCalendarDay.minutes}m
                 </span>
               </div>
-              <div className="p-2.5 rounded-xl bg-stone-50 border border-stone-200">
-                <span className="text-[10px] text-stone-500 block">{t('dashboardDayDetailPages')}</span>
-                <span className="text-sm font-extrabold font-mono text-[#174B35]">
+              <div className="p-2.5 rounded-xl bg-[#FAF7F0] border border-[#2EAF90]/25">
+                <span className="text-[10px] text-[#2E5244] block">{t('dashboardDayDetailPages')}</span>
+                <span className="text-sm font-extrabold font-mono text-[#0D3222]">
                   {selectedCalendarDay.pages}
                 </span>
               </div>
-              <div className="p-2.5 rounded-xl bg-stone-50 border border-stone-200">
-                <span className="text-[10px] text-stone-500 block">{t('dashboardDayDetailBooks')}</span>
-                <span className="text-sm font-extrabold font-mono text-[#174B35]">
+              <div className="p-2.5 rounded-xl bg-[#FAF7F0] border border-[#2EAF90]/25">
+                <span className="text-[10px] text-[#2E5244] block">{t('dashboardDayDetailBooks')}</span>
+                <span className="text-sm font-extrabold font-mono text-[#0D3222]">
                   {selectedCalendarDay.booksReadCount}
                 </span>
               </div>
             </div>
 
-            {/* Rincian Naskah Dibaca Pada Hari Itu & Halaman Terakhir Dibaca */}
-            <div className="pt-2.5 border-t border-stone-200 space-y-2 text-left">
-              <div className="flex items-center justify-between">
-                <span className="text-[11px] font-mono font-bold text-[#174B35] uppercase tracking-wider block">
-                  {isIndonesian ? 'Naskah Dibaca' : 'Manuscripts Read'}
+            {/* Rincian Naskah Dibaca Pada Hari Itu (Menampilkan Bentuk Cover Buku) */}
+            <div className="pt-2.5 border-t border-stone-200 space-y-2.5 text-left flex-1 min-h-0 flex flex-col">
+              <div className="flex items-center justify-between shrink-0">
+                <span className="text-[11px] font-mono font-bold text-[#166554] uppercase tracking-wider flex items-center gap-1.5">
+                  <BookOpen className="w-3.5 h-3.5 text-[#2EAF90]" />
+                  <span>{isIndonesian ? 'Naskah Dibaca' : 'Manuscripts Read'}</span>
                 </span>
-                <span className="text-[10px] font-mono text-stone-500 font-bold">
+                <span className="text-[10px] font-mono text-[#166554] bg-[#166554]/10 px-2 py-0.5 rounded-full font-bold">
                   {selectedCalendarDay.bookDetails?.length || selectedCalendarDay.booksReadCount} {isIndonesian ? 'Buku' : 'Books'}
                 </span>
               </div>
 
               {selectedCalendarDay.bookDetails && selectedCalendarDay.bookDetails.length > 0 ? (
-                <div className="space-y-2 max-h-44 overflow-y-auto pr-1">
-                  {selectedCalendarDay.bookDetails.map((b, idx) => (
-                    <div key={idx} className="p-2.5 rounded-xl bg-[#FAF8F5] border border-[#D9B76A]/30 flex items-center justify-between space-x-2 shadow-2xs">
-                      <div className="flex items-center space-x-2.5 min-w-0 flex-1">
-                        <div className="w-8 h-8 rounded-lg bg-[#174B35] text-[#D9B76A] flex items-center justify-center shrink-0 shadow-2xs">
-                          <BookOpen className="w-4 h-4" />
-                        </div>
-                        <div className="min-w-0 flex-1">
-                          <span className="text-xs font-bold text-[#174B35] block truncate font-serif">
-                            {b.bookTitle}
-                          </span>
-                          <span className="text-[10px] text-[#594A3B] block font-mono mt-0.5">
-                            {isIndonesian ? 'Halaman terakhir:' : 'Last page:'} <strong className="text-[#174B35] font-extrabold">Hal. {b.lastReadPage}</strong> {b.totalPages ? `dari ${b.totalPages}` : ''}
-                          </span>
+                <div className="space-y-2.5 max-h-60 overflow-y-auto pr-1">
+                  {selectedCalendarDay.bookDetails.map((b, idx) => {
+                    const matchedBook =
+                      catalogBooks.find((cb) => cb.id === b.bookId) ||
+                      catalogBooks.find(
+                        (cb) => cb.title.trim().toLowerCase() === (b.bookTitle || '').trim().toLowerCase()
+                      );
+                    const recentMatch = recentBooks.find((rb) => rb.book.id === (matchedBook?.id || b.bookId));
+                    const effectiveCoverPath = b.coverPath || matchedBook?.cover_path || null;
+                    const effectiveAuthor = b.author || matchedBook?.author || null;
+                    const effectiveDdc = b.ddcCode || matchedBook?.ddc_number || null;
+                    const effectiveTotalPages = b.totalPages || matchedBook?.page_count || 0;
+                    const percent =
+                      effectiveTotalPages > 0
+                        ? Math.min(100, Math.round((b.lastReadPage / effectiveTotalPages) * 100))
+                        : null;
+                    const isCompleted = percent !== null && percent >= 100;
+
+                    return (
+                      <div
+                        key={b.bookId || idx}
+                        onClick={() => {
+                          if (matchedBook) {
+                            setSelectedCalendarDay(null);
+                            onReadBook(matchedBook, b.lastReadPage);
+                          }
+                        }}
+                        role={matchedBook ? 'button' : undefined}
+                        tabIndex={matchedBook ? 0 : undefined}
+                        onKeyDown={
+                          matchedBook
+                            ? (e) => {
+                                if (e.key === 'Enter' || e.key === ' ') {
+                                  e.preventDefault();
+                                  setSelectedCalendarDay(null);
+                                  onReadBook(matchedBook, b.lastReadPage);
+                                }
+                              }
+                            : undefined
+                        }
+                        title={
+                          matchedBook
+                            ? isIndonesian
+                              ? `Klik untuk melanjutkan membaca "${b.bookTitle}" dari Hal. ${b.lastReadPage}`
+                              : `Click to continue reading "${b.bookTitle}" at Page ${b.lastReadPage}`
+                            : b.bookTitle
+                        }
+                        className={`group p-2.5 sm:p-3 rounded-2xl bg-[#FAF7F0] border transition-all flex items-center gap-3.5 shadow-2xs ${
+                          isCompleted
+                            ? 'border-emerald-500/45 hover:border-emerald-600'
+                            : 'border-[#2EAF90]/35 hover:border-[#166554]/60'
+                        } ${matchedBook ? 'cursor-pointer hover:bg-[#F4EFE4] hover:shadow-sm' : ''}`}
+                      >
+                        {/* Bentuk Cover Buku 3D (Thumbnail Sampul Buku) */}
+                        <ManuscriptBookCoverThumb
+                          title={b.bookTitle}
+                          author={effectiveAuthor}
+                          ddcCode={effectiveDdc}
+                          coverPath={effectiveCoverPath}
+                          initialCoverUrl={recentMatch?.coverUrl}
+                          isCompleted={isCompleted}
+                        />
+
+                        {/* Detail Metadata & Progres Halaman */}
+                        <div className="min-w-0 flex-1 space-y-1.5">
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0 flex-1">
+                              <h4 className="text-xs sm:text-[13px] font-bold text-[#0D3222] group-hover:text-[#166554] transition-colors font-serif leading-snug line-clamp-2">
+                                {b.bookTitle}
+                              </h4>
+                              {(effectiveAuthor || effectiveDdc) && (
+                                <div className="flex items-center gap-1.5 mt-0.5 text-[10px] text-[#2E5244] truncate">
+                                  {effectiveAuthor && <span className="truncate italic">{effectiveAuthor}</span>}
+                                  {effectiveAuthor && effectiveDdc && <span>&bull;</span>}
+                                  {effectiveDdc && (
+                                    <span className="font-mono font-semibold text-[#166554] shrink-0">
+                                      DDC {effectiveDdc}
+                                    </span>
+                                  )}
+                                </div>
+                              )}
+                            </div>
+
+                            {percent !== null && (
+                              <span
+                                className={`text-[10px] font-mono font-extrabold px-2 py-0.5 rounded-lg shrink-0 border ${
+                                  isCompleted
+                                    ? 'bg-emerald-100 text-emerald-900 border-emerald-300'
+                                    : 'bg-[#166554]/10 text-[#166554] border-[#2EAF90]/30'
+                                }`}
+                              >
+                                {percent}%
+                              </span>
+                            )}
+                          </div>
+
+                          <div className="space-y-1">
+                            <div className="flex items-center justify-between text-[10px] font-mono text-[#2E5244]">
+                              <span>
+                                {isIndonesian ? 'Halaman terakhir:' : 'Last page:'}{' '}
+                                <strong className="text-[#166554] font-extrabold">
+                                  Hal. {b.lastReadPage}
+                                </strong>{' '}
+                                {effectiveTotalPages > 0 ? `dari ${effectiveTotalPages}` : ''}
+                              </span>
+                              {matchedBook && (
+                                <span className="text-[9px] font-bold text-[#2EAF90] opacity-0 group-hover:opacity-100 transition-opacity flex items-center gap-0.5">
+                                  <span>{isIndonesian ? 'Buka' : 'Open'}</span>
+                                  <ChevronRight className="w-3 h-3" />
+                                </span>
+                              )}
+                            </div>
+
+                            {percent !== null && (
+                              <div className="w-full h-1.5 bg-stone-200/90 rounded-full overflow-hidden">
+                                <div
+                                  className={`h-full rounded-full transition-all duration-500 ${
+                                    isCompleted
+                                      ? 'bg-gradient-to-r from-emerald-500 to-[#2EAF90]'
+                                      : 'bg-gradient-to-r from-[#166554] to-[#2EAF90]'
+                                  }`}
+                                  style={{ width: `${Math.max(4, percent)}%` }}
+                                />
+                              </div>
+                            )}
+                          </div>
                         </div>
                       </div>
-                      {b.totalPages && b.totalPages > 0 ? (
-                        <span className="text-[10px] font-mono font-bold text-[#174B35] bg-[#174B35]/10 px-2 py-0.5 rounded-md shrink-0">
-                          {Math.min(100, Math.round((b.lastReadPage / b.totalPages) * 100))}%
-                        </span>
-                      ) : null}
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               ) : (
-                <div className="p-3 rounded-xl bg-stone-50 border border-stone-200 text-center text-xs text-stone-500 italic">
+                <div className="p-4 rounded-2xl bg-stone-50 border border-stone-200 text-center text-xs text-stone-500 italic">
                   {selectedCalendarDay.status === 'future'
                     ? (isIndonesian ? 'Hari ini belum terjadi' : 'Future date')
                     : (isIndonesian ? 'Belum ada naskah yang dibaca pada tanggal ini.' : 'No manuscripts read on this date.')}
@@ -1075,7 +1366,7 @@ export function MemberDashboardView({
 
             <button
               onClick={() => setSelectedCalendarDay(null)}
-              className="w-full py-2.5 rounded-xl bg-[#174B35] hover:bg-[#123d2b] text-white font-bold text-xs shadow-md transition-all cursor-pointer"
+              className="w-full py-2.5 rounded-xl bg-[#166554] hover:bg-[#0D3222] text-white font-bold text-xs shadow-md transition-all cursor-pointer shrink-0"
             >
               {t('dashboardDayDetailCloseBtn')}
             </button>
@@ -1090,7 +1381,7 @@ export function MemberDashboardView({
           onClick={() => setSelectedHonorBadge(null)}
         >
           <div 
-            className="relative w-full max-w-lg bg-gradient-to-b from-[#0E2E20] via-[#14422F] to-[#0A2217] rounded-3xl p-6 sm:p-8 text-white border-2 border-[#D9B76A]/60 shadow-[0_25px_60px_-15px_rgba(0,0,0,0.8)] overflow-hidden animate-scale-up max-h-[92vh] overflow-y-auto space-y-5"
+            className="relative w-full max-w-lg bg-gradient-to-b from-[#0E2E20] via-[#14422F] to-[#0A2217] rounded-3xl p-6 sm:p-8 text-white border-2 border-[#2EAF90]/60 shadow-[0_25px_60px_-15px_rgba(0,0,0,0.8)] overflow-hidden animate-scale-up max-h-[92vh] overflow-y-auto space-y-5"
             onClick={(e) => e.stopPropagation()}
           >
             <div className={`absolute top-10 left-1/2 -translate-x-1/2 w-64 h-64 bg-gradient-to-tr ${selectedHonorBadge.accentGradient} opacity-30 rounded-full blur-3xl pointer-events-none animate-pulse`} />
@@ -1114,7 +1405,7 @@ export function MemberDashboardView({
               />
               
               <div>
-                <span className="text-[10px] font-mono font-bold tracking-widest text-[#D9B76A] uppercase block">
+                <span className="text-[10px] font-mono font-bold tracking-widest text-[#2EAF90] uppercase block">
                   MAKTABAH HONOR MEDALLION
                 </span>
                 <h2 className="text-xl font-extrabold font-serif leading-tight text-white mt-0.5">
@@ -1126,7 +1417,7 @@ export function MemberDashboardView({
               </div>
             </div>
 
-            <div className="p-4 rounded-2xl bg-black/40 border border-[#D9B76A]/30 space-y-2">
+            <div className="p-4 rounded-2xl bg-black/40 border border-[#2EAF90]/30 space-y-2">
               <p className="text-xs text-stone-200 leading-relaxed">
                 {selectedHonorBadge.desc}
               </p>
@@ -1137,7 +1428,7 @@ export function MemberDashboardView({
 
             <button
               onClick={() => setSelectedHonorBadge(null)}
-              className="w-full py-3 rounded-2xl bg-gradient-to-r from-[#D9B76A] to-[#cbb061] text-[#174B35] font-extrabold text-xs shadow-xl transition-all hover:brightness-110 cursor-pointer"
+              className="w-full py-3 rounded-2xl bg-gradient-to-r from-[#2EAF90] to-[#cbb061] text-[#166554] font-extrabold text-xs shadow-xl transition-all hover:brightness-110 cursor-pointer"
             >
               Tutup Showcase Lencana
             </button>
@@ -1148,15 +1439,15 @@ export function MemberDashboardView({
       {/* Modal 6 Jenjang Maratib Al-Qurra' */}
       {showAllTiersModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-fade-in">
-          <div className="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-[#D9B76A]/40 space-y-4 relative animate-scale-up max-h-[90vh] flex flex-col">
+          <div className="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-[#2EAF90]/40 space-y-4 relative animate-scale-up max-h-[90vh] flex flex-col">
             <div className="flex items-center justify-between pb-3 border-b border-stone-200 shrink-0">
               <div className="flex items-center space-x-2">
-                <div className="p-2 rounded-xl bg-[#174B35] text-[#D9B76A]">
+                <div className="p-2 rounded-xl bg-[#166554] text-[#2EAF90]">
                   <Award className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="text-base font-bold text-[#174B35] font-serif">MARATIB AL-QURRA'</h3>
-                  <span className="text-xs text-[#594A3B]">The Ranks of Readers (6 Tingkatan)</span>
+                  <h3 className="text-base font-bold text-[#166554] font-serif">MARATIB AL-QURRA'</h3>
+                  <span className="text-xs text-[#2E5244]">The Ranks of Readers (6 Tingkatan)</span>
                 </div>
               </div>
               <button
@@ -1178,32 +1469,43 @@ export function MemberDashboardView({
                     key={tTier.level}
                     className={`p-4 rounded-2xl border transition-all ${
                       isCurrent
-                        ? 'bg-[#174B35] text-white border-[#D9B76A] shadow-md'
+                        ? 'bg-[#166554] text-white border-[#2EAF90] shadow-md'
                         : isUnlocked
                         ? 'bg-amber-50/50 border-amber-200 text-stone-800'
                         : 'bg-stone-50 border-stone-200 text-stone-400'
                     }`}
                   >
-                    <div className="flex items-center justify-between mb-1">
-                      <span className="text-[10px] font-mono font-bold tracking-wider uppercase text-[#D9B76A]">
-                        LEVEL {tTier.level}
-                      </span>
-                      {isCurrent && (
-                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-400 text-stone-900">
-                          {isIndonesian ? 'Tingkatan Aktif' : 'Current Rank'}
-                        </span>
-                      )}
-                    </div>
+                    <div className="flex items-start gap-3.5">
+                      <img
+                        src={tTier.logoUrl}
+                        alt={`Level ${tTier.level} - ${tTier.title}`}
+                        className={`w-14 h-14 sm:w-16 sm:h-16 object-contain shrink-0 drop-shadow-md ${
+                          !isUnlocked ? 'opacity-60 grayscale-[35%]' : ''
+                        }`}
+                      />
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center justify-between mb-1">
+                          <span className="text-[10px] font-mono font-bold tracking-wider uppercase text-[#2EAF90]">
+                            LEVEL {tTier.level}
+                          </span>
+                          {isCurrent && (
+                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-400 text-stone-900">
+                              {isIndonesian ? 'Tingkatan Aktif' : 'Current Rank'}
+                            </span>
+                          )}
+                        </div>
 
-                    <h4 className="text-base font-bold font-serif leading-tight">
-                      {tTier.title}
-                    </h4>
-                    <p className={`text-xs mt-0.5 ${isCurrent ? 'text-amber-200 font-semibold' : 'text-[#594A3B]'}`}>
-                      {tTier.meaning}
-                    </p>
-                    <p className={`text-xs mt-2 ${isCurrent ? 'text-stone-200' : 'text-stone-600'}`}>
-                      {isIndonesian ? tTier.description : tTier.descriptionEn}
-                    </p>
+                        <h4 className="text-base font-bold font-serif leading-tight">
+                          {tTier.title}
+                        </h4>
+                        <p className={`text-xs mt-0.5 ${isCurrent ? 'text-amber-200 font-semibold' : 'text-[#2E5244]'}`}>
+                          {tTier.meaning}
+                        </p>
+                        <p className={`text-xs mt-1.5 ${isCurrent ? 'text-stone-200' : 'text-stone-600'}`}>
+                          {isIndonesian ? tTier.description : tTier.descriptionEn}
+                        </p>
+                      </div>
+                    </div>
 
                     <div className="mt-3 pt-2 border-t border-current/10 flex items-center justify-between text-[11px] font-mono">
                       <span>
@@ -1227,7 +1529,7 @@ export function MemberDashboardView({
 
             <button
               onClick={() => setShowAllTiersModal(false)}
-              className="w-full py-2.5 rounded-xl bg-[#174B35] hover:bg-[#123d2b] text-white font-bold text-xs shadow-md transition-all cursor-pointer shrink-0"
+              className="w-full py-2.5 rounded-xl bg-[#166554] hover:bg-[#0D3222] text-white font-bold text-xs shadow-md transition-all cursor-pointer shrink-0"
             >
               {isIndonesian ? 'Tutup' : 'Close'}
             </button>
