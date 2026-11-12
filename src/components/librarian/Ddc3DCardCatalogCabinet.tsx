@@ -1,20 +1,22 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useRef, useEffect, useCallback } from 'react';
 import {
   Archive,
   Search,
   Loader2,
   CheckCircle2,
   BookOpen,
-  BookMarked,
   Plus,
   Edit,
   ExternalLink,
   CornerDownRight,
   X,
   FileCheck,
-  History
+  History,
+  ChevronUp,
+  ChevronDown
 } from 'lucide-react';
 import { Book, DdcMainClass, DdcReference } from '../../types/database';
+import { FastDdcReference } from '../../services/catalogService';
 import { useLanguage } from '../../contexts/LanguageContext';
 
 interface Ddc3DCardCatalogCabinetProps {
@@ -22,6 +24,7 @@ interface Ddc3DCardCatalogCabinetProps {
   books: Book[];
   selectedMainClass: DdcMainClass | null;
   onSelectMainClass: (mc: DdcMainClass) => void;
+  onPreloadMainClass?: (mc: DdcMainClass) => void;
   onCloseDrawer: () => void;
   fullClassReferences: DdcReference[];
   loadingFullClassReferences: boolean;
@@ -38,11 +41,219 @@ interface Ddc3DCardCatalogCabinetProps {
   extractSourcePages: (notes?: string | null) => { pdfPage?: string; wordPage?: string } | null;
 }
 
+const VIRTUAL_CONTAINER_HEIGHT = 420;
+const VIRTUAL_ROW_HEIGHT = 54;
+const VIRTUAL_OVERSCAN = 10;
+
+interface DrawerCardProps {
+  mc: DdcMainClass;
+  isSelected: boolean;
+  bookCount: number;
+  isIndonesian: boolean;
+  onSelectMainClass: (mc: DdcMainClass) => void;
+  onPreloadMainClass?: (mc: DdcMainClass) => void;
+}
+
+/**
+ * Sub-komponen Laci Kayu 3D Terisolasi (React.memo)
+ * Menggunakan 100% GPU-Composited CSS Transform (group-hover + translate3d)
+ * sehingga gerakan kursor munculkan kertas dalam 0ms tanpa me-rerender daftar ribuan notasi.
+ */
+const DrawerCard = React.memo<DrawerCardProps>(
+  ({ mc, isSelected, bookCount, isIndonesian, onSelectMainClass, onPreloadMainClass }) => {
+    const formattedRange = mc.class_range.replace('–', '-');
+    const displayTitle = isIndonesian ? mc.title_id : mc.title_en || mc.title_id;
+
+    return (
+      <div
+        onMouseEnter={() => onPreloadMainClass?.(mc)}
+        onFocus={() => onPreloadMainClass?.(mc)}
+        onClick={() => onSelectMainClass(mc)}
+        role="button"
+        tabIndex={0}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            onSelectMainClass(mc);
+          }
+        }}
+        aria-pressed={isSelected}
+        aria-label={`${formattedRange} ${displayTitle}`}
+        className="relative group cursor-pointer select-none focus:outline-none min-w-0"
+      >
+        {/* Efek Kertas Indeks Katalog yang Muncul dari Atas Laci (100% GPU-Accelerated 0ms Delay) */}
+        <div
+          className={`absolute -top-2.5 sm:-top-4 lg:-top-5 left-1/2 -translate-x-1/2 w-[82%] sm:w-[78%] h-3.5 sm:h-6 lg:h-7 rounded-t sm:rounded-t-lg bg-[#FAF6EC] border-x border-t border-[#D9B76A]/70 shadow-[0_-4px_12px_rgba(0,0,0,0.45)] transform-gpu transition-[transform,opacity] duration-150 ease-out will-change-[transform,opacity] pointer-events-none z-0 overflow-hidden ${
+            isSelected
+              ? 'translate-y-0 opacity-100'
+              : 'translate-y-2 sm:translate-y-3.5 opacity-0 group-hover:translate-y-0 group-hover:opacity-100'
+          }`}
+        >
+          {/* Garis-garis Kertas Indeks Fisik */}
+          <div className="w-full h-0.5 sm:h-1 bg-[#D9B76A]/45" />
+          <div className="px-1 sm:px-2 py-0.5 sm:py-1 space-y-0.5 sm:space-y-1">
+            <div className="w-full h-[1px] bg-[#D5CCB8]" />
+            <div className="w-5/6 h-[1px] bg-[#D5CCB8]" />
+            <div className="hidden sm:block w-full h-[1px] bg-[#D5CCB8]" />
+          </div>
+        </div>
+
+        {/* Muka Laci Kayu 3D */}
+        <div
+          className={`relative z-10 rounded-xl sm:rounded-2xl p-1.5 sm:p-3 lg:p-3.5 transform-gpu transition-[transform,box-shadow,border-color] duration-150 ease-out flex flex-col justify-between ${
+            isSelected
+              ? '-translate-y-0.5 sm:-translate-y-1 border-[1.5px] sm:border-2 border-[#D9B76A] shadow-[0_8px_16px_rgba(0,0,0,0.6),0_0_0_1px_rgba(217,183,106,0.3)] sm:shadow-[0_14px_28px_rgba(0,0,0,0.65),0_0_0_1px_rgba(217,183,106,0.3)]'
+              : 'translate-y-0 group-hover:-translate-y-0.5 border border-[#4A3522] group-hover:border-[#D9B76A]/75 shadow-[0_4px_10px_rgba(0,0,0,0.45)] sm:shadow-[0_6px_14px_rgba(0,0,0,0.45)] group-hover:shadow-[0_10px_22px_rgba(0,0,0,0.55)]'
+          }`}
+          style={{
+            background: isSelected
+              ? 'linear-gradient(180deg, #3B2A1B 0%, #2E2014 100%)'
+              : 'linear-gradient(180deg, #332417 0%, #271B11 100%)'
+          }}
+        >
+          {/* Baris Atas: Paku Keling Kuningan Kiri & Kanan + Badge Jumlah Naskah */}
+          <div className="flex items-center justify-between mb-1 sm:mb-2.5 px-0 sm:px-0.5 gap-0.5">
+            <span
+              className="w-1 h-1 sm:w-1.5 sm:h-1.5 rounded-full bg-gradient-to-br from-[#E6C875] to-[#8C6928] shadow-2xs shrink-0"
+              aria-hidden="true"
+            />
+            <span
+              className={`px-1 sm:px-2 py-[1px] sm:py-0.5 rounded sm:rounded-md bg-[#1D140C] border border-[#473422] font-mono text-[6.5px] min-[380px]:text-[7.5px] sm:text-[10px] font-bold tracking-tighter sm:tracking-tight leading-tight truncate ${
+                bookCount > 0 ? 'text-[#34D399]' : 'text-[#9E8C78]'
+              }`}
+            >
+              {bookCount} {isIndonesian ? 'Naskah' : bookCount === 1 ? 'Book' : 'Books'}
+            </span>
+            <span
+              className="w-1 h-1 sm:w-1.5 sm:h-1.5 rounded-full bg-gradient-to-br from-[#E6C875] to-[#8C6928] shadow-2xs shrink-0"
+              aria-hidden="true"
+            />
+          </div>
+
+          {/* Pelat Label Indeks Kertas Gading Berbingkai Kuningan */}
+          <div className="rounded-lg sm:rounded-xl bg-[#F7F3E8] border sm:border-2 border-[#C8A45D] px-1 py-1 sm:px-2.5 sm:py-2.5 text-center shadow-[inset_0_1px_2px_rgba(0,0,0,0.12),0_1px_3px_rgba(0,0,0,0.35)] sm:shadow-[inset_0_1px_3px_rgba(0,0,0,0.12),0_2px_4px_rgba(0,0,0,0.35)]">
+            <div className="font-mono font-extrabold text-[8.5px] min-[380px]:text-[9.5px] sm:text-sm lg:text-[15px] text-[#174B35] tracking-tighter sm:tracking-tight leading-none sm:leading-tight whitespace-nowrap">
+              {formattedRange}
+            </div>
+            <div
+              className="font-serif text-[7px] min-[380px]:text-[8px] sm:text-[11px] font-medium text-[#2A231B] mt-0.5 line-clamp-1 leading-tight"
+              title={displayTitle}
+            >
+              {displayTitle}
+            </div>
+          </div>
+
+          {/* Tarikan Laci Kuningan 3D (Brass Drawer Pull Handle) */}
+          <div className="mt-1 sm:mt-2.5 lg:mt-3 flex justify-center">
+            <div
+              className="w-6 sm:w-11 lg:w-12 h-1.5 sm:h-2.5 lg:h-3 rounded-full border border-[#F2DC9B]/45 shadow-[0_2px_4px_rgba(0,0,0,0.65),inset_0_1px_1px_rgba(255,255,255,0.4)] sm:shadow-[0_3px_6px_rgba(0,0,0,0.65),inset_0_1px_1px_rgba(255,255,255,0.4)] transition-transform duration-150 group-hover:scale-105"
+              style={{
+                background: 'linear-gradient(180deg, #E2C372 0%, #B48B3B 55%, #75561B 100%)'
+              }}
+            />
+          </div>
+        </div>
+      </div>
+    );
+  }
+);
+DrawerCard.displayName = 'DrawerCard';
+
+interface NotationRowProps {
+  item: FastDdcReference;
+  isSelectedNode: boolean;
+  isIndonesian: boolean;
+  onSelectDetailNode: (ref: DdcReference) => void;
+  extractSourcePages: (notes?: string | null) => { pdfPage?: string; wordPage?: string } | null;
+}
+
+/**
+ * Baris Notasi DDC Terisolasi (React.memo) untuk Virtual Scroll
+ */
+const NotationRow = React.memo<NotationRowProps>(
+  ({ item, isSelectedNode, isIndonesian, onSelectDetailNode, extractSourcePages }) => {
+    const level = item.notation_level || 1;
+    const indentPx = Math.max(0, (level - 1) * 14);
+    const pageInfo = item._pageInfo !== undefined ? item._pageInfo : extractSourcePages(item.notes);
+    const primaryHeading = isIndonesian
+      ? item.canonical_heading_id
+      : item.canonical_heading_en || item.canonical_heading_id;
+    const secondaryHeading = isIndonesian
+      ? item.canonical_heading_en
+      : item.canonical_heading_id;
+
+    return (
+      <div
+        onClick={() => onSelectDetailNode(item)}
+        style={{
+          height: `${VIRTUAL_ROW_HEIGHT}px`,
+          paddingLeft: `${12 + indentPx}px`
+        }}
+        className={`px-3 sm:px-4 flex items-center justify-between gap-2.5 cursor-pointer transition-colors border-b border-[#EFE9DC] ${
+          isSelectedNode
+            ? 'bg-[#174B35]/10 border-l-4 border-l-[#174B35]'
+            : level === 1
+            ? 'bg-[#FAF6EC]/90 hover:bg-[#F3EDE0]'
+            : 'hover:bg-[#FAF6EC]/60'
+        }`}
+      >
+        <div className="flex items-center gap-2.5 min-w-0">
+          {level > 1 && (
+            <CornerDownRight className="w-3.5 h-3.5 text-[#B89140] shrink-0" />
+          )}
+          <span
+            className={`font-mono font-bold text-xs px-2 py-0.5 rounded-md shrink-0 ${
+              level === 1
+                ? 'bg-[#174B35] text-white'
+                : level === 2
+                ? 'bg-[#F5F0E6] text-[#174B35] border border-[#D9B76A]/40'
+                : 'bg-stone-100 text-[#211E19]'
+            }`}
+          >
+            {item.ddc_code}
+          </span>
+          <div className="min-w-0">
+            <div
+              className={`text-xs leading-snug truncate ${
+                level <= 2 ? 'font-bold text-[#211E19]' : 'font-semibold text-[#2A241D]'
+              }`}
+              title={primaryHeading}
+            >
+              {primaryHeading}
+            </div>
+            {secondaryHeading && secondaryHeading !== primaryHeading && (
+              <div
+                className="text-[11px] text-[#7A6A56] italic truncate"
+                title={secondaryHeading}
+              >
+                {secondaryHeading}
+              </div>
+            )}
+          </div>
+        </div>
+
+        <div className="flex items-center gap-1.5 shrink-0">
+          {pageInfo?.pdfPage && (
+            <span className="hidden sm:inline-flex items-center px-1.5 py-0.5 rounded bg-amber-50/90 text-amber-900 border border-amber-200/70 text-[10px] font-mono">
+              {isIndonesian ? `Hal. ${pageInfo.pdfPage}` : `p. ${pageInfo.pdfPage}`}
+            </span>
+          )}
+          <span className="text-[10px] px-1.5 py-0.5 rounded bg-stone-100 text-stone-600 font-mono">
+            L{level}
+          </span>
+        </div>
+      </div>
+    );
+  }
+);
+NotationRow.displayName = 'NotationRow';
+
 export const Ddc3DCardCatalogCabinet: React.FC<Ddc3DCardCatalogCabinetProps> = ({
   mainClasses,
   books,
   selectedMainClass,
   onSelectMainClass,
+  onPreloadMainClass,
   onCloseDrawer,
   fullClassReferences,
   loadingFullClassReferences,
@@ -59,7 +270,48 @@ export const Ddc3DCardCatalogCabinet: React.FC<Ddc3DCardCatalogCabinetProps> = (
   extractSourcePages
 }) => {
   const { isIndonesian } = useLanguage();
-  const [hoveredClassNumber, setHoveredClassNumber] = useState<string | null>(null);
+  const scrollContainerRef = useRef<HTMLDivElement | null>(null);
+  const [scrollTop, setScrollTop] = useState(0);
+
+  // Reset posisi scroll ke atas secara instan (0ms) saat pindah laci atau kata kunci filter berubah
+  useEffect(() => {
+    setScrollTop(0);
+    if (scrollContainerRef.current) {
+      scrollContainerRef.current.scrollTop = 0;
+    }
+  }, [selectedMainClass?.class_number, fullClassSearchQuery]);
+
+  const handleScroll = useCallback((e: React.UIEvent<HTMLDivElement>) => {
+    setScrollTop(e.currentTarget.scrollTop);
+  }, []);
+
+  const handleStepNotationScroll = useCallback((direction: 'up' | 'down') => {
+    const el = scrollContainerRef.current;
+    if (!el) return;
+    const step = Math.max(120, Math.round(el.clientHeight * 0.75));
+    el.scrollBy({
+      top: direction === 'up' ? -step : step,
+      behavior: 'smooth',
+    });
+  }, []);
+
+  // Hitung windowing Virtual Scroll (hanya ~20 item DOM aktif dari ribuan nomor klasifikasi)
+  const { visibleItems, topSpacerHeight, bottomSpacerHeight } = useMemo(() => {
+    const totalCount = fullClassReferences.length;
+    if (totalCount === 0) {
+      return { visibleItems: [] as FastDdcReference[], topSpacerHeight: 0, bottomSpacerHeight: 0 };
+    }
+
+    const startIndex = Math.max(0, Math.floor(scrollTop / VIRTUAL_ROW_HEIGHT) - VIRTUAL_OVERSCAN);
+    const visibleCount = Math.ceil(VIRTUAL_CONTAINER_HEIGHT / VIRTUAL_ROW_HEIGHT) + VIRTUAL_OVERSCAN * 2;
+    const endIndex = Math.min(totalCount, startIndex + visibleCount);
+
+    return {
+      visibleItems: fullClassReferences.slice(startIndex, endIndex) as FastDdcReference[],
+      topSpacerHeight: startIndex * VIRTUAL_ROW_HEIGHT,
+      bottomSpacerHeight: Math.max(0, (totalCount - endIndex) * VIRTUAL_ROW_HEIGHT)
+    };
+  }, [fullClassReferences, scrollTop]);
 
   // Hitung jumlah buku aktual per kelas utama DDC (000-099 s/d 900-999) berdasarkan digit pertama ddc_number
   const booksByClassDigit = useMemo(() => {
@@ -83,36 +335,36 @@ export const Ddc3DCardCatalogCabinet: React.FC<Ddc3DCardCatalogCabinetProps> = (
 
   return (
     <div
-      className="rounded-3xl border border-[#3E2C1C] shadow-[0_20px_50px_rgba(15,10,5,0.35)] overflow-hidden transition-all"
+      className="rounded-2xl sm:rounded-3xl border border-[#3E2C1C] shadow-[0_20px_50px_rgba(15,10,5,0.35)] overflow-hidden"
       style={{
         background: 'linear-gradient(180deg, #241910 0%, #1B120B 60%, #150E08 100%)'
       }}
     >
       {/* Top Cabinet Header */}
-      <div className="p-4 sm:p-6 lg:p-7 border-b border-[#382718]">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          <div className="flex items-start sm:items-center gap-3.5 sm:gap-4 min-w-0">
+      <div className="p-2.5 sm:p-6 lg:p-7 border-b border-[#382718]">
+        <div className="flex flex-row items-center justify-between gap-2 sm:gap-4">
+          <div className="flex items-center gap-2.5 sm:gap-4 min-w-0">
             {/* Green Icon Badge with Brass Archive Icon */}
-            <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-[#174B35] border border-[#D9B76A]/45 flex items-center justify-center shrink-0 shadow-[inset_0_1px_2px_rgba(255,255,255,0.2),0_4px_12px_rgba(0,0,0,0.4)]">
-              <Archive className="w-5 h-5 sm:w-6 sm:h-6 text-[#D9B76A]" />
+            <div className="w-8 h-8 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl bg-[#174B35] border border-[#D9B76A]/45 flex items-center justify-center shrink-0 shadow-[inset_0_1px_2px_rgba(255,255,255,0.2),0_4px_12px_rgba(0,0,0,0.4)]">
+              <Archive className="w-4 h-4 sm:w-6 sm:h-6 text-[#D9B76A]" />
             </div>
 
-            <div className="min-w-0 space-y-1.5">
-              <div className="flex flex-wrap items-center gap-2">
-                <h3 className="font-serif font-bold text-base sm:text-xl lg:text-2xl text-[#FAF6EC] tracking-tight leading-snug">
+            <div className="min-w-0 space-y-0.5 sm:space-y-1.5">
+              <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                <h3 className="font-serif font-bold text-xs sm:text-xl lg:text-2xl text-[#FAF6EC] tracking-tight leading-snug truncate">
                   {isIndonesian
                     ? 'Lemari Laci Kartu Katalog Dewey 3D (OCLC DDC 23)'
                     : '3D Dewey Card Catalog Cabinet (OCLC DDC 23)'}
                 </h3>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="hidden sm:flex flex-wrap items-center gap-2">
                 <span className="inline-flex items-center px-2.5 py-0.5 rounded-md bg-[#332415] border border-[#D9B76A]/40 text-[#D9B76A] font-mono text-[10px] font-bold tracking-widest uppercase">
                   3D CARD CATALOG CABINET
                 </span>
               </div>
 
-              <p className="text-xs sm:text-[13px] text-[#C8B9A6] leading-relaxed max-w-2xl">
+              <p className="text-[10px] sm:text-[13px] text-[#C8B9A6] leading-tight sm:leading-relaxed max-w-2xl line-clamp-1 sm:line-clamp-none">
                 {isIndonesian
                   ? 'Klik salah satu dari 10 laci kayu berlabel kuningan di bawah untuk menarik laci dan memeriksa kartu indeks katalog fisik.'
                   : 'Click any of the 10 brass-labeled wooden drawers below to pull the drawer and inspect the physical catalog index card.'}
@@ -121,135 +373,55 @@ export const Ddc3DCardCatalogCabinet: React.FC<Ddc3DCardCatalogCabinetProps> = (
           </div>
 
           {/* Right Status Badge: Open Drawer */}
-          <div className="flex items-center gap-2 self-start lg:self-center shrink-0">
-            <div className="px-3.5 sm:px-4 py-2 rounded-xl bg-[#140E09] border border-[#3E2C1C] text-[#E6D7C3] font-mono text-xs sm:text-[13px] font-semibold shadow-inner flex items-center gap-2">
-              <span className="w-2 h-2 rounded-full bg-[#D9B76A] animate-pulse shrink-0" />
-              <span>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <div className="px-2 sm:px-4 py-1 sm:py-2 rounded-lg sm:rounded-xl bg-[#140E09] border border-[#3E2C1C] text-[#E6D7C3] font-mono text-[9px] sm:text-[13px] font-semibold shadow-inner flex items-center gap-1.5 sm:gap-2">
+              <span className="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full bg-[#D9B76A] animate-pulse shrink-0" />
+              <span className="whitespace-nowrap">
                 {selectedMainClass
                   ? isIndonesian
-                    ? `Laci Terbuka: ${selectedMainClass.class_range.replace('–', '-')} (Kelas ${selectedMainClass.display_order})`
-                    : `Open Drawer: ${selectedMainClass.class_range.replace('–', '-')} (Class ${selectedMainClass.display_order})`
+                    ? `${selectedMainClass.class_range.replace('–', '-')}`
+                    : `${selectedMainClass.class_range.replace('–', '-')}`
                   : isIndonesian
-                  ? 'Pilih Laci (000-999)'
-                  : 'Select Drawer (000-999)'}
+                  ? '000-999'
+                  : '000-999'}
+              </span>
+              <span className="hidden sm:inline">
+                {selectedMainClass
+                  ? isIndonesian
+                    ? `(Kelas ${selectedMainClass.display_order})`
+                    : `(Class ${selectedMainClass.display_order})`
+                  : ''}
               </span>
             </div>
           </div>
         </div>
 
-        {/* 10 Wooden 3D Drawers Grid */}
-        <div className="mt-6 sm:mt-8 pt-5 sm:pt-6 grid grid-cols-1 min-[420px]:grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-x-3.5 gap-y-7 sm:gap-x-4 sm:gap-y-8">
+        {/* 10 Wooden 3D Drawers Grid: 5 Kolom per Baris (2 Baris x 5 Laci = 10 Laci) baik di Mobile maupun Desktop */}
+        <div className="mt-3 sm:mt-8 pt-2.5 sm:pt-6 grid grid-cols-5 gap-x-1.5 gap-y-3.5 sm:gap-x-3.5 sm:gap-y-7 lg:gap-x-4 lg:gap-y-8">
           {mainClasses.map((mc) => {
             const isSelected = selectedMainClass?.class_number === mc.class_number;
-            const isHovered = hoveredClassNumber === mc.class_number;
-            const isPaperPopped = isSelected || isHovered;
             const firstDigit = mc.class_number.charAt(0);
             const bookCount = (booksByClassDigit[firstDigit] || []).length;
-            const formattedRange = mc.class_range.replace('–', '-');
-            const displayTitle = isIndonesian ? mc.title_id : mc.title_en || mc.title_id;
 
             return (
-              <div
+              <DrawerCard
                 key={mc.class_number}
-                onMouseEnter={() => setHoveredClassNumber(mc.class_number)}
-                onMouseLeave={() => setHoveredClassNumber(null)}
-                onClick={() => onSelectMainClass(mc)}
-                role="button"
-                tabIndex={0}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    onSelectMainClass(mc);
-                  }
-                }}
-                aria-pressed={isSelected}
-                aria-label={`${formattedRange} ${displayTitle}`}
-                className="relative group cursor-pointer select-none focus:outline-none"
-              >
-                {/* Efek Kertas Indeks Katalog yang Muncul dari Atas Laci saat Diklik / Hover */}
-                <div
-                  className={`absolute left-1/2 -translate-x-1/2 w-[78%] rounded-t-lg bg-[#FAF6EC] border-x border-t border-[#D9B76A]/70 shadow-[0_-4px_12px_rgba(0,0,0,0.45)] transition-all duration-300 ease-out pointer-events-none z-0 overflow-hidden ${
-                    isPaperPopped
-                      ? '-top-4 sm:-top-5 h-6 sm:h-7 opacity-100 translate-y-0'
-                      : 'top-1 h-2 opacity-0 translate-y-2'
-                  }`}
-                >
-                  {/* Garis-garis Kertas Indeks Fisik */}
-                  <div className="w-full h-1 bg-[#D9B76A]/45" />
-                  <div className="px-2 py-1 space-y-1">
-                    <div className="w-full h-[1px] bg-[#D5CCB8]" />
-                    <div className="w-5/6 h-[1px] bg-[#D5CCB8]" />
-                    <div className="w-full h-[1px] bg-[#D5CCB8]" />
-                  </div>
-                </div>
-
-                {/* Muka Laci Kayu 3D */}
-                <div
-                  className={`relative z-10 rounded-2xl p-3 sm:p-3.5 transition-all duration-300 flex flex-col justify-between ${
-                    isSelected
-                      ? '-translate-y-1 border-2 border-[#D9B76A] shadow-[0_14px_28px_rgba(0,0,0,0.65),0_0_0_1px_rgba(217,183,106,0.3)]'
-                      : isHovered
-                      ? '-translate-y-0.5 border border-[#D9B76A]/75 shadow-[0_10px_22px_rgba(0,0,0,0.55)]'
-                      : 'border border-[#4A3522] shadow-[0_6px_14px_rgba(0,0,0,0.45)]'
-                  }`}
-                  style={{
-                    background: isSelected
-                      ? 'linear-gradient(180deg, #3B2A1B 0%, #2E2014 100%)'
-                      : 'linear-gradient(180deg, #332417 0%, #271B11 100%)'
-                  }}
-                >
-                  {/* Baris Atas: Paku Keling Kuningan Kiri & Kanan + Badge Jumlah Naskah */}
-                  <div className="flex items-center justify-between mb-2.5 px-0.5">
-                    <span
-                      className="w-1.5 h-1.5 rounded-full bg-gradient-to-br from-[#E6C875] to-[#8C6928] shadow-2xs shrink-0"
-                      aria-hidden="true"
-                    />
-                    <span
-                      className={`px-2 py-0.5 rounded-md bg-[#1D140C] border border-[#473422] font-mono text-[10px] font-bold tracking-tight ${
-                        bookCount > 0 ? 'text-[#34D399]' : 'text-[#9E8C78]'
-                      }`}
-                    >
-                      {bookCount} {isIndonesian ? 'Naskah' : bookCount === 1 ? 'Book' : 'Books'}
-                    </span>
-                    <span
-                      className="w-1.5 h-1.5 rounded-full bg-gradient-to-br from-[#E6C875] to-[#8C6928] shadow-2xs shrink-0"
-                      aria-hidden="true"
-                    />
-                  </div>
-
-                  {/* Pelat Label Indeks Kertas Gading Berbingkai Kuningan */}
-                  <div className="rounded-xl bg-[#F7F3E8] border-2 border-[#C8A45D] px-2.5 py-2 sm:py-2.5 text-center shadow-[inset_0_1px_3px_rgba(0,0,0,0.12),0_2px_4px_rgba(0,0,0,0.35)]">
-                    <div className="font-mono font-extrabold text-sm sm:text-[15px] text-[#174B35] tracking-tight leading-tight">
-                      {formattedRange}
-                    </div>
-                    <div
-                      className="font-serif text-[11px] font-medium text-[#2A231B] mt-0.5 line-clamp-1"
-                      title={displayTitle}
-                    >
-                      {displayTitle}
-                    </div>
-                  </div>
-
-                  {/* Tarikan Laci Kuningan 3D (Brass Drawer Pull Handle) */}
-                  <div className="mt-2.5 sm:mt-3 flex justify-center">
-                    <div
-                      className="w-11 sm:w-12 h-2.5 sm:h-3 rounded-full border border-[#F2DC9B]/45 shadow-[0_3px_6px_rgba(0,0,0,0.65),inset_0_1px_1px_rgba(255,255,255,0.4)] transition-transform group-hover:scale-105"
-                      style={{
-                        background: 'linear-gradient(180deg, #E2C372 0%, #B48B3B 55%, #75561B 100%)'
-                      }}
-                    />
-                  </div>
-                </div>
-              </div>
+                mc={mc}
+                isSelected={isSelected}
+                bookCount={bookCount}
+                isIndonesian={isIndonesian}
+                onSelectMainClass={onSelectMainClass}
+                onPreloadMainClass={onPreloadMainClass}
+              />
             );
           })}
         </div>
       </div>
 
-      {/* Bagian Bawah: Kartu Indeks Utama Dewey Fisik (Muncul dari Laci yang Dipilih) & Koleksi Kelas */}
+      {/* Bagian Bawah: Kartu Indeks Utama Dewey Fisik (Muncul Instan 0ms dari Laci yang Dipilih) & Koleksi Kelas */}
       {selectedMainClass && (
-        <div className="p-4 sm:p-6 lg:p-7 bg-[#18100A]/90 space-y-5 animate-in fade-in duration-200">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 items-start">
+        <div className="p-2.5 sm:p-6 lg:p-7 bg-[#18100A]/90 space-y-3.5 sm:space-y-5">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 sm:gap-6 items-start">
             {/* KOLOM KIRI (7 Kolom): Lembar Kartu Indeks Utama Dewey Fisik */}
             <div className="lg:col-span-7 relative pt-2">
               {/* Efek Tumpukan Kertas di Belakang Kartu Indeks */}
@@ -267,61 +439,89 @@ export const Ddc3DCardCatalogCabinet: React.FC<Ddc3DCardCatalogCabinetProps> = (
               >
                 {/* Garis Margin Merah Vertikal Khas Kartu Indeks Katalog */}
                 <div
-                  className="absolute top-0 bottom-0 left-7 sm:left-10 w-[1.5px] bg-[#D9776C]/45 pointer-events-none"
+                  className="absolute top-0 bottom-0 left-5 sm:left-10 w-[1.5px] bg-[#D9776C]/45 pointer-events-none"
                   aria-hidden="true"
                 />
 
-                <div className="pl-10 sm:pl-14 pr-4 sm:pr-6 py-5 sm:py-6 space-y-4">
+                <div className="pl-7 sm:pl-14 pr-3 sm:pr-6 py-3 sm:py-6 space-y-2 sm:space-y-4">
                   {/* Header Kartu Indeks + Stempel Otoritas OCLC DDC-23 */}
-                  <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 border-b border-[#DED5C3] pb-3.5">
-                    <div className="space-y-1 min-w-0">
-                      <div className="font-mono text-[10px] sm:text-[11px] font-bold tracking-widest uppercase text-[#7A6A56]">
+                  <div className="flex flex-row items-start justify-between gap-2 sm:gap-3 border-b border-[#DED5C3] pb-2 sm:pb-3.5">
+                    <div className="space-y-0.5 sm:space-y-1 min-w-0">
+                      <div className="font-mono text-[9px] sm:text-[11px] font-bold tracking-widest uppercase text-[#7A6A56] truncate">
                         {isIndonesian
                           ? `KARTU INDEKS UTAMA DEWEY • KELAS ${selectedMainClass.display_order}`
                           : `DEWEY MASTER INDEX CARD • CLASS ${selectedMainClass.display_order}`}
                       </div>
-                      <h4 className="font-serif font-bold text-lg sm:text-2xl text-[#174B35] leading-tight break-words">
+                      <h4 className="font-serif font-bold text-sm sm:text-2xl text-[#174B35] leading-snug sm:leading-tight break-words line-clamp-1 sm:line-clamp-none">
                         [{selectedMainClass.class_range.replace('–', '-')}] {isIndonesian ? selectedMainClass.title_id : selectedMainClass.title_en}
                       </h4>
-                      <p className="text-xs sm:text-sm text-[#6E5D4B] italic font-serif">
+                      <p className="text-[11px] sm:text-sm text-[#6E5D4B] italic font-serif truncate sm:whitespace-normal">
                         {isIndonesian ? selectedMainClass.title_en : selectedMainClass.title_id}
                       </p>
                     </div>
 
-                    <div className="flex items-center gap-2 self-start shrink-0">
-                      <div className="px-2.5 sm:px-3 py-1 rounded-md border-2 border-[#174B35] text-[#174B35] bg-[#FAF6EC]/95 font-mono text-[10px] sm:text-[11px] font-extrabold tracking-wider uppercase -rotate-2 shadow-2xs flex items-center gap-1.5">
-                        <CheckCircle2 className="w-3.5 h-3.5 text-[#174B35] shrink-0" />
-                        <span>
+                    <div className="flex items-center gap-1.5 sm:gap-2 self-start shrink-0">
+                      <div className="px-1.5 sm:px-3 py-0.5 sm:py-1 rounded-md border sm:border-2 border-[#174B35] text-[#174B35] bg-[#FAF6EC]/95 font-mono text-[8.5px] sm:text-[11px] font-extrabold tracking-wider uppercase -rotate-2 shadow-2xs flex items-center gap-1 sm:gap-1.5">
+                        <CheckCircle2 className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-[#174B35] shrink-0" />
+                        <span className="hidden min-[380px]:inline">
                           {isIndonesian ? 'OTORITAS OCLC DDC-23' : 'OCLC DDC-23 AUTHORITY'}
                         </span>
+                        <span className="min-[380px]:hidden">DDC-23</span>
                       </div>
 
                       <button
                         onClick={onCloseDrawer}
-                        className="p-1.5 rounded-lg bg-[#EDE6D6] text-[#594A3B] hover:bg-[#174B35] hover:text-white transition-colors cursor-pointer"
+                        className="p-1 sm:p-1.5 rounded-lg bg-[#EDE6D6] text-[#594A3B] hover:bg-[#174B35] hover:text-white transition-colors cursor-pointer"
                         title={isIndonesian ? 'Tutup Laci Katalog' : 'Close Catalog Drawer'}
                       >
-                        <X className="w-4 h-4" />
+                        <X className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                       </button>
                     </div>
                   </div>
 
                   {/* Deskripsi Cakupan Kelas */}
                   {selectedMainClass.description && (
-                    <p className="text-xs text-[#4A3E31] leading-relaxed bg-[#F3EDE0]/80 p-3 rounded-xl border border-[#E2D9C5]">
+                    <p className="text-[11px] sm:text-xs text-[#4A3E31] leading-snug sm:leading-relaxed bg-[#F3EDE0]/80 p-2 sm:p-3 rounded-lg sm:rounded-xl border border-[#E2D9C5] line-clamp-2 sm:line-clamp-none">
                       {selectedMainClass.description}
                     </p>
                   )}
 
                   {/* Filter / Pencarian Notasi di dalam Kartu Indeks */}
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pt-1">
-                    <div className="text-[11px] font-mono font-bold text-[#174B35] uppercase tracking-wider flex items-center gap-1.5">
-                      <BookOpen className="w-3.5 h-3.5 text-[#B89140]" />
-                      <span>
-                        {isIndonesian
-                          ? `Daftar Notasi Kelas ${selectedMainClass.class_range.replace('–', '-')} (${fullClassReferences.length})`
-                          : `Class ${selectedMainClass.class_range.replace('–', '-')} Notations (${fullClassReferences.length})`}
-                      </span>
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 sm:gap-2.5 pt-0.5 sm:pt-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="text-[10px] sm:text-[11px] font-mono font-bold text-[#174B35] uppercase tracking-wider flex items-center gap-1.5">
+                        <BookOpen className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-[#B89140]" />
+                        <span>
+                          {isIndonesian
+                            ? `Daftar Notasi Kelas ${selectedMainClass.class_range.replace('–', '-')} (${fullClassReferences.length})`
+                            : `Class ${selectedMainClass.class_range.replace('–', '-')} Notations (${fullClassReferences.length})`}
+                        </span>
+                      </div>
+
+                      {/* Tombol Cepat Scroll Daftar Notasi (Ringkas di Mobile) */}
+                      {fullClassReferences.length > 3 && (
+                        <div className="inline-flex items-center rounded-lg bg-[#EDE6D6] border border-[#D5CBB8] p-0.5 gap-0.5 shrink-0 shadow-2xs">
+                          <button
+                            type="button"
+                            onClick={() => handleStepNotationScroll('up')}
+                            title={isIndonesian ? 'Scroll Daftar Notasi ke Atas' : 'Scroll Notation List Up'}
+                            aria-label={isIndonesian ? 'Scroll Daftar Notasi ke Atas' : 'Scroll Notation List Up'}
+                            className="w-5 h-5 flex items-center justify-center rounded-md text-[#174B35] hover:bg-[#174B35] hover:text-white active:scale-90 transition-all cursor-pointer"
+                          >
+                            <ChevronUp className="w-3 h-3 stroke-[2.5]" />
+                          </button>
+                          <span className="w-[1px] h-3 bg-[#D5CBB8]" aria-hidden="true" />
+                          <button
+                            type="button"
+                            onClick={() => handleStepNotationScroll('down')}
+                            title={isIndonesian ? 'Scroll Daftar Notasi ke Bawah' : 'Scroll Notation List Down'}
+                            aria-label={isIndonesian ? 'Scroll Daftar Notasi ke Bawah' : 'Scroll Notation List Down'}
+                            className="w-5 h-5 flex items-center justify-center rounded-md text-[#174B35] hover:bg-[#174B35] hover:text-white active:scale-90 transition-all cursor-pointer"
+                          >
+                            <ChevronDown className="w-3 h-3 stroke-[2.5]" />
+                          </button>
+                        </div>
+                      )}
                     </div>
 
                     <div className="relative w-full sm:w-64">
@@ -335,7 +535,7 @@ export const Ddc3DCardCatalogCabinet: React.FC<Ddc3DCardCatalogCabinetProps> = (
                             ? `Filter kode/subjek ${selectedMainClass.class_number}...`
                             : `Filter ${selectedMainClass.class_number} code/subject...`
                         }
-                        className="w-full pl-8 pr-7 py-1.5 rounded-xl bg-white/90 border border-[#D5CBB8] text-xs text-[#211E19] focus:outline-none focus:border-[#174B35]"
+                        className="w-full pl-8 pr-7 py-1 sm:py-1.5 rounded-xl bg-white/90 border border-[#D5CBB8] text-xs text-[#211E19] focus:outline-none focus:border-[#174B35]"
                       />
                       {fullClassSearchQuery && (
                         <button
@@ -348,11 +548,15 @@ export const Ddc3DCardCatalogCabinet: React.FC<Ddc3DCardCatalogCabinetProps> = (
                     </div>
                   </div>
 
-                  {/* Daftar Notasi Hierarki di dalam Kartu Indeks */}
-                  <div className="max-h-[420px] overflow-y-auto rounded-xl border border-[#DFD6C3] bg-white/85 divide-y divide-[#EFE9DC] shadow-inner">
-                    {loadingFullClassReferences ? (
-                      <div className="py-12 text-center text-[#594A3B]">
-                        <Loader2 className="w-6 h-6 animate-spin mx-auto text-[#174B35] mb-2" />
+                  {/* Daftar Notasi Hierarki di dalam Kartu Indeks (Virtualized 0ms Render) */}
+                  <div
+                    ref={scrollContainerRef}
+                    onScroll={handleScroll}
+                    className="max-h-[200px] sm:max-h-[420px] overflow-y-auto overscroll-y-contain touch-pan-y rounded-xl border border-[#DFD6C3] bg-white/85 shadow-inner"
+                  >
+                    {loadingFullClassReferences && fullClassReferences.length === 0 ? (
+                      <div className="py-8 sm:py-12 text-center text-[#594A3B]">
+                        <Loader2 className="w-5 h-5 sm:w-6 sm:h-6 animate-spin mx-auto text-[#174B35] mb-2" />
                         <span className="text-xs">
                           {isIndonesian
                             ? `Memuat indeks notasi kelas ${selectedMainClass.class_range}...`
@@ -360,7 +564,7 @@ export const Ddc3DCardCatalogCabinet: React.FC<Ddc3DCardCatalogCabinetProps> = (
                         </span>
                       </div>
                     ) : fullClassReferences.length === 0 ? (
-                      <div className="py-10 text-center text-[#594A3B] px-4">
+                      <div className="py-6 sm:py-10 text-center text-[#594A3B] px-4">
                         <p className="text-xs font-semibold">
                           {isIndonesian
                             ? 'Tidak ada notasi yang cocok dengan kata kunci filter.'
@@ -368,75 +572,23 @@ export const Ddc3DCardCatalogCabinet: React.FC<Ddc3DCardCatalogCabinetProps> = (
                         </p>
                       </div>
                     ) : (
-                      fullClassReferences.map((item) => {
-                        const isSelectedNode = selectedDetailNode?.id === item.id;
-                        const level = item.notation_level || 1;
-                        const indentPx = Math.max(0, (level - 1) * 14);
-                        const pageInfo = extractSourcePages(item.notes);
-                        const primaryHeading = isIndonesian
-                          ? item.canonical_heading_id
-                          : item.canonical_heading_en || item.canonical_heading_id;
-                        const secondaryHeading = isIndonesian
-                          ? item.canonical_heading_en
-                          : item.canonical_heading_id;
-
-                        return (
-                          <div
+                      <div
+                        style={{
+                          paddingTop: `${topSpacerHeight}px`,
+                          paddingBottom: `${bottomSpacerHeight}px`
+                        }}
+                      >
+                        {visibleItems.map((item) => (
+                          <NotationRow
                             key={item.id}
-                            onClick={() => onSelectDetailNode(item)}
-                            className={`py-2.5 px-3 sm:px-4 flex items-start justify-between gap-2.5 cursor-pointer transition-colors ${
-                              isSelectedNode
-                                ? 'bg-[#174B35]/10 border-l-4 border-l-[#174B35]'
-                                : level === 1
-                                ? 'bg-[#FAF6EC]/90 hover:bg-[#F3EDE0]'
-                                : 'hover:bg-[#FAF6EC]/60'
-                            }`}
-                            style={{ paddingLeft: `${12 + indentPx}px` }}
-                          >
-                            <div className="flex items-start gap-2.5 min-w-0">
-                              {level > 1 && (
-                                <CornerDownRight className="w-3.5 h-3.5 text-[#B89140] shrink-0 mt-1" />
-                              )}
-                              <span
-                                className={`font-mono font-bold text-xs px-2 py-0.5 rounded-md shrink-0 ${
-                                  level === 1
-                                    ? 'bg-[#174B35] text-white'
-                                    : level === 2
-                                    ? 'bg-[#F5F0E6] text-[#174B35] border border-[#D9B76A]/40'
-                                    : 'bg-stone-100 text-[#211E19]'
-                                }`}
-                              >
-                                {item.ddc_code}
-                              </span>
-                              <div className="min-w-0">
-                                <div
-                                  className={`text-xs leading-snug break-words ${
-                                    level <= 2 ? 'font-bold text-[#211E19]' : 'font-semibold text-[#2A241D]'
-                                  }`}
-                                >
-                                  {primaryHeading}
-                                </div>
-                                {secondaryHeading && secondaryHeading !== primaryHeading && (
-                                  <div className="text-[11px] text-[#7A6A56] italic break-words">
-                                    {secondaryHeading}
-                                  </div>
-                                )}
-                              </div>
-                            </div>
-
-                            <div className="flex items-center gap-1.5 shrink-0">
-                              {pageInfo?.pdfPage && (
-                                <span className="hidden sm:inline-flex items-center px-1.5 py-0.5 rounded bg-amber-50/90 text-amber-900 border border-amber-200/70 text-[10px] font-mono">
-                                  {isIndonesian ? `Hal. ${pageInfo.pdfPage}` : `p. ${pageInfo.pdfPage}`}
-                                </span>
-                              )}
-                              <span className="text-[10px] px-1.5 py-0.5 rounded bg-stone-100 text-stone-600 font-mono">
-                                L{level}
-                              </span>
-                            </div>
-                          </div>
-                        );
-                      })
+                            item={item}
+                            isSelectedNode={selectedDetailNode?.id === item.id}
+                            isIndonesian={isIndonesian}
+                            onSelectDetailNode={onSelectDetailNode}
+                            extractSourcePages={extractSourcePages}
+                          />
+                        ))}
+                      </div>
                     )}
                   </div>
                 </div>
@@ -445,7 +597,7 @@ export const Ddc3DCardCatalogCabinet: React.FC<Ddc3DCardCatalogCabinetProps> = (
 
             {/* KOLOM KANAN (5 Kolom): Koleksi Dalam Kelas + Detail Notasi Terpilih */}
             <div className="lg:col-span-5 space-y-4">
-              {/* Card 1: Koleksi Naskah Dalam Kelas Ini (Sesuai Gambar 2 Kanan) */}
+              {/* Card 1: Koleksi Naskah Dalam Kelas Ini */}
               <div className="rounded-2xl bg-[#140E09] border border-[#3E2C1C] p-4 sm:p-5 shadow-lg space-y-3.5">
                 <div className="flex items-center justify-between gap-2">
                   <div>
@@ -610,3 +762,4 @@ export const Ddc3DCardCatalogCabinet: React.FC<Ddc3DCardCatalogCabinetProps> = (
     </div>
   );
 };
+

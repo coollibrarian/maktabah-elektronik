@@ -103,7 +103,7 @@ export function DashboardOverview({ onNavigateToTab }: DashboardOverviewProps) {
       if (shelfBooksRes.data) {
         const loadedBooks = shelfBooksRes.data as Book[];
         setCatalogBooks(loadedBooks);
-        setFeaturedBookIds(featuredBooksService.getFeaturedBookIds(loadedBooks));
+        setFeaturedBookIds(featuredBooksService.syncValidFeaturedBooks(loadedBooks));
       }
     } finally {
       setLoading(false);
@@ -118,7 +118,11 @@ export function DashboardOverview({ onNavigateToTab }: DashboardOverviewProps) {
 
   useEffect(() => {
     const handleSyncFeatured = () => {
-      setFeaturedBookIds(featuredBooksService.getFeaturedBookIds(catalogBooks));
+      if (catalogBooks.length > 0) {
+        setFeaturedBookIds(featuredBooksService.syncValidFeaturedBooks(catalogBooks));
+      } else {
+        setFeaturedBookIds(featuredBooksService.getFeaturedBookIds());
+      }
     };
     window.addEventListener('maktabah:featured_books_updated', handleSyncFeatured);
     return () => window.removeEventListener('maktabah:featured_books_updated', handleSyncFeatured);

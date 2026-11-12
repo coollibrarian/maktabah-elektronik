@@ -119,3 +119,75 @@ test('compareDdcCodes: correctly orders DDC notations numerically', () => {
     '300'
   ]);
 });
+
+test('featuredBooksService: otomatis mencopot status tampil buku yang dihapus/diarsipkan agar kuota Top 10 kembali terbuka untuk buku lain', async () => {
+  const storageMap = new Map<string, string>();
+  const mockStorage = {
+    getItem: (key: string) => storageMap.get(key) ?? null,
+    setItem: (key: string, val: string) => storageMap.set(key, val),
+    removeItem: (key: string) => storageMap.delete(key),
+    clear: () => storageMap.clear()
+  };
+  (globalThis as any).window = {
+    localStorage: mockStorage,
+    dispatchEvent: () => true
+  };
+
+  const { featuredBooksService } = await import('../services/featuredBooksService');
+
+  const initial10Books = Array.from({ length: 10 }, (_, idx) => ({
+    id: `book-top-${idx + 1}`,
+    status: 'published' as const,
+    deleted_at: null
+  }));
+
+  // 1. Inisialisasi 10 buku tampil di Rak 3D Dashboard (Top 10/10 penuh)
+  const initialIds = featuredBooksService.syncValidFeaturedBooks(initial10Books);
+  assert.equal(initialIds.length, 10);
+
+  // Mencoba menambah buku ke-11 saat 10 buku masih aktif harus ditolak (limitReached: true)
+  const tryAdd11 = featuredBooksService.toggleBookFeaturedOnDashboard('book-top-11', initial10Books as any);
+  assert.equal(tryAdd11.limitReached, true);
+  assert.equal(tryAdd11.featured, false);
+
+  // 2. Simulasi 1 buku (book-top-5) dihapus dari database sehingga tersisa 9 buku aktif
+  const remaining9Books = initial10Books.filter((b) => b.id !== 'book-top-5');
+  const syncedAfterDelete = featuredBooksService.syncValidFeaturedBooks(remaining9Books);
+
+  // Buku yang dihapus otomatis tercopot dari pilihan dashboard (tersisa 9/10)
+  assert.equal(syncedAfterDelete.length, 9);
+  assert.equal(syncedAfterDelete.includes('book-top-5'), false);
+
+  // 3. Sekarang pustakawan dapat menambahkan buku baru (book-top-11) ke slot ke-10 tanpa terblokir!
+  const addNewBook = featuredBooksService.toggleBookFeaturedOnDashboard('book-top-11', remaining9Books as any);
+  assert.equal(addNewBook.limitReached, false);
+  assert.equal(addNewBook.featured, true);
+  assert.equal(addNewBook.ids.length, 10);
+  assert.equal(addNewBook.ids.includes('book-top-11'), true);
+});
+
+test('catalogService DDC Master Reference L1 cache & pre-computed metadata memberikan akses sinkron 0ms untuk ribuan notasi', async () => {
+  const { catalogService, extractDdcSourcePagesFast } = await import('../services/catalogService');
+
+  // 1. Inisialisasi 10 kelas utama DDC secara sinkron (0ms)
+  const initialClasses = catalogService.getInitialDdcMainClasses();
+  assert.equal(initialClasses.length, 10);
+  assert.equal(initialClasses[0].class_number, '000');
+  assert.equal(initialClasses[9].class_number, '900');
+
+  // 2. Muat referensi penuh Kelas 000 dan pastikan masuk ke L1 RAM Cache
+  const class000Res = await catalogService.getDdcClassFullReferences('000');
+  assert.ok(class000Res.references.length > 100);
+
+  // 3. Akses berikutnya melalui getInstantDdcClassReferences harus sinkron (0ms) dan sudah memiliki _searchKey & _pageInfo
+  const instantHit = catalogService.getInstantDdcClassReferences('000');
+  assert.ok(instantHit !== null);
+  assert.equal(instantHit?.length, class000Res.references.length);
+  assert.ok(typeof instantHit?.[0]._searchKey === 'string');
+
+  // 4. Uji ekstraksi nomor halaman sumber dari catatan
+  const pageParsed = extractDdcSourcePagesFast('Sumber: OCLC DDC 23 PDF Hal. 42, Word Hal. 18');
+  assert.deepEqual(pageParsed, { pdfPage: '42', wordPage: '18' });
+});
+
+

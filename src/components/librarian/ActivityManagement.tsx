@@ -221,7 +221,7 @@ export function ActivityManagement() {
             </button>
           </div>
         ) : (
-          <div className="flex-1 min-h-0 overflow-y-auto lg:overflow-visible space-y-2.5 pr-0.5">
+          <div className="space-y-2.5 pr-0.5">
             {activities.map((a) => {
               const badge = getActionBadge(a.action);
               return (

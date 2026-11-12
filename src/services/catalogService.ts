@@ -58,6 +58,186 @@ export interface BookFilterParams {
   pageSize?: number;
 }
 
+export interface FastDdcReference extends DdcReference {
+  _searchKey?: string;
+  _pageInfo?: { pdfPage?: string; wordPage?: string } | null;
+}
+
+// ============================================================================
+// L1 (RAM) + L2 (IndexedDB) ZERO-DELAY CACHE UNTUK DDC MASTER REFERENCE (000-900)
+// ============================================================================
+const DDC_IDB_NAME = 'maktabah_ddc_master_cache_v1';
+const DDC_IDB_STORE = 'class_refs';
+const DDC_CACHE_TTL_MS = 1000 * 60 * 60 * 24; // 24 Jam
+
+let ddcMainClassesL1Cache: DdcMainClass[] | null = null;
+const ddcClassFullRefsL1Cache = new Map<string, FastDdcReference[]>();
+const ddcClassInFlightPromises = new Map<
+  string,
+  Promise<{ references: DdcReference[]; count: number; error?: string }>
+>();
+let ddcPrewarmStarted = false;
+
+export function extractDdcSourcePagesFast(
+  notes?: string | null
+): { pdfPage?: string; wordPage?: string } | null {
+  if (!notes) return null;
+  const pdfMatch = notes.match(/PDF\s*(?:Hal(?:aman)?\.?|p\.)\s*(\d+)/i);
+  const wordMatch = notes.match(/Word\s*(?:Hal(?:aman)?\.?|p\.)\s*(\d+)/i);
+  if (!pdfMatch && !wordMatch) return null;
+  return {
+    pdfPage: pdfMatch ? pdfMatch[1] : undefined,
+    wordPage: wordMatch ? wordMatch[1] : undefined
+  };
+}
+
+function enrichDdcReferences(refs: DdcReference[]): FastDdcReference[] {
+  return refs.map((item) => {
+    const fast = item as FastDdcReference;
+    if (fast._searchKey === undefined) {
+      fast._searchKey = `${item.ddc_code || ''} ${item.canonical_heading_id || ''} ${
+        item.canonical_heading_en || ''
+      } ${item.notes || ''}`.toLowerCase();
+    }
+    if (fast._pageInfo === undefined) {
+      fast._pageInfo = extractDdcSourcePagesFast(item.notes);
+    }
+    return fast;
+  });
+}
+
+function buildDdcClassCacheKey(
+  prefix: string,
+  options?: {
+    authorityScope?: string;
+    editionVersion?: string;
+    referenceStatus?: string;
+  }
+): string {
+  const scope = options?.authorityScope && options.authorityScope !== 'all' ? options.authorityScope : 'all';
+  const edition = options?.editionVersion && options.editionVersion !== 'all' ? options.editionVersion : 'all';
+  const status = options?.referenceStatus && options.referenceStatus !== 'all' ? options.referenceStatus : 'all';
+  return `${prefix}|${scope}|${edition}|${status}`;
+}
+
+function buildFallbackMainClasses(): DdcMainClass[] {
+  return DDC_MAIN_CLASSES.map((mc, idx) => ({
+    reference_id: `main-${mc.code}`,
+    created_at: '2026-01-01T00:00:00.000Z',
+    updated_at: '2026-01-01T00:00:00.000Z',
+    class_number: mc.code,
+    class_range: mc.range,
+    title_id: mc.titleId,
+    title_en: mc.titleEn,
+    description: mc.description,
+    display_order: idx + 1,
+    reference: {
+      id: `main-${mc.code}`,
+      ddc_code: mc.code,
+      canonical_heading_id: mc.titleId,
+      canonical_heading_en: mc.titleEn,
+      raw_heading_pdf: `${mc.code} ${mc.titleId}`,
+      notation_level: 1,
+      parent_id: null,
+      authority_scope: 'international_standard',
+      edition_version: '23',
+      bibliographic_authority: 'oclc_international',
+      source_schema: 'oclc_ddc23_summary',
+      record_type: 'main_class',
+      reference_status: 'verified',
+      content_review_status: 'approved',
+      is_active: true,
+      is_classifiable: true,
+      notes: mc.description,
+      source: {
+        id: 'oclc-source',
+        source_code: 'OCLC_DDC23',
+        source_name: 'Dewey Decimal Classification Edition 23',
+        authority_scope: 'international_standard',
+        edition_version: '23',
+        is_active: true
+      }
+    } as unknown as DdcReference
+  }));
+}
+
+function openDdcCacheIndexedDB(): Promise<IDBDatabase | null> {
+  if (typeof window === 'undefined' || typeof indexedDB === 'undefined') {
+    return Promise.resolve(null);
+  }
+  return new Promise((resolve) => {
+    try {
+      const req = indexedDB.open(DDC_IDB_NAME, 1);
+      req.onupgradeneeded = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains(DDC_IDB_STORE)) {
+          db.createObjectStore(DDC_IDB_STORE);
+        }
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => resolve(null);
+    } catch {
+      resolve(null);
+    }
+  });
+}
+
+async function readDdcClassFromIndexedDB(key: string): Promise<FastDdcReference[] | null> {
+  const db = await openDdcCacheIndexedDB();
+  if (!db) return null;
+  return new Promise((resolve) => {
+    try {
+      const tx = db.transaction(DDC_IDB_STORE, 'readonly');
+      const store = tx.objectStore(DDC_IDB_STORE);
+      const req = store.get(key);
+      req.onsuccess = () => {
+        const entry = req.result as { timestamp: number; data: DdcReference[] } | undefined;
+        if (entry && Array.isArray(entry.data) && entry.data.length > 0) {
+          if (Date.now() - entry.timestamp < DDC_CACHE_TTL_MS) {
+            resolve(enrichDdcReferences(entry.data));
+            return;
+          }
+        }
+        resolve(null);
+      };
+      req.onerror = () => resolve(null);
+    } catch {
+      resolve(null);
+    }
+  });
+}
+
+async function writeDdcClassToIndexedDB(key: string, data: DdcReference[]): Promise<void> {
+  const db = await openDdcCacheIndexedDB();
+  if (!db || data.length === 0) return;
+  return new Promise((resolve) => {
+    try {
+      const tx = db.transaction(DDC_IDB_STORE, 'readwrite');
+      const store = tx.objectStore(DDC_IDB_STORE);
+      store.put({ timestamp: Date.now(), data }, key);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => resolve();
+    } catch {
+      resolve();
+    }
+  });
+}
+
+async function clearDdcClassIndexedDB(): Promise<void> {
+  const db = await openDdcCacheIndexedDB();
+  if (!db) return;
+  return new Promise((resolve) => {
+    try {
+      const tx = db.transaction(DDC_IDB_STORE, 'readwrite');
+      tx.objectStore(DDC_IDB_STORE).clear();
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => resolve();
+    } catch {
+      resolve();
+    }
+  });
+}
+
 export const catalogService = {
   // ==========================================
   // BUKU (BOOKS)
@@ -234,6 +414,13 @@ export const catalogService = {
         console.warn('Gagal mencatat book_activity:', logErr);
       }
 
+      // Pre-warm halaman awal ke cache lokal IndexedDB di latar belakang jika ada berkas PDF
+      if (pdfFile && pdfPath) {
+        import('../lib/flipbookPageCache')
+          .then(({ prewarmUploadedPdfPages }) => prewarmUploadedPdfPages(bookId, pdfPath!, pdfFile))
+          .catch(() => {});
+      }
+
       return { success: true, book: data as Book };
     } catch (err) {
       return { success: false, error: err instanceof Error ? err.message : 'Gagal menambahkan buku' };
@@ -306,6 +493,14 @@ export const catalogService = {
           return { success: false, error: `Gagal mengunggah naskah PDF: ${pdfErr.message}` };
         }
         updates.pdf_path = newPdfPath;
+
+        // Bersihkan cache lama dan pre-warm berkas PDF baru ke IndexedDB lokal di latar belakang
+        import('../lib/flipbookPageCache')
+          .then(async ({ invalidateBookFlipbookCache, prewarmUploadedPdfPages }) => {
+            await invalidateBookFlipbookCache(bookId);
+            await prewarmUploadedPdfPages(bookId, newPdfPath, pdfFile);
+          })
+          .catch(() => {});
       }
 
       const { error } = await supabase
@@ -366,6 +561,12 @@ export const catalogService = {
       } catch (logErr) {
         console.warn('Gagal mencatat archive book_activity:', logErr);
       }
+
+      // Copot otomatis dari Rak Katalog 3D Dashboard jika buku diarsipkan
+      try {
+        const { featuredBooksService } = await import('./featuredBooksService');
+        featuredBooksService.removeBookFromFeatured(bookId);
+      } catch {}
 
       return { success: true };
     } catch (err) {
@@ -504,12 +705,18 @@ export const catalogService = {
         return { success: false, error: dbError.message };
       }
 
-      // 6. Bersihkan progres pembacaan lokal untuk buku ini
+      // 6. Bersihkan progres pembacaan lokal, cache halaman Flipbook, dan status tampil di Rak 3D Dashboard
       try {
-        const { readingProgressService } = await import('./readingProgressService');
+        const [{ readingProgressService }, { invalidateBookFlipbookCache }, { featuredBooksService }] = await Promise.all([
+          import('./readingProgressService'),
+          import('../lib/flipbookPageCache'),
+          import('./featuredBooksService')
+        ]);
         readingProgressService.clearProgress(bookId);
+        featuredBooksService.removeBookFromFeatured(bookId);
+        await invalidateBookFlipbookCache(bookId);
       } catch (e) {
-        console.warn('Gagal membersihkan local reading progress:', e);
+        console.warn('Gagal membersihkan local reading progress / flipbook cache:', e);
       }
 
       return { success: true };
@@ -1136,7 +1343,18 @@ export const catalogService = {
     }
   },
 
+  getInitialDdcMainClasses(): DdcMainClass[] {
+    if (ddcMainClassesL1Cache && ddcMainClassesL1Cache.length > 0) {
+      return ddcMainClassesL1Cache;
+    }
+    return buildFallbackMainClasses();
+  },
+
   async getDdcMainClasses(): Promise<{ mainClasses: DdcMainClass[]; error?: string }> {
+    if (ddcMainClassesL1Cache && ddcMainClassesL1Cache.length > 0) {
+      return { mainClasses: ddcMainClassesL1Cache };
+    }
+
     const supabase = getSupabaseClient();
     if (supabase) {
       try {
@@ -1146,53 +1364,19 @@ export const catalogService = {
           .order('display_order');
 
         if (!error && data && data.length > 0) {
-          return { mainClasses: (data as DdcMainClass[]) || [] };
+          const sorted = ((data as DdcMainClass[]) || []).sort((a, b) =>
+            compareDdcCodes(a.class_number, b.class_number)
+          );
+          ddcMainClassesL1Cache = sorted;
+          return { mainClasses: sorted };
         }
       } catch {
         // Fall back to static
       }
     }
 
-    // Static fallback
-    const fallbackClasses: DdcMainClass[] = DDC_MAIN_CLASSES.map((mc, idx) => ({
-      reference_id: `main-${mc.code}`,
-      created_at: new Date().toISOString(),
-      updated_at: new Date().toISOString(),
-      class_number: mc.code,
-      class_range: mc.range,
-      title_id: mc.titleId,
-      title_en: mc.titleEn,
-      description: mc.description,
-      display_order: idx + 1,
-      reference: {
-        id: `main-${mc.code}`,
-        ddc_code: mc.code,
-        canonical_heading_id: mc.titleId,
-        canonical_heading_en: mc.titleEn,
-        raw_heading_pdf: `${mc.code} ${mc.titleId}`,
-        notation_level: 1,
-        parent_id: null,
-        authority_scope: 'international_standard',
-        edition_version: '23',
-        bibliographic_authority: 'oclc_international',
-        source_schema: 'oclc_ddc23_summary',
-        record_type: 'main_class',
-        reference_status: 'verified',
-        content_review_status: 'approved',
-        is_active: true,
-        is_classifiable: true,
-        notes: mc.description,
-        source: {
-          id: 'oclc-source',
-          source_code: 'OCLC_DDC23',
-          source_name: 'Dewey Decimal Classification Edition 23',
-          authority_scope: 'international_standard',
-          edition_version: '23',
-          is_active: true
-        }
-      } as unknown as DdcReference
-    }));
-
+    const fallbackClasses = buildFallbackMainClasses();
+    ddcMainClassesL1Cache = fallbackClasses;
     return { mainClasses: fallbackClasses };
   },
 
@@ -1333,9 +1517,64 @@ export const catalogService = {
   },
 
   /**
+   * Mengambil secara SINKRON (0ms) dari L1 RAM Cache jika kelas sudah pernah dimuat / di-prewarm.
+   */
+  getInstantDdcClassReferences(
+    classNumber: string,
+    options?: {
+      authorityScope?: string;
+      editionVersion?: string;
+      referenceStatus?: string;
+    }
+  ): FastDdcReference[] | null {
+    const cNum = classNumber.trim();
+    const prefix = cNum.startsWith('2X') ? '2X' : cNum.charAt(0);
+    const cacheKey = buildDdcClassCacheKey(prefix, options);
+    return ddcClassFullRefsL1Cache.get(cacheKey) || null;
+  },
+
+  /**
+   * Menghapus cache L1 & L2 saat pustakawan menambah atau memperbarui notasi DDC.
+   */
+  async invalidateDdcMasterCache(): Promise<void> {
+    ddcClassFullRefsL1Cache.clear();
+    ddcMainClassesL1Cache = null;
+    await clearDdcClassIndexedDB();
+  },
+
+  /**
+   * Silent background pre-warming untuk ke-10 kelas utama DDC (000 s/d 900)
+   * agar ketika pustakawan mengklik laci mana pun, ribuan nomor klasifikasi muncul dalam 0ms.
+   */
+  prewarmDdcMasterCache(): void {
+    if (ddcPrewarmStarted) return;
+    ddcPrewarmStarted = true;
+
+    const classesToWarm = ['000', '100', '200', '300', '400', '500', '600', '700', '800', '900'];
+    const runWarmup = async () => {
+      // Prioritaskan Kelas 000 terlebih dahulu karena laci default yang terbuka
+      await this.getDdcClassFullReferences('000');
+      // Lanjutkan sisa kelas secara bertahap (2 kelas paralel) agar tidak membebani jaringan
+      for (let i = 1; i < classesToWarm.length; i += 2) {
+        const batch = classesToWarm.slice(i, i + 2);
+        await Promise.all(batch.map((c) => this.getDdcClassFullReferences(c)));
+      }
+    };
+
+    if (typeof window !== 'undefined' && 'requestIdleCallback' in window) {
+      (window as unknown as { requestIdleCallback: (cb: () => void) => void }).requestIdleCallback(() => {
+        void runWarmup();
+      });
+    } else {
+      setTimeout(() => {
+        void runWarmup();
+      }, 40);
+    }
+  },
+
+  /**
    * Mengambil SELURUH referensi dan subdivisi untuk satu kelas utama tertentu
-   * Disusun untuk sistem referensi bacaan tunggal scrollable tanpa pagination parsial.
-   * Menggunakan chunked loop (per 1.000 baris) agar mampu mengambil hingga 4.689+ entri tanpa terpotong limit Supabase/PostgREST.
+   * Menggunakan arsitektur L1 RAM Cache (0ms) -> L2 IndexedDB Cache (~2ms) -> Parallel Chunked Fetch.
    */
   async getDdcClassFullReferences(
     classNumber: string,
@@ -1346,109 +1585,165 @@ export const catalogService = {
       referenceStatus?: string;
     }
   ): Promise<{ references: DdcReference[]; count: number; error?: string }> {
-    const supabase = getSupabaseClient();
     const cNum = classNumber.trim();
     const prefix = cNum.startsWith('2X') ? '2X' : cNum.charAt(0);
+    const hasCustomSearch = Boolean(options?.searchQuery?.trim());
+    const cacheKey = buildDdcClassCacheKey(prefix, options);
 
-    if (supabase) {
-      try {
-        const CHUNK_SIZE = 1000;
-        let from = 0;
-        const allData: DdcReference[] = [];
-        let totalCount = 0;
-        let hasMore = true;
+    // 1. Cek L1 RAM Cache (0ms instan)
+    if (!hasCustomSearch) {
+      const l1Hit = ddcClassFullRefsL1Cache.get(cacheKey);
+      if (l1Hit && l1Hit.length > 0) {
+        return { references: l1Hit, count: l1Hit.length };
+      }
 
-        while (hasMore) {
-          let pageQuery = supabase
-            .from('ddc_references')
-            .select('*, source:ddc_sources(*)', { count: from === 0 ? 'exact' : undefined });
+      // Deduplikasi request yang sedang berjalan untuk kelas yang sama
+      const inFlight = ddcClassInFlightPromises.get(cacheKey);
+      if (inFlight) {
+        return inFlight;
+      }
+    }
 
-          if (cNum.startsWith('2X')) {
-            pageQuery = pageQuery.ilike('ddc_code', '2X%');
-          } else {
-            pageQuery = pageQuery.ilike('ddc_code', `${prefix}%`);
-          }
+    const fetchTask = (async (): Promise<{ references: DdcReference[]; count: number; error?: string }> => {
+      // 2. Cek L2 IndexedDB Cache (~2ms lokal tanpa jaringan)
+      if (!hasCustomSearch) {
+        const l2Hit = await readDdcClassFromIndexedDB(cacheKey);
+        if (l2Hit && l2Hit.length > 0) {
+          ddcClassFullRefsL1Cache.set(cacheKey, l2Hit);
+          return { references: l2Hit, count: l2Hit.length };
+        }
+      }
 
-          if (options?.authorityScope && options.authorityScope !== 'all') {
-            pageQuery = pageQuery.eq('authority_scope', options.authorityScope);
-          }
-          if (options?.editionVersion && options.editionVersion !== 'all') {
-            pageQuery = pageQuery.eq('edition_version', options.editionVersion);
-          }
-          if (options?.referenceStatus && options.referenceStatus !== 'all') {
-            pageQuery = pageQuery.eq('reference_status', options.referenceStatus);
-          }
-          if (options?.searchQuery?.trim()) {
-            const q = options.searchQuery.trim();
-            pageQuery = pageQuery.or(`ddc_code.ilike.%${q}%,canonical_heading_id.ilike.%${q}%,canonical_heading_en.ilike.%${q}%,raw_heading_pdf.ilike.%${q}%,notes.ilike.%${q}%`);
-          }
+      const supabase = getSupabaseClient();
+      if (supabase) {
+        try {
+          const CHUNK_SIZE = 1000;
 
-          pageQuery = pageQuery.order('ddc_code', { ascending: true }).range(from, from + CHUNK_SIZE - 1);
+          const buildChunkQuery = (fromIdx: number, includeCount: boolean) => {
+            let pageQuery = supabase
+              .from('ddc_references')
+              .select('*, source:ddc_sources(*)', { count: includeCount ? 'exact' : undefined });
 
-          const { data, count, error } = await pageQuery;
-          if (error) {
-            throw error;
-          }
-
-          if (from === 0 && count !== null && count !== undefined) {
-            totalCount = count;
-          }
-
-          if (data && data.length > 0) {
-            allData.push(...(data as DdcReference[]));
-            if (data.length < CHUNK_SIZE) {
-              hasMore = false;
+            if (cNum.startsWith('2X')) {
+              pageQuery = pageQuery.ilike('ddc_code', '2X%');
             } else {
-              from += CHUNK_SIZE;
-              if (totalCount > 0 && allData.length >= totalCount) {
-                hasMore = false;
+              pageQuery = pageQuery.ilike('ddc_code', `${prefix}%`);
+            }
+
+            if (options?.authorityScope && options.authorityScope !== 'all') {
+              pageQuery = pageQuery.eq('authority_scope', options.authorityScope);
+            }
+            if (options?.editionVersion && options.editionVersion !== 'all') {
+              pageQuery = pageQuery.eq('edition_version', options.editionVersion);
+            }
+            if (options?.referenceStatus && options.referenceStatus !== 'all') {
+              pageQuery = pageQuery.eq('reference_status', options.referenceStatus);
+            }
+            if (options?.searchQuery?.trim()) {
+              const q = options.searchQuery.trim();
+              pageQuery = pageQuery.or(
+                `ddc_code.ilike.%${q}%,canonical_heading_id.ilike.%${q}%,canonical_heading_en.ilike.%${q}%,raw_heading_pdf.ilike.%${q}%,notes.ilike.%${q}%`
+              );
+            }
+
+            return pageQuery
+              .order('ddc_code', { ascending: true })
+              .range(fromIdx, fromIdx + CHUNK_SIZE - 1);
+          };
+
+          // Ambil chunk pertama + totalCount
+          const firstRes = await buildChunkQuery(0, true);
+          if (firstRes.error) {
+            throw firstRes.error;
+          }
+
+          const firstChunk = (firstRes.data as DdcReference[]) || [];
+          const totalCount = firstRes.count ?? firstChunk.length;
+          const allData: DdcReference[] = [...firstChunk];
+
+          // Jika masih ada chunk berikutnya, ambil secara PARALEL (bukan sekuensial satu per satu)
+          if (firstChunk.length === CHUNK_SIZE && totalCount > CHUNK_SIZE) {
+            const remainingOffsets: number[] = [];
+            for (let offset = CHUNK_SIZE; offset < totalCount; offset += CHUNK_SIZE) {
+              remainingOffsets.push(offset);
+            }
+            const chunkResponses = await Promise.all(
+              remainingOffsets.map((offset) => buildChunkQuery(offset, false))
+            );
+            for (const res of chunkResponses) {
+              if (!res.error && res.data && res.data.length > 0) {
+                allData.push(...(res.data as DdcReference[]));
               }
             }
-          } else {
-            hasMore = false;
           }
+
+          if (allData.length > 0) {
+            const sorted = allData.sort((a, b) => compareDdcCodes(a.ddc_code, b.ddc_code));
+            const enriched = enrichDdcReferences(sorted);
+            if (!hasCustomSearch) {
+              ddcClassFullRefsL1Cache.set(cacheKey, enriched);
+              void writeDdcClassToIndexedDB(cacheKey, sorted);
+            }
+            return { references: enriched, count: totalCount || enriched.length };
+          }
+        } catch {
+          // Fall back to dynamic staging
         }
+      }
 
-        if (allData.length > 0) {
-          const sorted = allData.sort((a, b) => compareDdcCodes(a.ddc_code, b.ddc_code));
-          return { references: sorted, count: totalCount || sorted.length };
-        }
-      } catch {
-        // Fall back to dynamic staging
-      }
-    }
-
-    // Dynamic staging fallback: HANYA muat data kelas yang diminta
-    try {
-      const classStaging = await getStagingEntriesForClass(prefix);
-      let stagingList = (classStaging as DdcReference[]).filter(item =>
-        item.ddc_code && item.ddc_code.startsWith(prefix)
-      );
-
-      if (options?.authorityScope && options.authorityScope !== 'all') {
-        stagingList = stagingList.filter(item => item.authority_scope === options.authorityScope);
-      }
-      if (options?.editionVersion && options.editionVersion !== 'all') {
-        stagingList = stagingList.filter(item => item.edition_version === options.editionVersion);
-      }
-      if (options?.referenceStatus && options.referenceStatus !== 'all') {
-        stagingList = stagingList.filter(item => item.reference_status === options.referenceStatus);
-      }
-      if (options?.searchQuery?.trim()) {
-        const q = options.searchQuery.trim().toLowerCase();
-        stagingList = stagingList.filter(item =>
-          item.ddc_code?.toLowerCase().includes(q) ||
-          item.canonical_heading_id?.toLowerCase().includes(q) ||
-          item.canonical_heading_en?.toLowerCase().includes(q) ||
-          item.raw_heading_pdf?.toLowerCase().includes(q) ||
-          item.notes?.toLowerCase().includes(q)
+      // Dynamic staging fallback: HANYA muat data kelas yang diminta
+      try {
+        const classStaging = await getStagingEntriesForClass(prefix);
+        let stagingList = (classStaging as DdcReference[]).filter(
+          (item) => item.ddc_code && item.ddc_code.startsWith(prefix)
         );
+
+        if (options?.authorityScope && options.authorityScope !== 'all') {
+          stagingList = stagingList.filter((item) => item.authority_scope === options.authorityScope);
+        }
+        if (options?.editionVersion && options.editionVersion !== 'all') {
+          stagingList = stagingList.filter((item) => item.edition_version === options.editionVersion);
+        }
+        if (options?.referenceStatus && options.referenceStatus !== 'all') {
+          stagingList = stagingList.filter((item) => item.reference_status === options.referenceStatus);
+        }
+        if (options?.searchQuery?.trim()) {
+          const q = options.searchQuery.trim().toLowerCase();
+          stagingList = stagingList.filter(
+            (item) =>
+              item.ddc_code?.toLowerCase().includes(q) ||
+              item.canonical_heading_id?.toLowerCase().includes(q) ||
+              item.canonical_heading_en?.toLowerCase().includes(q) ||
+              item.raw_heading_pdf?.toLowerCase().includes(q) ||
+              item.notes?.toLowerCase().includes(q)
+          );
+        }
+        const sorted = [...stagingList].sort((a, b) => compareDdcCodes(a.ddc_code, b.ddc_code));
+        const enriched = enrichDdcReferences(sorted);
+        if (!hasCustomSearch && enriched.length > 0) {
+          ddcClassFullRefsL1Cache.set(cacheKey, enriched);
+          void writeDdcClassToIndexedDB(cacheKey, sorted);
+        }
+        return { references: enriched, count: enriched.length };
+      } catch (err) {
+        return {
+          references: [],
+          count: 0,
+          error: err instanceof Error ? err.message : 'Gagal memuat seluruh referensi kelas DDC'
+        };
       }
-      const sorted = [...stagingList].sort((a, b) => compareDdcCodes(a.ddc_code, b.ddc_code));
-      return { references: sorted, count: sorted.length };
-    } catch (err) {
-      return { references: [], count: 0, error: err instanceof Error ? err.message : 'Gagal memuat seluruh referensi kelas DDC' };
+    })();
+
+    if (!hasCustomSearch) {
+      ddcClassInFlightPromises.set(cacheKey, fetchTask);
+      try {
+        return await fetchTask;
+      } finally {
+        ddcClassInFlightPromises.delete(cacheKey);
+      }
     }
+
+    return fetchTask;
   },
 
   async createDdcReference(refData: {
@@ -1496,6 +1791,7 @@ export const catalogService = {
         .single();
 
       if (error) return { success: false, error: error.message };
+      await this.invalidateDdcMasterCache();
       return { success: true, reference: data as DdcReference };
     } catch (err) {
       return { success: false, error: err instanceof Error ? err.message : 'Gagal menambahkan referensi DDC' };
@@ -1533,6 +1829,7 @@ export const catalogService = {
         .eq('id', id);
 
       if (error) return { success: false, error: error.message };
+      await this.invalidateDdcMasterCache();
       return { success: true };
     } catch (err) {
       return { success: false, error: err instanceof Error ? err.message : 'Gagal memperbarui referensi DDC' };

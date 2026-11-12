@@ -48,6 +48,17 @@ import {
   isOnlineStatus,
   formatReaderError
 } from '../../lib/pdf-resilience';
+import {
+  buildBookCacheKey,
+  getCachedBookMeta,
+  saveCachedBookMeta,
+  getMemoryCachedPageImage,
+  getCachedPageImage,
+  getCachedPageNumbers,
+  buildPreloadPagePriorityQueue,
+  renderAndCachePdfPage,
+  clearAllFlipbookCache
+} from '../../lib/flipbookPageCache';
 import pdfWorker from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 
 // Konfigurasi worker PDF.js menggunakan berkas lokal dari bundler Vite dengan fallback CDN unpkg
@@ -156,12 +167,81 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
   const renewalTimerRef = useRef<any>(null);
   const hasUserInteractedRef = useRef<boolean>(false);
 
+  // Kunci unik cache L1 RAM & L2 IndexedDB untuk buku ini
+  const bookCacheKey = buildBookCacheKey(book.id, book.pdf_path);
+  const basePageDimensionsRef = useRef<{ width: number; height: number }>({ width: 595, height: 842 });
+  const bgPreloadAbortRef = useRef<{ aborted: boolean }>({ aborted: false });
+
   // Sinkronkan ref pdfDoc agar aman dipanggil saat unmount
   useEffect(() => {
     pdfDocRef.current = pdfDoc;
   }, [pdfDoc]);
 
-  // 1. Muat Berkas PDF dari Private Storage Supabase menggunakan Signed URL atau Unduhan Terautentikasi
+  /**
+   * Menggambar HTMLImageElement hasil cache (.webp) langsung ke <canvas> Flipbook secara instan (< 0.5ms)
+   * tanpa memicu PDF.js parsing/rendering ulang dan tanpa mengosongkan buffer kanvas jika dimensi sama.
+   */
+  const drawCachedImageToCanvas = useCallback((
+    img: HTMLImageElement,
+    canvas: HTMLCanvasElement
+  ) => {
+    const baseWidth = basePageDimensionsRef.current.width || 595;
+    const baseHeight = basePageDimensionsRef.current.height || 842;
+
+    const cssWidth = Math.max(1, Math.floor(baseWidth * scale));
+    const cssHeight = Math.max(1, Math.floor(baseHeight * scale));
+
+    const targetW = img.naturalWidth || cssWidth;
+    const targetH = img.naturalHeight || cssHeight;
+
+    if (canvas.width !== targetW || canvas.height !== targetH) {
+      canvas.width = targetW;
+      canvas.height = targetH;
+    }
+    canvas.style.width = `${cssWidth}px`;
+    canvas.style.height = `${cssHeight}px`;
+
+    const ctx = canvas.getContext('2d', { alpha: false });
+    if (!ctx) return;
+
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+  }, [scale]);
+
+  /**
+   * Silent Background Full-Book Pre-Renderer:
+   * Mengonversi seluruh halaman buku menjadi gambar .webp di IndexedDB & L1 RAM secara berurutan
+   * di latar belakang tanpa memblokir UI ataupun animasi balik halaman.
+   */
+  const startSilentFullBookPreload = useCallback(async (
+    doc: any,
+    numPages: number,
+    startPage: number
+  ) => {
+    bgPreloadAbortRef.current.aborted = true;
+    const token = { aborted: false };
+    bgPreloadAbortRef.current = token;
+
+    const existingSet = await getCachedPageNumbers(bookCacheKey);
+    if (token.aborted) return;
+
+    const priorityQueue = buildPreloadPagePriorityQueue(numPages, startPage, existingSet);
+    const targetWidth = typeof window !== 'undefined' && window.innerWidth < 768 ? 960 : 1240;
+
+    for (const pageNum of priorityQueue) {
+      if (token.aborted) break;
+
+      await renderAndCachePdfPage(doc, bookCacheKey, pageNum, targetWidth);
+      if (token.aborted) break;
+
+      // Beri jeda napas 12ms ke event loop agar animasi swipe/flip tetap 60fps mulus di HP
+      await new Promise((r) => setTimeout(r, 12));
+    }
+  }, [bookCacheKey]);
+
+  // 1. Muat Buku: Cek IndexedDB Lokal terlebih dahulu (0ms Instant Open jika sudah ter-cache),
+  //    atau tampilkan Halaman 1 seketika sambil meng-cache seluruh sisa halaman di latar belakang.
   const loadPdfDocument = useCallback(async () => {
     if (!book.pdf_path) {
       setErrorMessage('Naskah PDF untuk buku ini belum diunggah ke repositori privat.');
@@ -169,10 +249,60 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
       return;
     }
 
-    setLoading(true);
     setErrorMessage(null);
 
     try {
+      const savedProgress = readingProgressService.getProgress(book.id, userId);
+      const targetInitialPage = (initialPage && initialPage >= 1) ? initialPage : 1;
+
+      // LANGKAH A: Cek apakah metadata & halaman awal sudah ada di IndexedDB lokal perangkat
+      const cachedMeta = await getCachedBookMeta(bookCacheKey);
+      const cachedSet = await getCachedPageNumbers(bookCacheKey);
+
+      if (cachedMeta && cachedSet.has(targetInitialPage)) {
+        basePageDimensionsRef.current = {
+          width: cachedMeta.pageWidth || 595,
+          height: cachedMeta.pageHeight || 842
+        };
+
+        // Pre-decode halaman awal ke L1 RAM sebelum menutup spinner agar 0ms tanpa kedip
+        await getCachedPageImage(bookCacheKey, targetInitialPage);
+        if (targetInitialPage + 1 <= cachedMeta.totalPages) {
+          getCachedPageImage(bookCacheKey, targetInitialPage + 1);
+        }
+
+        setTotalPages(cachedMeta.totalPages);
+        if (initialPage && initialPage >= 1 && initialPage <= cachedMeta.totalPages) {
+          hasUserInteractedRef.current = true;
+          setCurrentPage(initialPage);
+          setPageInput(String(initialPage));
+        } else if (savedProgress && savedProgress.page > 1 && savedProgress.page <= cachedMeta.totalPages) {
+          hasUserInteractedRef.current = false;
+          setResumePrompt({ page: savedProgress.page, progressPercent: savedProgress.progressPercent });
+          setCurrentPage(1);
+          setPageInput('1');
+          getCachedPageImage(bookCacheKey, savedProgress.page);
+        } else {
+          hasUserInteractedRef.current = false;
+          setCurrentPage(1);
+          setPageInput('1');
+        }
+
+        setLoading(false);
+        autoFitBookScale();
+
+        // Jika 100% seluruh halaman sudah ada di IndexedDB lokal HP, tidak perlu mengunduh ulang PDF dari jaringan!
+        if (cachedSet.size >= cachedMeta.totalPages) {
+          for (let p = 1; p <= Math.min(cachedMeta.totalPages, 8); p++) {
+            getCachedPageImage(bookCacheKey, p);
+          }
+          return;
+        }
+      } else {
+        setLoading(true);
+      }
+
+      // LANGKAH B: Unduh PDF & jalankan Silent Background Full-Book Caching ke IndexedDB
       let arrayBuffer: ArrayBuffer | null = null;
       const rawPath = book.pdf_path.trim();
 
@@ -235,9 +365,7 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
         throw new Error('Naskah PDF kosong atau gagal dibaca dari server.');
       }
 
-      // Muat berkas ke worker PDF.js menggunakan Uint8Array murni di memori (bebas isu blokir iframe & blob URL)
-      // Nonaktifkan native ImageDecoder browser agar penanganan colorspace CMYK, matriks Decode terbalik,
-      // dan masking gambar monokrom/pindai dilakukan akurat oleh engine bawaan PDF.js (mencegah halaman/gambar hitam)
+      // Muat berkas ke worker PDF.js menggunakan Uint8Array murni di memori
       const loadingTask = pdfjsLib.getDocument({
         data: new Uint8Array(arrayBuffer),
         cMapUrl: `https://unpkg.com/pdfjs-dist@${pdfjsLib.version}/cmaps/`,
@@ -251,10 +379,40 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
       pdfDocRef.current = doc;
       setPdfDoc(doc);
       setTotalPages(doc.numPages);
+
+      // Ukur dimensi asli halaman 1 sekali saja dan simpan ke IndexedDB Meta
+      try {
+        const firstPage = await doc.getPage(1);
+        const vp = firstPage.getViewport({ scale: 1.0 });
+        if (vp.width > 0 && vp.height > 0) {
+          basePageDimensionsRef.current = { width: vp.width, height: vp.height };
+        }
+      } catch {
+        // Gunakan ukuran A4 default
+      }
+
+      await saveCachedBookMeta({
+        bookKey: bookCacheKey,
+        bookId: book.id,
+        pdfPath: book.pdf_path,
+        totalPages: doc.numPages,
+        pageWidth: basePageDimensionsRef.current.width,
+        pageHeight: basePageDimensionsRef.current.height,
+        updatedAt: Date.now()
+      });
+
+      const activeStartPage = (initialPage && initialPage >= 1 && initialPage <= doc.numPages) ? initialPage : 1;
+      const targetWidth = typeof window !== 'undefined' && window.innerWidth < 768 ? 960 : 1240;
+
+      // Render halaman awal ke L1/L2 cache sekarang juga agar langsung tampil tanpa jeda begitu loading selesai
+      await renderAndCachePdfPage(doc, bookCacheKey, activeStartPage, targetWidth);
+      if (activeStartPage > 1 && activeStartPage + 1 <= doc.numPages) {
+        await renderAndCachePdfPage(doc, bookCacheKey, activeStartPage + 1, targetWidth);
+      }
+
       autoFitBookScale();
 
       // Cek apakah ada parameter initialPage atau riwayat memori bacaan tersimpan
-      const savedProgress = readingProgressService.getProgress(book.id, userId);
       if (initialPage && initialPage >= 1 && initialPage <= doc.numPages) {
         hasUserInteractedRef.current = true;
         setCurrentPage(initialPage);
@@ -269,34 +427,101 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
         setCurrentPage(1);
         setPageInput('1');
       }
+
+      setLoading(false);
+
+      // Mulai Silent Background Full-Book Caching ke IndexedDB untuk seluruh halaman buku
+      startSilentFullBookPreload(doc, doc.numPages, activeStartPage);
     } catch (err) {
       console.error('Error memuat PDF:', err);
       setErrorMessage(formatReaderError(err));
-    } finally {
       setLoading(false);
     }
-  }, [book.pdf_path, book.id, userId, initialPage]);
+  }, [book.pdf_path, book.id, bookCacheKey, userId, initialPage, startSilentFullBookPreload]);
+
+  const currentPageRef = useRef<number>(currentPage);
+  const totalPagesRef = useRef<number>(totalPages);
+  const unflushedPagesRef = useRef<number>(0);
+  const lastRecordedPageRef = useRef<number>(1);
+
+  useEffect(() => {
+    currentPageRef.current = currentPage;
+    totalPagesRef.current = totalPages;
+  }, [currentPage, totalPages]);
 
   // Simpan progres membaca secara persisten ke LocalStorage dan Supabase (debounced 350ms)
   useEffect(() => {
     // Jangan overwrite memori tersimpan jika pengguna belum berinteraksi atau jika banner resume sedang aktif
     if (!hasUserInteractedRef.current || resumePrompt) return;
 
-    if (pdfDoc && !loading && totalPages > 0 && currentPage >= 1) {
+    if (!loading && totalPages > 0 && currentPage >= 1) {
       const timer = setTimeout(() => {
-        readingProgressService.saveProgress(book.id, currentPage, totalPages, userId, book.title);
+        readingProgressService.saveProgress(
+          book.id,
+          currentPage,
+          totalPages,
+          userId,
+          book.title,
+          book.ddc_number || undefined
+        );
+        if (currentPage > lastRecordedPageRef.current) {
+          const delta = currentPage - lastRecordedPageRef.current;
+          unflushedPagesRef.current += delta;
+          lastRecordedPageRef.current = currentPage;
+          readingStreakService.recordReadingSession({
+            userId,
+            bookId: book.id,
+            bookTitle: book.title,
+            ddcCode: book.ddc_number || undefined,
+            pagesRead: delta,
+            durationSeconds: 0,
+            skipSupabaseSync: true
+          });
+        }
       }, 350);
       return () => clearTimeout(timer);
     }
-  }, [book.id, book.title, currentPage, totalPages, loading, pdfDoc, userId, resumePrompt]);
+  }, [book.id, book.title, book.ddc_number, currentPage, totalPages, loading, userId, resumePrompt]);
 
   // Record active reading session duration:
   // - Every 1s: in-memory / local storage update (skipSupabaseSync: true) for smooth real-time dashboard progress
-  // - Every 30s & on unmount: batch flush to Supabase reading_sessions (skipSupabaseSync: false)
+  // - Every 30s & on unmount: batch flush to Supabase reading_sessions, my_library, & Cloud Snapshot
   const unflushedSecondsRef = useRef<number>(0);
 
   useEffect(() => {
-    if (loading || errorMessage || !pdfDoc) return;
+    if (loading || errorMessage || totalPages <= 0) return;
+
+    const flushToCloud = (secondsToFlush: number) => {
+      if (!userId || userId === 'default_user' || userId === 'demo_user' || userId === 'guest') return;
+      const supabase = getSupabaseClient();
+      if (!supabase) return;
+
+      const curPage = Math.max(1, currentPageRef.current || 1);
+      const totPages = Math.max(1, totalPagesRef.current || 1);
+      const isDone = totPages > 0 && curPage >= totPages;
+      const durMins = Number((secondsToFlush / 60).toFixed(2));
+      const pagesDelta = Math.max(unflushedPagesRef.current, 0);
+      unflushedPagesRef.current = 0;
+
+      supabase.from('reading_sessions').insert({
+        user_id: userId,
+        book_id: book.id,
+        pages_read: pagesDelta > 0 ? pagesDelta : curPage,
+        duration_minutes: durMins,
+        duration_seconds: secondsToFlush,
+        is_completed: isDone,
+        created_at: new Date().toISOString()
+      }).then(() => {});
+
+      supabase.from('my_library').upsert({
+        user_id: userId,
+        book_id: book.id,
+        last_read_page: curPage,
+        last_read_at: new Date().toISOString()
+      }, { onConflict: 'user_id,book_id' }).then(() => {});
+
+      readingStreakService.syncCloudLiteracySnapshot(userId).catch(() => {});
+    };
 
     const interval = setInterval(() => {
       unflushedSecondsRef.current += 1;
@@ -314,45 +539,22 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
       if (unflushedSecondsRef.current >= 30) {
         const toFlush = unflushedSecondsRef.current;
         unflushedSecondsRef.current = 0;
-        // Panggil sinkronisasi ke Supabase secara terisolasi tanpa menambah durasi lokal lagi
-        if (userId && userId !== 'default_user' && userId !== 'demo_user') {
-          const supabase = getSupabaseClient();
-          if (supabase) {
-            const durMins = Math.max(1, Math.round(toFlush / 60));
-            supabase.from('reading_sessions').insert({
-              user_id: userId,
-              book_id: book.id,
-              pages_read: 0,
-              duration_minutes: durMins,
-              duration_seconds: toFlush,
-              created_at: new Date().toISOString()
-            }).then(() => {});
-          }
-        }
+        flushToCloud(toFlush);
       }
     }, 1000);
 
     return () => {
       clearInterval(interval);
       // Flush sisa durasi saat pembaca ditutup/unmount
-      if (unflushedSecondsRef.current > 0 && userId && userId !== 'default_user' && userId !== 'demo_user') {
+      if (unflushedSecondsRef.current > 0) {
         const remaining = unflushedSecondsRef.current;
         unflushedSecondsRef.current = 0;
-        const supabase = getSupabaseClient();
-        if (supabase) {
-          const durMins = Math.max(1, Math.round(remaining / 60));
-          supabase.from('reading_sessions').insert({
-            user_id: userId,
-            book_id: book.id,
-            pages_read: 0,
-            duration_minutes: durMins,
-            duration_seconds: remaining,
-            created_at: new Date().toISOString()
-          }).then(() => {});
-        }
+        flushToCloud(remaining);
+      } else if (userId && userId !== 'default_user' && userId !== 'demo_user' && userId !== 'guest') {
+        readingStreakService.syncCloudLiteracySnapshot(userId).catch(() => {});
       }
     };
-  }, [loading, errorMessage, pdfDoc, book.id, book.title, book.ddc_number, userId]);
+  }, [loading, errorMessage, totalPages, book.id, book.title, book.ddc_number, userId]);
 
   // 2. Background Auto-Renewal untuk Tiket Baca Signed URL (mencegah expired jika dibaca lama)
   useEffect(() => {
@@ -387,7 +589,7 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
   useEffect(() => {
     const handleOnline = () => {
       setIsOnline(true);
-      if (errorMessage && !pdfDoc) {
+      if (errorMessage && !pdfDoc && totalPages <= 0) {
         loadPdfDocument();
       }
     };
@@ -403,15 +605,16 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
       window.removeEventListener('online', handleOnline);
       window.removeEventListener('offline', handleOffline);
     };
-  }, [errorMessage, pdfDoc, loadPdfDocument]);
+  }, [errorMessage, pdfDoc, totalPages, loadPdfDocument]);
 
-  // 4. Keamanan Sesi & Session Expiry Gate (Tutup otomatis jika logout / sesi kedaluwarsa)
+  // 4. Keamanan Sesi & Session Expiry Gate (Bersihkan cache privat & tutup otomatis jika logout)
   useEffect(() => {
     const supabase = getSupabaseClient();
     if (!supabase) return;
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event) => {
       if (event === 'SIGNED_OUT') {
+        clearAllFlipbookCache().catch(() => {});
         onClose();
       }
     });
@@ -426,6 +629,7 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
     loadPdfDocument();
 
     return () => {
+      bgPreloadAbortRef.current.aborted = true;
       renderSessionRef.current++;
       try { renderTaskLeftRef.current?.cancel(); } catch {}
       try { renderTaskRightRef.current?.cancel(); } catch {}
@@ -446,8 +650,8 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
     };
   }, [loadPdfDocument]);
 
-  // Otomatis sesuaikan ukuran bentangan buku dengan layar (responsif presisi mengikuti ukuran device Desktop, Tablet, Mobile)
-  const autoFitBookScale = useCallback(async () => {
+  // Otomatis sesuaikan ukuran bentangan buku dengan layar secara sinkron (0ms tanpa query ulang getPage ke PDF.js)
+  const autoFitBookScale = useCallback(() => {
     if (!bookStageRef.current) return;
     const viewportWidth = window.innerWidth;
     const isMobileViewport = viewportWidth < 640;
@@ -456,23 +660,8 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
     const availableHeight = bookStageRef.current.clientHeight;
     if (availableWidth <= 0 || availableHeight <= 0) return;
 
-    // Dapatkan proporsi & ukuran halaman PDF asli secara akurat dari dokumen
-    let pdfPageWidth = 595;
-    let pdfPageHeight = 842;
-
-    if (pdfDocRef.current) {
-      try {
-        const pageToMeasure = currentPage >= 1 ? currentPage : 1;
-        const pageObj = await pdfDocRef.current.getPage(pageToMeasure);
-        const vp = pageObj.getViewport({ scale: 1.0 });
-        if (vp.width > 0 && vp.height > 0) {
-          pdfPageWidth = vp.width;
-          pdfPageHeight = vp.height;
-        }
-      } catch {
-        // Gunakan ukuran A4 default jika gagal membaca halaman
-      }
-    }
+    const pdfPageWidth = basePageDimensionsRef.current.width || 595;
+    const pdfPageHeight = basePageDimensionsRef.current.height || 842;
 
     const isSingleCoverView = viewMode === 'flipbook' && currentPage <= 1;
 
@@ -548,14 +737,13 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
     }
   };
 
-  // 5. Render Halaman ke Canvas dengan High-DPI Supersampling agar teks PDF tajam di semua device (Mobile, Tablet, Desktop)
+  // 5. Render Halaman ke Canvas menggunakan L1 RAM / L2 IndexedDB WebP Cache (0ms PDF Re-render saat Flip)
   const renderPageToCanvas = async (
     pageNum: number | null, 
     canvasRef: React.RefObject<HTMLCanvasElement | null>, 
     renderTaskRef: React.MutableRefObject<any>,
     sessionId: number
   ) => {
-    // Batalkan render sebelumnya pada canvas ini dan pastikan task sebelumnya selesai di worker
     await cancelActiveTask(renderTaskRef);
 
     if (renderSessionRef.current !== sessionId) return;
@@ -570,97 +758,53 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
       return;
     }
 
-    // Beri waktu bagi canvas untuk terpasang sempurna di DOM
     let canvas = canvasRef.current;
     if (!canvas) {
-      for (let attempt = 0; attempt < 8 && !canvas; attempt++) {
-        await new Promise(resolve => setTimeout(resolve, 25));
+      for (let attempt = 0; attempt < 6 && !canvas; attempt++) {
+        await new Promise(resolve => setTimeout(resolve, 16));
         canvas = canvasRef.current;
       }
     }
 
-    if (!canvas || !pdfDoc || renderSessionRef.current !== sessionId) return;
+    if (!canvas || renderSessionRef.current !== sessionId) return;
 
-    try {
-      const page = await pdfDoc.getPage(pageNum);
+    // JALUR 1: L1 RAM Cache (0ms Sinkron — Tanpa Kedip Putih & 0% CPU PDF.js)
+    const memImg = getMemoryCachedPageImage(bookCacheKey, pageNum);
+    if (memImg) {
+      drawCachedImageToCanvas(memImg, canvas);
+      // Pre-decode halaman tetangga berikutnya ke L1 RAM secara asinkron
+      if (pageNum + 1 <= totalPages) getCachedPageImage(bookCacheKey, pageNum + 1);
+      if (pageNum + 2 <= totalPages) getCachedPageImage(bookCacheKey, pageNum + 2);
+      if (pageNum - 1 >= 1) getCachedPageImage(bookCacheKey, pageNum - 1);
+      return;
+    }
+
+    // JALUR 2: L2 IndexedDB Cache (Ambil Blob WebP dari penyimpanan lokal HP tanpa render PDF)
+    const idbImg = await getCachedPageImage(bookCacheKey, pageNum);
+    if (renderSessionRef.current !== sessionId) return;
+    if (idbImg && canvasRef.current) {
+      drawCachedImageToCanvas(idbImg, canvasRef.current);
+      if (pageNum + 1 <= totalPages) getCachedPageImage(bookCacheKey, pageNum + 1);
+      if (pageNum + 2 <= totalPages) getCachedPageImage(bookCacheKey, pageNum + 2);
+      if (pageNum - 1 >= 1) getCachedPageImage(bookCacheKey, pageNum - 1);
+      return;
+    }
+
+    // JALUR 3: On-Demand Render & Simpan ke IndexedDB (jika pengguna melompat ke halaman jauh sebelum background pre-cache selesai)
+    if (pdfDocRef.current) {
+      const targetWidth = typeof window !== 'undefined' && window.innerWidth < 768 ? 960 : 1240;
+      const newlyCachedImg = await renderAndCachePdfPage(pdfDocRef.current, bookCacheKey, pageNum, targetWidth);
       if (renderSessionRef.current !== sessionId) return;
-
-      const viewport = page.getViewport({ scale });
-      const context = canvas.getContext('2d', { alpha: false });
-      if (!context) return;
-
-      // Supersampling High-DPI: pastikan resolusi internal kanvas selalu tinggi
-      // walaupun ukuran visual halaman diperkecil di layar mobile/tablet agar huruf PDF tetap tajam
-      const baseDpr = typeof window !== 'undefined' ? (window.devicePixelRatio || 1) : 1;
-      const lowScaleBoost = scale < 0.85 ? (0.85 / Math.max(0.22, scale)) : 1;
-      const outputScale = Math.min(3.5, Math.max(baseDpr * lowScaleBoost, 2.25));
-
-      canvas.width = Math.floor(viewport.width * outputScale);
-      canvas.height = Math.floor(viewport.height * outputScale);
-      canvas.style.width = `${Math.floor(viewport.width)}px`;
-      canvas.style.height = `${Math.floor(viewport.height)}px`;
-
-      context.imageSmoothingEnabled = true;
-      context.imageSmoothingQuality = 'high';
-
-      // Selalu inisialisasi kanvas dengan latar belakang putih bersih
-      // sebelum PDF.js menggambar agar naskah transparan / peta pindaian tidak menjadi kotak hitam pekat
-      context.save();
-      context.setTransform(1, 0, 0, 1, 0, 0);
-      context.fillStyle = '#FFFFFF';
-      context.fillRect(0, 0, canvas.width, canvas.height);
-      context.restore();
-
-      const transform = outputScale !== 1 ? [outputScale, 0, 0, outputScale, 0, 0] : undefined;
-
-      const renderContext = {
-        canvasContext: context,
-        canvas: canvas,
-        transform,
-        viewport,
-        background: '#ffffff',
-      };
-
-      if (renderSessionRef.current !== sessionId) return;
-
-      const renderTask = page.render(renderContext);
-      renderTaskRef.current = renderTask;
-
-      try {
-        await renderTask.promise;
-      } finally {
-        if (renderTaskRef.current === renderTask) {
-          renderTaskRef.current = null;
-        }
-      }
-    } catch (err: any) {
-      if (
-        err?.name !== 'RenderingCancelledException' && 
-        !err?.message?.includes('Rendering cancelled') &&
-        !err?.message?.includes('startCleanup')
-      ) {
-        console.warn(`Gagal merender halaman ${pageNum}:`, err);
-        if (canvasRef.current) {
-          const fallbackCtx = canvasRef.current.getContext('2d');
-          if (fallbackCtx) {
-            fallbackCtx.save();
-            fallbackCtx.setTransform(1, 0, 0, 1, 0, 0);
-            fallbackCtx.fillStyle = '#FFFFFF';
-            fallbackCtx.fillRect(0, 0, canvasRef.current.width, canvasRef.current.height);
-            fallbackCtx.fillStyle = '#6b7280';
-            fallbackCtx.font = '13px sans-serif';
-            fallbackCtx.textAlign = 'center';
-            fallbackCtx.fillText(`[Halaman ${pageNum}]`, canvasRef.current.width / 2, canvasRef.current.height / 2);
-            fallbackCtx.restore();
-          }
-        }
+      if (newlyCachedImg && canvasRef.current) {
+        drawCachedImageToCanvas(newlyCachedImg, canvasRef.current);
+        return;
       }
     }
   };
 
   // Render halaman sesuai mode tampilan
   const renderActivePages = useCallback(async () => {
-    if (!pdfDoc) return;
+    if (!pdfDoc && totalPages <= 0) return;
     const sessionId = ++renderSessionRef.current;
     setRendering(true);
 
@@ -681,19 +825,24 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
         setRendering(false);
       }
     }
-  }, [pdfDoc, currentPage, scale, viewMode, totalPages]);
+  }, [pdfDoc, totalPages, currentPage, scale, viewMode, bookCacheKey, drawCachedImageToCanvas]);
 
   useEffect(() => {
-    if (pdfDoc && !loading) {
+    if ((pdfDoc || totalPages > 0) && !loading) {
       renderActivePages();
       setPageInput(currentPage.toString());
     }
-  }, [renderActivePages, currentPage, scale, viewMode, pdfDoc, loading]);
+  }, [renderActivePages, currentPage, scale, viewMode, pdfDoc, totalPages, loading]);
 
   // 6. Navigasi Halaman dengan Animasi Balik Halaman Flipbook GPU-Accelerated (Smooth & Bebas Lag)
   const triggerPageFlip = (direction: 'next' | 'prev', targetPage: number) => {
     if (isFlipping || targetPage === currentPage) return;
     hasUserInteractedRef.current = true;
+
+    // Pastikan halaman target sudah siap di L1 RAM sebelum animasi balik halaman 260ms selesai
+    getCachedPageImage(bookCacheKey, targetPage);
+    if (targetPage + 1 <= totalPages) getCachedPageImage(bookCacheKey, targetPage + 1);
+    if (targetPage + 2 <= totalPages) getCachedPageImage(bookCacheKey, targetPage + 2);
 
     if (soundEnabled) {
       playPaperRustleSound(0.2);

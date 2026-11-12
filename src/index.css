@@ -363,4 +363,30 @@
   }
 }
 
+/* Optimasi Momentum Touch Scrolling & Scrollbar Layar Mobile/Desktop */
+main,
+.overflow-y-auto,
+.overflow-x-auto {
+  -webkit-overflow-scrolling: touch;
+}
+
+main::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+main::-webkit-scrollbar-track {
+  background: rgba(217, 183, 106, 0.08);
+}
+
+main::-webkit-scrollbar-thumb {
+  background: rgba(23, 75, 53, 0.35);
+  border-radius: 9999px;
+}
+
+main::-webkit-scrollbar-thumb:hover {
+  background: rgba(23, 75, 53, 0.6);
+}
+
+
 

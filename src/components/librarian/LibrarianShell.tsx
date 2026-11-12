@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import { 
   LayoutDashboard, 
   BookMarked, 
@@ -29,6 +29,7 @@ import { MemberManagement } from './MemberManagement';
 import { DdcManagement } from './DdcManagement';
 import { ActivityManagement } from './ActivityManagement';
 import { triggerMaktabahRefresh } from '../../lib/navigation-helpers';
+import { MobileScreenScrollButtons } from '../common/MobileScreenScrollButtons';
 
 export function LibrarianShell() {
   const { user, profile, signOut } = useAuth();
@@ -38,6 +39,7 @@ export function LibrarianShell() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [desktopSidebarOpen, setDesktopSidebarOpen] = useState(true);
   const [selectedCategoryForBooks, setSelectedCategoryForBooks] = useState<string>('all');
+  const mainScrollRef = useRef<HTMLElement | null>(null);
 
   const cycleTheme = () => {
     if (theme === 'light') setTheme('brown');
@@ -314,7 +316,10 @@ export function LibrarianShell() {
       </aside>
 
       {/* Konten Utama Area Pustakawan (Smooth Scrollable di Semua Ukuran Layar) */}
-      <main className="flex-1 h-full min-h-0 overflow-y-auto scroll-smooth overscroll-y-contain p-2.5 sm:p-3.5 md:p-4 lg:p-6">
+      <main
+        ref={mainScrollRef}
+        className="flex-1 h-full min-h-0 overflow-y-auto overflow-x-hidden overscroll-y-contain touch-pan-y p-2.5 sm:p-3.5 md:p-4 lg:p-6 pb-20 lg:pb-6"
+      >
         <div className="min-h-full flex flex-col justify-between">
           <div className="w-full flex-1">
             {/* Tombol Hamburger Buka Sidebar di Desktop (Hanya muncul saat sidebar ditutup) */}
@@ -357,6 +362,13 @@ export function LibrarianShell() {
           <AppFooter role="librarian" activeMenu={activeMenu} />
         </div>
       </main>
+
+      {/* Tombol Navigasi Scroll Layar Mobile (Memudahkan Pustakawan Scroll ke Atas/Bawah di Layar Mobile) */}
+      <MobileScreenScrollButtons
+        scrollContainerRef={mainScrollRef}
+        activeViewKey={activeMenu}
+        variant="librarian"
+      />
     </div>
   );
 }

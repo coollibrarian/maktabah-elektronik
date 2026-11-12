@@ -149,7 +149,7 @@ export function MemberDashboardView({
     }
   }, [user?.id, unlockedHonorsCount]);
 
-  // Efek untuk memperbarui statistik membaca pengguna secara reaktif
+  // Efek untuk memperbarui statistik membaca pengguna secara reaktif lintas perangkat (Mobile, Tablet, Laptop)
   useEffect(() => {
     readingStreakService.trackDailyLogin(user?.id);
 
@@ -160,14 +160,8 @@ export function MemberDashboardView({
       setStreakProfile(readingStreakService.recalculateStreak(user?.id));
     }
 
-    refreshStats();
-
-    if (typeof window !== 'undefined') {
-      window.addEventListener('maktabah:reading_progress_updated', refreshStats);
-      window.addEventListener('maktabah:streak_updated', refreshStats);
-    }
-
-    if (user?.id) {
+    function syncFromCloud() {
+      if (!user?.id) return;
       dashboardService.fetchDashboardUserStats(user.id).then(dashStats => {
         if (dashStats) {
           setUserStats(dashStats);
@@ -177,16 +171,39 @@ export function MemberDashboardView({
       }).catch(() => {});
     }
 
+    function handleVisibilityChange() {
+      if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
+        syncFromCloud();
+      }
+    }
+
+    refreshStats();
+    syncFromCloud();
+
+    if (typeof window !== 'undefined') {
+      window.addEventListener('maktabah:reading_progress_updated', refreshStats);
+      window.addEventListener('maktabah:streak_updated', refreshStats);
+      window.addEventListener('focus', syncFromCloud);
+    }
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', handleVisibilityChange);
+    }
+
     return () => {
       if (typeof window !== 'undefined') {
         window.removeEventListener('maktabah:reading_progress_updated', refreshStats);
         window.removeEventListener('maktabah:streak_updated', refreshStats);
+        window.removeEventListener('focus', syncFromCloud);
+      }
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', handleVisibilityChange);
       }
     };
   }, [user?.id]);
 
-  // Muat naskah yang sedang dibaca (Continue Reading)
+  // Muat naskah yang sedang dibaca (Continue Reading) & perbarui saat progres lintas perangkat terhidrasi
   useEffect(() => {
+    let isMounted = true;
     async function loadInprogressBooks() {
       setLoadingRecent(true);
       try {
@@ -206,14 +223,29 @@ export function MemberDashboardView({
         }
 
         inProgressItems.sort((a, b) => new Date(b.progress.updatedAt).getTime() - new Date(a.progress.updatedAt).getTime());
-        setRecentBooks(inProgressItems.slice(0, 4));
+        if (isMounted) {
+          setRecentBooks(inProgressItems.slice(0, 4));
+        }
       } catch (err) {
         console.warn('Gagal memuat buku sedang dibaca:', err);
       } finally {
-        setLoadingRecent(false);
+        if (isMounted) {
+          setLoadingRecent(false);
+        }
       }
     }
+
     loadInprogressBooks();
+
+    if (typeof window !== 'undefined') {
+      window.addEventListener('maktabah:reading_progress_updated', loadInprogressBooks);
+    }
+    return () => {
+      isMounted = false;
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('maktabah:reading_progress_updated', loadInprogressBooks);
+      }
+    };
   }, [user?.id]);
 
   const [isCardModalOpen, setIsCardModalOpen] = useState(false);
@@ -277,16 +309,22 @@ export function MemberDashboardView({
       return dates;
     };
 
+    const resolveWibDate = (ts?: string | null): string => {
+      if (!ts) return '';
+      if (/^\d{4}-\d{2}-\d{2}$/.test(ts)) return ts;
+      return readingStreakService.toWibDateStr(ts);
+    };
+
     const isBookCompletedOnDates = (p: any, targetDates: string[]): boolean => {
       const isCompleted = p.isCompleted || p.progressPercent >= 100 || (p.totalPages > 0 && p.page >= p.totalPages);
       if (!isCompleted) return false;
-      const dateStr = readingStreakService.toWibDateStr(p.completedAt || p.updatedAt || '');
+      const dateStr = resolveWibDate(p.completedAt || p.updatedAt || '');
       return targetDates.includes(dateStr);
     };
 
     if (statsFilter === '1d') {
       const todayProgressPages = allProgressList
-        .filter((p: any) => (p.updatedAt || p.completedAt || '').startsWith(todayStr))
+        .filter((p: any) => resolveWibDate(p.updatedAt || p.completedAt || '') === todayStr)
         .reduce((acc: number, p: any) => acc + (p.page || 0), 0);
 
       const pages = Math.max(todaySummary?.totalPages || 0, todayProgressPages, userStats.todayPages || 0);
@@ -316,7 +354,7 @@ export function MemberDashboardView({
 
       const pagesFromProgress7d = allProgressList
         .filter((p: any) => {
-          const ds = (p.updatedAt || p.completedAt || '').split('T')[0];
+          const ds = resolveWibDate(p.updatedAt || p.completedAt || '');
           return past7Dates.includes(ds);
         })
         .reduce((acc: number, p: any) => acc + (p.page || 0), 0);
@@ -346,7 +384,7 @@ export function MemberDashboardView({
 
       const pagesFromProgress30d = allProgressList
         .filter((p: any) => {
-          const ds = (p.updatedAt || p.completedAt || '').split('T')[0];
+          const ds = resolveWibDate(p.updatedAt || p.completedAt || '');
           return past30Dates.includes(ds);
         })
         .reduce((acc: number, p: any) => acc + (p.page || 0), 0);

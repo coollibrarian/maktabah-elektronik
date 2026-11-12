@@ -108,4 +108,137 @@ test('readingStreakService: mengagregasi beberapa baris reading_sessions (batch 
   assert.equal(updatedProfile.currentStreak, 3);
   assert.equal(updatedProfile.totalReadingDays, 3);
   assert.ok(updatedProfile.totalLoginDays >= 3);
+
+  // Pastikan 10 batch @30 detik dihitung tepat 300 detik (5 menit), bukan digelembungkan menjadi 10 menit
+  const summaries = readingStreakService.getDailySummaries(testUserId);
+  assert.equal(summaries[todayStr]?.totalSeconds, 300);
+  assert.equal(summaries[todayStr]?.totalMinutes, 5);
 });
+
+test('readingStreakService & readingProgressService: sinkronisasi lintas perangkat (Laptop vs Mobile) menghasilkan Statistik Literasi yang 100% identik untuk akun yang sama', async () => {
+  const { readingProgressService } = await import('./readingProgressService');
+  localStorage.clear();
+
+  const accountUserId = 'user-sync-cross-device-777';
+  const todayStr = readingStreakService.getTodayDateStr();
+
+  // 1. Simulasi aktivitas membaca pada Perangkat A (Laptop)
+  readingProgressService.saveProgress('naskah-tafsir-001', 120, 120, accountUserId, 'Tafsir Al-Misbah', '297');
+  readingProgressService.saveProgress('naskah-filsafat-002', 45, 200, accountUserId, 'Filsafat Ilmu', '100');
+  readingProgressService.saveProgress('naskah-sejarah-003', 30, 150, accountUserId, 'Sejarah Peradaban', '900');
+
+  readingStreakService.recordReadingSession({
+    userId: accountUserId,
+    bookId: 'naskah-tafsir-001',
+    bookTitle: 'Tafsir Al-Misbah',
+    ddcCode: '297',
+    pagesRead: 120,
+    durationSeconds: 1800, // 30 menit (0.5 jam)
+    skipSupabaseSync: true
+  });
+
+  readingStreakService.recordReadingSession({
+    userId: accountUserId,
+    bookId: 'naskah-filsafat-002',
+    bookTitle: 'Filsafat Ilmu',
+    ddcCode: '100',
+    pagesRead: 45,
+    durationSeconds: 1800, // +30 menit (total 3600 detik = 1.0 jam)
+    skipSupabaseSync: true
+  });
+
+  const laptopProgress = readingProgressService.getAllProgress(accountUserId);
+  const laptopSummaries = readingStreakService.getDailySummaries(accountUserId);
+  const laptopStats = readingStreakService.getCalculatedUserStats(accountUserId, laptopProgress);
+  const laptopHonors = readingStreakService.getMaktabahHonors(accountUserId, laptopProgress);
+
+  assert.equal(laptopStats.totalCompletedBooks, 1); // naskah-tafsir-001 selesai 100% (120/120)
+  assert.equal(laptopStats.totalPageCount, 195);    // 120 + 45 + 30 = 195 halaman
+  assert.equal(laptopStats.totalHoursRead, 1.0);    // 3600 detik = 1.0 jam
+  assert.equal(laptopStats.todayMinutes, 60);       // 60 menit
+
+  // Bentuk payload baris Supabase & Cloud Snapshot yang tersimpan dari Perangkat A
+  const supabaseLibraryRows = [
+    {
+      user_id: accountUserId,
+      book_id: 'naskah-tafsir-001',
+      last_read_page: 120,
+      last_read_at: `${todayStr}T04:00:00.000Z`,
+      book: { id: 'naskah-tafsir-001', title: 'Tafsir Al-Misbah', page_count: 120, ddc_number: '297' }
+    },
+    {
+      user_id: accountUserId,
+      book_id: 'naskah-filsafat-002',
+      last_read_page: 45,
+      last_read_at: `${todayStr}T05:00:00.000Z`,
+      book: { id: 'naskah-filsafat-002', title: 'Filsafat Ilmu', page_count: 200, ddc_number: '100' }
+    },
+    {
+      user_id: accountUserId,
+      book_id: 'naskah-sejarah-003',
+      last_read_page: 30,
+      last_read_at: `${todayStr}T06:00:00.000Z`,
+      book: { id: 'naskah-sejarah-003', title: 'Sejarah Peradaban', page_count: 150, ddc_number: '900' }
+    }
+  ];
+
+  const supabaseSessionRows = [
+    {
+      id: 'sess-1',
+      user_id: accountUserId,
+      book_id: 'naskah-tafsir-001',
+      pages_read: 120,
+      duration_minutes: 30,
+      duration_seconds: 1800,
+      is_completed: true,
+      created_at: `${todayStr}T04:00:00.000Z`,
+      book: { id: 'naskah-tafsir-001', title: 'Tafsir Al-Misbah', page_count: 120, ddc_number: '297' }
+    },
+    {
+      id: 'sess-2',
+      user_id: accountUserId,
+      book_id: 'naskah-filsafat-002',
+      pages_read: 45,
+      duration_minutes: 30,
+      duration_seconds: 1800,
+      is_completed: false,
+      created_at: `${todayStr}T05:00:00.000Z`,
+      book: { id: 'naskah-filsafat-002', title: 'Filsafat Ilmu', page_count: 200, ddc_number: '100' }
+    }
+  ];
+
+  const cloudSnapshot = {
+    dailySummaries: laptopSummaries,
+    progressMap: laptopProgress,
+    loginDates: [todayStr],
+    xpPoints: 170
+  };
+
+  // 2. Simulasi login pada Perangkat B (Mobile) dengan localStorage awal kosong
+  localStorage.clear();
+  assert.deepEqual(readingProgressService.getAllProgress(accountUserId), {});
+
+  // Hidrasi Perangkat B dari data Supabase
+  readingStreakService.syncSessionsFromSupabaseRows(
+    accountUserId,
+    supabaseSessionRows,
+    supabaseLibraryRows,
+    cloudSnapshot
+  );
+
+  const mobileProgress = readingProgressService.getAllProgress(accountUserId);
+  const mobileStats = readingStreakService.getCalculatedUserStats(accountUserId, mobileProgress);
+  const mobileHonors = readingStreakService.getMaktabahHonors(accountUserId, mobileProgress);
+
+  // Statistik Literasi pada Mobile wajib 100% identik dengan Laptop
+  assert.equal(mobileStats.totalCompletedBooks, laptopStats.totalCompletedBooks);
+  assert.equal(mobileStats.totalPageCount, laptopStats.totalPageCount);
+  assert.equal(mobileStats.totalHoursRead, laptopStats.totalHoursRead);
+  assert.equal(mobileStats.todayMinutes, laptopStats.todayMinutes);
+  assert.equal(mobileStats.todayPages, laptopStats.todayPages);
+  assert.equal(
+    mobileHonors.filter(h => h.unlocked).length,
+    laptopHonors.filter(h => h.unlocked).length
+  );
+});
+

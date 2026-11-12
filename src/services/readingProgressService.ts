@@ -9,6 +9,7 @@ import { getSupabaseClient } from '../lib/supabase';
 export interface BookReadingProgress {
   bookId: string;
   bookTitle?: string;
+  ddcCode?: string;
   page: number;
   totalPages: number;
   progressPercent: number;
@@ -39,7 +40,8 @@ export const readingProgressService = {
     page: number, 
     totalPages: number, 
     userId?: string | null,
-    bookTitle?: string
+    bookTitle?: string,
+    ddcCode?: string
   ): BookReadingProgress | null {
     if (!bookId || page < 1) return null;
 
@@ -56,6 +58,7 @@ export const readingProgressService = {
     const progress: BookReadingProgress = {
       bookId,
       bookTitle: bookTitle || existing?.bookTitle,
+      ddcCode: ddcCode || existing?.ddcCode,
       page,
       totalPages: safeTotal,
       progressPercent,
@@ -86,8 +89,8 @@ export const readingProgressService = {
         }));
       }
 
-      // Sinkronisasi background ke Supabase jika tabel my_library memiliki kolom last_read_page
-      if (userId) {
+      // Sinkronisasi background ke Supabase (upsert ke my_library agar naskah yang belum dikoleksi tetap tersimpan lintas perangkat)
+      if (userId && userId !== 'guest' && userId !== 'default_user' && userId !== 'demo_user') {
         this.syncToSupabase(userId, bookId, page).catch(() => {});
       }
 
@@ -106,7 +109,10 @@ export const readingProgressService = {
     try {
       const key = this.getStorageKey(bookId, userId);
       const raw = localStorage.getItem(key);
-      if (!raw) return null;
+      if (!raw) {
+        const all = this.getAllProgress(userId);
+        return all[bookId] || null;
+      }
 
       const data: BookReadingProgress = JSON.parse(raw);
       if (!data || typeof data.page !== 'number') return null;
@@ -128,6 +134,180 @@ export const readingProgressService = {
     } catch {
       return {};
     }
+  },
+
+  /**
+   * Menghidrasi dan menggabungkan progres bacaan dari Supabase (my_library, reading_sessions, dan cloud snapshot)
+   * ke dalam penyimpanan lokal agar seluruh perangkat (Mobile, Tablet, Laptop) menampilkan progres & statistik yang 100% identik.
+   */
+  hydrateFromCloudData(
+    userId: string,
+    libraryRows: any[] = [],
+    sessionRows: any[] = [],
+    cloudProgressMap?: Record<string, BookReadingProgress> | null
+  ): {
+    mergedProgress: Record<string, BookReadingProgress>;
+    unsyncedToLibrary: BookReadingProgress[];
+  } {
+    if (!userId || userId === 'guest') {
+      return { mergedProgress: this.getAllProgress(userId), unsyncedToLibrary: [] };
+    }
+
+    const safeUser = userId.trim();
+    const listKey = `${ACTIVE_READINGS_KEY}_${safeUser}`;
+    const activeMap: Record<string, BookReadingProgress> = { ...this.getAllProgress(safeUser) };
+    const remoteLibraryPages = new Map<string, number>();
+    let hasChanges = false;
+
+    const mergeEntry = (
+      bookId: string,
+      candidatePage: number,
+      candidateTotal: number,
+      bookTitle?: string,
+      ddcCode?: string,
+      timestamp?: string,
+      forceCompleted?: boolean
+    ) => {
+      if (!bookId) return;
+      const existing = activeMap[bookId] || this.getProgress(bookId, safeUser);
+      const bestPage = Math.max(existing?.page || 0, Math.max(0, Number(candidatePage) || 0));
+      if (bestPage < 1 && !forceCompleted) return;
+
+      const resolvedTotal = Math.max(
+        Number(candidateTotal) || 0,
+        existing?.totalPages || 0,
+        bestPage
+      );
+      const safeTotal = Math.max(1, resolvedTotal);
+      const finalPage = forceCompleted && safeTotal > bestPage ? safeTotal : Math.max(1, bestPage);
+      const ratio = finalPage / safeTotal;
+      const progressPercent = Math.min(100, Math.max(1, Math.round(ratio * 100)));
+      const isCompleted = Boolean(
+        existing?.isCompleted ||
+        forceCompleted ||
+        (finalPage >= safeTotal && safeTotal > 0 && progressPercent >= 100)
+      );
+
+      const resolvedUpdatedAt = (() => {
+        const t1 = existing?.updatedAt ? new Date(existing.updatedAt).getTime() : 0;
+        const t2 = timestamp ? new Date(timestamp).getTime() : 0;
+        if (t2 > t1 && timestamp) return timestamp;
+        return existing?.updatedAt || timestamp || new Date().toISOString();
+      })();
+
+      const resolvedCompletedAt = isCompleted
+        ? (existing?.completedAt || timestamp || resolvedUpdatedAt)
+        : null;
+
+      const nextProg: BookReadingProgress = {
+        bookId,
+        bookTitle: bookTitle || existing?.bookTitle,
+        ddcCode: ddcCode || existing?.ddcCode,
+        page: finalPage,
+        totalPages: safeTotal,
+        progressPercent,
+        isCompleted,
+        completedAt: resolvedCompletedAt,
+        updatedAt: resolvedUpdatedAt
+      };
+
+      if (
+        !existing ||
+        existing.page !== nextProg.page ||
+        existing.totalPages !== nextProg.totalPages ||
+        existing.progressPercent !== nextProg.progressPercent ||
+        existing.isCompleted !== nextProg.isCompleted ||
+        (!existing.bookTitle && nextProg.bookTitle) ||
+        (!existing.ddcCode && nextProg.ddcCode)
+      ) {
+        activeMap[bookId] = nextProg;
+        try {
+          localStorage.setItem(this.getStorageKey(bookId, safeUser), JSON.stringify(nextProg));
+        } catch {}
+        hasChanges = true;
+      } else if (!activeMap[bookId]) {
+        activeMap[bookId] = existing;
+        hasChanges = true;
+      }
+    };
+
+    // 1. Gabungkan dari Cloud Snapshot (Supabase Auth user_metadata jika tersedia)
+    if (cloudProgressMap && typeof cloudProgressMap === 'object') {
+      Object.values(cloudProgressMap).forEach((cp) => {
+        if (cp && cp.bookId) {
+          mergeEntry(
+            cp.bookId,
+            cp.page,
+            cp.totalPages,
+            cp.bookTitle,
+            cp.ddcCode,
+            cp.updatedAt || cp.completedAt || undefined,
+            cp.isCompleted
+          );
+        }
+      });
+    }
+
+    // 2. Gabungkan dari baris reading_sessions
+    sessionRows.forEach((row: any) => {
+      if (!row?.book_id) return;
+      const pages = Math.max(0, Number(row.pages_read) || 0);
+      const bookTotal = Number(row.book?.page_count) || 0;
+      const isDone = Boolean(row.is_completed || (bookTotal > 0 && pages >= bookTotal));
+      if (pages > 0 || isDone) {
+        mergeEntry(
+          row.book_id,
+          pages,
+          bookTotal,
+          row.book?.title,
+          row.book?.ddc_number ? String(row.book.ddc_number) : undefined,
+          row.created_at,
+          isDone
+        );
+      }
+    });
+
+    // 3. Gabungkan dari baris my_library
+    libraryRows.forEach((row: any) => {
+      if (!row?.book_id) return;
+      const libPage = Math.max(0, Number(row.last_read_page) || 0);
+      remoteLibraryPages.set(row.book_id, Math.max(remoteLibraryPages.get(row.book_id) || 0, libPage));
+      const bookTotal = Number(row.book?.page_count) || 0;
+      const isDone = Boolean(bookTotal > 0 && libPage >= bookTotal);
+      if (libPage > 0 || activeMap[row.book_id]) {
+        mergeEntry(
+          row.book_id,
+          libPage,
+          bookTotal,
+          row.book?.title,
+          row.book?.ddc_number ? String(row.book.ddc_number) : undefined,
+          row.last_read_at || row.added_at,
+          isDone
+        );
+      }
+    });
+
+    if (hasChanges) {
+      try {
+        localStorage.setItem(listKey, JSON.stringify(activeMap));
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(new CustomEvent('maktabah:reading_progress_updated', {
+            detail: activeMap
+          }));
+        }
+      } catch {}
+    }
+
+    // Identifikasi progres lokal yang belum tersinkron ke tabel my_library di Supabase
+    const unsyncedToLibrary: BookReadingProgress[] = [];
+    Object.values(activeMap).forEach((prog) => {
+      const remotePage = remoteLibraryPages.get(prog.bookId) || 0;
+      if (prog.page > remotePage) {
+        unsyncedToLibrary.push(prog);
+      }
+    });
+
+    return { mergedProgress: activeMap, unsyncedToLibrary };
   },
 
   /**
@@ -156,21 +336,24 @@ export const readingProgressService = {
   },
 
   /**
-   * Sinkronisasi ke database Supabase (tabel my_library) jika akun terautentikasi
+   * Sinkronisasi ke database Supabase (tabel my_library) menggunakan UPSERT
+   * agar progres halaman terakhir tetap tersimpan lintas perangkat walaupun buku belum ditambahkan manual ke koleksi.
    */
   async syncToSupabase(userId: string, bookId: string, page: number): Promise<void> {
     const supabase = getSupabaseClient();
-    if (!supabase || !userId || !bookId) return;
+    if (!supabase || !userId || !bookId || userId === 'guest' || userId === 'default_user' || userId === 'demo_user') return;
 
     try {
       await supabase
         .from('my_library')
-        .update({
+        .upsert({
+          user_id: userId,
+          book_id: bookId,
           last_read_page: page,
           last_read_at: new Date().toISOString()
-        })
-        .eq('user_id', userId)
-        .eq('book_id', bookId);
+        }, {
+          onConflict: 'user_id,book_id'
+        });
     } catch {
       // Abaikan jika kolom database belum dimigrasikan
     }

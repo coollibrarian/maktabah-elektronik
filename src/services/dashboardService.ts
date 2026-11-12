@@ -50,75 +50,63 @@ class DashboardService {
    */
   public async fetchDashboardUserStats(userId: string): Promise<DashboardUserStats> {
     const supabase = getSupabaseClient();
-    const todayStr = getWibTodayDateStr();
-
-    let completedBooksCount = 0;
-    let totalPagesSum = 0;
-    let totalSecondsSum = 0;
-    let totalMinutesSum = 0;
-    let todayPagesSum = 0;
-    let todaySecondsSum = 0;
-    let todayMinutesSum = 0;
     let libraryCount = 0;
-    const activeDatesSet = new Set<string>();
     const joinedSessions: JoinedReadingSession[] = [];
-
-    // Fallback data dari LocalStorage jika belum terhubung ke Supabase
-    const allLocalProgress = readingProgressService.getAllProgress(userId);
-    const localProgressList = Object.values(allLocalProgress);
-    const localCompleted = localProgressList.filter(p => p.progressPercent >= 100 || (p.totalPages > 0 && p.page >= p.totalPages)).length;
-    const localPages = localProgressList.reduce((acc, p) => acc + (p.page || 0), 0);
 
     if (supabase && userId && userId !== 'guest' && userId !== 'demo_user') {
       try {
-        // 1. Join relasional antara reading_sessions, books, dan profiles
-        const { data: sessionRows, error: sessionErr } = await supabase
-          .from('reading_sessions')
-          .select(`
-            id,
-            user_id,
-            book_id,
-            pages_read,
-            duration_minutes,
-            duration_seconds,
-            is_completed,
-            created_at,
-            book:books (
-              id, title, author, cover_path, pdf_path, page_count, ddc_number, status
-            ),
-            profile:profiles (
-              id, display_name, email, avatar_path, role
-            )
-          `)
-          .eq('user_id', userId)
-          .order('created_at', { ascending: false });
+        // Ambil data dari 3 lapisan cloud secara paralel: reading_sessions, my_library, dan Auth Cloud Snapshot
+        const [sessionRes, libraryRes, cloudSnapshot] = await Promise.all([
+          supabase
+            .from('reading_sessions')
+            .select(`
+              id,
+              user_id,
+              book_id,
+              pages_read,
+              duration_minutes,
+              duration_seconds,
+              is_completed,
+              created_at,
+              book:books (
+                id, title, author, cover_path, pdf_path, page_count, ddc_number, status
+              ),
+              profile:profiles (
+                id, display_name, email, avatar_path, role
+              )
+            `)
+            .eq('user_id', userId)
+            .order('created_at', { ascending: false }),
+          supabase
+            .from('my_library')
+            .select(`
+              user_id,
+              book_id,
+              last_read_page,
+              last_read_at,
+              added_at,
+              book:books (
+                id, title, author, cover_path, page_count, ddc_number, status
+              ),
+              profile:profiles (
+                id, display_name, email, avatar_path, role
+              )
+            `)
+            .eq('user_id', userId),
+          readingStreakService.fetchCloudLiteracySnapshot(userId)
+        ]);
 
-        if (!sessionErr && sessionRows && sessionRows.length > 0) {
+        const sessionRows = !sessionRes.error && sessionRes.data ? sessionRes.data : [];
+        const libraryRows = !libraryRes.error && libraryRes.data ? libraryRes.data : [];
+
+        if (sessionRows.length > 0) {
           sessionRows.forEach((row: any) => {
             const pages = Number(row.pages_read) || 0;
             const rawSecs = Number(row.duration_seconds) || 0;
             const rawMins = Number(row.duration_minutes) || 0;
-            const secs = rawSecs > 0 ? rawSecs : rawMins * 60;
-            const mins = rawMins > 0 ? rawMins : Math.round(secs / 60);
-            const dateStr = row.created_at ? readingStreakService.toWibDateStr(row.created_at) : '';
-
-            totalPagesSum += pages;
-            totalSecondsSum += secs;
-            totalMinutesSum += mins;
-
-            if (dateStr) {
-              activeDatesSet.add(dateStr);
-              if (dateStr === todayStr) {
-                todayPagesSum += pages;
-                todaySecondsSum += secs;
-                todayMinutesSum += mins;
-              }
-            }
-
+            const secs = rawSecs > 0 ? rawSecs : Math.round(rawMins * 60);
+            const mins = Math.floor(secs / 60);
             const isDone = row.is_completed || (row.book?.page_count && pages >= row.book.page_count);
-            if (isDone) {
-              completedBooksCount += 1;
-            }
 
             joinedSessions.push({
               id: row.id,
@@ -129,104 +117,68 @@ class DashboardService {
               duration_seconds: secs,
               is_completed: Boolean(isDone),
               created_at: row.created_at,
-              book: row.book as Book,
-              profile: row.profile as Profile
+              book: row.book as unknown as Book,
+              profile: row.profile as unknown as Profile
             });
           });
         }
 
-        // 2. Join relasional antara my_library, books, dan profiles
-        const { data: libraryRows, error: libErr } = await supabase
-          .from('my_library')
-          .select(`
-            user_id,
-            book_id,
-            last_read_page,
-            last_read_at,
-            added_at,
-            book:books (
-              id, title, author, cover_path, page_count, ddc_number, status
-            ),
-            profile:profiles (
-              id, display_name, email, avatar_path, role
-            )
-          `)
-          .eq('user_id', userId);
+        // 1. Hidrasi dan rekonsiliasi progres naskah lintas perangkat
+        const { mergedProgress, unsyncedToLibrary } = readingProgressService.hydrateFromCloudData(
+          userId,
+          libraryRows,
+          sessionRows,
+          cloudSnapshot?.progressMap || null
+        );
 
-        if (!libErr && libraryRows && libraryRows.length > 0) {
-          libraryCount = libraryRows.length;
-          let libCompletedCount = 0;
-          let libPagesSum = 0;
+        libraryCount = Math.max(libraryRows.length, Object.keys(mergedProgress).length);
 
-          libraryRows.forEach((row: any) => {
-            const readPage = Number(row.last_read_page) || 0;
-            libPagesSum += readPage;
-
-            if (row.book?.page_count && readPage >= row.book.page_count) {
-              libCompletedCount += 1;
-            }
-
-            if (row.last_read_at) {
-              const dStr = readingStreakService.toWibDateStr(row.last_read_at);
-              if (dStr) activeDatesSet.add(dStr);
-            }
-          });
-
-          completedBooksCount = Math.max(completedBooksCount, libCompletedCount);
-          totalPagesSum = Math.max(totalPagesSum, libPagesSum);
-        }
-
-        // 3. Sinkronkan seluruh riwayat reading_sessions & my_library ke readingStreakService
-        // agar dailySummaries, loginDates, dan currentStreak (+1 setiap hari obor menyala) terbarui akurat
+        // 2. Sinkronkan seluruh riwayat reading_sessions, my_library, dan cloudSnapshot ke readingStreakService
         readingStreakService.syncSessionsFromSupabaseRows(
           userId,
-          !sessionErr && sessionRows ? sessionRows : [],
-          !libErr && libraryRows ? libraryRows : []
+          sessionRows,
+          libraryRows,
+          cloudSnapshot
         );
+
+        // 3. Rekonsiliasi Dua Arah (Push progres lokal yang belum ada di Supabase my_library & perbarui Cloud Snapshot)
+        if (unsyncedToLibrary.length > 0) {
+          Promise.all(
+            unsyncedToLibrary.map((prog) =>
+              supabase.from('my_library').upsert(
+                {
+                  user_id: userId,
+                  book_id: prog.bookId,
+                  last_read_page: prog.page,
+                  last_read_at: prog.updatedAt || new Date().toISOString()
+                },
+                { onConflict: 'user_id,book_id' }
+              )
+            )
+          ).catch(() => {});
+        }
+
+        // Simpan state terpadu ke Cloud Snapshot agar perangkat lain (Mobile / Laptop) langsung mendapatkan angka identik
+        readingStreakService.syncCloudLiteracySnapshot(userId).catch(() => {});
       } catch (err) {
         console.warn('Gagal memuat statistik dashboard dari Supabase:', err);
       }
     }
 
-    const syncedSummaries = readingStreakService.getDailySummaries(userId);
-    Object.keys(syncedSummaries).forEach(d => {
-      const s = syncedSummaries[d];
-      if (s && ((s.totalSeconds ?? 0) > 0 || (s.totalMinutes ?? 0) > 0 || s.isQualified)) {
-        activeDatesSet.add(d);
-      }
-    });
-
-    const todayLocalSummary = syncedSummaries[todayStr];
-    const effectiveTodayMinutes = Math.max(
-      todayLocalSummary?.totalMinutes || 0,
-      Math.floor((todayLocalSummary?.totalSeconds || 0) / 60),
-      Math.floor(todaySecondsSum / 60),
-      todayMinutesSum
-    );
-    const effectiveTodayPages = Math.max(todayLocalSummary?.totalPages || 0, todayPagesSum);
-
-    const effectiveTotalMinutes = Math.max(
-      totalMinutesSum,
-      Math.floor(totalSecondsSum / 60),
-      Object.values(syncedSummaries).reduce((acc, s) => acc + (s.totalMinutes || 0), 0)
-    );
-
-    const finalCompleted = Math.max(completedBooksCount, localCompleted);
-    const finalPages = Math.max(totalPagesSum, localPages);
-    const totalActiveDays = Math.max(1, activeDatesSet.size);
-    const totalHoursRead = Number((effectiveTotalMinutes / 60).toFixed(1));
-    const avgMinutesPerDay = Math.round(effectiveTotalMinutes > 0 ? effectiveTotalMinutes / totalActiveDays : 0);
+    // Hitung hasil akhir secara deterministik dari state yang sudah disatukan (Local + Relational + Cloud Snapshot)
+    const unifiedProgress = readingProgressService.getAllProgress(userId);
+    const calc = readingStreakService.getCalculatedUserStats(userId, unifiedProgress);
 
     return {
       userId,
-      totalCompletedBooks: finalCompleted,
-      totalPageCount: finalPages,
-      totalHoursRead,
-      todayPages: effectiveTodayPages,
-      todayMinutes: effectiveTodayMinutes,
-      avgMinutesPerDay,
-      totalActiveDays,
-      userLibraryCount: libraryCount,
+      totalCompletedBooks: calc.totalCompletedBooks,
+      totalPageCount: calc.totalPageCount,
+      totalHoursRead: calc.totalHoursRead,
+      todayPages: calc.todayPages,
+      todayMinutes: calc.todayMinutes,
+      avgMinutesPerDay: calc.avgMinutesPerDay,
+      totalActiveDays: calc.totalActiveDays,
+      userLibraryCount: Math.max(libraryCount, Object.keys(unifiedProgress).length),
       recentSessions: joinedSessions.slice(0, 5),
       lastFetchedAt: new Date().toISOString()
     };

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useDeferredValue } from 'react';
 import { 
   Binary, 
   CheckCircle2, 
@@ -33,7 +33,7 @@ import {
   Sparkles,
   CornerDownRight
 } from 'lucide-react';
-import { catalogService } from '../../services/catalogService';
+import { catalogService, FastDdcReference, extractDdcSourcePagesFast } from '../../services/catalogService';
 import { 
   Book, 
   DdcStatus, 
@@ -67,8 +67,10 @@ export function DdcManagement() {
   const [statusTab, setStatusTab] = useState<DdcStatus | 'all' | 'audit_log'>('unverified');
   const [bookSearchQuery, setBookSearchQuery] = useState('');
 
-  // Tab 2: Master Referensi DDC State
-  const [mainClasses, setMainClasses] = useState<DdcMainClass[]>([]);
+  // Tab 2: Master Referensi DDC State (Diinisialisasi sinkron 0ms dari cache/static)
+  const [mainClasses, setMainClasses] = useState<DdcMainClass[]>(() =>
+    catalogService.getInitialDdcMainClasses()
+  );
   const [references, setReferences] = useState<DdcReference[]>([]);
   const [loadingRefs, setLoadingRefs] = useState(false);
   const [refSearchQuery, setRefSearchQuery] = useState('');
@@ -80,11 +82,20 @@ export function DdcManagement() {
   const [refViewMode, setRefViewMode] = useState<'hierarchy' | 'flat'>('hierarchy');
 
   // 10 Kelas Utama & Single Scrollable Page State
-  const [selectedMainClassForScroll, setSelectedMainClassForScroll] = useState<DdcMainClass | null>(null);
-  const [fullClassReferences, setFullClassReferences] = useState<DdcReference[]>([]);
+  const [selectedMainClassForScroll, setSelectedMainClassForScroll] = useState<DdcMainClass | null>(
+    () => catalogService.getInitialDdcMainClasses()[0] || null
+  );
+  const [fullClassReferences, setFullClassReferences] = useState<DdcReference[]>(
+    () => catalogService.getInstantDdcClassReferences('000') || []
+  );
   const [loadingFullClassReferences, setLoadingFullClassReferences] = useState(false);
   const [fullClassSearchQuery, setFullClassSearchQuery] = useState('');
-  const [selectedDetailNode, setSelectedDetailNode] = useState<DdcReference | null>(null);
+  const deferredFullClassSearchQuery = useDeferredValue(fullClassSearchQuery);
+  const [selectedDetailNode, setSelectedDetailNode] = useState<DdcReference | null>(() => {
+    const initialRefs = catalogService.getInstantDdcClassReferences('000');
+    const initialMc = catalogService.getInitialDdcMainClasses()[0];
+    return initialMc?.reference || (initialRefs && initialRefs[0]) || null;
+  });
 
   // Pencarian Cepat
   const [hierarchySearchQuery, setHierarchySearchQuery] = useState('');
@@ -237,47 +248,80 @@ export function DdcManagement() {
   };
 
   // Helper ekstraksi nomor halaman sumber dari catatan (notes)
-  const extractSourcePages = (notes?: string | null): { pdfPage?: string; wordPage?: string } | null => {
-    if (!notes) return null;
-    const pdfMatch = notes.match(/PDF\s*(?:Hal(?:aman)?\.?|p\.)\s*(\d+)/i);
-    const wordMatch = notes.match(/Word\s*(?:Hal(?:aman)?\.?|p\.)\s*(\d+)/i);
-    if (!pdfMatch && !wordMatch) return null;
-    return {
-      pdfPage: pdfMatch ? pdfMatch[1] : undefined,
-      wordPage: wordMatch ? wordMatch[1] : undefined
-    };
-  };
+  const extractSourcePages = useCallback(
+    (notes?: string | null): { pdfPage?: string; wordPage?: string } | null => {
+      return extractDdcSourcePagesFast(notes);
+    },
+    []
+  );
 
-  const handleSelectMainClass = async (mc: DdcMainClass) => {
-    setSelectedMainClassForScroll(mc);
-    setFullClassSearchQuery('');
-    setLoadingFullClassReferences(true);
-    try {
-      const res = await catalogService.getDdcClassFullReferences(mc.class_number, {
+  const handlePreloadMainClass = useCallback(
+    (mc: DdcMainClass) => {
+      const filterOpts = {
         authorityScope: refAuthorityFilter !== 'all' ? refAuthorityFilter : undefined,
         editionVersion: refEditionFilter !== 'all' ? refEditionFilter : undefined,
-        referenceStatus: refStatusFilter !== 'all' ? refStatusFilter : undefined,
-      });
-      setFullClassReferences(res.references || []);
-      const rootRef = mc.reference || (res.references ? res.references[0] : null);
-      if (rootRef) setSelectedDetailNode(rootRef);
-    } catch {
-      setFullClassReferences([]);
-    } finally {
-      setLoadingFullClassReferences(false);
-    }
-  };
+        referenceStatus: refStatusFilter !== 'all' ? refStatusFilter : undefined
+      };
+      const instant = catalogService.getInstantDdcClassReferences(mc.class_number, filterOpts);
+      if (!instant) {
+        void catalogService.getDdcClassFullReferences(mc.class_number, filterOpts);
+      }
+    },
+    [refAuthorityFilter, refEditionFilter, refStatusFilter]
+  );
+
+  const handleSelectMainClass = useCallback(
+    async (mc: DdcMainClass) => {
+      setSelectedMainClassForScroll(mc);
+      setFullClassSearchQuery('');
+
+      const filterOpts = {
+        authorityScope: refAuthorityFilter !== 'all' ? refAuthorityFilter : undefined,
+        editionVersion: refEditionFilter !== 'all' ? refEditionFilter : undefined,
+        referenceStatus: refStatusFilter !== 'all' ? refStatusFilter : undefined
+      };
+
+      // 1. Jalur SINKRON 0ms (Apabila kelas sudah ada di L1 RAM Cache)
+      const instantHit = catalogService.getInstantDdcClassReferences(mc.class_number, filterOpts);
+      if (instantHit && instantHit.length > 0) {
+        setFullClassReferences(instantHit);
+        setLoadingFullClassReferences(false);
+        const rootRef = mc.reference || instantHit[0] || null;
+        if (rootRef) setSelectedDetailNode(rootRef);
+        return;
+      }
+
+      // 2. Jalur Asinkron (L2 IndexedDB ~2ms atau Parallel Fetch Supabase)
+      setLoadingFullClassReferences(true);
+      try {
+        const res = await catalogService.getDdcClassFullReferences(mc.class_number, filterOpts);
+        setFullClassReferences(res.references || []);
+        const rootRef = mc.reference || (res.references ? res.references[0] : null);
+        if (rootRef) setSelectedDetailNode(rootRef);
+      } catch {
+        setFullClassReferences([]);
+      } finally {
+        setLoadingFullClassReferences(false);
+      }
+    },
+    [refAuthorityFilter, refEditionFilter, refStatusFilter]
+  );
 
   const filteredFullClassReferences = useMemo(() => {
-    if (!fullClassSearchQuery.trim()) return fullClassReferences;
-    const q = fullClassSearchQuery.trim().toLowerCase();
-    return fullClassReferences.filter((item: DdcReference) =>
-      item.ddc_code?.toLowerCase().includes(q) ||
-      item.canonical_heading_id?.toLowerCase().includes(q) ||
-      item.canonical_heading_en?.toLowerCase().includes(q) ||
-      item.notes?.toLowerCase().includes(q)
-    );
-  }, [fullClassReferences, fullClassSearchQuery]);
+    const q = deferredFullClassSearchQuery.trim().toLowerCase();
+    if (!q) return fullClassReferences;
+    return fullClassReferences.filter((item: FastDdcReference) => {
+      if (item._searchKey) {
+        return item._searchKey.includes(q);
+      }
+      return (
+        item.ddc_code?.toLowerCase().includes(q) ||
+        item.canonical_heading_id?.toLowerCase().includes(q) ||
+        item.canonical_heading_en?.toLowerCase().includes(q) ||
+        item.notes?.toLowerCase().includes(q)
+      );
+    });
+  }, [fullClassReferences, deferredFullClassSearchQuery]);
 
   const handleSearchHierarchy = async (query: string) => {
     setHierarchySearchQuery(query);
@@ -367,10 +411,14 @@ export function DdcManagement() {
     }
   }, [refAuthorityFilter, refStatusFilter, refEditionFilter]);
 
-  // Load sources and full catalog book counts initially
+  // Load sources, full catalog book counts, and pre-warm 10 DDC classes (000-900) immediately on mount
   useEffect(() => {
     loadDdcSourcesData();
     loadAllCatalogBooksForCabinet();
+    catalogService.prewarmDdcMasterCache();
+    if (selectedMainClassForScroll && fullClassReferences.length === 0) {
+      void handleSelectMainClass(selectedMainClassForScroll);
+    }
   }, []);
 
   const filteredBooks = books.filter(b => {
@@ -731,7 +779,7 @@ export function DdcManagement() {
       {/* SEKSI TAB 1: VERIFIKASI DDC KATALOG BUKU                                */}
       {/* ======================================================================= */}
       {mainNavTab === 'buku' && (
-        <div className="flex-1 min-h-0 flex flex-col gap-2.5 lg:block lg:space-y-4 overflow-y-auto lg:overflow-visible">
+        <div className="flex flex-col gap-2.5 lg:block lg:space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-white p-2.5 sm:p-3.5 rounded-2xl border border-[#D9B76A]/20 shadow-2xs shrink-0">
             {/* Filter Tab Status Buku */}
             <div className="flex flex-wrap gap-1 text-[11px] sm:text-xs font-semibold">
@@ -795,9 +843,9 @@ export function DdcManagement() {
 
           {statusTab !== 'audit_log' ? (
             /* Tabel / Card Buku */
-            <div className="flex-1 min-h-0 flex flex-col bg-white rounded-2xl lg:rounded-3xl border border-[#D9B76A]/20 shadow-sm overflow-hidden">
+            <div className="flex flex-col bg-white rounded-2xl lg:rounded-3xl border border-[#D9B76A]/20 shadow-sm overflow-hidden">
               {/* Responsive Cards for Mobile & Tablet */}
-              <div className="xl:hidden flex-1 min-h-0 overflow-y-auto p-2.5 sm:p-3.5">
+              <div className="xl:hidden p-2.5 sm:p-3.5">
                 {loadingBooks ? (
                   <div className="py-12 px-4 text-center text-gray-500">
                     <Loader2 className="w-6 h-6 animate-spin mx-auto text-[#174B35] mb-2" />
@@ -955,7 +1003,7 @@ export function DdcManagement() {
             </div>
           ) : (
             /* Global Audit History Tab */
-            <div className="flex-1 min-h-0 overflow-y-auto lg:overflow-visible bg-white rounded-2xl lg:rounded-3xl border border-[#D9B76A]/20 shadow-sm p-4 sm:p-6 space-y-3 lg:space-y-4">
+            <div className="bg-white rounded-2xl lg:rounded-3xl border border-[#D9B76A]/20 shadow-sm p-4 sm:p-6 space-y-3 lg:space-y-4">
               <div className="flex items-center justify-between pb-3 border-b border-gray-100">
                 <div className="flex items-center space-x-2">
                   <ShieldCheck className="w-5 h-5 text-[#174B35]" />
@@ -1036,15 +1084,14 @@ export function DdcManagement() {
       {/* SEKSI TAB 2: MASTER REFERENSI DDC (000-900 & BROWSER HIERARKI)          */}
       {/* ======================================================================= */}
       {mainNavTab === 'master_ref' && (
-        <div className="flex-1 min-h-0 overflow-y-auto lg:overflow-visible space-y-4 sm:space-y-6 pr-0.5">
+        <div className="space-y-4 sm:space-y-6 pr-0.5">
           {/* 3D Dewey Card Catalog Cabinet (10 Kelas Utama DDC) */}
           <Ddc3DCardCatalogCabinet
             mainClasses={mainClasses}
             books={allCatalogBooks.length > 0 ? allCatalogBooks : books}
             selectedMainClass={selectedMainClassForScroll}
-            onSelectMainClass={(mc) => {
-              handleSelectMainClass(mc);
-            }}
+            onSelectMainClass={handleSelectMainClass}
+            onPreloadMainClass={handlePreloadMainClass}
             onCloseDrawer={() => setSelectedMainClassForScroll(null)}
             fullClassReferences={filteredFullClassReferences}
             loadingFullClassReferences={loadingFullClassReferences}
@@ -1067,7 +1114,7 @@ export function DdcManagement() {
       {/* SEKSI TAB 3: PENGELOLAAN SUMBER OTORITAS (ddc_sources)                   */}
       {/* ======================================================================= */}
       {mainNavTab === 'sources' && (
-        <div className="flex-1 min-h-0 overflow-y-auto lg:overflow-visible bg-white rounded-2xl lg:rounded-3xl border border-[#D9B76A]/20 shadow-sm p-4 sm:p-6 space-y-3 lg:space-y-4">
+        <div className="bg-white rounded-2xl lg:rounded-3xl border border-[#D9B76A]/20 shadow-sm p-4 sm:p-6 space-y-3 lg:space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-gray-100">
             <div>
               <h3 className="font-bold text-sm text-[#174B35] flex items-center space-x-2">

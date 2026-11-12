@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { 
   Compass, 
   Tag, 
@@ -43,6 +43,7 @@ import { readingProgressService, BookReadingProgress } from '../../services/read
 import { Book, Category } from '../../types/database';
 import { triggerMaktabahRefresh } from '../../lib/navigation-helpers';
 import { Sparkles } from 'lucide-react';
+import { MobileScreenScrollButtons } from '../common/MobileScreenScrollButtons';
 
 export function MemberShell() {
   const { user, profile, signOut, refreshProfile } = useAuth();
@@ -60,6 +61,7 @@ export function MemberShell() {
   const [favouritesPage, setFavouritesPage] = useState(1);
   const [isTabletViewport, setIsTabletViewport] = useState(false);
   const [openedMemberFolder, setOpenedMemberFolder] = useState<(Category & { book_count?: number }) | null>(null);
+  const mainScrollRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     const checkViewport = () => {
@@ -578,7 +580,10 @@ export function MemberShell() {
       </aside>
 
       {/* Konten Utama Area Pemustaka (Smooth Scrollable di Semua Ukuran Layar) */}
-      <main className="flex-1 h-full min-h-0 overflow-y-auto scroll-smooth overscroll-y-contain p-2.5 sm:p-3.5 md:p-4 lg:p-6">
+      <main
+        ref={mainScrollRef}
+        className="flex-1 h-full min-h-0 overflow-y-auto overflow-x-hidden overscroll-y-contain touch-pan-y p-2.5 sm:p-3.5 md:p-4 lg:p-6 pb-20 lg:pb-6"
+      >
         <div className="min-h-full flex flex-col justify-between">
           <div className="w-full flex-1">
           {/* Tombol Hamburger Buka Sidebar di Desktop (Hanya muncul saat sidebar ditutup) */}
@@ -1000,6 +1005,13 @@ export function MemberShell() {
           <AppFooter role="member" activeMenu={activeMenu} />
         </div>
       </main>
+
+      {/* Tombol Navigasi Scroll Layar Mobile (Memudahkan Pemustaka/User Scroll ke Atas/Bawah di Layar Mobile) */}
+      <MobileScreenScrollButtons
+        scrollContainerRef={mainScrollRef}
+        activeViewKey={`${activeMenu}-${discoverPage}-${categoriesPage}-${libraryPage}-${favouritesPage}`}
+        variant="member"
+      />
 
       {/* Modal Detail Buku saat diklik */}
       {selectedBookForDetail && (

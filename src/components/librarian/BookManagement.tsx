@@ -135,7 +135,12 @@ export function BookManagement({ initialCategoryFilter, onClearCategoryFilter }:
       } else {
         setBooks(bookRes.books);
         setTotalCount(bookRes.count);
-        setFeaturedBookIds(featuredBooksService.getFeaturedBookIds(bookRes.books));
+        const reconciledIds = await featuredBooksService.reconcileWithDatabase();
+        setFeaturedBookIds(
+          reconciledIds.length > 0
+            ? reconciledIds
+            : featuredBooksService.getFeaturedBookIds(bookRes.books)
+        );
       }
 
       if (catRes.categories) {
@@ -158,7 +163,9 @@ export function BookManagement({ initialCategoryFilter, onClearCategoryFilter }:
     return () => window.removeEventListener('maktabah:featured_books_updated', syncFeatured);
   }, [books]);
 
-  const handleToggleDashboardShelf = (book: Book) => {
+  const handleToggleDashboardShelf = async (book: Book) => {
+    // Pastikan ID buku yang sudah terhapus dicopot terlebih dahulu sebelum mengecek kuota Top 10
+    await featuredBooksService.reconcileWithDatabase();
     const res = featuredBooksService.toggleBookFeaturedOnDashboard(book.id, books);
     if (res.limitReached) {
       setNotification({
@@ -334,6 +341,9 @@ export function BookManagement({ initialCategoryFilter, onClearCategoryFilter }:
         if (!res.success) {
           setModalError(res.error || 'Gagal memperbarui buku.');
         } else {
+          if (formData.status === 'archived') {
+            setFeaturedBookIds(featuredBooksService.removeBookFromFeatured(editingBook.id));
+          }
           setNotification({ type: 'success', message: 'Buku berhasil diperbarui!' });
           setShowModal(false);
           loadData();
@@ -388,6 +398,8 @@ export function BookManagement({ initialCategoryFilter, onClearCategoryFilter }:
     try {
       const res = await catalogService.archiveBook(archiveTargetBook.id);
       if (res.success) {
+        const nextIds = featuredBooksService.removeBookFromFeatured(archiveTargetBook.id);
+        setFeaturedBookIds(nextIds);
         setNotification({
           type: 'success',
           message: `Buku "${archiveTargetBook.title}" berhasil diarsipkan dari katalog aktif.`
@@ -434,9 +446,11 @@ export function BookManagement({ initialCategoryFilter, onClearCategoryFilter }:
         pdf_path: deleteTargetBook.pdf_path,
       });
       if (res.success) {
+        const nextIds = featuredBooksService.removeBookFromFeatured(deleteTargetBook.id);
+        setFeaturedBookIds(nextIds);
         setNotification({
           type: 'success',
-          message: `Buku "${deleteTargetBook.title}" dan seluruh berkasnya berhasil dihapus permanen dari basis data.`
+          message: `Buku "${deleteTargetBook.title}" berhasil dihapus permanen dan status tampil di Rak 3D Dashboard telah dilepas.`
         });
         setDeleteTargetBook(null);
         loadData();

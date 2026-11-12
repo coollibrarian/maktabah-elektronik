@@ -1,4 +1,5 @@
 import { Book } from '../types/database';
+import { getSupabaseClient } from '../lib/supabase';
 
 const STORAGE_KEY = 'maktabah_dashboard_top10_books_v1';
 export const MAX_FEATURED_BOOKS = 10;
@@ -10,7 +11,7 @@ function readStoredIds(): string[] | null {
     if (!raw) return null;
     const parsed = JSON.parse(raw);
     if (Array.isArray(parsed)) {
-      return parsed.filter((id): id is string => typeof id === 'string');
+      return Array.from(new Set(parsed.filter((id): id is string => typeof id === 'string' && id.trim().length > 0)));
     }
     return null;
   } catch {
@@ -21,16 +22,93 @@ function readStoredIds(): string[] | null {
 function writeStoredIds(ids: string[]): void {
   if (typeof window === 'undefined' || !window.localStorage) return;
   try {
-    const capped = ids.slice(0, MAX_FEATURED_BOOKS);
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(capped));
+    const uniqueCapped = Array.from(new Set(ids)).slice(0, MAX_FEATURED_BOOKS);
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(uniqueCapped));
     window.dispatchEvent(
       new CustomEvent('maktabah:featured_books_updated', {
-        detail: { ids: capped }
+        detail: { ids: uniqueCapped }
       })
     );
   } catch {
     // Ignore storage quota errors
   }
+}
+
+/**
+ * Mencopot (menghapus) satu buku dari daftar tampil Rak Katalog 3D Dashboard.
+ * Dipanggil secara otomatis ketika buku dihapus permanen atau diarsipkan.
+ */
+export function removeBookFromFeatured(bookId: string): string[] {
+  if (!bookId) return readStoredIds() || [];
+  const stored = readStoredIds();
+  if (!stored) return [];
+  if (!stored.includes(bookId)) return stored.slice(0, MAX_FEATURED_BOOKS);
+
+  const nextIds = stored.filter((id) => id !== bookId);
+  writeStoredIds(nextIds);
+  return nextIds;
+}
+
+/**
+ * Menyinkronkan daftar ID buku pilihan Dashboard dengan seluruh buku aktif di database.
+ * Jika ada buku yang sudah dihapus permanen atau diarsipkan, status tampilnya otomatis dicopot
+ * sehingga kuota slot (Top 10) kembali terbuka untuk buku lain.
+ */
+export function syncValidFeaturedBooks(
+  allActiveBooks: Array<Pick<Book, 'id' | 'status' | 'deleted_at'>>
+): string[] {
+  const stored = readStoredIds();
+  const validBookSet = new Set(
+    allActiveBooks
+      .filter((b) => b && b.id && !b.deleted_at && b.status !== 'archived')
+      .map((b) => b.id)
+  );
+
+  if (stored !== null) {
+    const cleaned = stored.filter((id) => validBookSet.has(id)).slice(0, MAX_FEATURED_BOOKS);
+    if (cleaned.length !== stored.length) {
+      writeStoredIds(cleaned);
+    }
+    return cleaned;
+  }
+
+  if (allActiveBooks.length > 0) {
+    const publishedFirst = [
+      ...allActiveBooks.filter((b) => b.status === 'published' && !b.deleted_at),
+      ...allActiveBooks.filter((b) => b.status !== 'published' && b.status !== 'archived' && !b.deleted_at)
+    ];
+    const defaultIds = publishedFirst.slice(0, MAX_FEATURED_BOOKS).map((b) => b.id);
+    if (defaultIds.length > 0) {
+      writeStoredIds(defaultIds);
+    }
+    return defaultIds;
+  }
+
+  return [];
+}
+
+/**
+ * Memeriksa dan mencopot otomatis ID buku yang sudah tidak ada (terhapus/diarsipkan) di Supabase
+ * agar slot Top 10 di halaman Manajemen Buku selalu akurat walaupun tabel sedang dipaginasi.
+ */
+export async function reconcileWithDatabase(): Promise<string[]> {
+  const supabase = getSupabaseClient();
+  if (!supabase) return getFeaturedBookIds();
+
+  try {
+    const { data, error } = await supabase
+      .from('books')
+      .select('id, status, deleted_at')
+      .is('deleted_at', null);
+
+    if (!error && Array.isArray(data)) {
+      return syncValidFeaturedBooks(data as Array<Pick<Book, 'id' | 'status' | 'deleted_at'>>);
+    }
+  } catch {
+    // Fallback ke state lokal jika gagal koneksi
+  }
+
+  return getFeaturedBookIds();
 }
 
 /**
@@ -46,7 +124,7 @@ export function getFeaturedBookIds(availableBooks: Book[] = []): string[] {
   if (availableBooks.length > 0) {
     const publishedFirst = [
       ...availableBooks.filter((b) => b.status === 'published' && !b.deleted_at),
-      ...availableBooks.filter((b) => b.status !== 'published' && !b.deleted_at)
+      ...availableBooks.filter((b) => b.status !== 'published' && b.status !== 'archived' && !b.deleted_at)
     ];
     const defaultIds = publishedFirst.slice(0, MAX_FEATURED_BOOKS).map((b) => b.id);
     if (defaultIds.length > 0) {
@@ -89,5 +167,9 @@ export const featuredBooksService = {
   MAX_FEATURED_BOOKS,
   getFeaturedBookIds,
   isBookFeaturedOnDashboard,
-  toggleBookFeaturedOnDashboard
+  toggleBookFeaturedOnDashboard,
+  removeBookFromFeatured,
+  syncValidFeaturedBooks,
+  reconcileWithDatabase
 };
+
