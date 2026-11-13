@@ -339,6 +339,235 @@ export function extractDdcMainClassDigit(ddcCode?: string | null): string | null
 }
 
 /**
+ * Mengekstrak 3 karakter basis notasi DDC sebelum titik desimal (misal: "297.12" -> "297", "2X0.1" -> "2X0").
+ */
+export function extractDdcBase3Digits(ddcCode?: string | null): string | null {
+  const trimmed = (ddcCode || '').trim().toUpperCase();
+  if (!trimmed) return null;
+  const base = trimmed.split('.')[0] || '';
+  if (base.length >= 3) {
+    return base.slice(0, 3);
+  }
+  return null;
+}
+
+export interface RelatedBookCandidate {
+  id: string;
+  title?: string;
+  author?: string | null;
+  category_id?: string | null;
+  category?: { name?: string | null } | null;
+  ddc_number?: string | null;
+  ddc_code?: string | null;
+  language?: string | null;
+  status?: string | null;
+  deleted_at?: string | null;
+}
+
+export interface RelatedBookMatch<T> {
+  book: T;
+  score: number;
+  matchReasonId: string;
+  matchReasonEn: string;
+}
+
+/**
+ * Menyusun rekomendasi "Naskah Serumpun" berdasarkan kedekatan klasifikasi DDC (notasi penuh, 3 digit dasar, kelas utama),
+ * kesamaan kategori koleksi, penulis, dan bahasa.
+ */
+export function rankRelatedBooks<T extends RelatedBookCandidate>(
+  targetBook: T,
+  candidates: T[],
+  limit = 4
+): RelatedBookMatch<T>[] {
+  if (!targetBook?.id || !Array.isArray(candidates) || candidates.length === 0) {
+    return [];
+  }
+
+  const targetRawDdc = targetBook.ddc_number || targetBook.ddc_code || '';
+  const targetDdcFull = targetRawDdc.trim().toUpperCase();
+  const targetDdcBase3 = extractDdcBase3Digits(targetRawDdc);
+  const targetDdcClass = extractDdcMainClassDigit(targetRawDdc);
+  const targetCatId = (targetBook.category_id || '').trim();
+  const targetAuthor = (targetBook.author || '').trim().toLowerCase();
+  const targetLang = (targetBook.language || '').trim().toLowerCase();
+
+  const scored: RelatedBookMatch<T>[] = [];
+
+  for (const cand of candidates) {
+    if (!cand || !cand.id || cand.id === targetBook.id) continue;
+    if (cand.status && cand.status !== 'published') continue;
+    if (cand.deleted_at) continue;
+
+    let score = 0;
+    const reasonsId: string[] = [];
+    const reasonsEn: string[] = [];
+
+    const candRawDdc = cand.ddc_number || cand.ddc_code || '';
+    const candDdcFull = candRawDdc.trim().toUpperCase();
+    const candDdcBase3 = extractDdcBase3Digits(candRawDdc);
+    const candDdcClass = extractDdcMainClassDigit(candRawDdc);
+    const candCatId = (cand.category_id || '').trim();
+    const candAuthor = (cand.author || '').trim().toLowerCase();
+    const candLang = (cand.language || '').trim().toLowerCase();
+
+    if (targetDdcFull && candDdcFull && targetDdcFull === candDdcFull) {
+      score += 65;
+      reasonsId.push(`DDC ${candRawDdc}`);
+      reasonsEn.push(`DDC ${candRawDdc}`);
+    } else if (targetDdcBase3 && candDdcBase3 && targetDdcBase3 === candDdcBase3) {
+      score += 50;
+      reasonsId.push(`Serumpun DDC ${targetDdcBase3}`);
+      reasonsEn.push(`Related DDC ${targetDdcBase3}`);
+    } else if (targetDdcClass && candDdcClass && targetDdcClass === candDdcClass) {
+      score += 25;
+      reasonsId.push(`Kelas DDC ${targetDdcClass}00`);
+      reasonsEn.push(`DDC Class ${targetDdcClass}00`);
+    }
+
+    if (targetCatId && candCatId && targetCatId === candCatId) {
+      score += 40;
+      const catName = cand.category?.name || targetBook.category?.name;
+      reasonsId.push(catName ? `Kategori ${catName}` : 'Satu Kategori');
+      reasonsEn.push(catName ? `${catName}` : 'Same Category');
+    }
+
+    if (targetAuthor && candAuthor && targetAuthor.length >= 3 && targetAuthor === candAuthor) {
+      score += 20;
+      reasonsId.push('Penulis Sama');
+      reasonsEn.push('Same Author');
+    }
+
+    if (targetLang && candLang && targetLang === candLang) {
+      score += 5;
+    }
+
+    if (score > 0) {
+      scored.push({
+        book: cand,
+        score,
+        matchReasonId: reasonsId[0] || 'Koleksi Terkait',
+        matchReasonEn: reasonsEn[0] || 'Related Manuscript'
+      });
+    }
+  }
+
+  scored.sort((a, b) => {
+    if (b.score !== a.score) return b.score - a.score;
+    const ddcA = a.book.ddc_number || a.book.ddc_code || '';
+    const ddcB = b.book.ddc_number || b.book.ddc_code || '';
+    const ddcCmp = compareDdcCodes(ddcA, ddcB);
+    if (ddcCmp !== 0) return ddcCmp;
+    return (a.book.title || '').localeCompare(b.book.title || '');
+  });
+
+  return scored.slice(0, Math.max(1, limit));
+}
+
+const RECENT_SEARCH_STORAGE_PREFIX = 'maktabah_recent_searches_';
+const fallbackRecentSearchMemory = new Map<string, string>();
+
+function getRecentSearchStorage(): Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> {
+  if (typeof window !== 'undefined' && window.localStorage) {
+    return window.localStorage;
+  }
+  if (typeof globalThis !== 'undefined' && (globalThis as any).localStorage) {
+    return (globalThis as any).localStorage;
+  }
+  return {
+    getItem: (key: string) => fallbackRecentSearchMemory.get(key) ?? null,
+    setItem: (key: string, value: string) => {
+      fallbackRecentSearchMemory.set(key, value);
+    },
+    removeItem: (key: string) => {
+      fallbackRecentSearchMemory.delete(key);
+    }
+  };
+}
+
+export function normalizeRecentSearchTerm(term: string): string {
+  return (term || '').replace(/\s+/g, ' ').trim();
+}
+
+export function addRecentSearchTerm(
+  existing: string[],
+  newTerm: string,
+  maxItems = 6
+): string[] {
+  const clean = normalizeRecentSearchTerm(newTerm);
+  if (clean.length < 2) {
+    return Array.isArray(existing) ? existing.slice(0, Math.max(1, maxItems)) : [];
+  }
+  const lower = clean.toLowerCase();
+  const filtered = (Array.isArray(existing) ? existing : []).filter(
+    (item) => normalizeRecentSearchTerm(item).toLowerCase() !== lower && normalizeRecentSearchTerm(item).length >= 2
+  );
+  return [clean, ...filtered].slice(0, Math.max(1, maxItems));
+}
+
+export function removeRecentSearchTerm(
+  existing: string[],
+  termToRemove: string
+): string[] {
+  const lower = normalizeRecentSearchTerm(termToRemove).toLowerCase();
+  return (Array.isArray(existing) ? existing : []).filter(
+    (item) => normalizeRecentSearchTerm(item).toLowerCase() !== lower
+  );
+}
+
+export const recentSearchService = {
+  getStorageKey(userId?: string | null): string {
+    const safeUser = userId && userId.trim() ? userId.trim() : 'guest';
+    return `${RECENT_SEARCH_STORAGE_PREFIX}${safeUser}`;
+  },
+
+  getRecentSearches(userId?: string | null): string[] {
+    try {
+      const raw = getRecentSearchStorage().getItem(this.getStorageKey(userId));
+      if (!raw) return [];
+      const parsed = JSON.parse(raw);
+      if (!Array.isArray(parsed)) return [];
+      return parsed
+        .map((s) => (typeof s === 'string' ? normalizeRecentSearchTerm(s) : ''))
+        .filter((s) => s.length >= 2)
+        .slice(0, 6);
+    } catch {
+      return [];
+    }
+  },
+
+  saveSearchTerm(term: string, userId?: string | null, maxItems = 6): string[] {
+    const current = this.getRecentSearches(userId);
+    const updated = addRecentSearchTerm(current, term, maxItems);
+    try {
+      getRecentSearchStorage().setItem(this.getStorageKey(userId), JSON.stringify(updated));
+    } catch {
+      // Abaikan jika localStorage penuh
+    }
+    return updated;
+  },
+
+  removeSearchTerm(term: string, userId?: string | null): string[] {
+    const current = this.getRecentSearches(userId);
+    const updated = removeRecentSearchTerm(current, term);
+    try {
+      getRecentSearchStorage().setItem(this.getStorageKey(userId), JSON.stringify(updated));
+    } catch {
+      // Abaikan
+    }
+    return updated;
+  },
+
+  clearRecentSearches(userId?: string | null): void {
+    try {
+      getRecentSearchStorage().removeItem(this.getStorageKey(userId));
+    } catch {
+      // Abaikan
+    }
+  }
+};
+
+/**
  * Menghasilkan daftar nomor halaman + elipsis untuk pagination desktop agar ringkas dan mudah diklik.
  */
 export function getVisiblePaginationPages(

@@ -46,6 +46,7 @@
 
   html {
     scroll-behavior: smooth;
+    overflow-x: clip;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
@@ -55,7 +56,8 @@
     background-color: var(--bg-app);
     color: var(--text-main);
     transition: background-color 0.25s ease, color 0.25s ease;
-    overscroll-behavior-y: none;
+    overflow-x: clip;
+    -webkit-overflow-scrolling: touch;
   }
 
   main, .overflow-y-auto, .overflow-x-auto {
@@ -381,20 +383,24 @@ main,
   -webkit-overflow-scrolling: touch;
 }
 
+html::-webkit-scrollbar,
 main::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+  width: 7px;
+  height: 7px;
 }
 
+html::-webkit-scrollbar-track,
 main::-webkit-scrollbar-track {
   background: rgba(46, 175, 144, 0.08);
 }
 
+html::-webkit-scrollbar-thumb,
 main::-webkit-scrollbar-thumb {
   background: rgba(22, 101, 84, 0.4);
   border-radius: 9999px;
 }
 
+html::-webkit-scrollbar-thumb:hover,
 main::-webkit-scrollbar-thumb:hover {
   background: rgba(46, 175, 144, 0.75);
 }

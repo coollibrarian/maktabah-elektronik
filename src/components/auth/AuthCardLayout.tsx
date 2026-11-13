@@ -31,7 +31,7 @@ export function AuthCardLayout({
   return (
     <div className="min-h-[100dvh] bg-[#FAF7F0] flex flex-col items-center justify-center p-2 sm:p-5 md:p-8 selection:bg-[#2EAF90]/30 selection:text-[#0D3222]">
       {/* Container Card Besar 2 Panel */}
-      <main className="w-full max-w-4xl lg:max-w-5xl bg-white rounded-2xl sm:rounded-3xl shadow-[0_24px_60px_rgba(13,50,34,0.14)] overflow-hidden border border-[#0D3222]/15 flex flex-col md:flex-row min-h-[calc(100dvh-1rem)] sm:min-h-[580px] justify-between transition-all duration-300">
+      <main className="w-full max-w-4xl lg:max-w-5xl bg-white rounded-2xl sm:rounded-3xl shadow-[0_24px_60px_rgba(13,50,34,0.14)] overflow-hidden border border-[#0D3222]/15 flex flex-col md:flex-row sm:min-h-[580px] justify-between transition-all duration-300">
         
         {/* Panel Kiri: Formulir Autentikasi */}
         <section aria-label="Formulir Autentikasi" className="w-full md:w-7/12 p-4 sm:p-7 md:p-10 flex-1 flex flex-col justify-between bg-white">

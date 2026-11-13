@@ -58,12 +58,12 @@ export function CitationModal({ book, page, onClose }: CitationModalProps) {
 
   return (
     <div 
-      className="fixed inset-0 bg-black/65 backdrop-blur-xs z-50 flex items-center justify-center p-3 sm:p-5 select-none"
+      className="fixed inset-0 bg-black/65 backdrop-blur-xs z-50 flex items-center justify-center p-3 sm:p-5 select-none overscroll-contain"
       role="dialog"
       aria-modal="true"
       aria-label="Modal Sitasi Akademik"
     >
-      <div className="bg-white rounded-3xl max-w-xl w-full shadow-2xl border border-[#2EAF90]/30 overflow-hidden flex flex-col animate-in fade-in zoom-in-95 duration-200">
+      <div className="bg-white rounded-3xl max-w-xl w-full max-h-[calc(100dvh-1.5rem)] sm:max-h-[90dvh] shadow-2xl border border-[#2EAF90]/30 overflow-hidden flex flex-col animate-in fade-in zoom-in-95 duration-200">
         
         {/* Header Modal */}
         <div className="px-5 py-4 bg-gradient-to-r from-[#166554] to-[#0D3222] text-white flex items-center justify-between border-b border-[#2EAF90]/30">
@@ -115,7 +115,7 @@ export function CitationModal({ book, page, onClose }: CitationModalProps) {
         </div>
 
         {/* Isi Box Sitasi */}
-        <div className="p-5 sm:p-6 space-y-4">
+        <div className="p-5 sm:p-6 space-y-4 overflow-y-auto flex-1 min-h-0 overscroll-contain">
           <div className="flex items-center justify-between text-xs text-[#2E5244]">
             <span className="text-[11px] font-medium leading-tight">
               {activeCitation.description}

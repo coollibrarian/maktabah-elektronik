@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { 
   LayoutDashboard, 
   BookMarked, 
@@ -42,6 +42,21 @@ export function LibrarianShell() {
   const [selectedCategoryForBooks, setSelectedCategoryForBooks] = useState<string>('all');
   const mainScrollRef = useRef<HTMLElement | null>(null);
 
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, behavior: 'auto' });
+    }
+  }, [activeMenu]);
+
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [mobileMenuOpen]);
+
   const cycleTheme = () => {
     if (theme === 'light') setTheme('brown');
     else if (theme === 'brown') setTheme('dark');
@@ -49,7 +64,7 @@ export function LibrarianShell() {
   };
 
   return (
-    <div className="h-[100dvh] max-h-[100dvh] overflow-hidden bg-[#FAF7F0] flex flex-col md:flex-row text-[#0D3222] font-sans">
+    <div className="min-h-[100dvh] bg-[#FAF7F0] flex flex-col md:flex-row text-[#0D3222] font-sans">
       {/* Mobile Drawer Backdrop */}
       {mobileMenuOpen && (
         <div 
@@ -59,8 +74,8 @@ export function LibrarianShell() {
         />
       )}
 
-      {/* Header Mobile */}
-      <header className="md:hidden flex items-center justify-between px-3 py-1.5 h-16 bg-[#0D3222] text-white border-b border-[#2EAF90]/25 shrink-0 z-30">
+      {/* Header Mobile Sticky */}
+      <header className="md:hidden sticky top-0 z-30 flex items-center justify-between px-3 py-1.5 h-16 bg-[#0D3222]/95 backdrop-blur-sm text-white border-b border-[#2EAF90]/25 shrink-0">
         <MaktabahLogo
           size="sm"
           imageClassName="h-13 sm:h-14 w-auto"
@@ -89,19 +104,19 @@ export function LibrarianShell() {
       {/* Sidebar Deep Forest Green (#0D3222) */}
       <aside className={`
         ${mobileMenuOpen 
-          ? 'fixed inset-y-0 left-0 z-50 w-72 max-w-[85vw] shadow-2xl flex' 
+          ? 'fixed inset-y-0 left-0 z-50 w-72 max-w-[85vw] h-[100dvh] shadow-2xl flex' 
           : desktopSidebarOpen 
-          ? 'hidden md:flex md:w-64' 
+          ? 'hidden md:flex md:w-64 md:sticky md:top-0 md:h-[100dvh]' 
           : 'hidden'
         }
-        h-full md:h-screen md:sticky md:top-0 bg-[#0D3222] text-white p-5 flex-col justify-between shrink-0 overflow-y-auto border-r border-[#2EAF90]/20 transition-all duration-300
+        bg-[#0D3222] text-white p-4 flex-col justify-between shrink-0 overflow-y-auto overscroll-contain border-r border-[#2EAF90]/20 transition-all duration-300
       `}>
-        <div className="space-y-6">
+        <div className="space-y-4">
           {/* Logo 3D Transparan Resmi (Tanpa Bungkus Kotak, Lebih Besar) & Tombol Hamburger */}
-          <div className="flex items-center justify-between px-1 pt-1 gap-2">
+          <div className="flex items-center justify-between px-1 pt-0.5 gap-2">
             <MaktabahLogo
               size="md"
-              imageClassName="h-20 sm:h-24 w-auto"
+              imageClassName="h-16 sm:h-20 w-auto"
               onClick={triggerMaktabahRefresh}
               title="Klik untuk memuat ulang halaman (Refresh)"
             />
@@ -222,7 +237,7 @@ export function LibrarianShell() {
         </div>
 
         {/* Profil Singkat & Theme Switcher di Bawah Sidebar */}
-        <div className="p-3 rounded-2xl bg-white/5 border border-[#2EAF90]/20 space-y-2.5 mt-6">
+        <div className="p-3 rounded-2xl bg-white/5 border border-[#2EAF90]/20 space-y-2.5 mt-4">
           {/* Quick Theme Switcher */}
           <div className="flex items-center justify-between p-1 rounded-xl bg-black/35 border border-white/10 shadow-2xs">
             <button
@@ -299,56 +314,55 @@ export function LibrarianShell() {
         </div>
       </aside>
 
-      {/* Konten Utama Area Pustakawan (Smooth Scrollable di Semua Ukuran Layar) */}
+      {/* Konten Utama Area Pustakawan (Single Document Scroll — Bebas Double Scrollbar di Semua Layar) */}
       <main
         ref={mainScrollRef}
-        className="flex-1 h-full min-h-0 overflow-y-auto overflow-x-hidden overscroll-y-contain touch-pan-y p-2 sm:p-3.5 md:p-4 lg:p-6 pb-2 sm:pb-4 lg:pb-6"
+        className="flex-1 min-w-0 min-h-[calc(100dvh-4rem)] md:min-h-[100dvh] flex flex-col justify-between overflow-x-clip p-2.5 sm:p-3.5 md:p-4 lg:p-6 pb-4 sm:pb-5 lg:pb-6"
       >
-        <div className="min-h-full flex flex-col justify-between">
-          <div className="w-full flex-1 flex flex-col min-h-0">
-            {/* Tombol Hamburger Buka Sidebar di Desktop (Hanya muncul saat sidebar ditutup) */}
-            {!desktopSidebarOpen && (
-              <div className="hidden md:flex items-center mb-3">
-                <button
-                  onClick={() => setDesktopSidebarOpen(true)}
-                  className="p-2.5 rounded-xl bg-[#0D3222] border border-[#2EAF90]/40 text-[#2EAF90] hover:bg-[#166554] shadow-xs transition-all cursor-pointer hover:border-[#2EAF90] group"
-                  title={isIndonesian ? "Buka Menu Sidebar" : "Open Sidebar Menu"}
-                  aria-label={isIndonesian ? "Buka Menu Sidebar" : "Open Sidebar Menu"}
-                >
-                  <Menu className="w-5 h-5 text-[#2EAF90] group-hover:scale-110 transition-transform" />
-                </button>
-              </div>
-            )}
-            {activeMenu === 'dashboard' && (
-              <DashboardOverview onNavigateToTab={(tab) => setActiveMenu(tab)} />
-            )}
-            {activeMenu === 'books' && (
-              <BookManagement
-                initialCategoryFilter={selectedCategoryForBooks}
-                onClearCategoryFilter={() => setSelectedCategoryForBooks('all')}
-              />
-            )}
-            {activeMenu === 'categories' && (
-              <CategoryManagement
-                onSelectCategory={(categoryId) => {
-                  setSelectedCategoryForBooks(categoryId);
-                  setActiveMenu('books');
-                }}
-              />
-            )}
-            {activeMenu === 'members' && <MemberManagement />}
-            {activeMenu === 'ddc' && <DdcManagement />}
-            {activeMenu === 'activity' && <ActivityManagement />}
-            {activeMenu === 'settings' && <SettingsView />}
-          </div>
-
-          {/* Footer Resmi Pustakawan Sesuai Desain: Dipaling bawah setelah seluruh konten selesai */}
-          <AppFooter role="librarian" activeMenu={activeMenu} />
+        <div className="w-full flex-1 flex flex-col min-h-0">
+          {/* Tombol Hamburger Buka Sidebar di Desktop (Hanya muncul saat sidebar ditutup) */}
+          {!desktopSidebarOpen && (
+            <div className="hidden md:flex items-center mb-3">
+              <button
+                onClick={() => setDesktopSidebarOpen(true)}
+                className="p-2.5 rounded-xl bg-[#0D3222] border border-[#2EAF90]/40 text-[#2EAF90] hover:bg-[#166554] shadow-xs transition-all cursor-pointer hover:border-[#2EAF90] group"
+                title={isIndonesian ? "Buka Menu Sidebar" : "Open Sidebar Menu"}
+                aria-label={isIndonesian ? "Buka Menu Sidebar" : "Open Sidebar Menu"}
+              >
+                <Menu className="w-5 h-5 text-[#2EAF90] group-hover:scale-110 transition-transform" />
+              </button>
+            </div>
+          )}
+          {activeMenu === 'dashboard' && (
+            <DashboardOverview onNavigateToTab={(tab) => setActiveMenu(tab)} />
+          )}
+          {activeMenu === 'books' && (
+            <BookManagement
+              initialCategoryFilter={selectedCategoryForBooks}
+              onClearCategoryFilter={() => setSelectedCategoryForBooks('all')}
+            />
+          )}
+          {activeMenu === 'categories' && (
+            <CategoryManagement
+              onSelectCategory={(categoryId) => {
+                setSelectedCategoryForBooks(categoryId);
+                setActiveMenu('books');
+              }}
+            />
+          )}
+          {activeMenu === 'members' && <MemberManagement />}
+          {activeMenu === 'ddc' && <DdcManagement />}
+          {activeMenu === 'activity' && <ActivityManagement />}
+          {activeMenu === 'settings' && <SettingsView />}
         </div>
+
+        {/* Footer Resmi Pustakawan Sesuai Desain: Dipaling bawah setelah seluruh konten selesai */}
+        <AppFooter role="librarian" activeMenu={activeMenu} />
       </main>
 
       {/* Tombol Navigasi Scroll Layar Mobile (Memudahkan Pustakawan Scroll ke Atas/Bawah di Layar Mobile) */}
       <MobileScreenScrollButtons
+        useWindowScroll={true}
         scrollContainerRef={mainScrollRef}
         activeViewKey={activeMenu}
         variant="librarian"

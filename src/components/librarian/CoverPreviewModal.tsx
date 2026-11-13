@@ -102,11 +102,11 @@ export function CoverPreviewModal({
 
   return (
     <div 
-      className="fixed inset-0 bg-black/70 backdrop-blur-md z-50 flex items-center justify-center p-3 sm:p-6"
+      className="fixed inset-0 bg-black/70 backdrop-blur-md z-50 flex items-center justify-center p-3 sm:p-6 overscroll-contain"
       onClick={onClose}
     >
       <div 
-        className="bg-white rounded-3xl max-w-3xl w-full max-h-[92vh] overflow-hidden shadow-2xl border border-[#2EAF90]/30 flex flex-col"
+        className="bg-white rounded-3xl max-w-3xl w-full max-h-[calc(100dvh-1.5rem)] sm:max-h-[92dvh] overflow-hidden shadow-2xl border border-[#2EAF90]/30 flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header Modal */}
@@ -142,7 +142,7 @@ export function CoverPreviewModal({
         </div>
 
         {/* Content Body */}
-        <div className="p-4 sm:p-6 overflow-y-auto flex-1 min-h-0">
+        <div className="p-4 sm:p-6 overflow-y-auto overscroll-contain flex-1 min-h-0">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5 sm:gap-6 items-start">
             {/* Kolom Kiri: Cover Image View */}
             <div className="flex flex-col items-center justify-center bg-[#FAF7F0]/50 rounded-2xl border border-[#2EAF90]/20 p-4 min-h-[280px] sm:min-h-[320px]">

@@ -354,6 +354,87 @@ export const readingProgressService = {
   },
 
   /**
+   * Menghapus catatan progres untuk buku-buku yang sudah dihapus/tidak lagi terbit di katalog
+   * berdasarkan daftar validBookIds terverifikasi dari Supabase.
+   */
+  pruneDeletedBooks(userId: string, validBookIds: Set<string>): string[] {
+    if (!userId || userId === 'guest') return [];
+    const safeUser = userId.trim();
+    const removedIds: string[] = [];
+
+    try {
+      const listKey = `${ACTIVE_READINGS_KEY}_${safeUser}`;
+      const raw = localStorage.getItem(listKey);
+      if (raw) {
+        const activeMap: Record<string, BookReadingProgress> = JSON.parse(raw);
+        let changed = false;
+
+        Object.keys(activeMap).forEach((bookId) => {
+          if (!validBookIds.has(bookId)) {
+            delete activeMap[bookId];
+            removedIds.push(bookId);
+            changed = true;
+            try {
+              localStorage.removeItem(this.getStorageKey(bookId, safeUser));
+            } catch {}
+          }
+        });
+
+        if (changed) {
+          localStorage.setItem(listKey, JSON.stringify(activeMap));
+          if (typeof window !== 'undefined') {
+            window.dispatchEvent(new CustomEvent('maktabah:reading_progress_updated', {
+              detail: activeMap
+            }));
+          }
+        }
+      }
+    } catch {}
+
+    return removedIds;
+  },
+
+  /**
+   * Menghapus rekaman progres suatu buku dari seluruh profil lokal di perangkat ini saat buku dihapus pustakawan
+   */
+  clearBookAcrossAllUsers(bookId: string): void {
+    if (!bookId || typeof localStorage === 'undefined') return;
+    try {
+      const keysToCheck: string[] = [];
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (k) keysToCheck.push(k);
+      }
+
+      let changed = false;
+      for (const key of keysToCheck) {
+        if (key.startsWith(`${STORAGE_PREFIX}_`) && key.endsWith(`_${bookId}`)) {
+          localStorage.removeItem(key);
+          changed = true;
+        } else if (key.startsWith(`${ACTIVE_READINGS_KEY}_`)) {
+          try {
+            const raw = localStorage.getItem(key);
+            if (raw) {
+              const map = JSON.parse(raw);
+              if (map && typeof map === 'object' && bookId in map) {
+                delete map[bookId];
+                localStorage.setItem(key, JSON.stringify(map));
+                changed = true;
+              }
+            }
+          } catch {}
+        }
+      }
+
+      if (changed && typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('maktabah:reading_progress_updated', {
+          detail: { deletedBookId: bookId }
+        }));
+      }
+    } catch {}
+  },
+
+  /**
    * Sinkronisasi ke database Supabase (tabel my_library) menggunakan UPSERT
    * agar progres halaman terakhir tetap tersimpan lintas perangkat walaupun buku belum ditambahkan manual ke koleksi.
    */

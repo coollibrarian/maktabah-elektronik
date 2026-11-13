@@ -221,9 +221,9 @@ export function LibraryReportModal({
   categories.forEach((c) => catMap.set(c.id, c.name));
 
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-black/60 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4 print:p-0 print:bg-white print:fixed print:inset-0 print:z-9999">
+    <div className="fixed inset-0 z-50 overflow-y-auto overscroll-contain bg-black/60 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4 print:p-0 print:bg-white print:fixed print:inset-0 print:z-9999">
       {/* Container Laporan */}
-      <div className="bg-white w-full max-w-5xl rounded-3xl shadow-2xl border border-[#2EAF90]/20 overflow-hidden flex flex-col max-h-[95vh] print:max-h-none print:shadow-none print:border-none print:rounded-none">
+      <div className="bg-white w-full max-w-5xl rounded-3xl shadow-2xl border border-[#2EAF90]/20 overflow-hidden flex flex-col max-h-[calc(100dvh-1rem)] sm:max-h-[95dvh] print:max-h-none print:shadow-none print:border-none print:rounded-none">
         
         {/* Header Modal (Disembunyikan saat dicetak) */}
         <div className="p-4 sm:p-6 border-b border-gray-100 flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-[#FAF7F0] print:hidden">
@@ -345,7 +345,7 @@ export function LibraryReportModal({
         </div>
 
         {/* Area Dokumen Resmi (Format Standar A4 / Cetak) */}
-        <div className="flex-1 overflow-y-auto p-6 sm:p-10 space-y-8 bg-white print:overflow-visible print:p-8" id="printable-report">
+        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-4 sm:p-10 space-y-8 bg-white print:overflow-visible print:p-8" id="printable-report">
           
           {loading ? (
             <div className="py-20 text-center text-gray-500 space-y-2">

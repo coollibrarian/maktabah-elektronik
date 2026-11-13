@@ -149,8 +149,8 @@ export function DdcReferenceSelectorModal({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 bg-black/60 backdrop-blur-xs z-50 flex items-center justify-center p-3 sm:p-4">
-      <div className="bg-white rounded-3xl max-w-4xl w-full max-h-[92vh] flex flex-col shadow-2xl border border-[#2EAF90]/20 overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+    <div className="fixed inset-0 bg-black/60 backdrop-blur-xs z-50 flex items-center justify-center p-3 sm:p-4 overscroll-contain">
+      <div className="bg-white rounded-3xl max-w-4xl w-full max-h-[calc(100dvh-1.5rem)] sm:max-h-[92dvh] flex flex-col shadow-2xl border border-[#2EAF90]/20 overflow-hidden animate-in fade-in zoom-in-95 duration-150">
         
         {/* Header Modal */}
         <div className="p-4 sm:p-5 border-b border-gray-100 flex items-center justify-between bg-[#FAF7F0]">
@@ -269,7 +269,7 @@ export function DdcReferenceSelectorModal({
         </div>
 
         {/* Content Body */}
-        <div className="flex-1 overflow-y-auto p-4 space-y-3 min-h-[360px] max-h-[62vh]">
+        <div className="flex-1 min-h-0 sm:min-h-[280px] overflow-y-auto overscroll-contain p-4 space-y-3">
           {searchError && (
             <div className="p-3 rounded-2xl bg-red-50 border border-red-200 text-red-700 text-xs flex items-center space-x-2">
               <AlertTriangle className="w-4 h-4 shrink-0 text-red-600" />

@@ -33,6 +33,7 @@ export interface DashboardUserStats {
   totalActiveDays: number;
   userLibraryCount: number;
   recentSessions: JoinedReadingSession[];
+  validBookIds?: string[];
   lastFetchedAt: string;
 }
 
@@ -43,15 +44,22 @@ export function getWibTodayDateStr(): string {
   return readingStreakService.getTodayDateStr();
 }
 
+function isJoinedBookActive(book: { status?: string | null; deleted_at?: string | null } | null | undefined): boolean {
+  if (!book) return false;
+  return book.status === 'published' && !book.deleted_at;
+}
+
 class DashboardService {
   /**
-   * Mengambil data statistik pengguna dari Supabase dengan melakukkan JOIN
-   * antara tabel reading_sessions, my_library, profiles, dan books.
+   * Mengambil data statistik pengguna dari Supabase dengan melakukan JOIN
+   * antara tabel reading_sessions, my_library, profiles, dan books,
+   * sekaligus memverifikasi bahwa hanya naskah aktif (published & tidak dihapus) yang diakumulasikan.
    */
   public async fetchDashboardUserStats(userId: string): Promise<DashboardUserStats> {
     const supabase = getSupabaseClient();
     let libraryCount = 0;
     const joinedSessions: JoinedReadingSession[] = [];
+    let verifiedValidBookIds: Set<string> | undefined = undefined;
 
     if (supabase && userId && userId !== 'guest' && userId !== 'demo_user') {
       try {
@@ -69,7 +77,7 @@ class DashboardService {
               is_completed,
               created_at,
               book:books (
-                id, title, author, cover_path, pdf_path, page_count, ddc_number, status
+                id, title, author, cover_path, pdf_path, page_count, ddc_number, status, deleted_at
               ),
               profile:profiles (
                 id, display_name, email, avatar_path, role
@@ -86,7 +94,7 @@ class DashboardService {
               last_read_at,
               added_at,
               book:books (
-                id, title, author, cover_path, page_count, ddc_number, status
+                id, title, author, cover_path, page_count, ddc_number, status, deleted_at
               ),
               profile:profiles (
                 id, display_name, email, avatar_path, role
@@ -96,8 +104,104 @@ class DashboardService {
           readingStreakService.fetchCloudLiteracySnapshot(userId)
         ]);
 
-        const sessionRows = !sessionRes.error && sessionRes.data ? sessionRes.data : [];
-        const libraryRows = !libraryRes.error && libraryRes.data ? libraryRes.data : [];
+        const rawSessionRows = !sessionRes.error && sessionRes.data ? sessionRes.data : [];
+        const rawLibraryRows = !libraryRes.error && libraryRes.data ? libraryRes.data : [];
+
+        // Kumpulkan seluruh candidate book_id dari lokal, relational DB, dan Cloud Snapshot untuk verifikasi eksistensi di public.books
+        const candidateBookIds = new Set<string>();
+        const localProgress = readingProgressService.getAllProgress(userId);
+        Object.keys(localProgress).forEach((id) => {
+          if (id) candidateBookIds.add(id);
+        });
+        const localSummaries = readingStreakService.getDailySummaries(userId);
+        Object.values(localSummaries).forEach((s) => {
+          (s?.booksRead || []).forEach((id) => {
+            if (id) candidateBookIds.add(id);
+          });
+          Object.keys(s?.bookDetails || {}).forEach((id) => {
+            if (id) candidateBookIds.add(id);
+          });
+        });
+        rawSessionRows.forEach((row: any) => {
+          if (row?.book_id) candidateBookIds.add(row.book_id);
+        });
+        rawLibraryRows.forEach((row: any) => {
+          if (row?.book_id) candidateBookIds.add(row.book_id);
+        });
+        if (cloudSnapshot?.progressMap) {
+          Object.keys(cloudSnapshot.progressMap).forEach((id) => {
+            if (id) candidateBookIds.add(id);
+          });
+        }
+        if (cloudSnapshot?.dailySummaries) {
+          Object.values(cloudSnapshot.dailySummaries).forEach((s) => {
+            (s?.booksRead || []).forEach((id) => {
+              if (id) candidateBookIds.add(id);
+            });
+            Object.keys(s?.bookDetails || {}).forEach((id) => {
+              if (id) candidateBookIds.add(id);
+            });
+          });
+        }
+
+        const candidateList = Array.from(candidateBookIds);
+        if (candidateList.length === 0) {
+          verifiedValidBookIds = new Set<string>();
+        } else {
+          const validSet = new Set<string>();
+          let verifySucceeded = true;
+          const CHUNK_SIZE = 150;
+
+          for (let i = 0; i < candidateList.length; i += CHUNK_SIZE) {
+            const chunk = candidateList.slice(i, i + CHUNK_SIZE);
+            const { data: activeBooks, error: booksErr } = await supabase
+              .from('books')
+              .select('id')
+              .in('id', chunk)
+              .eq('status', 'published')
+              .is('deleted_at', null);
+
+            if (booksErr) {
+              verifySucceeded = false;
+              break;
+            }
+            (activeBooks || []).forEach((b: { id: string }) => {
+              if (b?.id) validSet.add(b.id);
+            });
+          }
+
+          if (verifySucceeded) {
+            verifiedValidBookIds = validSet;
+          }
+        }
+
+        const isBookActive = (bookId: string, joinedBook?: any): boolean => {
+          if (verifiedValidBookIds) {
+            return verifiedValidBookIds.has(bookId);
+          }
+          if (joinedBook !== undefined) {
+            return isJoinedBookActive(joinedBook);
+          }
+          return true;
+        };
+
+        const sessionRows = rawSessionRows.filter((row: any) => isBookActive(row.book_id, row.book));
+        const libraryRows = rawLibraryRows.filter((row: any) => isBookActive(row.book_id, row.book));
+
+        if (verifiedValidBookIds) {
+          readingProgressService.pruneDeletedBooks(userId, verifiedValidBookIds);
+        }
+
+        const curatedCloudSnapshot = cloudSnapshot
+          ? {
+              ...cloudSnapshot,
+              progressMap: verifiedValidBookIds && cloudSnapshot.progressMap
+                ? Object.fromEntries(
+                    Object.entries(cloudSnapshot.progressMap).filter(([bId]) => verifiedValidBookIds!.has(bId))
+                  )
+                : cloudSnapshot.progressMap
+            }
+          : null;
 
         if (sessionRows.length > 0) {
           sessionRows.forEach((row: any) => {
@@ -123,28 +227,38 @@ class DashboardService {
           });
         }
 
-        // 1. Hidrasi dan rekonsiliasi progres naskah lintas perangkat
+        // 1. Hidrasi dan rekonsiliasi progres naskah lintas perangkat (hanya buku aktif)
         const { mergedProgress, unsyncedToLibrary } = readingProgressService.hydrateFromCloudData(
           userId,
           libraryRows,
           sessionRows,
-          cloudSnapshot?.progressMap || null
+          curatedCloudSnapshot?.progressMap || null
         );
 
         libraryCount = Math.max(libraryRows.length, Object.keys(mergedProgress).length);
 
-        // 2. Sinkronkan seluruh riwayat reading_sessions, my_library, dan cloudSnapshot ke readingStreakService
+        // 2. Sinkronkan seluruh riwayat reading_sessions, my_library, dan cloudSnapshot terkurasi ke readingStreakService
         readingStreakService.syncSessionsFromSupabaseRows(
           userId,
           sessionRows,
           libraryRows,
-          cloudSnapshot
+          curatedCloudSnapshot,
+          verifiedValidBookIds
         );
 
-        // 3. Rekonsiliasi Dua Arah (Push progres lokal yang belum ada di Supabase my_library & perbarui Cloud Snapshot)
-        if (unsyncedToLibrary.length > 0) {
+        // 3. Pastikan buku yang sudah dihapus dibersihkan dari lokal bila ada sisa yang masih menempel
+        if (verifiedValidBookIds) {
+          readingStreakService.purgeDeletedBooks(userId, verifiedValidBookIds);
+        }
+
+        // 4. Rekonsiliasi Dua Arah (Push progres lokal buku aktif yang belum ada di Supabase my_library & perbarui Cloud Snapshot)
+        const activeUnsynced = verifiedValidBookIds
+          ? unsyncedToLibrary.filter((prog) => verifiedValidBookIds!.has(prog.bookId))
+          : unsyncedToLibrary;
+
+        if (activeUnsynced.length > 0) {
           Promise.all(
-            unsyncedToLibrary.map((prog) =>
+            activeUnsynced.map((prog) =>
               supabase.from('my_library').upsert(
                 {
                   user_id: userId,
@@ -158,16 +272,16 @@ class DashboardService {
           ).catch(() => {});
         }
 
-        // Simpan state terpadu ke Cloud Snapshot agar perangkat lain (Mobile / Laptop) langsung mendapatkan angka identik
+        // Simpan state terkurasi ke Cloud Snapshot agar perangkat lain ikut bersih dari record buku yang sudah dihapus
         readingStreakService.syncCloudLiteracySnapshot(userId).catch(() => {});
       } catch (err) {
         console.warn('Gagal memuat statistik dashboard dari Supabase:', err);
       }
     }
 
-    // Hitung hasil akhir secara deterministik dari state yang sudah disatukan (Local + Relational + Cloud Snapshot)
+    // Hitung hasil akhir secara deterministik dari state terkurasi (Local + Relational + Cloud Snapshot)
     const unifiedProgress = readingProgressService.getAllProgress(userId);
-    const calc = readingStreakService.getCalculatedUserStats(userId, unifiedProgress);
+    const calc = readingStreakService.getCalculatedUserStats(userId, unifiedProgress, verifiedValidBookIds);
 
     return {
       userId,
@@ -180,6 +294,7 @@ class DashboardService {
       totalActiveDays: calc.totalActiveDays,
       userLibraryCount: Math.max(libraryCount, Object.keys(unifiedProgress).length),
       recentSessions: joinedSessions.slice(0, 5),
+      validBookIds: verifiedValidBookIds ? Array.from(verifiedValidBookIds) : undefined,
       lastFetchedAt: new Date().toISOString()
     };
   }

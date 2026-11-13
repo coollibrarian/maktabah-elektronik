@@ -1,5 +1,5 @@
 import React from 'react';
-import { BookmarkCheck, FileText, Clock, TrendingUp } from 'lucide-react';
+import { BookmarkCheck, FileText, Clock, ChevronRight } from 'lucide-react';
 
 interface Stats3DCardProps {
   title: string;
@@ -8,6 +8,9 @@ interface Stats3DCardProps {
   colorGradient: string;
   accentBorder: string;
   sublabel?: string;
+  onClick?: () => void;
+  isActive?: boolean;
+  actionHint?: string;
 }
 
 export function Stats3DCard({
@@ -16,11 +19,32 @@ export function Stats3DCard({
   iconType,
   colorGradient,
   accentBorder,
-  sublabel
+  sublabel,
+  onClick,
+  isActive,
+  actionHint
 }: Stats3DCardProps) {
   return (
     <div
-      className={`group relative p-2.5 sm:p-3.5 lg:p-4 rounded-2xl bg-[#FAF7F0] border ${accentBorder} shadow-xs hover:shadow-xl transition-all duration-300 hover:-translate-y-0.5 select-none flex items-center justify-between space-x-1.5 sm:space-x-3 overflow-hidden`}
+      onClick={onClick}
+      role={onClick ? 'button' : undefined}
+      tabIndex={onClick ? 0 : undefined}
+      onKeyDown={
+        onClick
+          ? (e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                onClick();
+              }
+            }
+          : undefined
+      }
+      data-testid={`stats-card-${iconType}`}
+      className={`group relative p-2.5 sm:p-3.5 lg:p-4 rounded-2xl bg-[#FAF7F0] border ${accentBorder} shadow-xs hover:shadow-xl transition-all duration-300 hover:-translate-y-0.5 select-none flex items-center justify-between space-x-1.5 sm:space-x-3 overflow-hidden ${
+        onClick
+          ? 'cursor-pointer hover:border-[#166554]/60 focus:outline-none focus:ring-2 focus:ring-[#166554]/40 active:scale-[0.99]'
+          : ''
+      } ${isActive ? 'ring-2 ring-[#166554] bg-[#F4EFE4]' : ''}`}
       style={{
         perspective: '800px'
       }}
@@ -41,11 +65,17 @@ export function Stats3DCard({
             {sublabel}
           </span>
         )}
+        {onClick && actionHint && (
+          <span className="inline-flex items-center gap-0.5 text-[8px] sm:text-[9px] font-bold text-[#166554] group-hover:text-[#0D3222] transition-colors pt-0.5">
+            <span className="truncate">{actionHint}</span>
+            <ChevronRight className="w-2.5 h-2.5 sm:w-3 sm:h-3 text-[#2EAF90] group-hover:translate-x-0.5 transition-transform shrink-0" />
+          </span>
+        )}
       </div>
 
       {/* 3D Skeuomorphic Icon Object Right */}
       <div
-        className={`w-8 h-8 sm:w-10 sm:h-10 lg:w-12 lg:h-12 rounded-xl sm:rounded-2xl bg-gradient-to-br ${colorGradient} text-white flex items-center justify-center shrink-0 shadow-md sm:shadow-lg border border-white/40 transition-transform duration-500`}
+        className={`w-8 h-8 sm:w-10 sm:h-10 lg:w-12 lg:h-12 rounded-xl sm:rounded-2xl bg-gradient-to-br ${colorGradient} text-white flex items-center justify-center shrink-0 shadow-md sm:shadow-lg border border-white/40 transition-transform duration-500 group-hover:scale-105`}
         style={{
           transformStyle: 'preserve-3d',
           transform: 'rotateY(-15deg) rotateX(10deg) translateZ(6px)',

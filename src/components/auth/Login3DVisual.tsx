@@ -119,7 +119,7 @@ export function Login3DVisual({
       onTouchStart={handleTouchStart}
       onTouchMove={handleTouchMove}
       onTouchEnd={handleTouchEnd}
-      className="relative w-full h-full min-h-[580px] bg-gradient-to-br from-[#0D3222] via-[#166554] to-[#0D3222] p-8 md:p-10 flex flex-col justify-between text-white overflow-hidden select-none touch-pan-y touch-manipulation"
+      className="relative w-full h-full min-h-[280px] sm:min-h-[380px] md:min-h-[580px] bg-gradient-to-br from-[#0D3222] via-[#166554] to-[#0D3222] p-6 sm:p-8 md:p-10 flex flex-col justify-between text-white overflow-hidden select-none touch-pan-y touch-manipulation"
     >
       {/* Background Radial Glow & Soft Ambient Lights */}
       <div 

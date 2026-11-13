@@ -1081,8 +1081,8 @@ export function BookManagement({ initialCategoryFilter, onClearCategoryFilter }:
 
       {/* Modal Tambah / Edit Buku */}
       {showModal && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-3xl w-full max-h-[90vh] overflow-y-auto p-6 md:p-8 shadow-2xl border border-[#2EAF90]/20 space-y-6">
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-3 sm:p-4 overscroll-contain">
+          <div className="bg-white rounded-3xl max-w-3xl w-full max-h-[calc(100dvh-1.5rem)] sm:max-h-[90dvh] overflow-y-auto overscroll-contain p-5 md:p-8 shadow-2xl border border-[#2EAF90]/20 space-y-6">
             <div className="flex items-center justify-between pb-3 border-b border-gray-100">
               <div className="flex items-center space-x-2.5">
                 <div className="w-9 h-9 rounded-xl bg-[#166554] flex items-center justify-center text-[#2EAF90]">
@@ -1443,8 +1443,8 @@ export function BookManagement({ initialCategoryFilter, onClearCategoryFilter }:
 
       {/* Modal Konfirmasi Arsip Buku (Bypasses Browser Native window.confirm) */}
       {archiveTargetBook && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-[#2EAF90]/20 space-y-5">
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-3 sm:p-4 overscroll-contain">
+          <div className="bg-white rounded-3xl max-w-md w-full max-h-[calc(100dvh-1.5rem)] sm:max-h-[90dvh] overflow-y-auto overscroll-contain p-5 sm:p-6 shadow-2xl border border-[#2EAF90]/20 space-y-5">
             <div className="flex items-center space-x-3 text-amber-600">
               <div className="w-10 h-10 rounded-2xl bg-amber-50 border border-amber-200 flex items-center justify-center shrink-0">
                 <Archive className="w-5 h-5 text-amber-600" />
@@ -1492,8 +1492,8 @@ export function BookManagement({ initialCategoryFilter, onClearCategoryFilter }:
 
       {/* Modal Konfirmasi Hapus Permanen Buku Beserta Berkas dari Database */}
       {deleteTargetBook && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-red-200 space-y-5">
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-3 sm:p-4 overscroll-contain">
+          <div className="bg-white rounded-3xl max-w-md w-full max-h-[calc(100dvh-1.5rem)] sm:max-h-[90dvh] overflow-y-auto overscroll-contain p-5 sm:p-6 shadow-2xl border border-red-200 space-y-5">
             <div className="flex items-center space-x-3 text-red-600">
               <div className="w-10 h-10 rounded-2xl bg-red-50 border border-red-200 flex items-center justify-center shrink-0">
                 <Trash2 className="w-5 h-5 text-red-600" />

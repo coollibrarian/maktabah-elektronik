@@ -117,13 +117,13 @@ export function CategoryOpenFolderModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/75 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4 lg:p-6 overflow-y-auto"
+      className="fixed inset-0 z-50 bg-black/75 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4 lg:p-6 overflow-y-auto overscroll-contain"
       onClick={onClose}
     >
       {/* BINGKAI KULIT FOLDER BUKU TERBUKA */}
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-5xl rounded-2xl sm:rounded-3xl bg-[#261B13] border border-[#2EAF90]/35 shadow-2xl overflow-hidden flex flex-col max-h-[94vh] animate-in fade-in zoom-in-95 duration-300"
+        className="w-full max-w-5xl rounded-2xl sm:rounded-3xl bg-[#261B13] border border-[#2EAF90]/35 shadow-2xl overflow-hidden flex flex-col max-h-[calc(100dvh-1rem)] sm:max-h-[92dvh] animate-in fade-in zoom-in-95 duration-300"
       >
         {/* ================================================================= */}
         {/* HEADER ATAS FOLDER TERBUKA                                        */}
@@ -202,7 +202,7 @@ export function CategoryOpenFolderModal({
         {/* ================================================================= */}
         {/* HAMPARAN DUA HALAMAN BUKU TERBUKA (KIRI: INDEKS | KANAN: NASKAH)  */}
         {/* ================================================================= */}
-        <div className="relative flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 lg:grid-rows-[minmax(0,1fr)] bg-[#FAF7F0] overflow-y-auto lg:overflow-hidden">
+        <div className="relative flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 lg:grid-rows-[minmax(0,1fr)] bg-[#FAF7F0] overflow-y-auto overscroll-contain lg:overflow-hidden">
           {/* Pita Pembatas Buku Merah Marun & Lipatan Tengah (Tampil di Desktop) */}
           <div className="hidden lg:block absolute top-0 bottom-0 left-[41.666667%] -translate-x-1/2 w-8 pointer-events-none z-20">
             {/* Bayangan Lipatan Tengah Buku */}
@@ -225,7 +225,7 @@ export function CategoryOpenFolderModal({
           {/* --------------------------------------------------------------- */}
           {/* HALAMAN KIRI: LEMBAR INDEKS KATEGORI                            */}
           {/* --------------------------------------------------------------- */}
-          <div className="lg:col-span-5 min-h-0 lg:overflow-y-auto p-4 sm:p-5 lg:p-6 bg-[#FAF7F0] border-b lg:border-b-0 lg:border-r border-[#2EAF90]/30 flex flex-col justify-between gap-4">
+          <div className="lg:col-span-5 min-h-0 lg:overflow-y-auto lg:overscroll-contain p-4 sm:p-5 lg:p-6 bg-[#FAF7F0] border-b lg:border-b-0 lg:border-r border-[#2EAF90]/30 flex flex-col justify-between gap-4">
             <div className="space-y-3.5">
               {/* Baris Atas Halaman Kiri: Logo 3D & Label Indeks */}
               <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-[#2EAF90]/25">
@@ -343,7 +343,7 @@ export function CategoryOpenFolderModal({
             </div>
 
             {/* Daftar Naskah Buku di Dalam Folder */}
-            <div className="flex-1 min-h-0 overflow-y-auto space-y-3 my-3 pr-1">
+            <div className="lg:flex-1 lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain space-y-3 my-3 pr-1">
               {loadingBooks ? (
                 <div className="py-16 text-center text-[#2E5244]">
                   <Loader2 className="w-6 h-6 animate-spin mx-auto text-[#166554] mb-2" />

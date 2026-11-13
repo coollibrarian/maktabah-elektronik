@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { 
   Flame, 
   Sparkles, 
@@ -211,6 +211,8 @@ export function MemberDashboardView({
 
   const [recentBooks, setRecentBooks] = useState<{ book: Book; progress: BookReadingProgress; coverUrl?: string | null }[]>([]);
   const [catalogBooks, setCatalogBooks] = useState<Book[]>([]);
+  const [verifiedValidBookIds, setVerifiedValidBookIds] = useState<Set<string> | undefined>(undefined);
+  const verifiedValidBookIdsRef = useRef<Set<string> | undefined>(undefined);
   const [loadingRecent, setLoadingRecent] = useState(true);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
@@ -258,9 +260,9 @@ export function MemberDashboardView({
   const weeklyCalendar = readingStreakService.getWeeklyCalendar(user?.id, weekOffset);
   const monthlyCalendar = readingStreakService.getMonthlyCalendarGrid(user?.id, selectedYear, selectedMonth);
   
-  // 3 Lencana Kehormatan Maktabah (Maktabah Honors)
+  // 3 Lencana Kehormatan Maktabah (Maktabah Honors) — dikurasi dengan daftar buku aktif jika sudah terverifikasi
   const allUserProgress = readingProgressService.getAllProgress(user?.id);
-  const maktabahHonors = readingStreakService.getMaktabahHonors(user?.id, allUserProgress);
+  const maktabahHonors = readingStreakService.getMaktabahHonors(user?.id, allUserProgress, verifiedValidBookIds);
   const unlockedHonorsCount = maktabahHonors.filter(h => h.unlocked).length;
 
   // Kunci scroll body saat Modal Showcase Lencana terbuka
@@ -289,21 +291,41 @@ export function MemberDashboardView({
     }
   }, [user?.id, unlockedHonorsCount]);
 
+  // Sinkronkan ref daftar ID buku aktif agar listener selalu memakai himpunan terbaru
+  useEffect(() => {
+    verifiedValidBookIdsRef.current = verifiedValidBookIds;
+    if (verifiedValidBookIds) {
+      const allProg = readingProgressService.getAllProgress(user?.id);
+      setUserStats(readingStreakService.getCalculatedUserStats(user?.id, allProg, verifiedValidBookIds));
+    }
+  }, [verifiedValidBookIds, user?.id]);
+
   // Efek untuk memperbarui statistik membaca pengguna secara reaktif lintas perangkat (Mobile, Tablet, Laptop)
   useEffect(() => {
     readingStreakService.trackDailyLogin(user?.id);
 
-    function refreshStats() {
+    function refreshStats(validSetOverride?: Set<string>) {
+      const effectiveValid =
+        validSetOverride instanceof Set ? validSetOverride : verifiedValidBookIdsRef.current;
       const allProg = readingProgressService.getAllProgress(user?.id);
-      const calculated = readingStreakService.getCalculatedUserStats(user?.id, allProg);
+      const calculated = readingStreakService.getCalculatedUserStats(user?.id, allProg, effectiveValid);
       setUserStats(calculated);
       setStreakProfile(readingStreakService.recalculateStreak(user?.id));
+    }
+
+    function handleStatsEvent() {
+      refreshStats();
     }
 
     function syncFromCloud() {
       if (!user?.id) return;
       dashboardService.fetchDashboardUserStats(user.id).then(dashStats => {
         if (dashStats) {
+          if (Array.isArray(dashStats.validBookIds)) {
+            const validSet = new Set(dashStats.validBookIds);
+            verifiedValidBookIdsRef.current = validSet;
+            setVerifiedValidBookIds(validSet);
+          }
           setUserStats(dashStats);
           setLibraryCount(dashStats.userLibraryCount);
           setStreakProfile(readingStreakService.recalculateStreak(user.id));
@@ -321,8 +343,8 @@ export function MemberDashboardView({
     syncFromCloud();
 
     if (typeof window !== 'undefined') {
-      window.addEventListener('maktabah:reading_progress_updated', refreshStats);
-      window.addEventListener('maktabah:streak_updated', refreshStats);
+      window.addEventListener('maktabah:reading_progress_updated', handleStatsEvent);
+      window.addEventListener('maktabah:streak_updated', handleStatsEvent);
       window.addEventListener('focus', syncFromCloud);
     }
     if (typeof document !== 'undefined') {
@@ -331,8 +353,8 @@ export function MemberDashboardView({
 
     return () => {
       if (typeof window !== 'undefined') {
-        window.removeEventListener('maktabah:reading_progress_updated', refreshStats);
-        window.removeEventListener('maktabah:streak_updated', refreshStats);
+        window.removeEventListener('maktabah:reading_progress_updated', handleStatsEvent);
+        window.removeEventListener('maktabah:streak_updated', handleStatsEvent);
         window.removeEventListener('focus', syncFromCloud);
       }
       if (typeof document !== 'undefined') {
@@ -347,9 +369,23 @@ export function MemberDashboardView({
     async function loadInprogressBooks() {
       setLoadingRecent(true);
       try {
-        const { books } = await catalogService.getBooks({ status: 'published', pageSize: 100 });
+        const [{ books }, { ids: publishedIds, error: idsErr }] = await Promise.all([
+          catalogService.getBooks({ status: 'published', pageSize: 500 }),
+          catalogService.getPublishedBookIds()
+        ]);
         if (isMounted) {
           setCatalogBooks(books);
+          if (!idsErr) {
+            const nextValidSet = new Set(publishedIds);
+            verifiedValidBookIdsRef.current = nextValidSet;
+            setVerifiedValidBookIds(nextValidSet);
+            if (user?.id) {
+              const { updated } = readingStreakService.purgeDeletedBooks(user.id, nextValidSet);
+              if (updated) {
+                readingStreakService.syncCloudLiteracySnapshot(user.id).catch(() => {});
+              }
+            }
+          }
         }
         const allProgress = readingProgressService.getAllProgress(user?.id);
         const inProgressItems: { book: Book; progress: BookReadingProgress; coverUrl?: string | null }[] = [];
@@ -393,6 +429,7 @@ export function MemberDashboardView({
 
   const [isCardModalOpen, setIsCardModalOpen] = useState(false);
   const [showAllTiersModal, setShowAllTiersModal] = useState(false);
+  const [selectedStatsCard, setSelectedStatsCard] = useState<'completed' | 'pages' | 'hours' | null>(null);
   const [mobileDashTab, setMobileDashTab] = useState<'streak' | 'honors' | 'bookshelf'>('streak');
 
   // Perhitungan Detik & Menit Membaca Hari Ini secara Presisi
@@ -429,127 +466,38 @@ export function MemberDashboardView({
     : Math.min(100, Math.round(((currentStreak - currentTier.minStreak) / Math.max(1, (nextTier ? nextTier.minStreak : currentTier.minStreak) - currentTier.minStreak)) * 100));
   const totalLoginDays = Math.max(streakProfile.totalLoginDays || 1, currentStreak, 1);
 
-  // Perhitungan Statistik Literasi Dinamis berdasarkan Dropdown Filter
+  // Rincian naskah per kartu Statistik Literasi (hanya mengakumulasi buku aktif/non-deleted)
+  const statsBreakdown = useMemo(() => {
+    return readingStreakService.getLiteracyStatsBreakdown(user?.id, statsFilter, allUserProgress, verifiedValidBookIds);
+  }, [user?.id, statsFilter, allUserProgress, allSummaries, verifiedValidBookIds]);
+
+  // Perhitungan Statistik Literasi Dinamis terkurasi langsung dari akumulasi aktivitas naskah aktif
   const filteredStats = useMemo(() => {
-    if (statsFilter === 'all') {
-      return {
-        completedBooks: userStats.totalCompletedBooks,
-        pageCount: userStats.totalPageCount,
-        hoursRead: userStats.totalHoursRead,
-        label: isIndonesian ? 'Seluruh riwayat membaca tersimpan' : 'All saved reading history'
-      };
-    }
-
-    const todayStr = readingStreakService.getTodayDateStr();
-    const allProgressList = Object.values(allUserProgress);
-
-    // Helper untuk mengambil rentang N tanggal WIB terakhir (YYYY-MM-DD) secara murni tanpa pergeseran timezone
-    const getWibPastDateStrings = (days: number): string[] => {
-      const dates: string[] = [];
-      for (let i = 0; i < days; i++) {
-        dates.push(readingStreakService.getPreviousDateStr(todayStr, i));
-      }
-      return dates;
+    const labelMap: Record<'1d' | '1w' | '1m' | 'all', string> = {
+      '1d': isIndonesian ? 'Akumulasi aktivitas hari ini (buku aktif)' : 'Accumulated activity today (active books)',
+      '1w': isIndonesian ? 'Akumulasi 7 hari terakhir (buku aktif)' : 'Accumulated past 7 days (active books)',
+      '1m': isIndonesian ? 'Akumulasi 30 hari terakhir (buku aktif)' : 'Accumulated past 30 days (active books)',
+      all: isIndonesian ? 'Akumulasi seluruh aktivitas tersimpan (buku aktif)' : 'All saved reading history (active books)'
     };
 
-    const resolveWibDate = (ts?: string | null): string => {
-      if (!ts) return '';
-      if (/^\d{4}-\d{2}-\d{2}$/.test(ts)) return ts;
-      return readingStreakService.toWibDateStr(ts);
-    };
-
-    const isBookCompletedOnDates = (p: any, targetDates: string[]): boolean => {
-      const isCompleted = p.isCompleted || p.progressPercent >= 100 || (p.totalPages > 0 && p.page >= p.totalPages);
-      if (!isCompleted) return false;
-      const dateStr = resolveWibDate(p.completedAt || p.updatedAt || '');
-      return targetDates.includes(dateStr);
-    };
-
-    if (statsFilter === '1d') {
-      const todayProgressPages = allProgressList
-        .filter((p: any) => resolveWibDate(p.updatedAt || p.completedAt || '') === todayStr)
-        .reduce((acc: number, p: any) => acc + (p.page || 0), 0);
-
-      const pages = Math.max(todaySummary?.totalPages || 0, todayProgressPages, userStats.todayPages || 0);
-      const seconds = todaySummary?.totalSeconds || ((todaySummary?.totalMinutes || 0) * 60) || 0;
-      const hours = Number((seconds / 3600).toFixed(1));
-      const completedToday = allProgressList.filter(p => isBookCompletedOnDates(p, [todayStr])).length;
-
-      return {
-        completedBooks: completedToday,
-        pageCount: pages,
-        hoursRead: hours,
-        label: isIndonesian ? 'Akumulasi aktivitas hari ini' : 'Accumulated activity today'
-      };
-    }
-
-    if (statsFilter === '1w') {
-      const past7Dates = getWibPastDateStrings(7);
-      let pagesFromSummaries = 0;
-      let seconds = 0;
-      past7Dates.forEach(ds => {
-        const sum = allSummaries[ds];
-        if (sum) {
-          pagesFromSummaries += sum.totalPages || 0;
-          seconds += sum.totalSeconds || ((sum.totalMinutes || 0) * 60) || 0;
-        }
-      });
-
-      const pagesFromProgress7d = allProgressList
-        .filter((p: any) => {
-          const ds = resolveWibDate(p.updatedAt || p.completedAt || '');
-          return past7Dates.includes(ds);
-        })
-        .reduce((acc: number, p: any) => acc + (p.page || 0), 0);
-
-      const pages = Math.max(pagesFromSummaries, pagesFromProgress7d);
-      const completed7d = allProgressList.filter(p => isBookCompletedOnDates(p, past7Dates)).length;
-
-      return {
-        completedBooks: completed7d,
-        pageCount: pages,
-        hoursRead: Number((seconds / 3600).toFixed(1)),
-        label: isIndonesian ? 'Akumulasi 7 hari terakhir' : 'Accumulated past 7 days'
-      };
-    }
-
-    if (statsFilter === '1m') {
-      const past30Dates = getWibPastDateStrings(30);
-      let pagesFromSummaries = 0;
-      let seconds = 0;
-      past30Dates.forEach(ds => {
-        const sum = allSummaries[ds];
-        if (sum) {
-          pagesFromSummaries += sum.totalPages || 0;
-          seconds += sum.totalSeconds || ((sum.totalMinutes || 0) * 60) || 0;
-        }
-      });
-
-      const pagesFromProgress30d = allProgressList
-        .filter((p: any) => {
-          const ds = resolveWibDate(p.updatedAt || p.completedAt || '');
-          return past30Dates.includes(ds);
-        })
-        .reduce((acc: number, p: any) => acc + (p.page || 0), 0);
-
-      const pages = Math.max(pagesFromSummaries, pagesFromProgress30d);
-      const completed30d = allProgressList.filter(p => isBookCompletedOnDates(p, past30Dates)).length;
-
-      return {
-        completedBooks: completed30d,
-        pageCount: pages,
-        hoursRead: Number((seconds / 3600).toFixed(1)),
-        label: isIndonesian ? 'Akumulasi 30 hari terakhir' : 'Accumulated past 30 days'
-      };
-    }
+    const completedBooks = statsBreakdown.completedBooks.length;
+    const pageCount = statsBreakdown.pageProgressBooks.reduce(
+      (acc, item) => acc + (item.currentPage || 0),
+      0
+    );
+    const totalSeconds = statsBreakdown.readingDurationBooks.reduce(
+      (acc, item) => acc + (item.durationSeconds || 0),
+      0
+    );
+    const hoursRead = Number((totalSeconds / 3600).toFixed(1));
 
     return {
-      completedBooks: userStats.totalCompletedBooks,
-      pageCount: userStats.totalPageCount,
-      hoursRead: userStats.totalHoursRead,
-      label: ''
+      completedBooks,
+      pageCount,
+      hoursRead,
+      label: labelMap[statsFilter] || ''
     };
-  }, [statsFilter, userStats, todaySummary, allSummaries, allUserProgress, isIndonesian]);
+  }, [statsBreakdown, statsFilter, isIndonesian]);
 
   return (
     <div className="w-full flex-1 flex flex-col justify-between gap-2 sm:gap-3.5 lg:gap-5 min-h-0 select-none">
@@ -802,10 +750,10 @@ export function MemberDashboardView({
                     type="button"
                     onClick={() => {
                       if (isClickable) {
-                        const details = readingStreakService.getBookDetailsForDate(user?.id, item.dateStr);
+                        const details = readingStreakService.getBookDetailsForDate(user?.id, item.dateStr, verifiedValidBookIds);
                         setSelectedCalendarDay({
                           ...item,
-                          booksReadCount: details.length || item.booksReadCount,
+                          booksReadCount: details.length,
                           bookDetails: details
                         });
                       }
@@ -1073,6 +1021,9 @@ export function MemberDashboardView({
             colorGradient="from-[#166554] to-[#0D3222]"
             accentBorder="border-[#166554]/30"
             sublabel={t('statsCompletedSub')}
+            onClick={() => setSelectedStatsCard('completed')}
+            isActive={selectedStatsCard === 'completed'}
+            actionHint={isIndonesian ? 'Lihat buku selesai' : 'View finished'}
           />
 
           <Stats3DCard 
@@ -1082,6 +1033,9 @@ export function MemberDashboardView({
             colorGradient="from-amber-700 to-amber-900"
             accentBorder="border-amber-700/30"
             sublabel={t('statsPagesSub')}
+            onClick={() => setSelectedStatsCard('pages')}
+            isActive={selectedStatsCard === 'pages'}
+            actionHint={isIndonesian ? 'Cek halaman buku' : 'Inspect pages'}
           />
 
           <Stats3DCard 
@@ -1091,6 +1045,9 @@ export function MemberDashboardView({
             colorGradient="from-sky-700 to-sky-900"
             accentBorder="border-sky-700/30"
             sublabel={t('statsHoursSub')}
+            onClick={() => setSelectedStatsCard('hours')}
+            isActive={selectedStatsCard === 'hours'}
+            actionHint={isIndonesian ? 'Inspek durasi buku' : 'Inspect duration'}
           />
         </div>
       </div>
@@ -1106,15 +1063,425 @@ export function MemberDashboardView({
       </div>
 
       {/* 6. MODALS */}
+
+      {/* Modal Inspeksi Mendalam Statistik Literasi (Buku Selesai, Halaman Saat Ini, & Durasi Membaca) */}
+      {selectedStatsCard && (() => {
+        const activeItems =
+          selectedStatsCard === 'completed'
+            ? statsBreakdown.completedBooks
+            : selectedStatsCard === 'pages'
+            ? statsBreakdown.pageProgressBooks
+            : statsBreakdown.readingDurationBooks;
+
+        const maxDurationSecs = Math.max(
+          60,
+          ...statsBreakdown.readingDurationBooks.map((item) => item.durationSeconds || 0)
+        );
+
+        const headerTitle =
+          selectedStatsCard === 'completed'
+            ? (isIndonesian ? 'Inspeksi Naskah Selesai (100%)' : 'Completed Manuscripts Inspection')
+            : selectedStatsCard === 'pages'
+            ? (isIndonesian ? 'Inspeksi Halaman Saat Ini per Buku' : 'Current Page Progress per Book')
+            : (isIndonesian ? 'Inspeksi Durasi Membaca per Buku' : 'Reading Duration per Manuscript');
+
+        const headerDesc =
+          selectedStatsCard === 'completed'
+            ? (isIndonesian
+                ? 'Daftar buku yang telah Anda tuntaskan hingga halaman terakhir (100%). Klik buku untuk membuka kembali.'
+                : 'Books you have completed to the final page (100%). Click any book to open.')
+            : selectedStatsCard === 'pages'
+            ? (isIndonesian
+                ? 'Menampilkan sampul buku beserta posisi halaman terakhir yang sedang Anda baca saat ini.'
+                : 'Displays book covers and your current active page position for each manuscript.')
+            : (isIndonesian
+                ? 'Menampilkan sampul buku beserta akumulasi waktu baca (jam & menit) pada setiap naskah.'
+                : 'Displays book covers and accumulated reading duration (hours & minutes) per manuscript.');
+
+        return (
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/65 backdrop-blur-xs animate-fade-in overscroll-contain"
+            onClick={() => setSelectedStatsCard(null)}
+            role="dialog"
+            aria-modal="true"
+            aria-label={headerTitle}
+          >
+            <div
+              className="bg-white rounded-3xl max-w-xl w-full p-4 sm:p-6 shadow-2xl border border-[#2EAF90]/40 space-y-4 relative animate-scale-up max-h-[calc(100dvh-1.5rem)] sm:max-h-[90dvh] overflow-y-auto overscroll-contain flex flex-col"
+              onClick={(e) => e.stopPropagation()}
+            >
+              {/* Header Modal + Filter Rentang Waktu */}
+              <div className="flex items-start justify-between gap-3 pb-3 border-b border-stone-200 shrink-0">
+                <div className="flex items-start space-x-2.5 min-w-0">
+                  <div
+                    className={`p-2.5 rounded-2xl text-white shadow-xs shrink-0 bg-gradient-to-br ${
+                      selectedStatsCard === 'completed'
+                        ? 'from-[#166554] to-[#0D3222]'
+                        : selectedStatsCard === 'pages'
+                        ? 'from-amber-700 to-amber-900'
+                        : 'from-sky-700 to-sky-900'
+                    }`}
+                  >
+                    {selectedStatsCard === 'completed' && <BookmarkCheck className="w-4 h-4 sm:w-5 sm:h-5" />}
+                    {selectedStatsCard === 'pages' && <FileText className="w-4 h-4 sm:w-5 sm:h-5" />}
+                    {selectedStatsCard === 'hours' && <Clock className="w-4 h-4 sm:w-5 sm:h-5" />}
+                  </div>
+                  <div className="min-w-0">
+                    <h3 className="text-sm sm:text-base font-bold text-[#0D3222] font-serif leading-snug">
+                      {headerTitle}
+                    </h3>
+                    <p className="text-[11px] text-[#2E5244] leading-relaxed mt-0.5">
+                      {headerDesc}
+                    </p>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setSelectedStatsCard(null)}
+                  className="w-7 h-7 rounded-full bg-stone-100 hover:bg-stone-200 flex items-center justify-center text-stone-500 hover:text-stone-800 text-xs font-bold transition-all cursor-pointer shrink-0"
+                  aria-label={isIndonesian ? 'Tutup' : 'Close'}
+                >
+                  ✕
+                </button>
+              </div>
+
+              {/* Tab Navigasi 3 Kartu Statistik + Filter Waktu */}
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 shrink-0">
+                <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-[#FAF7F0] border border-[#2EAF90]/30 flex-1">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedStatsCard('completed')}
+                    className={`py-1.5 px-2 rounded-lg text-[11px] font-bold flex items-center justify-center gap-1 transition-all cursor-pointer ${
+                      selectedStatsCard === 'completed'
+                        ? 'bg-[#166554] text-[#2EAF90] shadow-2xs'
+                        : 'text-[#2E5244] hover:text-[#166554]'
+                    }`}
+                  >
+                    <BookmarkCheck className="w-3.5 h-3.5 shrink-0" />
+                    <span className="truncate">{isIndonesian ? 'Buku Selesai' : 'Finished'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedStatsCard('pages')}
+                    className={`py-1.5 px-2 rounded-lg text-[11px] font-bold flex items-center justify-center gap-1 transition-all cursor-pointer ${
+                      selectedStatsCard === 'pages'
+                        ? 'bg-amber-800 text-amber-100 shadow-2xs'
+                        : 'text-[#2E5244] hover:text-amber-900'
+                    }`}
+                  >
+                    <FileText className="w-3.5 h-3.5 shrink-0" />
+                    <span className="truncate">{isIndonesian ? 'Total Halaman' : 'Pages'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedStatsCard('hours')}
+                    className={`py-1.5 px-2 rounded-lg text-[11px] font-bold flex items-center justify-center gap-1 transition-all cursor-pointer ${
+                      selectedStatsCard === 'hours'
+                        ? 'bg-sky-800 text-sky-100 shadow-2xs'
+                        : 'text-[#2E5244] hover:text-sky-900'
+                    }`}
+                  >
+                    <Clock className="w-3.5 h-3.5 shrink-0" />
+                    <span className="truncate">{isIndonesian ? 'Durasi Baca' : 'Reading Time'}</span>
+                  </button>
+                </div>
+
+                <select
+                  aria-label={isIndonesian ? 'Filter rentang waktu statistik' : 'Filter statistics period'}
+                  value={statsFilter}
+                  onChange={(e) => setStatsFilter(e.target.value as '1d' | '1w' | '1m' | 'all')}
+                  className="py-1.5 px-2.5 rounded-xl bg-[#FAF7F0] border border-[#2EAF90]/40 text-[11px] font-bold text-[#166554] focus:outline-none cursor-pointer shrink-0"
+                >
+                  <option value="1d">{t('dashboardFilterToday')}</option>
+                  <option value="1w">{t('dashboardFilterThisWeek')}</option>
+                  <option value="1m">{t('dashboardFilterThisMonth')}</option>
+                  <option value="all">{t('dashboardFilterAllTime')}</option>
+                </select>
+              </div>
+
+              {/* Ringkasan Banner Angka Kartu Aktif */}
+              <div className="p-3 rounded-2xl bg-[#FAF7F0] border border-[#2EAF90]/30 flex items-center justify-between gap-3 shrink-0">
+                <div className="space-y-0.5">
+                  <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-[#2E5244] block">
+                    {selectedStatsCard === 'completed'
+                      ? t('dashboardStatCompletedBooks')
+                      : selectedStatsCard === 'pages'
+                      ? t('dashboardStatTotalPages')
+                      : t('dashboardStatHoursRead')}
+                  </span>
+                  <span className="text-lg sm:text-xl font-extrabold font-serif text-[#166554]">
+                    {selectedStatsCard === 'completed'
+                      ? `${filteredStats.completedBooks} ${isIndonesian ? 'Buku Tamat' : 'Completed Books'}`
+                      : selectedStatsCard === 'pages'
+                      ? `${filteredStats.pageCount} ${isIndonesian ? 'Halaman Tercatat' : 'Pages Recorded'}`
+                      : `${filteredStats.hoursRead} ${isIndonesian ? 'Jam Membaca' : 'Hours Read'}`}
+                  </span>
+                </div>
+                <span className="text-[11px] font-mono font-bold text-[#166554] bg-[#166554]/10 border border-[#166554]/20 px-2.5 py-1 rounded-full shrink-0">
+                  {activeItems.length} {isIndonesian ? 'Naskah' : 'Books'}
+                </span>
+              </div>
+
+              {/* Daftar Buku Hasil Inspeksi */}
+              <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain space-y-2.5 pr-1">
+                {activeItems.length > 0 ? (
+                  activeItems.map((item, idx) => {
+                    const matchedBook =
+                      catalogBooks.find((cb) => cb.id === item.bookId) ||
+                      catalogBooks.find(
+                        (cb) => cb.title.trim().toLowerCase() === (item.bookTitle || '').trim().toLowerCase()
+                      );
+                    const recentMatch = recentBooks.find((rb) => rb.book.id === (matchedBook?.id || item.bookId));
+                    const effectiveTitle = matchedBook?.title || item.bookTitle || 'Naskah Digital';
+                    const effectiveAuthor = item.author || matchedBook?.author || null;
+                    const effectiveDdc = item.ddcCode || matchedBook?.ddc_number || null;
+                    const effectiveCoverPath = item.coverPath || matchedBook?.cover_path || null;
+                    const effectiveTotalPages = item.totalPages || matchedBook?.page_count || 0;
+                    const durationRatio = Math.min(
+                      100,
+                      Math.max(6, Math.round(((item.durationSeconds || 60) / maxDurationSecs) * 100))
+                    );
+
+                    return (
+                      <div
+                        key={item.bookId || idx}
+                        onClick={() => {
+                          if (matchedBook) {
+                            setSelectedStatsCard(null);
+                            onReadBook(matchedBook, item.currentPage || 1);
+                          }
+                        }}
+                        role={matchedBook ? 'button' : undefined}
+                        tabIndex={matchedBook ? 0 : undefined}
+                        onKeyDown={
+                          matchedBook
+                            ? (e) => {
+                                if (e.key === 'Enter' || e.key === ' ') {
+                                  e.preventDefault();
+                                  setSelectedStatsCard(null);
+                                  onReadBook(matchedBook, item.currentPage || 1);
+                                }
+                              }
+                            : undefined
+                        }
+                        className={`group p-3 rounded-2xl bg-[#FAF7F0] border transition-all flex items-center gap-3.5 shadow-2xs ${
+                          item.isCompleted
+                            ? 'border-emerald-500/45 hover:border-emerald-600'
+                            : 'border-[#2EAF90]/35 hover:border-[#166554]/60'
+                        } ${matchedBook ? 'cursor-pointer hover:bg-[#F4EFE4] hover:shadow-sm' : ''}`}
+                      >
+                        {/* Sampul Buku 3D */}
+                        <ManuscriptBookCoverThumb
+                          title={effectiveTitle}
+                          author={effectiveAuthor}
+                          ddcCode={effectiveDdc}
+                          coverPath={effectiveCoverPath}
+                          initialCoverUrl={recentMatch?.coverUrl}
+                          isCompleted={item.isCompleted}
+                        />
+
+                        {/* Informasi Spesifik Sesuai Kartu yang Diinspeksi */}
+                        <div className="min-w-0 flex-1 space-y-1.5">
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0 flex-1">
+                              <h4 className="text-xs sm:text-[13px] font-bold text-[#0D3222] group-hover:text-[#166554] transition-colors font-serif leading-snug line-clamp-2">
+                                {effectiveTitle}
+                              </h4>
+                              {(effectiveAuthor || effectiveDdc) && (
+                                <div className="flex items-center gap-1.5 mt-0.5 text-[10px] text-[#2E5244] truncate">
+                                  {effectiveAuthor && <span className="truncate italic">{effectiveAuthor}</span>}
+                                  {effectiveAuthor && effectiveDdc && <span>&bull;</span>}
+                                  {effectiveDdc && (
+                                    <span className="font-mono font-semibold text-[#166554] shrink-0">
+                                      DDC {effectiveDdc}
+                                    </span>
+                                  )}
+                                </div>
+                              )}
+                            </div>
+
+                            {/* Badge Kanan Atas sesuai Mode Kartu */}
+                            {selectedStatsCard === 'completed' && (
+                              <span className="text-[10px] font-mono font-extrabold px-2 py-0.5 rounded-lg shrink-0 bg-emerald-100 text-emerald-900 border border-emerald-300 flex items-center gap-1">
+                                <CheckCircle2 className="w-3 h-3 text-emerald-600" />
+                                <span>100%</span>
+                              </span>
+                            )}
+
+                            {selectedStatsCard === 'pages' && (
+                              <span
+                                className={`text-[10px] font-mono font-extrabold px-2 py-0.5 rounded-lg shrink-0 border ${
+                                  item.isCompleted
+                                    ? 'bg-emerald-100 text-emerald-900 border-emerald-300'
+                                    : 'bg-amber-100/80 text-amber-950 border-amber-300'
+                                }`}
+                              >
+                                {isIndonesian ? `Hal. ${item.currentPage}` : `P. ${item.currentPage}`}
+                                {effectiveTotalPages > 0 ? ` / ${effectiveTotalPages}` : ''}
+                              </span>
+                            )}
+
+                            {selectedStatsCard === 'hours' && (
+                              <span className="text-[10px] font-mono font-extrabold px-2 py-0.5 rounded-lg shrink-0 bg-sky-100 text-sky-950 border border-sky-300 flex items-center gap-1">
+                                <Clock className="w-3 h-3 text-sky-700" />
+                                <span>{isIndonesian ? item.formattedDurationId : item.formattedDurationEn}</span>
+                              </span>
+                            )}
+                          </div>
+
+                          {/* Detail Baris Bawah & Progress Bar */}
+                          {selectedStatsCard === 'completed' && (
+                            <div className="space-y-1">
+                              <div className="flex items-center justify-between text-[10px] font-mono text-[#2E5244]">
+                                <span>
+                                  {isIndonesian ? 'Tuntas penuh:' : 'Completed:'}{' '}
+                                  <strong className="text-emerald-800">
+                                    {effectiveTotalPages > 0
+                                      ? `${effectiveTotalPages} / ${effectiveTotalPages} ${isIndonesian ? 'Halaman' : 'Pages'}`
+                                      : `${isIndonesian ? 'Hal.' : 'Page'} ${item.currentPage}`}
+                                  </strong>
+                                  {item.completedAt ? ` • ${item.completedAt.split('T')[0]}` : ''}
+                                </span>
+                                {matchedBook && (
+                                  <span className="text-[10px] font-bold text-[#166554] flex items-center gap-0.5">
+                                    <span>{isIndonesian ? 'Baca Ulang' : 'Re-read'}</span>
+                                    <ChevronRight className="w-3 h-3" />
+                                  </span>
+                                )}
+                              </div>
+                              <div className="w-full h-1.5 bg-emerald-200/70 rounded-full overflow-hidden">
+                                <div className="h-full w-full bg-gradient-to-r from-emerald-500 to-[#2EAF90] rounded-full" />
+                              </div>
+                            </div>
+                          )}
+
+                          {selectedStatsCard === 'pages' && (
+                            <div className="space-y-1">
+                              <div className="flex items-center justify-between text-[10px] font-mono text-[#2E5244]">
+                                <span>
+                                  {isIndonesian ? 'Halaman saat ini:' : 'Current page:'}{' '}
+                                  <strong className="text-[#166554] font-extrabold">
+                                    {isIndonesian ? 'Hal.' : 'Page'} {item.currentPage}
+                                  </strong>{' '}
+                                  {effectiveTotalPages > 0
+                                    ? `${isIndonesian ? 'dari' : 'of'} ${effectiveTotalPages} (${item.progressPercent}%)`
+                                    : `(${item.progressPercent}%)`}
+                                </span>
+                                {matchedBook && (
+                                  <span className="text-[10px] font-bold text-[#166554] flex items-center gap-0.5">
+                                    <span>{isIndonesian ? 'Lanjutkan' : 'Resume'}</span>
+                                    <ChevronRight className="w-3 h-3" />
+                                  </span>
+                                )}
+                              </div>
+                              <div className="w-full h-1.5 bg-stone-200/90 rounded-full overflow-hidden">
+                                <div
+                                  className={`h-full rounded-full transition-all duration-500 ${
+                                    item.isCompleted
+                                      ? 'bg-gradient-to-r from-emerald-500 to-[#2EAF90]'
+                                      : 'bg-gradient-to-r from-amber-600 to-amber-400'
+                                  }`}
+                                  style={{ width: `${Math.max(4, item.progressPercent)}%` }}
+                                />
+                              </div>
+                            </div>
+                          )}
+
+                          {selectedStatsCard === 'hours' && (
+                            <div className="space-y-1">
+                              <div className="flex items-center justify-between text-[10px] font-mono text-[#2E5244]">
+                                <span>
+                                  {isIndonesian ? 'Waktu dibaca:' : 'Time read:'}{' '}
+                                  <strong className="text-sky-900 font-extrabold">
+                                    {isIndonesian ? item.formattedDurationId : item.formattedDurationEn}
+                                  </strong>
+                                  {item.currentPage >= 1 && (
+                                    <span className="text-[#2E5244]">
+                                      {' '}
+                                      • {isIndonesian ? `Posisi Hal. ${item.currentPage}` : `At Page ${item.currentPage}`}
+                                    </span>
+                                  )}
+                                </span>
+                                {matchedBook && (
+                                  <span className="text-[10px] font-bold text-[#166554] flex items-center gap-0.5">
+                                    <span>{isIndonesian ? 'Buka' : 'Open'}</span>
+                                    <ChevronRight className="w-3 h-3" />
+                                  </span>
+                                )}
+                              </div>
+                              <div className="w-full h-1.5 bg-stone-200/90 rounded-full overflow-hidden">
+                                <div
+                                  className="h-full rounded-full bg-gradient-to-r from-sky-700 to-[#2EAF90] transition-all duration-500"
+                                  style={{ width: `${durationRatio}%` }}
+                                />
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })
+                ) : (
+                  <div className="p-6 rounded-2xl bg-[#FAF7F0]/70 border border-stone-200 text-center space-y-2.5">
+                    <p className="text-xs font-semibold text-[#0D3222]">
+                      {selectedStatsCard === 'completed'
+                        ? (isIndonesian
+                            ? 'Belum ada naskah buku yang selesai 100% pada periode ini.'
+                            : 'No completed manuscripts (100%) in this period yet.')
+                        : selectedStatsCard === 'pages'
+                        ? (isIndonesian
+                            ? 'Belum ada aktivitas halaman buku yang tercatat pada periode ini.'
+                            : 'No page progress recorded in this period yet.')
+                        : (isIndonesian
+                            ? 'Belum ada durasi membaca buku yang tercatat pada periode ini.'
+                            : 'No reading duration recorded in this period yet.')}
+                    </p>
+                    <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+                      {statsFilter !== 'all' && (
+                        <button
+                          type="button"
+                          onClick={() => setStatsFilter('all')}
+                          className="py-1.5 px-3 rounded-xl bg-white border border-[#166554]/30 text-[#166554] hover:bg-[#166554] hover:text-white text-xs font-bold transition-colors cursor-pointer"
+                        >
+                          {isIndonesian ? 'Tampilkan Semua Waktu' : 'Show All Time'}
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelectedStatsCard(null);
+                          onNavigateDiscover();
+                        }}
+                        className="py-1.5 px-3.5 rounded-xl bg-[#166554] text-[#2EAF90] hover:bg-[#0D3222] text-xs font-bold transition-colors cursor-pointer"
+                      >
+                        {isIndonesian ? 'Jelajahi Katalog Buku' : 'Explore Book Catalog'}
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setSelectedStatsCard(null)}
+                className="w-full py-2.5 rounded-xl bg-[#166554] hover:bg-[#0D3222] text-white font-bold text-xs shadow-md transition-all cursor-pointer shrink-0"
+              >
+                {isIndonesian ? 'Tutup Inspeksi Statistik' : 'Close Inspection'}
+              </button>
+            </div>
+          </div>
+        );
+      })()}
       
       {/* Modal Detail Aktivitas Kalender (Re-designed Reading Activity Details) */}
       {selectedCalendarDay && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/65 backdrop-blur-xs animate-fade-in"
+          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/65 backdrop-blur-xs animate-fade-in overscroll-contain"
           onClick={() => setSelectedCalendarDay(null)}
         >
           <div
-            className="bg-white rounded-3xl max-w-md w-full p-5 sm:p-6 shadow-2xl border border-[#2EAF90]/40 space-y-4 relative animate-scale-up max-h-[90vh] flex flex-col"
+            className="bg-white rounded-3xl max-w-md w-full p-4 sm:p-6 shadow-2xl border border-[#2EAF90]/40 space-y-4 relative animate-scale-up max-h-[calc(100dvh-1.5rem)] sm:max-h-[90dvh] overflow-y-auto overscroll-contain flex flex-col"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Header Modal */}
@@ -1377,11 +1744,11 @@ export function MemberDashboardView({
       {/* Modal Fullscreen Badge Showcase (Maktabah Honors Medallion) */}
       {selectedHonorBadge && (
         <div 
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-black/80 backdrop-blur-md animate-fade-in"
+          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/80 backdrop-blur-md animate-fade-in overscroll-contain"
           onClick={() => setSelectedHonorBadge(null)}
         >
           <div 
-            className="relative w-full max-w-lg bg-gradient-to-b from-[#0E2E20] via-[#14422F] to-[#0A2217] rounded-3xl p-6 sm:p-8 text-white border-2 border-[#2EAF90]/60 shadow-[0_25px_60px_-15px_rgba(0,0,0,0.8)] overflow-hidden animate-scale-up max-h-[92vh] overflow-y-auto space-y-5"
+            className="relative w-full max-w-lg bg-gradient-to-b from-[#0E2E20] via-[#14422F] to-[#0A2217] rounded-3xl p-5 sm:p-8 text-white border-2 border-[#2EAF90]/60 shadow-[0_25px_60px_-15px_rgba(0,0,0,0.8)] animate-scale-up max-h-[calc(100dvh-1.5rem)] sm:max-h-[92dvh] overflow-y-auto overscroll-contain space-y-5"
             onClick={(e) => e.stopPropagation()}
           >
             <div className={`absolute top-10 left-1/2 -translate-x-1/2 w-64 h-64 bg-gradient-to-tr ${selectedHonorBadge.accentGradient} opacity-30 rounded-full blur-3xl pointer-events-none animate-pulse`} />
@@ -1438,8 +1805,8 @@ export function MemberDashboardView({
 
       {/* Modal 6 Jenjang Maratib Al-Qurra' */}
       {showAllTiersModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-fade-in">
-          <div className="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-[#2EAF90]/40 space-y-4 relative animate-scale-up max-h-[90vh] flex flex-col">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-xs animate-fade-in overscroll-contain">
+          <div className="bg-white rounded-3xl max-w-lg w-full p-4 sm:p-6 shadow-2xl border border-[#2EAF90]/40 space-y-4 relative animate-scale-up max-h-[calc(100dvh-1.5rem)] sm:max-h-[90dvh] flex flex-col">
             <div className="flex items-center justify-between pb-3 border-b border-stone-200 shrink-0">
               <div className="flex items-center space-x-2">
                 <div className="p-2 rounded-xl bg-[#166554] text-[#2EAF90]">

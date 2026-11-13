@@ -1,5 +1,5 @@
 import { getSupabaseClient } from '../lib/supabase';
-import { compareDdcCodes, DiscoverSortOption } from '../lib/catalog-helpers';
+import { compareDdcCodes, DiscoverSortOption, rankRelatedBooks, RelatedBookMatch } from '../lib/catalog-helpers';
 import { DDC_MAIN_CLASSES } from './ddcReaderService';
 
 // Fallback staging loader untuk lingkungan pengujian Node.js (npm test) sahaja.
@@ -422,6 +422,62 @@ export const catalogService = {
     }
   },
 
+  async getRelatedBooks(targetBook: Book, limit = 4): Promise<RelatedBookMatch<Book>[]> {
+    const supabase = getSupabaseClient();
+    if (!supabase || !targetBook?.id) return [];
+
+    try {
+      const { data, error } = await supabase
+        .from('books')
+        .select('*, category:categories(*)')
+        .eq('status', 'published')
+        .is('deleted_at', null)
+        .neq('id', targetBook.id)
+        .limit(60);
+
+      if (error || !data || data.length === 0) return [];
+
+      const candidates = data as Book[];
+      const ranked = rankRelatedBooks(targetBook, candidates, limit);
+      if (ranked.length > 0) {
+        return ranked;
+      }
+
+      // Fallback ke buku terbit terbaru lain jika belum ada kecocokan DDC/kategori langsung
+      return candidates.slice(0, Math.max(1, limit)).map((b) => ({
+        book: b,
+        score: 1,
+        matchReasonId: b.category?.name || (b.ddc_number ? `DDC ${b.ddc_number}` : 'Koleksi Pilihan'),
+        matchReasonEn: b.category?.name || (b.ddc_number ? `DDC ${b.ddc_number}` : 'Featured Collection')
+      }));
+    } catch {
+      return [];
+    }
+  },
+
+  async getPublishedBookIds(): Promise<{ ids: string[]; error?: string }> {
+    const supabase = getSupabaseClient();
+    if (!supabase) return { ids: [], error: 'Klien Supabase tidak tersedia' };
+
+    try {
+      const { data, error } = await supabase
+        .from('books')
+        .select('id')
+        .eq('status', 'published')
+        .is('deleted_at', null);
+
+      if (error || !Array.isArray(data)) {
+        return { ids: [], error: error?.message || 'Gagal memuat daftar ID buku aktif' };
+      }
+      return { ids: data.map((row: any) => row.id).filter(Boolean) };
+    } catch (err) {
+      return {
+        ids: [],
+        error: err instanceof Error ? err.message : 'Gagal memuat daftar ID buku aktif'
+      };
+    }
+  },
+
   async createBook(
     bookData: Partial<Book>,
     coverFile?: File | null,
@@ -677,10 +733,14 @@ export const catalogService = {
         console.warn('Gagal mencatat archive book_activity:', logErr);
       }
 
-      // Copot otomatis dari Rak Katalog 3D Dashboard jika buku diarsipkan
+      // Copot otomatis dari Rak Katalog 3D Dashboard & bersihkan riwayat lokal jika buku diarsipkan
       try {
-        const { featuredBooksService } = await import('./featuredBooksService');
+        const [{ featuredBooksService }, { readingStreakService }] = await Promise.all([
+          import('./featuredBooksService'),
+          import('./readingStreakService')
+        ]);
         featuredBooksService.removeBookFromFeatured(bookId);
+        readingStreakService.removeBookFromAllLocalHistories(bookId);
       } catch {}
 
       return { success: true };
@@ -820,14 +880,14 @@ export const catalogService = {
         return { success: false, error: dbError.message };
       }
 
-      // 6. Bersihkan progres pembacaan lokal, cache halaman Flipbook, dan status tampil di Rak 3D Dashboard
+      // 6. Bersihkan progres pembacaan lokal, riwayat streak buku, cache halaman Flipbook, dan status tampil di Rak 3D Dashboard
       try {
-        const [{ readingProgressService }, { invalidateBookFlipbookCache }, { featuredBooksService }] = await Promise.all([
-          import('./readingProgressService'),
+        const [{ readingStreakService }, { invalidateBookFlipbookCache }, { featuredBooksService }] = await Promise.all([
+          import('./readingStreakService'),
           import('../lib/flipbookPageCache'),
           import('./featuredBooksService')
         ]);
-        readingProgressService.clearProgress(bookId);
+        readingStreakService.removeBookFromAllLocalHistories(bookId);
         featuredBooksService.removeBookFromFeatured(bookId);
         await invalidateBookFlipbookCache(bookId);
       } catch (e) {

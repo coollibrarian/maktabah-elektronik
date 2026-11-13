@@ -324,3 +324,128 @@ test('hasActiveDiscoverFilters, formatBookLanguageLabel & getVisiblePaginationPa
   assert.deepEqual(getVisiblePaginationPages(5, 10), [1, 'ellipsis', 4, 5, 6, 'ellipsis', 10]);
   assert.deepEqual(getVisiblePaginationPages(1, 10), [1, 2, 'ellipsis', 10]);
 });
+
+test('rankRelatedBooks: mengurutkan Naskah Serumpun berdasarkan kedekatan DDC, kategori, dan penulis serta mengecualikan buku target/draft', async () => {
+  const { extractDdcBase3Digits, rankRelatedBooks } = await import('./catalog-helpers');
+
+  assert.equal(extractDdcBase3Digits('297.122'), '297');
+  assert.equal(extractDdcBase3Digits('005.1'), '005');
+  assert.equal(extractDdcBase3Digits(null), null);
+
+  const targetBook = {
+    id: 'target-1',
+    title: 'Tafsir Al-Azhar Jilid 1',
+    author: 'Buya Hamka',
+    category_id: 'cat-tafsir',
+    ddc_code: '297.122',
+    language: 'id',
+    status: 'published',
+    deleted_at: null
+  };
+
+  const candidates = [
+    targetBook, // harus dikecualikan karena id sama
+    {
+      id: 'cand-exact-ddc',
+      title: 'Tafsir Al-Misbah',
+      author: 'M. Quraish Shihab',
+      category_id: 'cat-tafsir',
+      ddc_code: '297.122',
+      language: 'id',
+      status: 'published',
+      deleted_at: null
+    },
+    {
+      id: 'cand-base3-ddc',
+      title: 'Fiqih Sunnah',
+      author: 'Sayyid Sabiq',
+      category_id: 'cat-fiqih',
+      ddc_code: '297.14',
+      language: 'id',
+      status: 'published',
+      deleted_at: null
+    },
+    {
+      id: 'cand-same-author',
+      title: 'Tasawuf Modern',
+      author: 'Buya Hamka',
+      category_id: 'cat-akhlak',
+      ddc_code: '297.4',
+      language: 'id',
+      status: 'published',
+      deleted_at: null
+    },
+    {
+      id: 'cand-draft',
+      title: 'Naskah Draft Internal',
+      author: 'Buya Hamka',
+      category_id: 'cat-tafsir',
+      ddc_code: '297.122',
+      language: 'id',
+      status: 'draft',
+      deleted_at: null
+    },
+    {
+      id: 'cand-unrelated',
+      title: 'Algoritma Pemrograman',
+      author: 'Rinaldi Munir',
+      category_id: 'cat-komputer',
+      ddc_code: '005.1',
+      language: 'en',
+      status: 'published',
+      deleted_at: null
+    }
+  ];
+
+  const ranked = rankRelatedBooks(targetBook, candidates, 4);
+  assert.equal(ranked.length, 3);
+  assert.equal(ranked[0].book.id, 'cand-exact-ddc');
+  assert.equal(ranked[0].matchReasonId, 'DDC 297.122');
+  assert.ok(ranked.some((r) => r.book.id === 'cand-same-author'));
+  assert.ok(ranked.some((r) => r.book.id === 'cand-base3-ddc'));
+  assert.equal(ranked.some((r) => r.book.id === 'cand-draft'), false);
+  assert.equal(ranked.some((r) => r.book.id === 'target-1'), false);
+});
+
+test('recentSearchService: menyimpan, mendeduplikasi, membatasi maks 6 kata kunci, dan mengisolasi riwayat pencarian per user', async () => {
+  const { addRecentSearchTerm, removeRecentSearchTerm, recentSearchService } = await import('./catalog-helpers');
+
+  let list: string[] = [];
+  list = addRecentSearchTerm(list, '  Tafsir   Al-Misbah ');
+  assert.deepEqual(list, ['Tafsir Al-Misbah']);
+
+  // Deduplikasi case-insensitive memindahkan kata kunci ke urutan paling awal
+  list = addRecentSearchTerm(list, 'Fiqih Sunnah');
+  list = addRecentSearchTerm(list, 'tafsir al-misbah');
+  assert.deepEqual(list, ['tafsir al-misbah', 'Fiqih Sunnah']);
+
+  // Batas maksimal 6 item
+  for (let i = 1; i <= 7; i++) {
+    list = addRecentSearchTerm(list, `Kata Kunci ${i}`);
+  }
+  assert.equal(list.length, 6);
+  assert.equal(list[0], 'Kata Kunci 7');
+
+  list = removeRecentSearchTerm(list, 'kata kunci 7');
+  assert.equal(list.length, 5);
+
+  // Uji penyimpanan terisolasi per userId via recentSearchService
+  const userA = 'member-search-a';
+  const userB = 'member-search-b';
+  recentSearchService.clearRecentSearches(userA);
+  recentSearchService.clearRecentSearches(userB);
+
+  recentSearchService.saveSearchTerm('Naskah Turats', userA);
+  recentSearchService.saveSearchTerm('297', userA);
+  recentSearchService.saveSearchTerm('Kecerdasan Buatan', userB);
+
+  assert.deepEqual(recentSearchService.getRecentSearches(userA), ['297', 'Naskah Turats']);
+  assert.deepEqual(recentSearchService.getRecentSearches(userB), ['Kecerdasan Buatan']);
+
+  recentSearchService.removeSearchTerm('297', userA);
+  assert.deepEqual(recentSearchService.getRecentSearches(userA), ['Naskah Turats']);
+
+  recentSearchService.clearRecentSearches(userA);
+  assert.deepEqual(recentSearchService.getRecentSearches(userA), []);
+});
+

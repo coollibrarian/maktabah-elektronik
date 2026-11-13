@@ -72,9 +72,9 @@ export function MemberCardModal({ isOpen, onClose, profile }: MemberCardModalPro
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200 overscroll-contain">
       {/* Container Modal */}
-      <div className="relative w-full max-w-2xl bg-white rounded-3xl shadow-2xl border border-[#2EAF90]/30 overflow-hidden flex flex-col max-h-[92vh]">
+      <div className="relative w-full max-w-2xl bg-white rounded-3xl shadow-2xl border border-[#2EAF90]/30 overflow-hidden flex flex-col max-h-[calc(100dvh-1.25rem)] sm:max-h-[92dvh]">
         {/* Header Modal */}
         <div className="px-5 py-4 bg-gradient-to-r from-[#166554] to-[#0D3222] text-white flex items-center justify-between border-b border-[#2EAF90]/40 shrink-0">
           <div className="flex items-center space-x-2.5">
@@ -102,7 +102,7 @@ export function MemberCardModal({ isOpen, onClose, profile }: MemberCardModalPro
         </div>
 
         {/* Body Modal: Area Pratinjau Kartu Interaktif */}
-        <div className="p-4 sm:p-6 overflow-y-auto space-y-5 bg-[#FAF7F0]">
+        <div className="p-4 sm:p-6 overflow-y-auto overscroll-contain space-y-5 bg-[#FAF7F0]">
           {/* Bar Info Nomor & Salin Cepat */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 p-3.5 rounded-2xl bg-white border border-[#2EAF90]/20 shadow-xs">
             <div className="flex items-center space-x-2.5">

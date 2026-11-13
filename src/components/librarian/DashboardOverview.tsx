@@ -313,16 +313,16 @@ export function DashboardOverview({ onNavigateToTab }: DashboardOverviewProps) {
 
       {/* Tab SOP Guide Khusus Mobile & Tablet */}
       {mobilePanelTab === 'guide' && (
-        <div className="lg:hidden flex-1 min-h-0 overflow-hidden flex flex-col justify-center">
+        <div className="lg:hidden flex flex-col justify-center">
           <DashboardGuide defaultOpen={true} />
         </div>
       )}
 
       {/* Grid Distribusi Kategori & Status DDC */}
-      <div className={`${mobilePanelTab === 'guide' || mobilePanelTab === 'shelf3d' ? 'hidden lg:grid' : 'grid flex-1 min-h-0'} grid-cols-1 lg:grid-cols-2 gap-3 lg:gap-4`}>
+      <div className={`${mobilePanelTab === 'guide' || mobilePanelTab === 'shelf3d' ? 'hidden lg:grid' : 'grid'} grid-cols-1 lg:grid-cols-2 gap-3 lg:gap-4`}>
         {/* Distribusi Koleksi Berdasarkan Kategori */}
-        <div className={`${mobilePanelTab === 'categories' ? 'flex' : 'hidden lg:flex'} p-3.5 sm:p-4 lg:p-5 rounded-2xl bg-white border border-[#2EAF90]/20 shadow-2xs flex-col justify-between min-h-0 overflow-hidden`}>
-          <div className="flex flex-col h-full min-h-0">
+        <div className={`${mobilePanelTab === 'categories' ? 'flex' : 'hidden lg:flex'} p-3.5 sm:p-4 lg:p-5 rounded-2xl bg-white border border-[#2EAF90]/20 shadow-2xs flex-col justify-between`}>
+          <div className="flex flex-col h-full">
             <div className="flex items-center justify-between pb-2 border-b border-gray-100 mb-2.5 shrink-0">
               <div className="flex items-center space-x-2">
                 <FolderTree className="w-4 h-4 text-[#166554]" />
@@ -340,7 +340,7 @@ export function DashboardOverview({ onNavigateToTab }: DashboardOverviewProps) {
             {categories.length === 0 ? (
               <p className="text-xs text-gray-400 py-6 text-center my-auto">Belum ada kategori yang ditambahkan.</p>
             ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-2 sm:gap-2.5 content-start flex-1 min-h-0 overflow-hidden">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-2 sm:gap-2.5 content-start flex-1">
                 {categories.slice(0, 6).map((c) => {
                   const count = categoryDistribution[c.id] || 0;
                   const percentage = activeBooksCount > 0 ? Math.round((count / activeBooksCount) * 100) : 0;
@@ -365,8 +365,8 @@ export function DashboardOverview({ onNavigateToTab }: DashboardOverviewProps) {
         </div>
 
         {/* Status Verifikasi Klasifikasi DDC & Riwayat Audit Terkini */}
-        <div className={`${mobilePanelTab === 'activity' ? 'flex' : 'hidden lg:flex'} p-3.5 sm:p-4 lg:p-5 rounded-2xl bg-white border border-[#2EAF90]/20 shadow-2xs flex-col justify-between min-h-0 overflow-hidden`}>
-          <div className="flex flex-col h-full min-h-0">
+        <div className={`${mobilePanelTab === 'activity' ? 'flex' : 'hidden lg:flex'} p-3.5 sm:p-4 lg:p-5 rounded-2xl bg-white border border-[#2EAF90]/20 shadow-2xs flex-col justify-between`}>
+          <div className="flex flex-col h-full">
             <div className="flex items-center justify-between pb-2 border-b border-gray-100 mb-2.5 shrink-0">
               <div className="flex items-center space-x-2">
                 <Activity className="w-4 h-4 text-[#166554]" />
@@ -384,7 +384,7 @@ export function DashboardOverview({ onNavigateToTab }: DashboardOverviewProps) {
             {recentActivities.length === 0 ? (
               <p className="text-xs text-gray-400 py-6 text-center my-auto">Belum ada aktivitas katalog tercatat.</p>
             ) : (
-              <div className="space-y-1.5 sm:space-y-2 flex-1 min-h-0 overflow-hidden">
+              <div className="space-y-1.5 sm:space-y-2 flex-1">
                 {recentActivities.slice(0, 4).map((a) => (
                   <div key={a.id} className="p-2 sm:p-2.5 rounded-xl bg-[#FAF7F0]/50 border border-[#2EAF90]/20 flex items-center justify-between text-xs">
                     <div className="truncate mr-2">

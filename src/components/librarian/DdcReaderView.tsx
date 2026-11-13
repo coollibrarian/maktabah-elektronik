@@ -232,7 +232,7 @@ export function DdcReaderView({ dbReferences = [] }: DdcReaderViewProps) {
   return (
     <div className="space-y-6">
       {/* Bilah Atas: Tombol Kembali, Judul Divisi, & Pencarian */}
-      <div className="bg-white rounded-3xl p-5 border border-[#2EAF90]/20 shadow-sm space-y-4 sticky top-2 z-10">
+      <div className="bg-white rounded-3xl p-5 border border-[#2EAF90]/20 shadow-sm space-y-4 sticky top-[4.5rem] md:top-3 z-20">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           {/* Tombol Kembali ke Halaman 10 Kelas Utama */}
           <button

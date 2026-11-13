@@ -62,6 +62,12 @@ function MainApp() {
     prevUserRef.current = user;
   }, [user]);
 
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, behavior: 'auto' });
+    }
+  }, [publicRoute, user?.id, isRecoveryMode, isBookOpening]);
+
   // Jalur Pengujian Visual PDF Reader (Hanya Mode Pengembang)
   if (import.meta.env.DEV && typeof window !== 'undefined' && window.location.search.includes('test_reader=1')) {
     const sampleBook: Book = {
@@ -115,7 +121,7 @@ function MainApp() {
       updated_at: '2026-11-04T08:30:00Z'
     };
     return (
-      <div className="min-h-screen bg-[#FAF7F0] p-6 flex flex-col items-center justify-center">
+      <div className="min-h-[100dvh] bg-[#FAF7F0] p-6 flex flex-col items-center justify-center">
         <MemberCardModal
           isOpen={true}
           onClose={() => {
@@ -145,7 +151,7 @@ function MainApp() {
   // 1. Loading Screen selama status sesi & role diperiksa (Mencegah kedipan katalog privat)
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-[#FAF7F0] flex flex-col items-center justify-center p-4">
+      <div className="min-h-[100dvh] bg-[#FAF7F0] flex flex-col items-center justify-center p-4">
         <MaktabahLogo
           size="hero"
           imageClassName="h-32 sm:h-40 w-auto mb-3 animate-pulse"
@@ -222,8 +228,8 @@ function MainApp() {
 
       {/* Modal Tinjau Migration (HANYA DITAMPILKAN PADA DEV ENVIRONMENT) */}
       {import.meta.env.DEV && showSqlMigrationModal && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-2xl w-full p-6 shadow-2xl border border-[#2EAF90]/30 max-h-[85vh] flex flex-col justify-between">
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 overscroll-contain">
+          <div className="bg-white rounded-3xl max-w-2xl w-full p-6 shadow-2xl border border-[#2EAF90]/30 max-h-[calc(100dvh-2rem)] sm:max-h-[85dvh] overflow-y-auto overscroll-contain flex flex-col justify-between">
             <div>
               <div className="flex items-center justify-between pb-3 border-b border-gray-100">
                 <div className="flex items-center space-x-2">

@@ -2,8 +2,10 @@ import React, { useEffect, useState, useCallback, useRef } from 'react';
 import { ChevronUp, ChevronDown, ChevronsUp, ChevronsDown } from 'lucide-react';
 
 interface MobileScreenScrollButtonsProps {
-  /** Ref ke elemen kontainer scroll utama (<main>) */
-  scrollContainerRef: React.RefObject<HTMLElement | null>;
+  /** Ref opsional ke kontainer scroll khusus; bila tidak ada atau pakai window scroll, gunakan document scroll */
+  scrollContainerRef?: React.RefObject<HTMLElement | null>;
+  /** Mode scroll dokumen utama (window/documentElement) — default true agar seragam untuk satu scrollbar halaman */
+  useWindowScroll?: boolean;
   /** Key aktif (mis. activeMenu / activeView) untuk mereset posisi & memperbarui metrik scroll */
   activeViewKey?: string;
   /** Varian warna sesuai area: 'librarian' (hijau-emas gelap) atau 'member' (hijau zamrud-emas) */
@@ -12,6 +14,7 @@ interface MobileScreenScrollButtonsProps {
 
 export const MobileScreenScrollButtons: React.FC<MobileScreenScrollButtonsProps> = ({
   scrollContainerRef,
+  useWindowScroll = true,
   activeViewKey,
   variant = 'librarian',
 }) => {
@@ -22,6 +25,32 @@ export const MobileScreenScrollButtons: React.FC<MobileScreenScrollButtonsProps>
   const [isInteracting, setIsInteracting] = useState(false);
   const holdIntervalRef = useRef<number | null>(null);
   const idleTimeoutRef = useRef<number | null>(null);
+
+  const getScrollMetrics = useCallback(() => {
+    if (!useWindowScroll && scrollContainerRef?.current) {
+      const el = scrollContainerRef.current;
+      return {
+        isWindow: false as const,
+        el,
+        scrollTop: el.scrollTop,
+        scrollHeight: el.scrollHeight,
+        clientHeight: el.clientHeight,
+      };
+    }
+
+    const docEl = document.scrollingElement || document.documentElement;
+    const scrollTop = window.scrollY ?? window.pageYOffset ?? docEl.scrollTop ?? 0;
+    const clientHeight = window.innerHeight || docEl.clientHeight || 0;
+    const scrollHeight = Math.max(docEl.scrollHeight, document.body?.scrollHeight || 0);
+
+    return {
+      isWindow: true as const,
+      el: null,
+      scrollTop,
+      scrollHeight,
+      clientHeight,
+    };
+  }, [scrollContainerRef, useWindowScroll]);
 
   const pulseActiveState = useCallback(() => {
     setIsInteracting(true);
@@ -34,10 +63,7 @@ export const MobileScreenScrollButtons: React.FC<MobileScreenScrollButtonsProps>
   }, []);
 
   const updateScrollMetrics = useCallback(() => {
-    const el = scrollContainerRef.current;
-    if (!el) return;
-
-    const { scrollTop, scrollHeight, clientHeight } = el;
+    const { scrollTop, scrollHeight, clientHeight } = getScrollMetrics();
     const maxScroll = Math.max(0, scrollHeight - clientHeight);
     const scrollable = maxScroll > 24;
 
@@ -47,14 +73,16 @@ export const MobileScreenScrollButtons: React.FC<MobileScreenScrollButtonsProps>
     setScrollProgress(
       maxScroll > 0 ? Math.min(100, Math.max(0, Math.round((scrollTop / maxScroll) * 100))) : 0
     );
-  }, [scrollContainerRef]);
+  }, [getScrollMetrics]);
 
   // Reset scroll ke atas saat berpindah menu utama & pantau perubahan ukuran konten
   useEffect(() => {
-    const el = scrollContainerRef.current;
-    if (!el) return;
-
-    el.scrollTo({ top: 0, behavior: 'auto' });
+    const { isWindow, el } = getScrollMetrics();
+    if (isWindow) {
+      window.scrollTo({ top: 0, behavior: 'auto' });
+    } else if (el) {
+      el.scrollTo({ top: 0, behavior: 'auto' });
+    }
     updateScrollMetrics();
 
     const timer1 = window.setTimeout(updateScrollMetrics, 120);
@@ -64,12 +92,9 @@ export const MobileScreenScrollButtons: React.FC<MobileScreenScrollButtonsProps>
       window.clearTimeout(timer1);
       window.clearTimeout(timer2);
     };
-  }, [activeViewKey, scrollContainerRef, updateScrollMetrics]);
+  }, [activeViewKey, getScrollMetrics, updateScrollMetrics]);
 
   useEffect(() => {
-    const el = scrollContainerRef.current;
-    if (!el) return;
-
     updateScrollMetrics();
 
     const handleScroll = () => {
@@ -77,7 +102,12 @@ export const MobileScreenScrollButtons: React.FC<MobileScreenScrollButtonsProps>
       pulseActiveState();
     };
 
-    el.addEventListener('scroll', handleScroll, { passive: true });
+    const targetEl = !useWindowScroll ? scrollContainerRef?.current : null;
+    if (targetEl) {
+      targetEl.addEventListener('scroll', handleScroll, { passive: true });
+    } else {
+      window.addEventListener('scroll', handleScroll, { passive: true });
+    }
     window.addEventListener('resize', updateScrollMetrics, { passive: true });
 
     let resizeObserver: ResizeObserver | null = null;
@@ -85,9 +115,16 @@ export const MobileScreenScrollButtons: React.FC<MobileScreenScrollButtonsProps>
       resizeObserver = new ResizeObserver(() => {
         updateScrollMetrics();
       });
-      resizeObserver.observe(el);
-      if (el.firstElementChild) {
-        resizeObserver.observe(el.firstElementChild);
+      if (targetEl) {
+        resizeObserver.observe(targetEl);
+        if (targetEl.firstElementChild) {
+          resizeObserver.observe(targetEl.firstElementChild);
+        }
+      } else {
+        resizeObserver.observe(document.documentElement);
+        if (document.body) {
+          resizeObserver.observe(document.body);
+        }
       }
     }
 
@@ -96,16 +133,23 @@ export const MobileScreenScrollButtons: React.FC<MobileScreenScrollButtonsProps>
       mutationObserver = new MutationObserver(() => {
         updateScrollMetrics();
       });
-      mutationObserver.observe(el, { childList: true, subtree: true });
+      const observeRoot = targetEl || scrollContainerRef?.current || document.body;
+      if (observeRoot) {
+        mutationObserver.observe(observeRoot, { childList: true, subtree: true });
+      }
     }
 
     return () => {
-      el.removeEventListener('scroll', handleScroll);
+      if (targetEl) {
+        targetEl.removeEventListener('scroll', handleScroll);
+      } else {
+        window.removeEventListener('scroll', handleScroll);
+      }
       window.removeEventListener('resize', updateScrollMetrics);
       if (resizeObserver) resizeObserver.disconnect();
       if (mutationObserver) mutationObserver.disconnect();
     };
-  }, [scrollContainerRef, updateScrollMetrics, pulseActiveState]);
+  }, [scrollContainerRef, useWindowScroll, updateScrollMetrics, pulseActiveState]);
 
   const stopHoldScroll = useCallback(() => {
     if (holdIntervalRef.current !== null) {
@@ -125,29 +169,31 @@ export const MobileScreenScrollButtons: React.FC<MobileScreenScrollButtonsProps>
 
   const scrollByStep = useCallback(
     (direction: 'up' | 'down', smooth = true) => {
-      const el = scrollContainerRef.current;
-      if (!el) return;
+      const { isWindow, el, clientHeight } = getScrollMetrics();
       pulseActiveState();
-      const step = Math.max(220, Math.round(el.clientHeight * 0.65));
-      el.scrollBy({
-        top: direction === 'up' ? -step : step,
-        behavior: smooth ? 'smooth' : 'auto',
-      });
+      const step = Math.max(220, Math.round(clientHeight * 0.65));
+      const delta = direction === 'up' ? -step : step;
+      if (isWindow) {
+        window.scrollBy({ top: delta, behavior: smooth ? 'smooth' : 'auto' });
+      } else if (el) {
+        el.scrollBy({ top: delta, behavior: smooth ? 'smooth' : 'auto' });
+      }
     },
-    [scrollContainerRef, pulseActiveState]
+    [getScrollMetrics, pulseActiveState]
   );
 
   const scrollToEdge = useCallback(
     (edge: 'top' | 'bottom') => {
-      const el = scrollContainerRef.current;
-      if (!el) return;
+      const { isWindow, el, scrollHeight } = getScrollMetrics();
       pulseActiveState();
-      el.scrollTo({
-        top: edge === 'top' ? 0 : el.scrollHeight,
-        behavior: 'smooth',
-      });
+      const targetTop = edge === 'top' ? 0 : scrollHeight;
+      if (isWindow) {
+        window.scrollTo({ top: targetTop, behavior: 'smooth' });
+      } else if (el) {
+        el.scrollTo({ top: targetTop, behavior: 'smooth' });
+      }
     },
-    [scrollContainerRef, pulseActiveState]
+    [getScrollMetrics, pulseActiveState]
   );
 
   const startHoldScroll = useCallback(
@@ -155,15 +201,16 @@ export const MobileScreenScrollButtons: React.FC<MobileScreenScrollButtonsProps>
       pulseActiveState();
       stopHoldScroll();
       holdIntervalRef.current = window.setInterval(() => {
-        const el = scrollContainerRef.current;
-        if (!el) return;
-        el.scrollBy({
-          top: direction === 'up' ? -90 : 90,
-          behavior: 'auto',
-        });
+        const { isWindow, el } = getScrollMetrics();
+        const delta = direction === 'up' ? -90 : 90;
+        if (isWindow) {
+          window.scrollBy({ top: delta, behavior: 'auto' });
+        } else if (el) {
+          el.scrollBy({ top: delta, behavior: 'auto' });
+        }
       }, 60);
     },
-    [scrollContainerRef, stopHoldScroll, pulseActiveState]
+    [getScrollMetrics, stopHoldScroll, pulseActiveState]
   );
 
   if (!isScrollable) {

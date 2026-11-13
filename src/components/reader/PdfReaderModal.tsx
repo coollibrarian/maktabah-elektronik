@@ -480,15 +480,18 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
       // Cek apakah ada parameter initialPage atau riwayat memori bacaan tersimpan
       if (initialPage && initialPage >= 1 && initialPage <= doc.numPages) {
         hasUserInteractedRef.current = true;
+        lastRecordedPageRef.current = initialPage;
         setCurrentPage(initialPage);
         setPageInput(initialPage.toString());
       } else if (savedProgress && savedProgress.page > 1 && savedProgress.page <= doc.numPages) {
         hasUserInteractedRef.current = false;
+        lastRecordedPageRef.current = savedProgress.page;
         setResumePrompt({ page: savedProgress.page, progressPercent: savedProgress.progressPercent });
         setCurrentPage(1);
         setPageInput('1');
       } else {
         hasUserInteractedRef.current = false;
+        lastRecordedPageRef.current = 1;
         setCurrentPage(1);
         setPageInput('1');
       }
@@ -575,7 +578,7 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
       supabase.from('reading_sessions').insert({
         user_id: userId,
         book_id: book.id,
-        pages_read: pagesDelta > 0 ? pagesDelta : curPage,
+        pages_read: pagesDelta,
         duration_minutes: durMins,
         duration_seconds: secondsToFlush,
         is_completed: isDone,
@@ -1679,6 +1682,17 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
     willChange: textZoom > 1 ? 'transform' : 'auto',
   };
 
+  useEffect(() => {
+    const prevBodyOverflow = document.body.style.overflow;
+    const prevHtmlOverflow = document.documentElement.style.overflow;
+    document.body.style.overflow = 'hidden';
+    document.documentElement.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prevBodyOverflow;
+      document.documentElement.style.overflow = prevHtmlOverflow;
+    };
+  }, []);
+
   return (
     <div 
       ref={containerRef}
@@ -1687,7 +1701,7 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
       aria-label={`Pembaca Naskah Digital: ${book.title}`}
       onTouchStart={handleTouchStart}
       onTouchEnd={handleTouchEnd}
-      className={`fixed inset-0 z-50 flex flex-col select-none ${themeConfig.appBg} transition-colors duration-200`}
+      className={`fixed inset-0 z-50 flex flex-col select-none overscroll-contain ${themeConfig.appBg} transition-colors duration-200`}
     >
       {/* 1. Header Pembaca Flipbook HTML5 (Responsif Mobile, Tablet, Desktop — Tombol X Selalu Terlihat) */}
       <header className={`${themeConfig.headerBg} border-b shadow-sm z-20 shrink-0`}>

@@ -23,7 +23,8 @@ import {
   Palette,
   RotateCcw,
   BookmarkCheck,
-  LayoutDashboard
+  LayoutDashboard,
+  History
 } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { useTheme } from '../../contexts/ThemeContext';
@@ -55,7 +56,8 @@ import {
   getBookIdsByReadStatus,
   getContinueReadingStripItems,
   getVisiblePaginationPages,
-  hasActiveDiscoverFilters
+  hasActiveDiscoverFilters,
+  recentSearchService
 } from '../../lib/catalog-helpers';
 import { triggerMaktabahRefresh } from '../../lib/navigation-helpers';
 import { Sparkles } from 'lucide-react';
@@ -71,6 +73,9 @@ export function MemberShell() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [desktopSidebarOpen, setDesktopSidebarOpen] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
+  const [recentSearches, setRecentSearches] = useState<string[]>(() =>
+    recentSearchService.getRecentSearches(user?.id)
+  );
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [selectedLanguage, setSelectedLanguage] = useState<string>('all');
   const [selectedDdcClass, setSelectedDdcClass] = useState<string>('all');
@@ -91,6 +96,37 @@ export function MemberShell() {
   const mainScrollRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
+    setRecentSearches(recentSearchService.getRecentSearches(user?.id));
+  }, [user?.id]);
+
+  // Simpan otomatis kata kunci pencarian ke Riwayat Pencarian Cepat setelah pengguna selesai mengetik (debounce 900ms)
+  useEffect(() => {
+    const clean = searchQuery.trim();
+    if (clean.length < 2) return;
+    const timer = setTimeout(() => {
+      setRecentSearches(recentSearchService.saveSearchTerm(clean, user?.id));
+    }, 900);
+    return () => clearTimeout(timer);
+  }, [searchQuery, user?.id]);
+
+  const handleCommitRecentSearch = (term: string) => {
+    const clean = term.trim();
+    if (clean.length >= 2) {
+      setRecentSearches(recentSearchService.saveSearchTerm(clean, user?.id));
+    }
+  };
+
+  const handleRemoveRecentSearch = (term: string, e?: React.MouseEvent) => {
+    if (e) e.stopPropagation();
+    setRecentSearches(recentSearchService.removeSearchTerm(term, user?.id));
+  };
+
+  const handleClearAllRecentSearches = () => {
+    recentSearchService.clearRecentSearches(user?.id);
+    setRecentSearches([]);
+  };
+
+  useEffect(() => {
     const checkViewport = () => {
       setIsDesktopViewport(window.innerWidth >= 1024);
     };
@@ -102,6 +138,21 @@ export function MemberShell() {
   useEffect(() => {
     setDiscoverPage(1);
   }, [searchQuery, selectedCategory, selectedLanguage, selectedDdcClass, selectedReadStatus, sortBy, isDesktopViewport]);
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, behavior: 'auto' });
+    }
+  }, [activeMenu]);
+
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [mobileMenuOpen]);
 
   const cycleTheme = () => {
     if (theme === 'light') setTheme('brown');
@@ -335,8 +386,8 @@ export function MemberShell() {
     const totalPages = Math.max(1, Math.ceil(totalDiscoverCount / discoverPageSize));
     const bounded = Math.min(Math.max(1, nextPage), totalPages);
     setDiscoverPage(bounded);
-    if (mainScrollRef.current) {
-      mainScrollRef.current.scrollTo({ top: 0, behavior: 'smooth' });
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     }
   };
 
@@ -409,7 +460,7 @@ export function MemberShell() {
 
 
   return (
-    <div className="h-[100dvh] max-h-[100dvh] overflow-hidden bg-[#FAF7F0] flex flex-col md:flex-row text-[#0D3222] font-sans">
+    <div className="min-h-[100dvh] bg-[#FAF7F0] flex flex-col md:flex-row text-[#0D3222] font-sans">
       {/* Mobile Drawer Backdrop */}
       {mobileMenuOpen && (
         <div 
@@ -419,8 +470,8 @@ export function MemberShell() {
         />
       )}
 
-      {/* Mobile Header (Compact Single Bar) */}
-      <header className="md:hidden flex items-center justify-between px-3 py-1.5 h-16 bg-white border-b border-[#2EAF90]/25 shrink-0 z-30">
+      {/* Mobile Header (Compact Sticky Top Bar) */}
+      <header className="md:hidden sticky top-0 z-30 flex items-center justify-between px-3 py-1.5 h-16 bg-white/95 backdrop-blur-sm border-b border-[#2EAF90]/25 shrink-0">
         <MaktabahLogo
           size="sm"
           imageClassName="h-13 sm:h-14 w-auto"
@@ -449,19 +500,19 @@ export function MemberShell() {
       {/* Sidebar Desktop & Mobile Drawer (Fixed/Sticky Menetap Tidak Ikut Scroll) */}
       <aside className={`
         ${mobileMenuOpen 
-          ? 'fixed inset-y-0 left-0 z-50 w-72 max-w-[85vw] shadow-2xl flex' 
+          ? 'fixed inset-y-0 left-0 z-50 w-72 max-w-[85vw] h-[100dvh] shadow-2xl flex' 
           : desktopSidebarOpen 
-          ? 'hidden md:flex md:w-64' 
+          ? 'hidden md:flex md:w-64 md:sticky md:top-0 md:h-[100dvh]' 
           : 'hidden'
         }
-        h-full md:h-screen md:sticky md:top-0 bg-white border-r border-[#2EAF90]/25 p-5 flex-col justify-between shrink-0 overflow-y-auto transition-all duration-300
+        bg-white border-r border-[#2EAF90]/25 p-4 flex-col justify-between shrink-0 overflow-y-auto overscroll-contain transition-all duration-300
       `}>
-        <div className="space-y-6">
+        <div className="space-y-4">
           {/* Logo 3D Transparan Resmi (Tanpa Bungkus Kotak, Lebih Besar) & Tombol Hamburger */}
-          <div className="flex items-center justify-between px-1 pt-1 gap-2">
+          <div className="flex items-center justify-between px-1 pt-0.5 gap-2">
             <MaktabahLogo
               size="md"
-              imageClassName="h-20 sm:h-24 w-auto"
+              imageClassName="h-16 sm:h-20 w-auto"
               onClick={triggerMaktabahRefresh}
               title="Klik untuk memuat ulang halaman (Refresh)"
             />
@@ -588,7 +639,7 @@ export function MemberShell() {
         </div>
 
         {/* Profil Singkat & Theme Switcher di Bawah Sidebar */}
-        <div className="p-3 rounded-2xl bg-[#FAF7F0]/50 border border-[#2EAF90]/20 mt-6 space-y-2.5">
+        <div className="p-3 rounded-2xl bg-[#FAF7F0]/50 border border-[#2EAF90]/20 mt-4 space-y-2.5">
           {/* Quick Theme Switcher */}
           <div className="flex items-center justify-between p-1 rounded-xl bg-white/70 border border-[#2EAF90]/30 shadow-2xs">
             <button
@@ -674,13 +725,12 @@ export function MemberShell() {
         </div>
       </aside>
 
-      {/* Konten Utama Area Pemustaka (Smooth Scrollable di Semua Ukuran Layar) */}
+      {/* Konten Utama Area Pemustaka (Single Document Scroll — Bebas Double Scrollbar di Semua Layar) */}
       <main
         ref={mainScrollRef}
-        className="flex-1 h-full min-h-0 overflow-y-auto overflow-x-hidden overscroll-y-contain touch-pan-y p-2 sm:p-3.5 md:p-4 lg:p-6 pb-2 sm:pb-4 lg:pb-6"
+        className="flex-1 min-w-0 min-h-[calc(100dvh-4rem)] md:min-h-[100dvh] flex flex-col justify-between overflow-x-clip p-2.5 sm:p-3.5 md:p-4 lg:p-6 pb-4 sm:pb-5 lg:pb-6"
       >
-        <div className="min-h-full flex flex-col justify-between">
-          <div className="w-full flex-1 flex flex-col min-h-0">
+        <div className="w-full flex-1 flex flex-col min-h-0">
           {/* Tombol Hamburger Buka Sidebar di Desktop (Hanya muncul saat sidebar ditutup) */}
         {!desktopSidebarOpen && (
           <div className="hidden md:flex items-center mb-2 lg:mb-3 shrink-0">
@@ -722,6 +772,11 @@ export function MemberShell() {
                     type="text"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        handleCommitRecentSearch(searchQuery);
+                      }
+                    }}
                     placeholder={t('searchBookPlaceholder')}
                     className="w-full min-h-[40px] pl-8 lg:pl-10 pr-8 lg:pr-9 py-1.5 lg:py-2 rounded-xl bg-white border border-[#2EAF90]/25 text-xs text-[#0D3222] focus:outline-none focus:border-[#166554] focus:ring-1 focus:ring-[#166554] shadow-2xs placeholder:text-gray-400"
                   />
@@ -772,6 +827,67 @@ export function MemberShell() {
                   )}
                 </div>
               </div>
+
+              {/* Strip Riwayat Pencarian Cepat (Recent Searches) */}
+              {recentSearches.length > 0 && (
+                <div
+                  data-testid="discover-recent-searches"
+                  className="flex items-center gap-1.5 overflow-x-auto pb-0.5 shelf-scrollbar"
+                >
+                  <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#2E5244] whitespace-nowrap shrink-0 pr-0.5">
+                    <History className="w-3 h-3 text-[#2EAF90]" />
+                    <span>{isIndonesian ? 'Pencarian Terakhir:' : 'Recent:'}</span>
+                  </span>
+
+                  {recentSearches.map((term) => {
+                    const isCurrentSearch = searchQuery.trim().toLowerCase() === term.toLowerCase();
+                    return (
+                      <div
+                        key={term}
+                        className={`inline-flex items-center rounded-full border text-[11px] font-medium transition-all shrink-0 ${
+                          isCurrentSearch
+                            ? 'bg-[#166554] text-[#2EAF90] border-[#166554] shadow-2xs'
+                            : 'bg-white text-[#0D3222] border-[#2EAF90]/30 hover:border-[#166554]/50 hover:bg-[#FAF7F0]'
+                        }`}
+                      >
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSearchQuery(term);
+                            handleCommitRecentSearch(term);
+                          }}
+                          className="pl-2.5 pr-1.5 py-0.5 cursor-pointer truncate max-w-[160px]"
+                          title={isIndonesian ? `Cari ulang "${term}"` : `Search "${term}" again`}
+                        >
+                          {term}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={(e) => handleRemoveRecentSearch(term, e)}
+                          className={`pr-2 pl-0.5 py-0.5 rounded-r-full transition-colors cursor-pointer ${
+                            isCurrentSearch
+                              ? 'text-[#2EAF90]/80 hover:text-white'
+                              : 'text-stone-400 hover:text-rose-600'
+                          }`}
+                          title={isIndonesian ? `Hapus "${term}" dari riwayat` : `Remove "${term}"`}
+                          aria-label={isIndonesian ? `Hapus ${term}` : `Remove ${term}`}
+                        >
+                          <X className="w-3 h-3" />
+                        </button>
+                      </div>
+                    );
+                  })}
+
+                  <button
+                    type="button"
+                    onClick={handleClearAllRecentSearches}
+                    className="ml-1 px-2 py-0.5 rounded-full text-[10px] font-semibold text-stone-500 hover:text-rose-700 hover:bg-rose-50 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                    title={isIndonesian ? 'Bersihkan seluruh riwayat pencarian' : 'Clear all recent searches'}
+                  >
+                    {isIndonesian ? 'Hapus Riwayat' : 'Clear All'}
+                  </button>
+                </div>
+              )}
 
               {/* Baris Filter Sekunder: Kategori, Bahasa, Kelas DDC Utama, Status Baca */}
               <div className="flex items-center gap-2 overflow-x-auto pb-1 sm:pb-0 sm:flex-wrap shelf-scrollbar">
@@ -993,8 +1109,8 @@ export function MemberShell() {
                   {/* Mobile & Tablet (< 1024px): 4 Buku per halaman dari server-side query */}
                   <div
                     key={`discover-mobile-page-${safeDiscoverPage}`}
-                    className={`lg:hidden flex-1 min-h-0 overflow-hidden grid grid-cols-2 ${
-                      books.length <= 2 ? 'grid-rows-1' : 'grid-rows-2'
+                    className={`lg:hidden grid grid-cols-2 ${
+                      books.length <= 2 ? 'grid-rows-1' : ''
                     } gap-2.5 sm:gap-3.5 animate-slide-smooth ${loadingCatalog ? 'opacity-60 transition-opacity' : ''}`}
                   >
                     {books.map((b) => (
@@ -1396,17 +1512,17 @@ export function MemberShell() {
             </div>
           );
         })()}
-          </div>
-
-          {/* Footer Resmi Pemustaka Sesuai Desain: Diletakkan dipaling bawah setelah seluruh konten selesai */}
-          <AppFooter role="member" activeMenu={activeMenu} />
         </div>
+
+        {/* Footer Resmi Pemustaka Sesuai Desain: Diletakkan dipaling bawah setelah seluruh konten selesai */}
+        <AppFooter role="member" activeMenu={activeMenu} />
       </main>
 
       {/* Tombol Navigasi Scroll Layar Mobile (Memudahkan Pemustaka/User Scroll ke Atas/Bawah di Layar Mobile) */}
       <MobileScreenScrollButtons
+        useWindowScroll={true}
         scrollContainerRef={mainScrollRef}
-        activeViewKey={`${activeMenu}-${discoverPage}-${categoriesPage}-${libraryPage}-${favouritesPage}`}
+        activeViewKey={`${activeMenu}-${discoverPage}-${categoriesPage}-${libraryPage}-${favouritesPage}-${libraryReadStatusFilter}-${selectedCategory}`}
         variant="member"
       />
 
@@ -1421,6 +1537,7 @@ export function MemberShell() {
           onToggleLibrary={handleToggleLibrary}
           onToggleFavourite={handleToggleFavourite}
           onReadBook={handleReadBook}
+          onSelectBook={setSelectedBookForDetail}
         />
       )}
 

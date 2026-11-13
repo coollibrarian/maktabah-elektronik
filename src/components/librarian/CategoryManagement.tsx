@@ -708,8 +708,8 @@ export function CategoryManagement({ onSelectCategory }: CategoryManagementProps
       {/* MODAL PENGATURAN WARNA FOLDER UNIK (+ WARNA CUSTOM PUSTAKAWAN)        */}
       {/* ===================================================================== */}
       {showColorSettingsModal && (
-        <div className="fixed inset-0 bg-black/65 backdrop-blur-xs z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-2xl w-full p-5 sm:p-6 shadow-2xl border border-[#2EAF90]/30 space-y-4 max-h-[92vh] overflow-y-auto">
+        <div className="fixed inset-0 bg-black/65 backdrop-blur-xs z-50 flex items-center justify-center p-3 sm:p-4 overscroll-contain">
+          <div className="bg-white rounded-3xl max-w-2xl w-full p-5 sm:p-6 shadow-2xl border border-[#2EAF90]/30 space-y-4 max-h-[calc(100dvh-1.5rem)] sm:max-h-[92dvh] overflow-y-auto overscroll-contain">
             <div className="flex items-center justify-between pb-3 border-b border-gray-100">
               <div className="flex items-center space-x-2.5">
                 <div className="w-8 h-8 rounded-xl bg-[#166554] flex items-center justify-center text-[#2EAF90]">
@@ -988,8 +988,8 @@ export function CategoryManagement({ onSelectCategory }: CategoryManagementProps
       {/* MODAL TAMBAH / EDIT KATEGORI (+ WARNA FOLDER & WARNA CUSTOM)          */}
       {/* ===================================================================== */}
       {showModal && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-xs z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-[#2EAF90]/20 space-y-4 max-h-[92vh] overflow-y-auto">
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-xs z-50 flex items-center justify-center p-3 sm:p-4 overscroll-contain">
+          <div className="bg-white rounded-3xl max-w-lg w-full p-5 sm:p-6 shadow-2xl border border-[#2EAF90]/20 space-y-4 max-h-[calc(100dvh-1.5rem)] sm:max-h-[92dvh] overflow-y-auto overscroll-contain">
             <div className="flex items-center justify-between pb-3 border-b border-gray-100">
               <div className="flex items-center space-x-2">
                 <div className="w-7 h-7 rounded-lg bg-[#166554] flex items-center justify-center text-[#2EAF90]">
@@ -1305,8 +1305,8 @@ export function CategoryManagement({ onSelectCategory }: CategoryManagementProps
       {/* MODAL KONFIRMASI HAPUS KATEGORI                                       */}
       {/* ===================================================================== */}
       {deleteTargetCategory && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-xs z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-red-200 space-y-4">
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-xs z-50 flex items-center justify-center p-3 sm:p-4 overscroll-contain">
+          <div className="bg-white rounded-3xl max-w-md w-full max-h-[calc(100dvh-1.5rem)] sm:max-h-[90dvh] overflow-y-auto overscroll-contain p-5 sm:p-6 shadow-2xl border border-red-200 space-y-4">
             <div className="flex items-center space-x-3 pb-3 border-b border-gray-100">
               <div className="w-10 h-10 rounded-2xl bg-red-100 text-red-600 flex items-center justify-center shrink-0">
                 <Trash2 className="w-5 h-5" />

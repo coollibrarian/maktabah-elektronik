@@ -162,6 +162,25 @@ export interface DailyBookDetail {
   coverPath?: string | null;
   author?: string | null;
   ddcCode?: string | null;
+  durationSeconds?: number;
+  pagesRead?: number;
+}
+
+export interface LiteracyBookStatItem {
+  bookId: string;
+  bookTitle: string;
+  author: string | null;
+  ddcCode: string | null;
+  coverPath: string | null;
+  currentPage: number;
+  totalPages: number;
+  progressPercent: number;
+  isCompleted: boolean;
+  completedAt: string | null;
+  updatedAt: string;
+  durationSeconds: number;
+  formattedDurationId: string;
+  formattedDurationEn: string;
 }
 
 export interface ReadingDailySummary {
@@ -546,8 +565,12 @@ class ReadingStreakService {
         totalPages: 0,
         coverPath: params.coverPath || null,
         author: params.author || null,
-        ddcCode: params.ddcCode || null
+        ddcCode: params.ddcCode || null,
+        durationSeconds: 0,
+        pagesRead: 0
       };
+      existingDetail.durationSeconds = (existingDetail.durationSeconds || 0) + addedSeconds;
+      existingDetail.pagesRead = (existingDetail.pagesRead || 0) + addedPages;
       if (params.bookTitle) {
         existingDetail.bookTitle = params.bookTitle;
       }
@@ -639,11 +662,12 @@ class ReadingStreakService {
 
   /**
    * Mengkalkulasi statistik membaca aktual pengguna secara dinamis dari
-   * riwayat membaca, progres buku, dan ringkasan harian per pengguna.
+   * riwayat membaca, progres buku, dan ringkasan harian per pengguna (hanya buku yang masih ada/aktif).
    */
   public getCalculatedUserStats(
     userId: string = 'default_user', 
-    allProgressMap?: Record<string, { page: number; totalPages: number; progressPercent: number; isCompleted?: boolean; updatedAt?: string; completedAt?: string | null }>
+    allProgressMap?: Record<string, { page: number; totalPages: number; progressPercent: number; isCompleted?: boolean; updatedAt?: string; completedAt?: string | null }>,
+    validBookIds?: Set<string> | null
   ): {
     totalCompletedBooks: number;
     totalPageCount: number;
@@ -653,58 +677,102 @@ class ReadingStreakService {
     avgMinutesPerDay: number;
     totalActiveDays: number;
   } {
-    const profile = this.getStreakProfile(userId);
     const summaries = this.getDailySummaries(userId);
     const todayStr = this.getTodayDateStr();
 
-    const effectiveProgressMap =
+    const rawProgressMap =
       allProgressMap && Object.keys(allProgressMap).length > 0
         ? allProgressMap
         : readingProgressService.getAllProgress(userId);
 
-    const summaryValues = Object.values(summaries);
-    const totalSecondsRecorded = summaryValues.reduce(
-      (acc, s) => acc + (s.totalSeconds ?? (s.totalMinutes || 0) * 60),
-      0
-    );
-    const totalMinutesRecorded = Math.floor(totalSecondsRecorded / 60);
-    const totalPagesFromSummaries = summaryValues.reduce((acc, s) => acc + (s.totalPages || 0), 0);
-    const activeDaysCount = Math.max(
-      1,
-      summaryValues.filter(s => (s.totalSeconds ?? 0) > 0 || (s.totalMinutes || 0) > 0 || s.isQualified).length
-    );
-
-    let completedFromProgress = 0;
-    let totalPagesFromProgress = 0;
-    let todayPagesFromProgress = 0;
-
-    if (effectiveProgressMap) {
-      const progressItems = Object.values(effectiveProgressMap);
-      completedFromProgress = progressItems.filter(
-        (p: any) => p.isCompleted || p.progressPercent >= 100 || (p.totalPages > 0 && p.page >= p.totalPages)
-      ).length;
-      totalPagesFromProgress = progressItems.reduce((acc: number, p: any) => acc + (p.page || 0), 0);
-      todayPagesFromProgress = progressItems
-        .filter((p: any) => {
-          const ts = p.updatedAt || p.completedAt || '';
-          if (!ts) return false;
-          return ts.startsWith(todayStr) || this.toWibDateStr(ts) === todayStr;
-        })
-        .reduce((acc: number, p: any) => acc + (p.page || 0), 0);
+    const effectiveProgressMap: Record<string, any> = {};
+    if (rawProgressMap) {
+      Object.entries(rawProgressMap).forEach(([bId, prog]) => {
+        if (!validBookIds || validBookIds.has(bId)) {
+          effectiveProgressMap[bId] = prog;
+        }
+      });
     }
 
-    const todaySummary = summaries[todayStr];
-    const todayPages = Math.max(todaySummary?.totalPages || 0, todayPagesFromProgress);
-    const todayMinutes = todaySummary?.totalMinutes ?? Math.floor((todaySummary?.totalSeconds || 0) / 60);
+    const breakdownAll = this.getLiteracyStatsBreakdown(userId, 'all', effectiveProgressMap, validBookIds);
+    const breakdownToday = this.getLiteracyStatsBreakdown(userId, '1d', effectiveProgressMap, validBookIds);
 
-    const totalCompletedBooks = Math.max(completedFromProgress, profile.totalCompletedBooks || 0);
-    const totalPageCount = Math.max(totalPagesFromProgress, totalPagesFromSummaries, profile.totalPageCount || 0);
-    const rawHours = Math.max(totalSecondsRecorded / 3600, totalMinutesRecorded / 60, profile.totalHoursRead || 0);
-    const totalHoursRead = Number(rawHours.toFixed(1));
+    // Hitung hari aktif dan total detik/menit terkurasi (mengecualikan hari yang seluruh bukunya sudah dihapus)
+    let curatedSecondsAll = 0;
+    let curatedPagesFromSummaries = 0;
+    let activeDaysCount = 0;
+
+    Object.values(summaries).forEach((s) => {
+      if (!s) return;
+      const dayBookIds = Array.from(
+        new Set([...(s.booksRead || []), ...Object.keys(s.bookDetails || {})])
+      ).filter(Boolean);
+
+      if (validBookIds) {
+        if (dayBookIds.length > 0 && !dayBookIds.some((id) => validBookIds.has(id))) {
+          return; // Semua buku pada hari ini sudah terhapus
+        }
+        if (dayBookIds.length === 0 && validBookIds.size === 0) {
+          return;
+        }
+      }
+
+      const daySec = s.totalSeconds ?? (s.totalMinutes || 0) * 60;
+      if (daySec > 0 || (s.totalMinutes || 0) > 0 || s.isQualified) {
+        activeDaysCount += 1;
+      }
+      curatedSecondsAll += daySec;
+      curatedPagesFromSummaries += s.totalPages || 0;
+    });
+
+    activeDaysCount = Math.max(1, activeDaysCount);
+
+    // Akumulasi detik baca aktual dari naskah yang masih ada (mencegah sisa durasi buku terhapus tertinggal)
+    const breakdownSecondsAll = breakdownAll.readingDurationBooks.reduce(
+      (acc, item) => acc + (item.durationSeconds || 0),
+      0
+    );
+    const hasAttributedOrValidFilter = Boolean(validBookIds) || breakdownAll.readingDurationBooks.length > 0;
+    const effectiveTotalSeconds = hasAttributedOrValidFilter ? breakdownSecondsAll : curatedSecondsAll;
+    const effectiveTotalMinutes = Math.floor(effectiveTotalSeconds / 60);
+
+    // Total buku selesai 100% dari buku yang masih ada (tidak memakai Math.max terhadap cache profil lama)
+    const totalCompletedBooks = breakdownAll.completedBooks.length;
+
+    // Total halaman terkurasi: akumulasi posisi halaman aktif dari semua buku yang masih ada
+    const pagesFromBreakdownAll = breakdownAll.pageProgressBooks.reduce(
+      (acc, item) => acc + (item.currentPage || 0),
+      0
+    );
+    const totalPageCount =
+      breakdownAll.pageProgressBooks.length > 0 || validBookIds
+        ? pagesFromBreakdownAll
+        : curatedPagesFromSummaries;
+
+    const totalHoursRead = Number((effectiveTotalSeconds / 3600).toFixed(1));
+
+    const breakdownTodayPages = breakdownToday.pageProgressBooks.reduce(
+      (acc, item) => acc + (item.currentPage || 0),
+      0
+    );
+    const breakdownTodaySeconds = breakdownToday.readingDurationBooks.reduce(
+      (acc, item) => acc + (item.durationSeconds || 0),
+      0
+    );
+
+    const todaySummary = summaries[todayStr];
+    const todayPages =
+      breakdownToday.pageProgressBooks.length > 0 || validBookIds
+        ? breakdownTodayPages
+        : (todaySummary?.totalPages || 0);
+    const todayMinutes =
+      breakdownToday.readingDurationBooks.length > 0 || validBookIds
+        ? Math.floor(breakdownTodaySeconds / 60)
+        : (todaySummary?.totalMinutes ?? Math.floor((todaySummary?.totalSeconds || 0) / 60));
 
     const avgMinutesPerDay = Math.round(
-      totalMinutesRecorded > 0 && activeDaysCount > 0
-        ? totalMinutesRecorded / activeDaysCount 
+      effectiveTotalMinutes > 0 && activeDaysCount > 0
+        ? effectiveTotalMinutes / activeDaysCount
         : 0
     );
 
@@ -811,19 +879,43 @@ class ReadingStreakService {
       progressMap?: Record<string, any>;
       loginDates?: string[];
       xpPoints?: number;
-    } | null
+    } | null,
+    validBookIds?: Set<string> | null
   ): UserStreakProfile {
     if (!userId || userId === 'guest') {
       return this.getStreakProfile(userId);
     }
 
+    // Jika daftar validBookIds tersedia, saring row & cloud snapshot agar hanya naskah aktif yang dipertahankan
+    const isRowBookActive = (row: any): boolean => {
+      const bId = row?.book_id;
+      if (!bId) return false;
+      if (validBookIds) return validBookIds.has(bId);
+      if (row.book && (row.book.status && row.book.status !== 'published')) return false;
+      if (row.book && row.book.deleted_at) return false;
+      return true;
+    };
+
+    const curatedSessionRows = sessionRows.filter(isRowBookActive);
+    const curatedLibraryRows = libraryRows.filter(isRowBookActive);
+
+    const curatedCloudProgressMap: Record<string, any> | null = cloudSnapshot?.progressMap
+      ? Object.fromEntries(
+          Object.entries(cloudSnapshot.progressMap).filter(([bId]) => !validBookIds || validBookIds.has(bId))
+        )
+      : null;
+
     // Hidrasi progres buku per naskah terlebih dahulu agar semua perangkat memiliki daftar bacaan aktif yang sama
     readingProgressService.hydrateFromCloudData(
       userId,
-      libraryRows,
-      sessionRows,
-      cloudSnapshot?.progressMap || null
+      curatedLibraryRows,
+      curatedSessionRows,
+      curatedCloudProgressMap
     );
+
+    if (validBookIds) {
+      this.purgeDeletedBooks(userId, validBookIds);
+    }
 
     const summaries = this.getDailySummaries(userId);
     const activeDates = new Set<string>();
@@ -833,10 +925,40 @@ class ReadingStreakService {
     if (cloudSnapshot?.dailySummaries && typeof cloudSnapshot.dailySummaries === 'object') {
       Object.entries(cloudSnapshot.dailySummaries).forEach(([dateStr, cs]) => {
         if (!dateStr || !cs) return;
+        const csBookIds = Array.from(
+          new Set([...(cs.booksRead || []), ...Object.keys(cs.bookDetails || {})])
+        ).filter(Boolean);
+        if (validBookIds) {
+          if (csBookIds.length > 0 && !csBookIds.some((id) => validBookIds.has(id))) {
+            return; // Abaikan ringkasan hari dari cloud snapshot jika seluruh bukunya sudah terhapus
+          }
+          if (csBookIds.length === 0 && validBookIds.size === 0) {
+            return;
+          }
+        }
+
+        const filteredCsBooks = validBookIds
+          ? (cs.booksRead || []).filter((id) => validBookIds.has(id))
+          : (cs.booksRead || []);
+        const filteredCsDetails: Record<string, DailyBookDetail> = {};
+        if (cs.bookDetails) {
+          Object.entries(cs.bookDetails).forEach(([id, det]) => {
+            if (!validBookIds || validBookIds.has(id)) {
+              filteredCsDetails[id] = det;
+            }
+          });
+        }
+
         activeDates.add(dateStr);
         const existing = summaries[dateStr];
-        const csSecs = cs.totalSeconds ?? (cs.totalMinutes || 0) * 60;
-        const csMins = Math.max(cs.totalMinutes || 0, Math.floor(csSecs / 60));
+        let csSecs = cs.totalSeconds ?? (cs.totalMinutes || 0) * 60;
+        if (validBookIds && csBookIds.length > filteredCsBooks.length) {
+          const keptExplicit = Object.values(filteredCsDetails).reduce((acc, d) => acc + (d.durationSeconds || 0), 0);
+          csSecs = keptExplicit > 0
+            ? keptExplicit
+            : Math.round((csSecs * filteredCsBooks.length) / Math.max(1, csBookIds.length));
+        }
+        const csMins = Math.floor(csSecs / 60);
 
         if (!existing) {
           summaries[dateStr] = {
@@ -844,9 +966,9 @@ class ReadingStreakService {
             totalSeconds: csSecs,
             totalMinutes: csMins,
             totalPages: cs.totalPages || 0,
-            booksRead: Array.from(new Set(cs.booksRead || [])),
+            booksRead: Array.from(new Set(filteredCsBooks)),
             ddcCodes: Array.from(new Set(cs.ddcCodes || [])),
-            bookDetails: cs.bookDetails ? { ...cs.bookDetails } : {},
+            bookDetails: filteredCsDetails,
             isQualified: Boolean(cs.isQualified || csSecs >= 300 || csMins >= 5),
             isTargetMet: Boolean(cs.isTargetMet || csMins >= 15)
           };
@@ -856,9 +978,9 @@ class ReadingStreakService {
           const mergedSecs = Math.max(prevSecs, csSecs);
           const mergedMins = Math.max(existing.totalMinutes || 0, csMins, Math.floor(mergedSecs / 60));
           const mergedPages = Math.max(existing.totalPages || 0, cs.totalPages || 0);
-          const mergedBooks = Array.from(new Set([...(existing.booksRead || []), ...(cs.booksRead || [])]));
+          const mergedBooks = Array.from(new Set([...(existing.booksRead || []), ...filteredCsBooks]));
           const mergedDdc = Array.from(new Set([...(existing.ddcCodes || []), ...(cs.ddcCodes || [])]));
-          const mergedDetails = { ...(existing.bookDetails || {}), ...(cs.bookDetails || {}) };
+          const mergedDetails = { ...(existing.bookDetails || {}), ...filteredCsDetails };
           const mergedQualified = Boolean(existing.isQualified || cs.isQualified || mergedSecs >= 300 || mergedMins >= 5);
           const mergedTargetMet = Boolean(existing.isTargetMet || cs.isTargetMet || mergedMins >= 15);
 
@@ -897,7 +1019,7 @@ class ReadingStreakService {
       bookDetails: Record<string, DailyBookDetail>;
     }> = {};
 
-    sessionRows.forEach((row: any) => {
+    curatedSessionRows.forEach((row: any) => {
       if (!row?.created_at) return;
       const dateStr = this.toWibDateStr(row.created_at);
       if (!dateStr) return;
@@ -937,7 +1059,9 @@ class ReadingStreakService {
           totalPages,
           coverPath: row.book?.cover_path || existingBook?.coverPath || null,
           author: row.book?.author || existingBook?.author || null,
-          ddcCode: row.book?.ddc_number ? String(row.book.ddc_number) : (existingBook?.ddcCode || null)
+          ddcCode: row.book?.ddc_number ? String(row.book.ddc_number) : (existingBook?.ddcCode || null),
+          durationSeconds: (existingBook?.durationSeconds || 0) + addedSeconds,
+          pagesRead: (existingBook?.pagesRead || 0) + pages
         };
       }
 
@@ -947,7 +1071,7 @@ class ReadingStreakService {
     });
 
     // 2. Catat juga aktivitas dari my_library.last_read_at ke dalam dailyAgg & activeDates
-    libraryRows.forEach((row: any) => {
+    curatedLibraryRows.forEach((row: any) => {
       const ts = row?.last_read_at || row?.added_at;
       if (!ts) return;
       const dStr = this.toWibDateStr(ts);
@@ -978,7 +1102,9 @@ class ReadingStreakService {
           totalPages: Number(row.book?.page_count) || existingBook?.totalPages || 0,
           coverPath: row.book?.cover_path || existingBook?.coverPath || null,
           author: row.book?.author || existingBook?.author || null,
-          ddcCode: row.book?.ddc_number ? String(row.book.ddc_number) : (existingBook?.ddcCode || null)
+          ddcCode: row.book?.ddc_number ? String(row.book.ddc_number) : (existingBook?.ddcCode || null),
+          durationSeconds: existingBook?.durationSeconds || 0,
+          pagesRead: existingBook?.pagesRead || libPage
         };
       }
     });
@@ -1011,7 +1137,25 @@ class ReadingStreakService {
         const mergedPages = Math.max(existing.totalPages || 0, effectiveAggPages);
         const mergedBooks = Array.from(new Set([...(existing.booksRead || []), ...Array.from(agg.booksRead)]));
         const mergedDdc = Array.from(new Set([...(existing.ddcCodes || []), ...Array.from(agg.ddcCodes)]));
-        const mergedDetails = { ...(existing.bookDetails || {}), ...agg.bookDetails };
+        const mergedDetails: Record<string, DailyBookDetail> = { ...(existing.bookDetails || {}) };
+        Object.entries(agg.bookDetails).forEach(([bId, aggDet]) => {
+          const prevDet = mergedDetails[bId];
+          if (!prevDet) {
+            mergedDetails[bId] = { ...aggDet };
+          } else {
+            mergedDetails[bId] = {
+              ...prevDet,
+              ...aggDet,
+              lastReadPage: Math.max(prevDet.lastReadPage || 1, aggDet.lastReadPage || 1),
+              totalPages: Math.max(prevDet.totalPages || 0, aggDet.totalPages || 0),
+              durationSeconds: Math.max(prevDet.durationSeconds || 0, aggDet.durationSeconds || 0),
+              pagesRead: Math.max(prevDet.pagesRead || 0, aggDet.pagesRead || 0),
+              coverPath: aggDet.coverPath || prevDet.coverPath || null,
+              author: aggDet.author || prevDet.author || null,
+              ddcCode: aggDet.ddcCode || prevDet.ddcCode || null
+            };
+          }
+        });
         const mergedQualified = Boolean(existing.isQualified || mergedSeconds >= 300 || mergedMinutes >= 5);
         const mergedTargetMet = Boolean(existing.isTargetMet || mergedMinutes >= 15);
 
@@ -1066,20 +1210,11 @@ class ReadingStreakService {
     }
 
     const hydratedProgress = readingProgressService.getAllProgress(userId);
-    const progressList = Object.values(hydratedProgress);
-    const completedCount = progressList.filter(
-      p => p.isCompleted || p.progressPercent >= 100 || (p.totalPages > 0 && p.page >= p.totalPages)
-    ).length;
-    const pagesFromProgress = progressList.reduce((acc, p) => acc + (p.page || 0), 0);
-    const pagesFromSummaries = Object.values(summaries).reduce((acc, s) => acc + (s.totalPages || 0), 0);
-    const totalSecondsAll = Object.values(summaries).reduce(
-      (acc, s) => acc + (s.totalSeconds ?? (s.totalMinutes || 0) * 60),
-      0
-    );
+    const curatedStats = this.getCalculatedUserStats(userId, hydratedProgress, validBookIds);
 
-    profile.totalCompletedBooks = completedCount;
-    profile.totalPageCount = Math.max(pagesFromProgress, pagesFromSummaries);
-    profile.totalHoursRead = Number((totalSecondsAll / 3600).toFixed(1));
+    profile.totalCompletedBooks = curatedStats.totalCompletedBooks;
+    profile.totalPageCount = curatedStats.totalPageCount;
+    profile.totalHoursRead = curatedStats.totalHoursRead;
     this.saveStreakProfile(profile);
 
     const updatedProfile = this.recalculateStreak(userId);
@@ -1087,6 +1222,212 @@ class ReadingStreakService {
       window.dispatchEvent(new CustomEvent('maktabah:streak_updated', { detail: updatedProfile }));
     }
     return updatedProfile;
+  }
+
+  /**
+   * Mengurasi dan membersihkan catatan buku yang sudah dihapus/diarsipkan dari seluruh
+   * ringkasan harian (dailySummaries), progres bacaan, dan profil statistik pengguna.
+   */
+  public purgeDeletedBooks(
+    userId: string = 'default_user',
+    validBookIds: Set<string>
+  ): { removedBookIds: string[]; updated: boolean } {
+    if (!userId || userId === 'guest') {
+      return { removedBookIds: [], updated: false };
+    }
+
+    const removedSet = new Set<string>(readingProgressService.pruneDeletedBooks(userId, validBookIds));
+    const progressMap = readingProgressService.getAllProgress(userId);
+    const summaries = this.getDailySummaries(userId);
+    let summariesChanged = false;
+
+    Object.entries(summaries).forEach(([dateStr, sum]) => {
+      if (!sum) return;
+      const dateBookIds = Array.from(
+        new Set([...(sum.booksRead || []), ...Object.keys(sum.bookDetails || {})])
+      ).filter(Boolean);
+
+      const keptIds = dateBookIds.filter((id) => validBookIds.has(id));
+      const removedIds = dateBookIds.filter((id) => !validBookIds.has(id));
+
+      if (removedIds.length > 0 || (dateBookIds.length === 0 && validBookIds.size === 0)) {
+        summariesChanged = true;
+        removedIds.forEach((id) => removedSet.add(id));
+
+        if (keptIds.length === 0) {
+          delete summaries[dateStr];
+          return;
+        }
+
+        const dayTotalSec = Math.max(0, sum.totalSeconds ?? (sum.totalMinutes || 0) * 60);
+        const keptExplicitSec = keptIds.reduce(
+          (acc, id) => acc + Math.max(0, sum.bookDetails?.[id]?.durationSeconds || 0),
+          0
+        );
+        const removedExplicitSec = removedIds.reduce(
+          (acc, id) => acc + Math.max(0, sum.bookDetails?.[id]?.durationSeconds || 0),
+          0
+        );
+
+        let newDaySecs = 0;
+        if (keptExplicitSec > 0 && keptIds.every((id) => (sum.bookDetails?.[id]?.durationSeconds || 0) > 0)) {
+          newDaySecs = keptExplicitSec;
+        } else if (removedExplicitSec > 0 && dayTotalSec >= removedExplicitSec) {
+          newDaySecs = Math.max(keptExplicitSec, dayTotalSec - removedExplicitSec);
+        } else {
+          newDaySecs = Math.round((dayTotalSec * keptIds.length) / Math.max(1, dateBookIds.length));
+        }
+
+        const newBookDetails: Record<string, DailyBookDetail> = {};
+        const ddcSet = new Set<string>();
+        let newDayPages = 0;
+
+        const unattributedKept = keptIds.filter((id) => !(sum.bookDetails?.[id]?.durationSeconds));
+        const unattributedSecs = Math.max(0, newDaySecs - keptExplicitSec);
+
+        keptIds.forEach((id) => {
+          const prevDet = sum.bookDetails?.[id];
+          const prog = progressMap[id];
+          const extraShare =
+            unattributedKept.includes(id) && unattributedSecs > 0
+              ? Math.round(unattributedSecs / unattributedKept.length)
+              : 0;
+          const bookSec = (prevDet?.durationSeconds || 0) + extraShare;
+          const ddcCode = prevDet?.ddcCode || prog?.ddcCode || null;
+          if (ddcCode) ddcSet.add(String(ddcCode));
+
+          const maxBookPages = Math.max(prevDet?.totalPages || 0, prog?.totalPages || 0);
+          const rawPages = Math.max(prevDet?.pagesRead || 0, prevDet?.lastReadPage || 0, prog?.page || 0);
+          const safePages = maxBookPages > 0 ? Math.min(rawPages, maxBookPages) : rawPages;
+          newDayPages += safePages;
+
+          newBookDetails[id] = {
+            bookId: id,
+            bookTitle: prevDet?.bookTitle || prog?.bookTitle || 'Naskah Digital',
+            lastReadPage: Math.max(prevDet?.lastReadPage || 1, prog?.page || 1),
+            totalPages: maxBookPages,
+            coverPath: prevDet?.coverPath || prog?.coverPath || null,
+            author: prevDet?.author || prog?.author || null,
+            ddcCode,
+            durationSeconds: bookSec,
+            pagesRead: safePages
+          };
+        });
+
+        const newDayMins = Math.floor(newDaySecs / 60);
+        summaries[dateStr] = {
+          ...sum,
+          dateStr,
+          totalSeconds: newDaySecs,
+          totalMinutes: newDayMins,
+          totalPages: newDayPages,
+          booksRead: keptIds,
+          bookDetails: newBookDetails,
+          ddcCodes: Array.from(ddcSet),
+          isQualified: newDaySecs >= 300 || newDayMins >= 5,
+          isTargetMet: newDayMins >= 15
+        };
+      }
+    });
+
+    if (summariesChanged) {
+      this.saveDailySummaries(userId, summaries);
+    }
+
+    const updated = removedSet.size > 0 || summariesChanged;
+    if (updated) {
+      const profile = this.getStreakProfile(userId);
+      const calc = this.getCalculatedUserStats(userId, progressMap, validBookIds);
+      profile.totalCompletedBooks = calc.totalCompletedBooks;
+      profile.totalPageCount = calc.totalPageCount;
+      profile.totalHoursRead = calc.totalHoursRead;
+      this.saveStreakProfile(profile);
+
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('maktabah:streak_updated', { detail: profile }));
+      }
+    }
+
+    return {
+      removedBookIds: Array.from(removedSet),
+      updated
+    };
+  }
+
+  /**
+   * Menghapus catatan suatu buku yang dihapus pustakawan dari seluruh riwayat harian lokal di perangkat ini
+   */
+  public removeBookFromAllLocalHistories(bookId: string): void {
+    if (!bookId || typeof localStorage === 'undefined') return;
+    readingProgressService.clearBookAcrossAllUsers(bookId);
+
+    try {
+      const dailyPrefix = `${STORAGE_PREFIX}daily_`;
+      const keysToProcess: string[] = [];
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (k && k.startsWith(dailyPrefix)) keysToProcess.push(k);
+      }
+
+      for (const key of keysToProcess) {
+        const userId = key.slice(dailyPrefix.length);
+        const summaries = this.getDailySummaries(userId);
+        let changed = false;
+
+        Object.entries(summaries).forEach(([dateStr, sum]) => {
+          if (!sum) return;
+          const hasInList = sum.booksRead?.includes(bookId);
+          const hasInDetails = Boolean(sum.bookDetails?.[bookId]);
+          if (!hasInList && !hasInDetails) return;
+
+          changed = true;
+          const allIds = Array.from(
+            new Set([...(sum.booksRead || []), ...Object.keys(sum.bookDetails || {})])
+          ).filter(Boolean);
+          const keptIds = allIds.filter((id) => id !== bookId);
+
+          if (keptIds.length === 0) {
+            delete summaries[dateStr];
+            return;
+          }
+
+          const dayTotalSec = Math.max(0, sum.totalSeconds ?? (sum.totalMinutes || 0) * 60);
+          const removedSec = sum.bookDetails?.[bookId]?.durationSeconds || 0;
+          const newDaySecs = removedSec > 0 && dayTotalSec >= removedSec
+            ? dayTotalSec - removedSec
+            : Math.round((dayTotalSec * keptIds.length) / Math.max(1, allIds.length));
+
+          const nextDetails = { ...(sum.bookDetails || {}) };
+          delete nextDetails[bookId];
+          const newDayMins = Math.floor(newDaySecs / 60);
+          const newDayPages = Object.values(nextDetails).reduce(
+            (acc, d) => acc + (d.pagesRead || d.lastReadPage || 0),
+            0
+          );
+
+          summaries[dateStr] = {
+            ...sum,
+            booksRead: keptIds,
+            bookDetails: nextDetails,
+            totalSeconds: newDaySecs,
+            totalMinutes: newDayMins,
+            totalPages: newDayPages,
+            isQualified: newDaySecs >= 300 || newDayMins >= 5,
+            isTargetMet: newDayMins >= 15
+          };
+        });
+
+        if (changed) {
+          this.saveDailySummaries(userId, summaries);
+          const profile = this.getStreakProfile(userId);
+          const calc = this.getCalculatedUserStats(userId);
+          profile.totalCompletedBooks = calc.totalCompletedBooks;
+          profile.totalPageCount = calc.totalPageCount;
+          profile.totalHoursRead = calc.totalHoursRead;
+          this.saveStreakProfile(profile);
+        }
+      }
+    } catch {}
   }
 
   /**
@@ -1158,14 +1499,20 @@ class ReadingStreakService {
   /**
    * Mengambil rincian naskah yang dibaca beserta halaman terakhir dibaca pada tanggal tertentu
    */
-  public getBookDetailsForDate(userId: string = 'default_user', dateStr: string): DailyBookDetail[] {
+  public getBookDetailsForDate(
+    userId: string = 'default_user',
+    dateStr: string,
+    validBookIds?: Set<string> | null
+  ): DailyBookDetail[] {
     const summaries = this.getDailySummaries(userId);
     const summary = summaries[dateStr];
-    
+    const isBookValid = (id: string) => !validBookIds || validBookIds.has(id);
+
     const detailsMap: Record<string, DailyBookDetail> = {};
 
     if (summary && summary.bookDetails) {
       Object.values(summary.bookDetails).forEach(detail => {
+        if (!detail?.bookId || !isBookValid(detail.bookId)) return;
         const prog = readingProgressService.getProgress(detail.bookId, userId);
         detailsMap[detail.bookId] = {
           ...detail,
@@ -1180,6 +1527,7 @@ class ReadingStreakService {
 
     if (summary && summary.booksRead && summary.booksRead.length > 0) {
       summary.booksRead.forEach(bookId => {
+        if (!bookId || !isBookValid(bookId)) return;
         const prog = readingProgressService.getProgress(bookId, userId);
         if (!detailsMap[bookId]) {
           detailsMap[bookId] = {
@@ -1202,6 +1550,286 @@ class ReadingStreakService {
     }
 
     return Object.values(detailsMap);
+  }
+
+  /**
+   * Memformat durasi detik membaca menjadi teks jam & menit yang mudah dibaca (contoh: "1 jam 20 menit" atau "18 menit")
+   */
+  public formatReadingDuration(totalSeconds: number, isIndonesian = true): string {
+    const safeSecs = Math.max(0, Math.round(Number(totalSeconds) || 0));
+    if (safeSecs === 0) {
+      return isIndonesian ? '0 menit' : '0 mins';
+    }
+    if (safeSecs < 60) {
+      return isIndonesian ? `${safeSecs} detik` : `${safeSecs} secs`;
+    }
+    const hours = Math.floor(safeSecs / 3600);
+    const mins = Math.floor((safeSecs % 3600) / 60);
+    const remSecs = safeSecs % 60;
+
+    if (hours > 0) {
+      if (mins > 0) {
+        return isIndonesian
+          ? `${hours} jam ${mins} menit`
+          : `${hours} hr${hours !== 1 ? 's' : ''} ${mins} min${mins !== 1 ? 's' : ''}`;
+      }
+      return isIndonesian ? `${hours} jam` : `${hours} hr${hours !== 1 ? 's' : ''}`;
+    }
+
+    if (mins < 5 && remSecs > 0) {
+      return isIndonesian
+        ? `${mins} menit ${remSecs} detik`
+        : `${mins} min${mins !== 1 ? 's' : ''} ${remSecs}s`;
+    }
+
+    return isIndonesian ? `${mins} menit` : `${mins} min${mins !== 1 ? 's' : ''}`;
+  }
+
+  /**
+   * Mengambil rincian buku untuk ketiga kartu "Statistik Literasi" sesuai filter waktu aktif ('1d' | '1w' | '1m' | 'all'):
+   * 1. completedBooks: Daftar buku yang sudah selesai (100% tamat)
+   * 2. pageProgressBooks: Daftar buku beserta cover & informasi halaman saat ini (currentPage / totalPages)
+   * 3. readingDurationBooks: Daftar buku beserta cover & durasi baca (jam/menit) per buku
+   */
+  public getLiteracyStatsBreakdown(
+    userId: string = 'default_user',
+    filter: '1d' | '1w' | '1m' | 'all' = 'all',
+    customProgressMap?: Record<string, any>,
+    validBookIds?: Set<string> | null
+  ): {
+    completedBooks: LiteracyBookStatItem[];
+    pageProgressBooks: LiteracyBookStatItem[];
+    readingDurationBooks: LiteracyBookStatItem[];
+  } {
+    const isBookValid = (id: string) => Boolean(id) && (!validBookIds || validBookIds.has(id));
+    const summaries = this.getDailySummaries(userId);
+    const todayStr = this.getTodayDateStr();
+    const rawProgressMap =
+      customProgressMap && Object.keys(customProgressMap).length > 0
+        ? customProgressMap
+        : readingProgressService.getAllProgress(userId);
+
+    const effectiveProgressMap: Record<string, any> = {};
+    if (rawProgressMap) {
+      Object.entries(rawProgressMap).forEach(([id, p]) => {
+        if (isBookValid(id)) {
+          effectiveProgressMap[id] = p;
+        }
+      });
+    }
+
+    const targetDates: Set<string> | null = (() => {
+      if (filter === '1d') return new Set([todayStr]);
+      if (filter === '1w') {
+        const s = new Set<string>();
+        for (let i = 0; i < 7; i++) s.add(this.getPreviousDateStr(todayStr, i));
+        return s;
+      }
+      if (filter === '1m') {
+        const s = new Set<string>();
+        for (let i = 0; i < 30; i++) s.add(this.getPreviousDateStr(todayStr, i));
+        return s;
+      }
+      return null;
+    })();
+
+    const resolveWibDate = (ts?: string | null): string => {
+      if (!ts) return '';
+      if (/^\d{4}-\d{2}-\d{2}$/.test(ts)) return ts;
+      return this.toWibDateStr(ts);
+    };
+
+    // 1. Hitung akumulasi durasi detik per buku yang masih aktif dari ringkasan harian dalam rentang tanggal
+    const bookDurationMap = new Map<string, number>();
+    const bookMetaFromSummaries = new Map<string, DailyBookDetail>();
+    const activeBookIdsInWindow = new Set<string>();
+    let unattributedWindowSeconds = 0;
+
+    Object.entries(summaries).forEach(([dateStr, sum]) => {
+      if (!sum) return;
+      if (targetDates && !targetDates.has(dateStr)) return;
+
+      const dayTotalSeconds = Math.max(0, sum.totalSeconds ?? (sum.totalMinutes || 0) * 60);
+      const dayBookIds = new Set<string>(sum.booksRead || []);
+      if (sum.bookDetails) {
+        Object.keys(sum.bookDetails).forEach((id) => dayBookIds.add(id));
+      }
+
+      const allDayIds = Array.from(dayBookIds).filter(Boolean);
+      const validDayIds = allDayIds.filter(isBookValid);
+
+      // Jika pada hari ini ada buku namun semuanya sudah terhapus, abaikan aktivitas hari ini
+      if (allDayIds.length > 0 && validDayIds.length === 0) {
+        return;
+      }
+      if (allDayIds.length === 0 && validBookIds && validBookIds.size === 0) {
+        return;
+      }
+
+      validDayIds.forEach((id) => activeBookIdsInWindow.add(id));
+
+      if (sum.bookDetails) {
+        Object.entries(sum.bookDetails).forEach(([id, det]) => {
+          if (!isBookValid(id)) return;
+          const prev = bookMetaFromSummaries.get(id);
+          bookMetaFromSummaries.set(id, {
+            bookId: id,
+            bookTitle: det.bookTitle || prev?.bookTitle || 'Naskah Digital',
+            lastReadPage: Math.max(det.lastReadPage || 1, prev?.lastReadPage || 1),
+            totalPages: Math.max(det.totalPages || 0, prev?.totalPages || 0),
+            coverPath: det.coverPath || prev?.coverPath || null,
+            author: det.author || prev?.author || null,
+            ddcCode: det.ddcCode || prev?.ddcCode || null,
+            durationSeconds: (prev?.durationSeconds || 0) + (det.durationSeconds || 0),
+            pagesRead: (prev?.pagesRead || 0) + (det.pagesRead || 0)
+          });
+        });
+      }
+
+      if (allDayIds.length === 0) {
+        unattributedWindowSeconds += dayTotalSeconds;
+        return;
+      }
+
+      let explicitAllDaySum = 0;
+      allDayIds.forEach((id) => {
+        const detSecs = sum.bookDetails?.[id]?.durationSeconds || 0;
+        if (detSecs > 0) {
+          explicitAllDaySum += detSecs;
+          if (isBookValid(id)) {
+            bookDurationMap.set(id, (bookDurationMap.get(id) || 0) + detSecs);
+          }
+        }
+      });
+
+      const remainder = Math.max(0, dayTotalSeconds - explicitAllDaySum);
+      if (remainder > 0) {
+        // Distribusikan sisa detik harian secara proporsional ke seluruh buku hari itu,
+        // lalu hanya ambil porsi buku yang masih aktif (porsi buku terhapus ikut terbuang).
+        const weights = allDayIds.map((id) => {
+          const pageW = sum.bookDetails?.[id]?.lastReadPage || rawProgressMap?.[id]?.page || 1;
+          return Math.max(1, pageW);
+        });
+        const totalWeight = weights.reduce((a, b) => a + b, 0) || allDayIds.length;
+        allDayIds.forEach((id, idx) => {
+          if (!isBookValid(id)) return;
+          const share = Math.round((remainder * weights[idx]) / totalWeight);
+          bookDurationMap.set(id, (bookDurationMap.get(id) || 0) + share);
+        });
+      }
+    });
+
+    // 2. Gabungkan seluruh buku valid dari effectiveProgressMap dan bookMetaFromSummaries
+    const allBookIds = new Set<string>(
+      [
+        ...Object.keys(effectiveProgressMap || {}),
+        ...Array.from(bookMetaFromSummaries.keys())
+      ].filter(isBookValid)
+    );
+
+    // Jika ada unattributedWindowSeconds yang tidak terikat ke bookId,
+    // distribusikan hanya ke buku valid yang aktif dalam rentang waktu tersebut
+    const candidateIdsForUnattributed = Array.from(allBookIds).filter((id) => {
+      const p = effectiveProgressMap?.[id];
+      if (!p) return activeBookIdsInWindow.has(id);
+      if (!targetDates) return (p.page || 0) >= 1;
+      const dStr = resolveWibDate(p.updatedAt || p.completedAt || '');
+      return targetDates.has(dStr) || activeBookIdsInWindow.has(id);
+    });
+
+    if (unattributedWindowSeconds > 0 && candidateIdsForUnattributed.length > 0) {
+      const weights = candidateIdsForUnattributed.map((id) => Math.max(1, effectiveProgressMap?.[id]?.page || 1));
+      const totalW = weights.reduce((a, b) => a + b, 0) || candidateIdsForUnattributed.length;
+      candidateIdsForUnattributed.forEach((id, idx) => {
+        const share = Math.round((unattributedWindowSeconds * weights[idx]) / totalW);
+        bookDurationMap.set(id, (bookDurationMap.get(id) || 0) + share);
+      });
+    }
+
+    const unifiedItems: LiteracyBookStatItem[] = [];
+
+    allBookIds.forEach((bookId) => {
+      if (!bookId) return;
+      const prog = effectiveProgressMap?.[bookId];
+      const meta = bookMetaFromSummaries.get(bookId);
+
+      const currentPage = Math.max(prog?.page || 0, meta?.lastReadPage || 0);
+      const rawTotalPages = Math.max(prog?.totalPages || 0, meta?.totalPages || 0);
+      const totalPages = rawTotalPages > 0 ? rawTotalPages : Math.max(1, currentPage);
+      const ratio = totalPages > 0 ? currentPage / totalPages : 0;
+      const progressPercent = prog?.progressPercent
+        ? Math.min(100, Math.max(1, Math.round(prog.progressPercent)))
+        : currentPage > 0
+        ? Math.min(100, Math.max(1, Math.round(ratio * 100)))
+        : 0;
+
+      const isCompleted = Boolean(
+        prog?.isCompleted ||
+        progressPercent >= 100 ||
+        (rawTotalPages > 0 && currentPage >= rawTotalPages)
+      );
+
+      const updatedAt = prog?.updatedAt || prog?.completedAt || '';
+      const completedAt = isCompleted ? (prog?.completedAt || prog?.updatedAt || null) : null;
+      const durationSeconds = bookDurationMap.get(bookId) || 0;
+
+      unifiedItems.push({
+        bookId,
+        bookTitle: prog?.bookTitle || meta?.bookTitle || 'Naskah Digital',
+        author: prog?.author || meta?.author || null,
+        ddcCode: prog?.ddcCode ? String(prog.ddcCode) : (meta?.ddcCode || null),
+        coverPath: prog?.coverPath || meta?.coverPath || null,
+        currentPage,
+        totalPages: rawTotalPages,
+        progressPercent,
+        isCompleted,
+        completedAt,
+        updatedAt,
+        durationSeconds,
+        formattedDurationId: this.formatReadingDuration(durationSeconds, true),
+        formattedDurationEn: this.formatReadingDuration(durationSeconds, false)
+      });
+    });
+
+    const isInDateWindow = (item: LiteracyBookStatItem, useCompletedDate = false): boolean => {
+      if (!targetDates) return true;
+      const dateToCheck = useCompletedDate
+        ? resolveWibDate(item.completedAt || item.updatedAt)
+        : resolveWibDate(item.updatedAt || item.completedAt);
+      if (dateToCheck && targetDates.has(dateToCheck)) return true;
+      if (!useCompletedDate && activeBookIdsInWindow.has(item.bookId)) return true;
+      return false;
+    };
+
+    const completedBooks = unifiedItems
+      .filter((item) => item.isCompleted && isInDateWindow(item, true))
+      .sort((a, b) => {
+        const tA = a.completedAt || a.updatedAt ? new Date(a.completedAt || a.updatedAt).getTime() : 0;
+        const tB = b.completedAt || b.updatedAt ? new Date(b.completedAt || b.updatedAt).getTime() : 0;
+        return tB - tA;
+      });
+
+    const pageProgressBooks = unifiedItems
+      .filter((item) => item.currentPage >= 1 && isInDateWindow(item, false))
+      .sort((a, b) => {
+        const tA = a.updatedAt ? new Date(a.updatedAt).getTime() : 0;
+        const tB = b.updatedAt ? new Date(b.updatedAt).getTime() : 0;
+        if (tB !== tA) return tB - tA;
+        return b.currentPage - a.currentPage;
+      });
+
+    const readingDurationBooks = unifiedItems
+      .filter((item) => (item.durationSeconds > 0 || item.currentPage >= 1) && isInDateWindow(item, false))
+      .sort((a, b) => {
+        if (b.durationSeconds !== a.durationSeconds) return b.durationSeconds - a.durationSeconds;
+        return b.currentPage - a.currentPage;
+      });
+
+    return {
+      completedBooks,
+      pageProgressBooks,
+      readingDurationBooks
+    };
   }
 
   /**
@@ -1475,13 +2103,15 @@ class ReadingStreakService {
    */
   public getMaktabahHonors(
     userId: string = 'default_user',
-    allProgressMap?: Record<string, { page: number; totalPages: number; progressPercent: number; updatedAt?: string }>
+    allProgressMap?: Record<string, { page: number; totalPages: number; progressPercent: number; updatedAt?: string }>,
+    validBookIds?: Set<string> | null
   ): MaktabahHonorBadge[] {
     const profile = this.getStreakProfile(userId);
     const summaries = this.getDailySummaries(userId);
     const todayStr = this.getTodayDateStr();
     const todaySummary = summaries[todayStr];
     const todayMinutes = todaySummary?.totalMinutes || 0;
+    const isBookValid = (id: string) => Boolean(id) && (!validBookIds || validBookIds.has(id));
 
     // Cache key untuk menyimpan unlocked_at permanen per badge
     const badgeStorageKey = `${STORAGE_PREFIX}honors_meta_${userId}`;
@@ -1545,17 +2175,35 @@ class ReadingStreakService {
     // Syarat: Membaca buku dari minimal 3 bidang klasifikasi DDC yang berbeda (000 - 900).
     const exploredDdcMap = new Map<string, { code: string; name: string }>();
 
-    const effectiveProgressMap =
+    const rawProgressMap =
       allProgressMap && Object.keys(allProgressMap).length > 0
         ? allProgressMap
         : readingProgressService.getAllProgress(userId);
 
-    // Ambil dari ringkasan harian
-    Object.values(summaries).forEach(s => {
-      s.ddcCodes?.forEach(code => {
-        const info = this.getDdcClassInfo(code);
-        exploredDdcMap.set(info.code, info);
+    const effectiveProgressMap: Record<string, any> = {};
+    if (rawProgressMap) {
+      Object.entries(rawProgressMap).forEach(([bId, prog]) => {
+        if (isBookValid(bId)) {
+          effectiveProgressMap[bId] = prog;
+        }
       });
+    }
+
+    // Ambil dari ringkasan harian (hanya buku valid jika validBookIds tersedia)
+    Object.values(summaries).forEach(s => {
+      if (s.bookDetails && Object.keys(s.bookDetails).length > 0) {
+        Object.values(s.bookDetails).forEach((det) => {
+          if (det?.bookId && isBookValid(det.bookId) && det.ddcCode) {
+            const info = this.getDdcClassInfo(String(det.ddcCode));
+            exploredDdcMap.set(info.code, info);
+          }
+        });
+      } else if (!validBookIds || (s.booksRead && s.booksRead.some(isBookValid))) {
+        s.ddcCodes?.forEach(code => {
+          const info = this.getDdcClassInfo(code);
+          exploredDdcMap.set(info.code, info);
+        });
+      }
     });
 
     // Ambil juga dari progres naskah tersinkronisasi (my_library / reading_sessions)
@@ -1625,6 +2273,7 @@ class ReadingStreakService {
 
     if (effectiveProgressMap) {
       Object.entries(effectiveProgressMap).forEach(([bookId, prog]: [string, any]) => {
+        if (!isBookValid(bookId)) return;
         const total = prog.totalPages || 0;
         const page = prog.page || 0;
         const ratio = total > 0 ? page / total : 0;
