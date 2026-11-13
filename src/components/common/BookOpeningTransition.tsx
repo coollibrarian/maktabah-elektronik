@@ -219,12 +219,12 @@ export function BookOpeningTransition({
 
   return (
     <div 
-      className={`fixed inset-0 z-50 bg-gradient-to-br from-[#0D3222] via-[#166554] to-[#0D3222] text-white flex flex-col items-center justify-between p-4 sm:p-8 md:p-10 select-none transition-opacity duration-500 overflow-hidden ${
+      className={`fixed inset-0 z-50 h-[100dvh] bg-gradient-to-br from-[#0D3222] via-[#166554] to-[#0D3222] text-white flex flex-col items-center justify-between gap-2 sm:gap-3 px-4 py-4 sm:px-8 sm:py-6 md:px-10 md:py-7 select-none transition-opacity duration-500 overflow-x-hidden overflow-y-auto ${
         isFadingOut ? 'opacity-0 pointer-events-none' : 'opacity-100'
       }`}
     >
       {/* Background Islamic Aura & Mint Motes (Tetap Sama Seperti Sebelumnya) */}
-      <div className="absolute inset-0 pointer-events-none">
+      <div className="fixed inset-0 pointer-events-none overflow-hidden">
         {/* Glow Radial Sentral */}
         <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[550px] h-[550px] rounded-full bg-[#2EAF90]/15 blur-3xl animate-pulse-glow" />
 
@@ -246,11 +246,11 @@ export function BookOpeningTransition({
         <div className="absolute bottom-1/4 right-1/6 w-1 h-1 rounded-full bg-[#2EAF90] animate-pulse-glow" style={{ animationDelay: '3.0s' }} />
       </div>
 
-      {/* Header Loading: Logo 3D Transparan (Tanpa Bungkus Kotak, Lebih Besar) & Tombol Lewati */}
+      {/* Header Loading: Logo 3D Transparan & Tombol Lewati */}
       <div className="relative z-10 w-full max-w-2xl flex items-center justify-between shrink-0">
         <MaktabahLogo
           size="md"
-          imageClassName="h-16 sm:h-24 w-auto"
+          imageClassName="h-14 sm:h-20 w-auto"
           interactive={false}
         />
 
@@ -264,15 +264,15 @@ export function BookOpeningTransition({
         </button>
       </div>
 
-      {/* Bagian Tengah: Elemen Video Animasi 3D Murni Tanpa Latar Belakang */}
-      <div className="relative z-20 my-auto w-full max-w-3xl flex flex-col items-center justify-center px-2">
+      {/* Bagian Tengah: Elemen Video Animasi 3D (Fleksibel mengikuti sisa tinggi layar agar bar loading tidak terpotong) */}
+      <div className="relative z-20 flex-1 min-h-[160px] w-full max-w-3xl flex flex-col items-center justify-center px-2 overflow-hidden">
         {/* Ambient Glow Lembut di Belakang Objek 3D */}
         <div
-          className="absolute w-64 sm:w-80 h-64 sm:h-80 rounded-full bg-[#2EAF90]/18 blur-3xl pointer-events-none transition-opacity duration-700"
+          className="absolute w-56 sm:w-72 h-56 sm:h-72 rounded-full bg-[#2EAF90]/18 blur-3xl pointer-events-none transition-opacity duration-700"
           style={{ opacity: videoReady ? 0.9 : 0.35 }}
         />
 
-        <div className="relative w-full max-w-[380px] sm:max-w-[540px] md:max-w-[660px] lg:max-w-[740px] aspect-video flex items-center justify-center">
+        <div className="relative w-full h-full max-w-[360px] sm:max-w-[520px] md:max-w-[620px] lg:max-w-[680px] max-h-full flex items-center justify-center">
           {/* Elemen Video 3D Transparan (WebM VP9 yuva420p Native Alpha + MP4 Fallback) */}
           <video
             ref={videoRef}
@@ -283,7 +283,7 @@ export function BookOpeningTransition({
             onPlaying={() => setVideoReady(true)}
             className={`w-full h-full object-contain pointer-events-none select-none transition-opacity duration-300 ${
               useCanvasKeyer
-                ? 'opacity-0 absolute inset-0'
+                ? 'opacity-0 absolute inset-0 m-auto'
                 : videoReady
                 ? 'opacity-100 relative z-10'
                 : 'opacity-0 relative z-10'
@@ -311,10 +311,10 @@ export function BookOpeningTransition({
         </div>
       </div>
 
-      {/* Bagian Bawah: Progress Bar & Status Loading Real-Time */}
-      <div className="relative z-10 w-full max-w-md space-y-3 text-center">
+      {/* Bagian Bawah: Progress Bar & Status Loading Real-Time (Selalu tampil penuh di layar) */}
+      <div className="relative z-10 w-full max-w-md space-y-2 sm:space-y-2.5 text-center shrink-0 pb-1">
         {/* Role Badge Indicator */}
-        <div className="inline-flex items-center space-x-2 px-3 py-1 rounded-full bg-[#166554]/60 border border-[#2EAF90]/30 text-xs text-[#2EAF90] backdrop-blur-md shadow-xs">
+        <div className="inline-flex items-center space-x-2 px-3 py-1 rounded-full bg-[#166554]/70 border border-[#2EAF90]/40 text-xs text-[#2EAF90] backdrop-blur-md shadow-xs">
           {isLibrarian ? (
             <>
               <ShieldCheck className="w-3.5 h-3.5 text-[#2EAF90]" />
@@ -329,15 +329,21 @@ export function BookOpeningTransition({
         </div>
 
         {/* Teks Deskripsi Tahapan Loading */}
-        <p className="text-xs sm:text-sm font-medium text-white/90 min-h-[20px] transition-all duration-300">
+        <p className="text-xs sm:text-sm font-medium text-white/95 min-h-[20px] transition-all duration-300">
           {getStageMessage()}
         </p>
 
         {/* Progress Bar Track */}
-        <div className="w-full bg-white/10 rounded-full h-2 p-0.5 border border-[#2EAF90]/25 overflow-hidden backdrop-blur-sm">
+        <div
+          role="progressbar"
+          aria-valuenow={Math.round(progress)}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          className="w-full bg-[#071D14]/70 rounded-full h-2.5 p-0.5 border border-[#2EAF90]/40 overflow-hidden backdrop-blur-sm shadow-inner"
+        >
           <div 
             className="h-full bg-gradient-to-r from-[#2EAF90] via-[#F4E3B2] to-[#2EAF90] rounded-full transition-all duration-100 ease-out shadow-sm relative overflow-hidden"
-            style={{ width: `${progress}%` }}
+            style={{ width: `${Math.max(2, progress)}%` }}
           >
             {/* Shimmer menyapu di atas progress bar */}
             <div className="absolute inset-0 w-full h-full bg-gradient-to-r from-transparent via-white/40 to-transparent animate-shimmer" />
@@ -345,7 +351,7 @@ export function BookOpeningTransition({
         </div>
 
         {/* Persentase Numerik & Estimasi Waktu */}
-        <div className="flex items-center justify-between text-[11px] text-white/60 font-mono px-1">
+        <div className="flex items-center justify-between text-[11px] text-white/75 font-mono px-1">
           <span>{Math.round(progress)}%</span>
           <span>{Math.max(0, Math.ceil((durationMs * (1 - progress / 100)) / 1000))}s</span>
         </div>
