@@ -25,15 +25,20 @@ export interface Category {
   updated_at: string;
 }
 
+export type BookLanguageCode = 'id' | 'en' | 'ar';
+
 export interface Book {
   id: string;
   title: string;
+  subtitle?: string | null;
+  original_title?: string | null;
   author: string;
+  translator?: string | null;
   publisher: string | null;
   publication_year: number | null;
   isbn: string | null;
   description: string | null;
-  language: string | null;
+  language: BookLanguageCode | string | null;
   page_count: number | null;
   category_id: string | null;
   cover_path: string | null;

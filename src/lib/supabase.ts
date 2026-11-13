@@ -67,19 +67,30 @@ export function validateSupabaseConfig(url?: string | null, key?: string | null)
   };
 }
 
-// Kompatibel baik di browser (import.meta.env) maupun lingkungan test/node (process.env)
-function getEnvVar(key: string): string | undefined {
-  if (typeof import.meta !== 'undefined' && (import.meta as { env?: Record<string, string> }).env) {
-    return (import.meta as { env?: Record<string, string> }).env?.[key];
-  }
-  if (typeof process !== 'undefined' && process.env) {
-    return process.env[key];
-  }
-  return undefined;
-}
+// Kompatibel baik di browser (Vite static env replacement) maupun lingkungan test/node (process.env).
+// Penting: Vite hanya mengganti import.meta.env.VITE_* saat diakses secara statis (bukan bracket dinamis).
+const viteUrl =
+  typeof import.meta !== 'undefined' && import.meta.env
+    ? import.meta.env.VITE_SUPABASE_URL
+    : undefined;
+const viteAnonKey =
+  typeof import.meta !== 'undefined' && import.meta.env
+    ? import.meta.env.VITE_SUPABASE_ANON_KEY
+    : undefined;
+const vitePublishableKey =
+  typeof import.meta !== 'undefined' && import.meta.env
+    ? import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY
+    : undefined;
 
-export const supabaseUrl = getEnvVar('VITE_SUPABASE_URL') || '';
-export const supabaseAnonKey = getEnvVar('VITE_SUPABASE_ANON_KEY') || '';
+const nodeEnv = typeof process !== 'undefined' && process.env ? process.env : undefined;
+
+export const supabaseUrl = viteUrl || nodeEnv?.VITE_SUPABASE_URL || '';
+export const supabaseAnonKey =
+  viteAnonKey ||
+  vitePublishableKey ||
+  nodeEnv?.VITE_SUPABASE_ANON_KEY ||
+  nodeEnv?.VITE_SUPABASE_PUBLISHABLE_KEY ||
+  '';
 
 export const supabaseConfigStatus = validateSupabaseConfig(supabaseUrl, supabaseAnonKey);
 

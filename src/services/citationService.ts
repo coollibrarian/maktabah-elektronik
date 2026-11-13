@@ -36,29 +36,40 @@ export function formatAuthorForCitation(author?: string | null): string {
   return `${lastName}, ${firstNames}`;
 }
 
+function formatFullBookTitle(book: Book): string {
+  const mainTitle = (book.title || '').trim();
+  const sub = (book.subtitle || '').trim();
+  if (!sub) return mainTitle;
+  return mainTitle.endsWith(':') || mainTitle.endsWith('—') || mainTitle.endsWith('-')
+    ? `${mainTitle} ${sub}`
+    : `${mainTitle}: ${sub}`;
+}
+
 export const citationService = {
   /**
    * Menghasilkan teks sitasi APA Style (7th Edition)
-   * Contoh: Al-Mahalli, I. J. (1505). Tafsir Jalalain. Maktabah Heritage. Hal. 4.
+   * Contoh: Al-Mahalli, I. J. (1505). Tafsir Jalalain (Ahmad, Penerj.). Maktabah Heritage. Hal. 4.
    */
   generateApa(book: Book, page?: number): string {
     const author = book.author ? formatAuthorForCitation(book.author) : 'Anonim';
     const year = book.publication_year ? `(${book.publication_year})` : '(t.t.)';
-    const title = book.title.trim();
+    const title = formatFullBookTitle(book);
+    const translatorPart = book.translator?.trim() ? ` (${book.translator.trim()}, Penerj.)` : '';
     const publisher = book.publisher ? `${book.publisher.trim()}.` : '';
     const pageSuffix = page && page > 0 ? ` Hal. ${page}.` : '';
     const ddcSuffix = book.ddc_number ? ` [DDC: ${book.ddc_number}]` : '';
 
-    return `${author}. ${year}. ${title}. ${publisher}${pageSuffix}${ddcSuffix}`.replace(/\s+/g, ' ').trim();
+    return `${author}. ${year}. ${title}${translatorPart}. ${publisher}${pageSuffix}${ddcSuffix}`.replace(/\s+/g, ' ').trim();
   },
 
   /**
    * Menghasilkan teks sitasi Chicago Manual of Style (17th Edition - Notes & Bibliography)
-   * Contoh: Al-Mahalli, Imam Jalaluddin. Tafsir Jalalain. Maktabah Heritage, 1505.
+   * Contoh: Al-Mahalli, Imam Jalaluddin. Tafsir Jalalain. Diterjemahkan oleh Ahmad. Maktabah Heritage, 1505.
    */
   generateChicago(book: Book, page?: number): string {
     const author = book.author ? formatAuthorForCitation(book.author) : 'Anonim';
-    const title = book.title.trim();
+    const title = formatFullBookTitle(book);
+    const translatorPart = book.translator?.trim() ? ` Diterjemahkan oleh ${book.translator.trim()}.` : '';
     const publisher = book.publisher ? book.publisher.trim() : '';
     const year = book.publication_year ? `${book.publication_year}` : 'n.d.';
     
@@ -68,36 +79,38 @@ export const citationService = {
     else if (year) pubAndYear = year;
 
     const pageSuffix = page && page > 0 ? `, hal. ${page}` : '';
-    return `${author}. *${title}*. ${pubAndYear}${pageSuffix}.`.replace(/\s+/g, ' ').trim();
+    return `${author}. *${title}*.${translatorPart} ${pubAndYear}${pageSuffix}.`.replace(/\s+/g, ' ').trim();
   },
 
   /**
    * Menghasilkan teks sitasi Modern Language Association (MLA 9th Edition)
-   * Contoh: Al-Mahalli, Imam Jalaluddin. *Tafsir Jalalain*. Maktabah Heritage, 1505.
+   * Contoh: Al-Mahalli, Imam Jalaluddin. *Tafsir Jalalain*. Diterjemahkan oleh Ahmad, Maktabah Heritage, 1505.
    */
   generateMla(book: Book, page?: number): string {
     const author = book.author ? formatAuthorForCitation(book.author) : 'Anonim';
-    const title = book.title.trim();
+    const title = formatFullBookTitle(book);
+    const translatorPart = book.translator?.trim() ? `Diterjemahkan oleh ${book.translator.trim()}, ` : '';
     const publisher = book.publisher ? `${book.publisher.trim()}, ` : '';
     const year = book.publication_year ? `${book.publication_year}.` : 'n.d.';
     const pageSuffix = page && page > 0 ? ` hlm. ${page}.` : '';
 
-    return `${author}. *${title}*. ${publisher}${year}${pageSuffix}`.replace(/\s+/g, ' ').trim();
+    return `${author}. *${title}*. ${translatorPart}${publisher}${year}${pageSuffix}`.replace(/\s+/g, ' ').trim();
   },
 
   /**
    * Menghasilkan teks sitasi Harvard Referencing Style
-   * Contoh: Al-Mahalli, I.J., 1505. *Tafsir Jalalain*. Maktabah Heritage, hlm. 4.
+   * Contoh: Al-Mahalli, I.J., 1505. *Tafsir Jalalain*. Terj. Ahmad. Maktabah Heritage, hlm. 4.
    */
   generateHarvard(book: Book, page?: number): string {
     const author = book.author ? formatAuthorForCitation(book.author) : 'Anonim';
     const year = book.publication_year ? `${book.publication_year}` : 't.t.';
-    const title = book.title.trim();
+    const title = formatFullBookTitle(book);
+    const translatorPart = book.translator?.trim() ? `. Terj. ${book.translator.trim()}` : '';
     const publisher = book.publisher ? `${book.publisher.trim()}` : '';
     const pageSuffix = page && page > 0 ? `, hlm. ${page}` : '';
 
     const pubPart = publisher ? `. ${publisher}` : '';
-    return `${author}, ${year}. *${title}*${pubPart}${pageSuffix}.`.replace(/\s+/g, ' ').trim();
+    return `${author}, ${year}. *${title}*${translatorPart}${pubPart}${pageSuffix}.`.replace(/\s+/g, ' ').trim();
   },
 
   /**
@@ -107,14 +120,16 @@ export const citationService = {
    */
   generateTurats(book: Book, page?: number): string {
     const author = book.author ? book.author.trim() : 'Buku / Naskah Anonim';
-    const title = book.title.trim();
+    const title = formatFullBookTitle(book);
+    const origPart = book.original_title?.trim() ? ` (Judul Asli: ${book.original_title.trim()})` : '';
+    const transPart = book.translator?.trim() ? `, Penerjemah: ${book.translator.trim()}` : '';
     const publisherPart = book.publisher ? `, Penerbit: ${book.publisher.trim()}` : '';
     const yearPart = book.publication_year ? ` (${book.publication_year})` : '';
     const ddcPart = book.ddc_number ? `, Klasifikasi DDC: ${book.ddc_number}` : '';
     const categoryPart = book.category?.name ? ` [${book.category.name}]` : '';
     const pagePart = page && page > 0 ? `, Halaman: ${page}` : '';
 
-    return `${author}, *${title}*${publisherPart}${yearPart}${categoryPart}${ddcPart}${pagePart}.`.replace(/\s+/g, ' ').trim();
+    return `${author}, *${title}*${origPart}${transPart}${publisherPart}${yearPart}${categoryPart}${ddcPart}${pagePart}.`.replace(/\s+/g, ' ').trim();
   },
 
   /**
@@ -124,10 +139,12 @@ export const citationService = {
     const safeKey = (book.author ? book.author.toLowerCase().replace(/[^a-z0-9]/g, '') : 'naskah') +
       (book.publication_year || 'book') +
       book.id.slice(0, 4);
+    const fullTitle = formatFullBookTitle(book);
+    const translatorLine = book.translator?.trim() ? `\n  translator = {${book.translator.trim()}},` : '';
 
     return `@book{${safeKey},
-  title     = {${book.title}},
-  author    = {${book.author || 'Anonim'}},
+  title     = {${fullTitle}},
+  author    = {${book.author || 'Anonim'}},${translatorLine}
   year      = {${book.publication_year || 's.a.'}},
   publisher = {${book.publisher || 'Maktabah Elektronik'}},
   isbn      = {${book.isbn || '-'}},

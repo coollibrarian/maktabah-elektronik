@@ -6,7 +6,7 @@ import { StreakFlameMiniIcon } from '../3d/Flame3DCanvas';
 interface ReadingTimeReminderProps {
   userId?: string;
   todaySeconds: number;
-  targetSeconds?: number; // default 300 (5 menit)
+  targetSeconds?: number; // default 900 (15 menit)
   onNavigateDiscover: () => void;
   isIndonesian?: boolean;
 }
@@ -14,7 +14,7 @@ interface ReadingTimeReminderProps {
 export function ReadingTimeReminder({
   userId,
   todaySeconds,
-  targetSeconds = 300,
+  targetSeconds = 900,
   onNavigateDiscover
 }: ReadingTimeReminderProps) {
   const { t, isIndonesian } = useLanguage();
@@ -22,6 +22,7 @@ export function ReadingTimeReminder({
   const [dismissed, setDismissed] = useState<boolean>(false);
   const [celebrated, setCelebrated] = useState<boolean>(false);
 
+  const targetMins = Math.max(1, Math.round(targetSeconds / 60));
   const remainingSeconds = Math.max(0, targetSeconds - todaySeconds);
   const isTargetMet = todaySeconds >= targetSeconds;
   const remMins = Math.floor(remainingSeconds / 60);
@@ -102,11 +103,11 @@ export function ReadingTimeReminder({
               <Sparkles className="w-3.5 h-3.5 text-amber-400 animate-spin" />
               <span>{t('reminderTarget100')}</span>
             </span>
-            <span className="font-bold">5 / 5 min</span>
+            <span className="font-bold">{targetMins} / {targetMins} min</span>
           </div>
         </div>
       ) : (
-        /* BANNER PENGINGAT OTOMATIS TARGET 5 MENIT (READING TIME REMINDER) */
+        /* BANNER PENGINGAT OTOMATIS TARGET 15 MENIT (READING TIME REMINDER) */
         <div className="p-4 rounded-3xl bg-[#0E2E20] border-2 border-[#2EAF90]/60 shadow-[0_20px_50px_rgba(0,0,0,0.6)] text-white space-y-3 relative overflow-hidden">
           <div className="absolute top-0 right-0 w-32 h-32 bg-amber-500/10 rounded-full blur-2xl pointer-events-none" />
           
@@ -143,7 +144,7 @@ export function ReadingTimeReminder({
           <div className="space-y-1">
             <div className="flex justify-between text-[10px] font-mono text-stone-300">
               <span>{t('reminderProgressToday')}</span>
-              <span className="font-bold text-amber-300">{Math.floor(todaySeconds / 60)} / 5 min ({progressPercent}%)</span>
+              <span className="font-bold text-amber-300">{Math.floor(todaySeconds / 60)} / {targetMins} min ({progressPercent}%)</span>
             </div>
             <div className="w-full bg-stone-900 h-2 rounded-full overflow-hidden border border-[#2EAF90]/30 p-0.5">
               <div

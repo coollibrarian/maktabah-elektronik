@@ -31,6 +31,7 @@ import { useTheme } from '../../contexts/ThemeContext';
 import { useLanguage } from '../../contexts/LanguageContext';
 import { SettingsView } from '../common/SettingsView';
 import { UserAvatar } from '../common/UserAvatar';
+import { PWAInstallButton } from '../common/PWAInstallButton';
 import { BookDetailModal } from './BookDetailModal';
 import { PdfReaderModal } from '../reader/PdfReaderModal';
 import { Book3DCard } from '../common/Book3DCard';
@@ -47,6 +48,7 @@ import { DDC_MAIN_CLASSES } from '../../services/ddcReaderService';
 import { readingProgressService, BookReadingProgress } from '../../services/readingProgressService';
 import { Book, Category } from '../../types/database';
 import {
+  BOOK_LANGUAGE_OPTIONS,
   BookReadStatusFilter,
   DiscoverSortOption,
   classifyBookReadStatus,
@@ -84,7 +86,9 @@ export function MemberShell() {
   const [libraryReadStatusFilter, setLibraryReadStatusFilter] = useState<BookReadStatusFilter>('all');
   const [discoverPage, setDiscoverPage] = useState(1);
   const [totalDiscoverCount, setTotalDiscoverCount] = useState(0);
-  const [availableLanguages, setAvailableLanguages] = useState<string[]>([]);
+  const [availableLanguages, setAvailableLanguages] = useState<string[]>(() =>
+    BOOK_LANGUAGE_OPTIONS.map((opt) => opt.code)
+  );
   const [continueReadingBooks, setContinueReadingBooks] = useState<Book[]>([]);
   const [categoriesPage, setCategoriesPage] = useState(1);
   const [libraryPage, setLibraryPage] = useState(1);
@@ -401,9 +405,22 @@ export function MemberShell() {
     setDiscoverPage(1);
   };
 
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) {
+        clearTimeout(toastTimerRef.current);
+      }
+    };
+  }, []);
+
   const showToast = (msg: string) => {
     setCollectionMsg(msg);
-    setTimeout(() => setCollectionMsg(null), 3000);
+    if (toastTimerRef.current) {
+      clearTimeout(toastTimerRef.current);
+    }
+    toastTimerRef.current = setTimeout(() => setCollectionMsg(null), 3000);
   };
 
   const handleToggleLibrary = async (bookId: string) => {
@@ -417,14 +434,18 @@ export function MemberShell() {
 
     const res = await catalogService.toggleMyLibrary(user.id, bookId, isCurrentlyIn);
     if (res.success) {
-      showToast(isCurrentlyIn ? 'Buku dihapus dari My Library.' : 'Buku berhasil disimpan ke My Library!');
+      showToast(
+        isCurrentlyIn
+          ? (isIndonesian ? 'Buku dihapus dari My Library.' : 'Book removed from My Library.')
+          : (isIndonesian ? 'Buku berhasil disimpan ke My Library!' : 'Book saved to My Library!')
+      );
       await loadCollections(user.id);
     } else {
       // Kembalikan state jika ada kegagalan server
       setLibraryBookIds(prev => 
         isCurrentlyIn ? [...prev, bookId] : prev.filter(id => id !== bookId)
       );
-      showToast(`Gagal: ${res.error || 'Terjadi kesalahan'}`);
+      showToast(`${isIndonesian ? 'Gagal' : 'Error'}: ${res.error || (isIndonesian ? 'Terjadi kesalahan' : 'An error occurred')}`);
     }
   };
 
@@ -439,14 +460,18 @@ export function MemberShell() {
 
     const res = await catalogService.toggleFavourite(user.id, bookId, isCurrentlyFav);
     if (res.success) {
-      showToast(isCurrentlyFav ? 'Buku dihapus dari Favourites.' : 'Buku berhasil ditambahkan ke Favourites!');
+      showToast(
+        isCurrentlyFav
+          ? (isIndonesian ? 'Buku dihapus dari Favourites.' : 'Book removed from Favourites.')
+          : (isIndonesian ? 'Buku berhasil ditambahkan ke Favourites!' : 'Book added to Favourites!')
+      );
       await loadCollections(user.id);
     } else {
       // Kembalikan state jika ada kegagalan server
       setFavouriteBookIds(prev => 
         isCurrentlyFav ? [...prev, bookId] : prev.filter(id => id !== bookId)
       );
-      showToast(`Gagal: ${res.error || 'Terjadi kesalahan'}`);
+      showToast(`${isIndonesian ? 'Gagal' : 'Error'}: ${res.error || (isIndonesian ? 'Terjadi kesalahan' : 'An error occurred')}`);
     }
   };
 
@@ -722,6 +747,8 @@ export function MemberShell() {
             <RefreshCw className="w-3 h-3 text-[#2EAF90]" />
             <span>{t('checkRoleUpdateBtn')}</span>
           </button>
+
+          <PWAInstallButton variant="sidebar-light" />
         </div>
       </aside>
 
@@ -1337,9 +1364,11 @@ export function MemberShell() {
 
         {/* View My Library (Menggunakan Rak Perpustakaan 3D + Filter Status Baca) */}
         {activeMenu === 'library' && (() => {
-          const displayedLib = libraryBooks.length > 0
-            ? libraryBooks
-            : books.filter(b => libraryBookIds.includes(b.id));
+          const libIdSet = new Set(libraryBookIds);
+          const displayedLib = [
+            ...libraryBooks.filter((b) => libIdSet.has(b.id)),
+            ...books.filter((b) => libIdSet.has(b.id) && !libraryBooks.some((lb) => lb.id === b.id))
+          ];
           const libraryStatusCounts = countBooksByReadStatus(displayedLib, readingProgressMap);
           const filteredLib = filterBooksByReadStatus(
             displayedLib,
@@ -1470,9 +1499,11 @@ export function MemberShell() {
 
         {/* View Favourites (Menggunakan Rak Perpustakaan 3D Serupa dengan Categories) */}
         {activeMenu === 'favourites' && (() => {
-          const displayedFav = favouriteBooks.length > 0 
-            ? favouriteBooks 
-            : books.filter(b => favouriteBookIds.includes(b.id));
+          const favIdSet = new Set(favouriteBookIds);
+          const displayedFav = [
+            ...favouriteBooks.filter((b) => favIdSet.has(b.id)),
+            ...books.filter((b) => favIdSet.has(b.id) && !favouriteBooks.some((fb) => fb.id === b.id))
+          ];
 
           return (
             <div className="w-full flex-1 flex flex-col justify-between gap-3 sm:gap-4 lg:gap-6 min-h-0">

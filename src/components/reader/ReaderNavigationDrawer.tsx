@@ -19,6 +19,7 @@ import {
   findActiveOutlineItemId
 } from '../../lib/reader-helpers';
 import { MAX_BOOKMARK_LABEL_LENGTH } from '../../services/bookmarkService';
+import { useLanguage } from '../../contexts/LanguageContext';
 
 export type ReaderNavTab = 'toc' | 'search' | 'bookmarks';
 type ReaderTheme = 'sepia' | 'light' | 'dark';
@@ -77,6 +78,7 @@ export function ReaderNavigationDrawer({
   onSaveBookmark,
   onDeleteBookmark
 }: ReaderNavigationDrawerProps) {
+  const { isIndonesian } = useLanguage();
   const searchInputRef = useRef<HTMLInputElement>(null);
   const availableSpreadPages = spreadPages.length > 0 ? spreadPages : [currentPage];
 
@@ -184,7 +186,7 @@ export function ReaderNavigationDrawer({
       className="fixed inset-0 z-40 flex items-end md:items-stretch md:justify-start"
       role="dialog"
       aria-modal="true"
-      aria-label="Navigasi Naskah"
+      aria-label={isIndonesian ? 'Navigasi Naskah' : 'Manuscript Navigation'}
     >
       {/* Backdrop */}
       <div
@@ -204,12 +206,12 @@ export function ReaderNavigationDrawer({
         {/* Header Drawer */}
         <div className={`px-4 py-3 border-b ${surfaceStyles.headerBorder} flex items-center justify-between gap-2 shrink-0`}>
           <h3 className="text-sm font-bold tracking-tight truncate">
-            Navigasi Naskah
+            {isIndonesian ? 'Navigasi Naskah' : 'Manuscript Navigation'}
           </h3>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Tutup panel navigasi"
+            aria-label={isIndonesian ? 'Tutup panel navigasi' : 'Close navigation panel'}
             className={`min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl transition-colors cursor-pointer ${surfaceStyles.rowHover}`}
           >
             <X className="w-4 h-4" />
@@ -227,7 +229,7 @@ export function ReaderNavigationDrawer({
               }`}
             >
               <ListTree className="w-3.5 h-3.5 shrink-0" />
-              <span>Daftar Isi</span>
+              <span>{isIndonesian ? 'Daftar Isi' : 'Contents'}</span>
             </button>
 
             <button
@@ -238,7 +240,7 @@ export function ReaderNavigationDrawer({
               }`}
             >
               <Search className="w-3.5 h-3.5 shrink-0" />
-              <span>Cari Kata</span>
+              <span>{isIndonesian ? 'Cari Kata' : 'Search'}</span>
             </button>
 
             <button
@@ -249,7 +251,7 @@ export function ReaderNavigationDrawer({
               }`}
             >
               <Bookmark className="w-3.5 h-3.5 shrink-0" />
-              <span>Bookmark</span>
+              <span>{isIndonesian ? 'Bookmark' : 'Bookmarks'}</span>
               {bookmarks.length > 0 && (
                 <span className="font-mono tabular-nums text-[10px] opacity-80">
                   ({bookmarks.length})
@@ -268,16 +270,20 @@ export function ReaderNavigationDrawer({
                 <div className="py-12 flex flex-col items-center justify-center gap-2.5 text-center">
                   <Loader2 className="w-6 h-6 animate-spin text-[#2EAF90]" />
                   <p className={`text-xs ${surfaceStyles.muted}`}>
-                    Membaca struktur bab naskah...
+                    {isIndonesian ? 'Membaca struktur bab naskah...' : 'Reading manuscript chapter structure...'}
                   </p>
                 </div>
               ) : outlineItems.length === 0 ? (
                 <div className={`mt-2 p-5 rounded-2xl border text-center space-y-3 ${surfaceStyles.card}`}>
                   <BookOpen className="w-8 h-8 mx-auto text-[#2EAF90] opacity-85" />
                   <div className="space-y-1">
-                    <p className="text-xs font-bold">Daftar Isi Otomatis Tidak Tersedia</p>
+                    <p className="text-xs font-bold">
+                      {isIndonesian ? 'Daftar Isi Otomatis Tidak Tersedia' : 'Automatic Table of Contents Unavailable'}
+                    </p>
                     <p className={`text-[11px] leading-relaxed ${surfaceStyles.muted}`}>
-                      Naskah PDF ini tidak menyematkan metadata bab. Anda dapat mencari kata kunci langsung di dalam teks naskah.
+                      {isIndonesian
+                        ? 'Naskah PDF ini tidak menyematkan metadata bab. Anda dapat mencari kata kunci langsung di dalam teks naskah.'
+                        : 'This PDF manuscript does not embed chapter metadata. You can search keywords directly within the text.'}
                     </p>
                   </div>
                   <button
@@ -286,7 +292,7 @@ export function ReaderNavigationDrawer({
                     className="min-h-[40px] px-4 py-2 rounded-xl bg-[#166554] text-white text-xs font-semibold inline-flex items-center gap-1.5 hover:bg-[#0D3222] transition-colors cursor-pointer"
                   >
                     <Search className="w-3.5 h-3.5" />
-                    <span>Buka Pencarian Kata</span>
+                    <span>{isIndonesian ? 'Buka Pencarian Kata' : 'Open Text Search'}</span>
                   </button>
                 </div>
               ) : (
@@ -325,7 +331,7 @@ export function ReaderNavigationDrawer({
                           </div>
                           {item.pageNumber !== null && (
                             <span className={`text-[11px] font-mono tabular-nums shrink-0 ${surfaceStyles.muted}`}>
-                              Hal. {item.pageNumber}
+                              {isIndonesian ? 'Hal.' : 'p.'} {item.pageNumber}
                             </span>
                           )}
                         </button>
@@ -347,14 +353,14 @@ export function ReaderNavigationDrawer({
                   type="text"
                   value={searchQuery}
                   onChange={(e) => onSearchQueryChange(e.target.value)}
-                  placeholder="Ketik kata kunci (Latin / Arab)..."
+                  placeholder={isIndonesian ? 'Ketik kata kunci (Latin / Arab)...' : 'Type keyword (Latin / Arabic)...'}
                   className={`w-full min-h-[44px] pl-9 pr-9 py-2 rounded-xl border text-xs focus:outline-none focus:border-[#2EAF90] ${surfaceStyles.input}`}
                 />
                 {searchQuery && (
                   <button
                     type="button"
                     onClick={() => onSearchQueryChange('')}
-                    aria-label="Hapus kata kunci"
+                    aria-label={isIndonesian ? 'Hapus kata kunci' : 'Clear keyword'}
                     className={`absolute right-1.5 top-1/2 -translate-y-1/2 min-h-[34px] min-w-[34px] flex items-center justify-center rounded-lg ${surfaceStyles.rowHover} cursor-pointer`}
                   >
                     <X className="w-3.5 h-3.5" />
@@ -368,7 +374,7 @@ export function ReaderNavigationDrawer({
                   <div className="flex items-center justify-between text-[11px]">
                     <span className="flex items-center gap-1.5 font-medium">
                       <Loader2 className="w-3.5 h-3.5 animate-spin text-[#2EAF90]" />
-                      <span>Memindai teks halaman...</span>
+                      <span>{isIndonesian ? 'Memindai teks halaman...' : 'Scanning page text...'}</span>
                     </span>
                     <span className="font-mono tabular-nums opacity-80">
                       {indexedPageCount} / {totalPages}
@@ -386,29 +392,39 @@ export function ReaderNavigationDrawer({
               {/* Status Kosong / Hasil Pencarian */}
               {searchQuery.trim().length < 2 ? (
                 <div className={`p-4 rounded-2xl border text-xs leading-relaxed ${surfaceStyles.card} ${surfaceStyles.muted}`}>
-                  Masukkan minimal 2 karakter untuk mencari istilah, bab, atau kalimat di seluruh {totalPages || '-'} halaman naskah. Mendukung pencocokan teks Arab tanpa harus mengetik harakat.
+                  {isIndonesian
+                    ? `Masukkan minimal 2 karakter untuk mencari istilah, bab, atau kalimat di seluruh ${totalPages || '-'} halaman naskah. Mendukung pencocokan teks Arab tanpa harus mengetik harakat.`
+                    : `Enter at least 2 characters to search terms, chapters, or phrases across ${totalPages || '-'} manuscript pages. Supports Arabic text matching without diacritics.`}
                 </div>
               ) : hasScannedNoText && !isIndexingText ? (
                 <div className={`p-4 rounded-2xl border text-center space-y-2 ${surfaceStyles.card}`}>
                   <AlertCircle className="w-6 h-6 mx-auto text-amber-400" />
-                  <p className="text-xs font-bold">Naskah Berupa Gambar / Scan</p>
+                  <p className="text-xs font-bold">
+                    {isIndonesian ? 'Naskah Berupa Gambar / Scan' : 'Scanned Image Manuscript'}
+                  </p>
                   <p className={`text-[11px] leading-relaxed ${surfaceStyles.muted}`}>
-                    PDF ini tidak memiliki lapisan teks yang dapat dicari. Gunakan Daftar Isi atau navigasi halaman manual.
+                    {isIndonesian
+                      ? 'PDF ini tidak memiliki lapisan teks yang dapat dicari. Gunakan Daftar Isi atau navigasi halaman manual.'
+                      : 'This PDF has no searchable text layer. Please use the Table of Contents or manual page navigation.'}
                   </p>
                 </div>
               ) : searchMatches.length === 0 && !isIndexingText ? (
                 <div className={`p-5 rounded-2xl border text-center space-y-1.5 ${surfaceStyles.card}`}>
-                  <p className="text-xs font-bold">Kata Kunci Tidak Ditemukan</p>
+                  <p className="text-xs font-bold">
+                    {isIndonesian ? 'Kata Kunci Tidak Ditemukan' : 'Keyword Not Found'}
+                  </p>
                   <p className={`text-[11px] ${surfaceStyles.muted}`}>
-                    Tidak ditemukan kecocokan untuk &ldquo;{searchQuery.trim()}&rdquo; dalam naskah ini.
+                    {isIndonesian
+                      ? <>Tidak ditemukan kecocokan untuk &ldquo;{searchQuery.trim()}&rdquo; dalam naskah ini.</>
+                      : <>No matches found for &ldquo;{searchQuery.trim()}&rdquo; in this manuscript.</>}
                   </p>
                 </div>
               ) : (
                 <div className="space-y-2">
                   <div className={`flex items-center justify-between text-[11px] px-1 ${surfaceStyles.muted}`}>
-                    <span>Ditemukan pada naskah</span>
+                    <span>{isIndonesian ? 'Ditemukan pada naskah' : 'Found in manuscript'}</span>
                     <span className="font-mono tabular-nums font-semibold">
-                      {searchMatches.length} kecocokan
+                      {searchMatches.length} {isIndonesian ? 'kecocokan' : 'matches'}
                     </span>
                   </div>
                   <ul className="space-y-1.5">
@@ -421,7 +437,7 @@ export function ReaderNavigationDrawer({
                         >
                           <div className="flex items-center justify-between text-[11px]">
                             <span className="font-mono tabular-nums font-bold text-[#2EAF90]">
-                              Halaman {m.pageNumber}
+                              {isIndonesian ? 'Halaman' : 'Page'} {m.pageNumber}
                             </span>
                             <ChevronRight className="w-3.5 h-3.5 opacity-50" />
                           </div>
@@ -451,7 +467,13 @@ export function ReaderNavigationDrawer({
               >
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-bold">
-                    {existingBookmarkOnSelected ? 'Perbarui Penanda' : 'Tandai Halaman'}
+                    {existingBookmarkOnSelected
+                      ? isIndonesian
+                        ? 'Perbarui Penanda'
+                        : 'Update Bookmark'
+                      : isIndonesian
+                      ? 'Tandai Halaman'
+                      : 'Bookmark Page'}
                   </span>
                   {availableSpreadPages.length > 1 ? (
                     <div className={`flex items-center gap-1 p-0.5 rounded-lg border ${surfaceStyles.tabBar}`}>
@@ -464,13 +486,13 @@ export function ReaderNavigationDrawer({
                             selectedBookmarkPage === p ? surfaceStyles.tabActive : surfaceStyles.tabIdle
                           }`}
                         >
-                          Hal. {p}
+                          {isIndonesian ? 'Hal.' : 'p.'} {p}
                         </button>
                       ))}
                     </div>
                   ) : (
                     <span className="text-[11px] font-mono tabular-nums font-bold text-[#2EAF90]">
-                      Hal. {selectedBookmarkPage}
+                      {isIndonesian ? 'Hal.' : 'p.'} {selectedBookmarkPage}
                     </span>
                   )}
                 </div>
@@ -481,11 +503,23 @@ export function ReaderNavigationDrawer({
                     maxLength={MAX_BOOKMARK_LABEL_LENGTH}
                     value={bookmarkLabelInput}
                     onChange={(e) => setBookmarkLabelInput(e.target.value)}
-                    placeholder="Catatan singkat (opsional, maks. 160 huruf)..."
+                    placeholder={
+                      isIndonesian
+                        ? 'Catatan singkat (opsional, maks. 160 huruf)...'
+                        : 'Short note (optional, max 160 chars)...'
+                    }
                     className={`w-full min-h-[44px] px-3 py-2 rounded-xl border text-xs focus:outline-none focus:border-[#2EAF90] ${surfaceStyles.input}`}
                   />
                   <div className={`flex items-center justify-between text-[10px] ${surfaceStyles.muted}`}>
-                    <span>{bookmarksSyncedWithCloud ? 'Tersinkron ke akun Anda' : 'Tersimpan di perangkat sesi ini'}</span>
+                    <span>
+                      {bookmarksSyncedWithCloud
+                        ? isIndonesian
+                          ? 'Tersinkron ke akun Anda'
+                          : 'Synced to your account'
+                        : isIndonesian
+                        ? 'Tersimpan di perangkat sesi ini'
+                        : 'Saved on this session device'}
+                    </span>
                     <span className="font-mono tabular-nums">
                       {bookmarkLabelInput.length}/{MAX_BOOKMARK_LABEL_LENGTH}
                     </span>
@@ -507,8 +541,12 @@ export function ReaderNavigationDrawer({
                     )}
                     <span>
                       {existingBookmarkOnSelected
-                        ? `Simpan Hal. ${selectedBookmarkPage}`
-                        : `Tandai Hal. ${selectedBookmarkPage}`}
+                        ? isIndonesian
+                          ? `Simpan Hal. ${selectedBookmarkPage}`
+                          : `Save p. ${selectedBookmarkPage}`
+                        : isIndonesian
+                        ? `Tandai Hal. ${selectedBookmarkPage}`
+                        : `Bookmark p. ${selectedBookmarkPage}`}
                     </span>
                   </button>
 
@@ -524,8 +562,12 @@ export function ReaderNavigationDrawer({
                           setSavingBookmark(false);
                         }
                       }}
-                      title="Hapus penanda halaman ini"
-                      aria-label={`Hapus penanda halaman ${selectedBookmarkPage}`}
+                      title={isIndonesian ? 'Hapus penanda halaman ini' : 'Delete this page bookmark'}
+                      aria-label={
+                        isIndonesian
+                          ? `Hapus penanda halaman ${selectedBookmarkPage}`
+                          : `Delete bookmark page ${selectedBookmarkPage}`
+                      }
                       className="min-h-[44px] min-w-[44px] px-3 rounded-xl border border-red-500/35 bg-red-500/10 text-red-400 hover:bg-red-500/20 flex items-center justify-center transition-colors cursor-pointer"
                     >
                       <Trash2 className="w-4 h-4" />
@@ -545,14 +587,20 @@ export function ReaderNavigationDrawer({
               {loadingBookmarks ? (
                 <div className="py-8 flex items-center justify-center gap-2 text-xs">
                   <Loader2 className="w-4 h-4 animate-spin text-[#2EAF90]" />
-                  <span className={surfaceStyles.muted}>Memuat penanda tersimpan...</span>
+                  <span className={surfaceStyles.muted}>
+                    {isIndonesian ? 'Memuat penanda tersimpan...' : 'Loading saved bookmarks...'}
+                  </span>
                 </div>
               ) : bookmarks.length === 0 ? (
                 <div className={`p-5 rounded-2xl border text-center space-y-1.5 ${surfaceStyles.card}`}>
                   <Bookmark className="w-7 h-7 mx-auto text-[#2EAF90] opacity-75" />
-                  <p className="text-xs font-bold">Belum Ada Halaman Ditandai</p>
+                  <p className="text-xs font-bold">
+                    {isIndonesian ? 'Belum Ada Halaman Ditandai' : 'No Bookmarked Pages Yet'}
+                  </p>
                   <p className={`text-[11px] leading-relaxed ${surfaceStyles.muted}`}>
-                    Tandai beberapa halaman penting sekaligus agar mudah dibuka kembali kapan saja.
+                    {isIndonesian
+                      ? 'Tandai beberapa halaman penting sekaligus agar mudah dibuka kembali kapan saja.'
+                      : 'Bookmark important pages to easily revisit them anytime.'}
                   </p>
                 </div>
               ) : (
@@ -574,16 +622,16 @@ export function ReaderNavigationDrawer({
                           <div className="min-w-0 flex-1 space-y-0.5">
                             <div className="flex items-center gap-2">
                               <span className="text-xs font-mono tabular-nums font-bold text-[#2EAF90]">
-                                Halaman {bm.page_number}
+                                {isIndonesian ? 'Halaman' : 'Page'} {bm.page_number}
                               </span>
                               {isActive && (
                                 <span className={`text-[10px] font-medium ${surfaceStyles.muted}`}>
-                                  · Sedang dibuka
+                                  · {isIndonesian ? 'Sedang dibuka' : 'Currently open'}
                                 </span>
                               )}
                             </div>
                             <p className={`text-xs truncate ${bm.label ? '' : surfaceStyles.muted}`}>
-                              {bm.label || 'Tanpa catatan'}
+                              {bm.label || (isIndonesian ? 'Tanpa catatan' : 'No note')}
                             </p>
                           </div>
                           <Edit3 className="w-3.5 h-3.5 opacity-45 shrink-0" />
@@ -591,8 +639,12 @@ export function ReaderNavigationDrawer({
                         <button
                           type="button"
                           onClick={() => onDeleteBookmark(bm.page_number)}
-                          aria-label={`Hapus bookmark halaman ${bm.page_number}`}
-                          title="Hapus bookmark"
+                          aria-label={
+                            isIndonesian
+                              ? `Hapus bookmark halaman ${bm.page_number}`
+                              : `Delete bookmark page ${bm.page_number}`
+                          }
+                          title={isIndonesian ? 'Hapus bookmark' : 'Delete bookmark'}
                           className={`min-w-[44px] flex items-center justify-center border-l border-current/10 hover:bg-red-500/15 hover:text-red-400 transition-colors cursor-pointer ${surfaceStyles.muted}`}
                         >
                           <Trash2 className="w-3.5 h-3.5" />

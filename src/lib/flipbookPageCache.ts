@@ -5,6 +5,13 @@ const DB_VERSION = 1;
 const STORE_META = 'book_meta';
 const STORE_PAGES = 'book_pages';
 
+/**
+ * Versi pipeline render kanvas.
+ * Dinaikkan ke v2 agar halaman putih/kosong yang sempat tersimpan di IndexedDB
+ * sebelum penambahan decoder WASM (JBIG2/JPEG2000) & validasi piksel otomatis dibersihkan.
+ */
+export const CACHE_RENDER_VERSION = 2;
+
 export interface CachedBookMeta {
   bookKey: string;
   bookId: string;
@@ -13,6 +20,7 @@ export interface CachedBookMeta {
   pageWidth: number;
   pageHeight: number;
   updatedAt: number;
+  renderVersion?: number;
 }
 
 export interface CachedPageRecord {
@@ -23,6 +31,7 @@ export interface CachedPageRecord {
   width: number;
   height: number;
   createdAt: number;
+  renderVersion?: number;
 }
 
 /**
@@ -32,6 +41,31 @@ export interface CachedPageRecord {
 const memoryImageCache = new Map<string, HTMLImageElement>();
 const memoryObjectUrls = new Map<string, string>();
 const memoryMetaCache = new Map<string, CachedBookMeta>();
+
+/**
+ * Peta deduplikasi render yang sedang berjalan agar on-demand render dan background preload
+ * tidak merender halaman yang sama secara bersamaan.
+ */
+const inFlightPageRenders = new Map<string, Promise<HTMLImageElement | null>>();
+
+/**
+ * Buat parameter standar pdfjsLib.getDocument lengkap dengan dukungan WASM (JBIG2 & JPEG2000/JPX),
+ * CMap (huruf Arab/CJK), dan Standard Fonts untuk mencegah halaman scan tampil putih kosong.
+ */
+export function buildPdfDocumentInitParams(data: Uint8Array): Record<string, any> {
+  const version = pdfjsLib.version || '6.4.299';
+  return {
+    data,
+    cMapUrl: `https://unpkg.com/pdfjs-dist@${version}/cmaps/`,
+    cMapPacked: true,
+    standardFontDataUrl: `https://unpkg.com/pdfjs-dist@${version}/standard_fonts/`,
+    wasmUrl: `https://unpkg.com/pdfjs-dist@${version}/wasm/`,
+    useSystemFonts: true,
+    disableFontFace: false,
+    isImageDecoderSupported: false,
+    isOffscreenCanvasSupported: false,
+  };
+}
 
 /**
  * Buat kunci unik berbasis ID buku + path PDF agar jika Pustakawan mengganti file PDF,
@@ -45,6 +79,64 @@ export function buildBookCacheKey(bookId: string, pdfPath?: string | null): stri
 
 export function makePageCacheKey(bookKey: string, pageNum: number): string {
   return `${bookKey}:p:${pageNum}`;
+}
+
+/**
+ * Periksa apakah array piksel RGBA seluruhnya berwarna putih/transparan.
+ * Diekspor sebagai fungsi murni untuk memudahkan pengujian unit.
+ */
+export function isCanvasPixelDataBlank(data: Uint8ClampedArray | number[]): boolean {
+  const len = data.length;
+  if (len < 4) return true;
+
+  for (let i = 0; i < len; i += 4) {
+    const r = data[i];
+    const g = data[i + 1];
+    const b = data[i + 2];
+    const a = data[i + 3];
+    // Jika transparan penuh, anggap kosong; jika ada piksel non-putih (< 248), berarti ada tinta/gambar
+    if (a > 15 && (r < 248 || g < 248 || b < 248)) {
+      return false;
+    }
+  }
+  return true;
+}
+
+/**
+ * Periksa apakah kanvas hasil render PDF tampak 100% putih kosong dengan mengambil sampel grid
+ * di area isi halaman (menghindari tepi luar).
+ */
+export function isCanvasVisuallyBlank(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number
+): boolean {
+  if (width <= 0 || height <= 0) return true;
+  try {
+    const gridX = 18;
+    const gridY = 24;
+    const marginX = Math.max(2, Math.floor(width * 0.06));
+    const marginY = Math.max(2, Math.floor(height * 0.06));
+    const usableW = Math.max(1, width - marginX * 2);
+    const usableH = Math.max(1, height - marginY * 2);
+
+    const sampleBytes: number[] = [];
+    for (let gy = 0; gy < gridY; gy++) {
+      const y = Math.min(height - 1, marginY + Math.floor(((gy + 0.5) / gridY) * usableH));
+      // Ambil strip horizontal tipis 1px tinggi pada baris sampel untuk efisiensi
+      const rowData = ctx.getImageData(marginX, y, usableW, 1).data;
+      const stepX = Math.max(1, Math.floor(usableW / gridX));
+      for (let gx = 0; gx < usableW; gx += stepX) {
+        const idx = gx * 4;
+        sampleBytes.push(rowData[idx], rowData[idx + 1], rowData[idx + 2], rowData[idx + 3]);
+      }
+    }
+
+    return isCanvasPixelDataBlank(sampleBytes);
+  } catch {
+    // Jika getImageData tidak didukung (mis. environment non-DOM), anggap tidak kosong
+    return false;
+  }
 }
 
 /**
@@ -83,7 +175,7 @@ function openCacheDb(): Promise<IDBDatabase | null> {
  */
 export async function getCachedBookMeta(bookKey: string): Promise<CachedBookMeta | null> {
   const mem = memoryMetaCache.get(bookKey);
-  if (mem) return mem;
+  if (mem && mem.renderVersion === CACHE_RENDER_VERSION) return mem;
 
   const db = await openCacheDb();
   if (!db) return null;
@@ -95,8 +187,12 @@ export async function getCachedBookMeta(bookKey: string): Promise<CachedBookMeta
       const req = store.get(bookKey);
       req.onsuccess = () => {
         const result = (req.result as CachedBookMeta) || null;
-        if (result) memoryMetaCache.set(bookKey, result);
-        resolve(result);
+        if (result && result.renderVersion === CACHE_RENDER_VERSION) {
+          memoryMetaCache.set(bookKey, result);
+          resolve(result);
+        } else {
+          resolve(null);
+        }
       };
       req.onerror = () => resolve(null);
     } catch {
@@ -109,14 +205,18 @@ export async function getCachedBookMeta(bookKey: string): Promise<CachedBookMeta
  * Simpan metadata buku ke L1 RAM dan L2 IndexedDB
  */
 export async function saveCachedBookMeta(meta: CachedBookMeta): Promise<void> {
-  memoryMetaCache.set(meta.bookKey, meta);
+  const versionedMeta: CachedBookMeta = {
+    ...meta,
+    renderVersion: CACHE_RENDER_VERSION,
+  };
+  memoryMetaCache.set(versionedMeta.bookKey, versionedMeta);
   const db = await openCacheDb();
   if (!db) return;
 
   return new Promise((resolve) => {
     try {
       const tx = db.transaction(STORE_META, 'readwrite');
-      tx.objectStore(STORE_META).put(meta);
+      tx.objectStore(STORE_META).put(versionedMeta);
       tx.oncomplete = () => resolve();
       tx.onerror = () => resolve();
     } catch {
@@ -175,7 +275,36 @@ export function getMemoryCachedPageImage(bookKey: string, pageNumber: number): H
 }
 
 /**
- * Ambil halaman yang sudah di-cache dari L1 RAM atau L2 IndexedDB
+ * Hapus satu halaman spesifik dari L1 RAM dan L2 IndexedDB (misal saat halaman kosong terdeteksi atau disegarkan)
+ */
+export async function evictCachedPage(bookKey: string, pageNumber: number): Promise<void> {
+  const pageKey = makePageCacheKey(bookKey, pageNumber);
+
+  const prevUrl = memoryObjectUrls.get(pageKey);
+  if (prevUrl && typeof URL !== 'undefined' && URL.revokeObjectURL) {
+    URL.revokeObjectURL(prevUrl);
+  }
+  memoryObjectUrls.delete(pageKey);
+  memoryImageCache.delete(pageKey);
+
+  const db = await openCacheDb();
+  if (!db) return;
+
+  return new Promise((resolve) => {
+    try {
+      const tx = db.transaction(STORE_PAGES, 'readwrite');
+      tx.objectStore(STORE_PAGES).delete(pageKey);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => resolve();
+    } catch {
+      resolve();
+    }
+  });
+}
+
+/**
+ * Ambil halaman yang sudah di-cache dari L1 RAM atau L2 IndexedDB.
+ * Otomatis membersihkan (auto-purge) record cache lama atau blob korup/kosong.
  */
 export async function getCachedPageImage(bookKey: string, pageNumber: number): Promise<HTMLImageElement | null> {
   const pageKey = makePageCacheKey(bookKey, pageNumber);
@@ -200,6 +329,14 @@ export async function getCachedPageImage(bookKey: string, pageNumber: number): P
           resolve(null);
           return;
         }
+
+        // Auto-purge jika record berasal dari versi render lama atau ukuran blob terlalu kecil (indikasi kanvas putih polos)
+        if (record.renderVersion !== CACHE_RENDER_VERSION || record.blob.size < 1800) {
+          await evictCachedPage(bookKey, pageNumber);
+          resolve(null);
+          return;
+        }
+
         const img = await decodeBlobToImage(pageKey, record.blob);
         resolve(img);
       };
@@ -212,7 +349,7 @@ export async function getCachedPageImage(bookKey: string, pageNumber: number): P
 }
 
 /**
- * Cek daftar nomor halaman yang sudah tersimpan di L1 RAM atau L2 IndexedDB untuk suatu buku
+ * Cek daftar nomor halaman yang sudah tersimpan valid di L1 RAM atau L2 IndexedDB untuk suatu buku
  */
 export async function getCachedPageNumbers(bookKey: string): Promise<Set<number>> {
   const cachedSet = new Set<number>();
@@ -239,7 +376,12 @@ export async function getCachedPageNumbers(bookKey: string): Promise<Set<number>
       req.onsuccess = () => {
         const rows = (req.result as CachedPageRecord[]) || [];
         for (const r of rows) {
-          if (r.pageNumber >= 1) {
+          if (
+            r.pageNumber >= 1 &&
+            r.renderVersion === CACHE_RENDER_VERSION &&
+            r.blob &&
+            r.blob.size >= 1800
+          ) {
             cachedSet.add(r.pageNumber);
           }
         }
@@ -254,36 +396,41 @@ export async function getCachedPageNumbers(bookKey: string): Promise<Set<number>
 
 /**
  * Susun urutan prioritas halaman untuk background pre-fetching:
- * Memprioritaskan halaman aktif & tetangga terdekat terlebih dahulu, lalu sisa halaman 1..totalPages.
+ * Memprioritaskan halaman aktif & tetangga terdekat terlebih dahulu, lalu halaman sekitar.
+ * Parameter `maxCount` mencegah buku 600+ halaman memonopoli worker PDF.js sekaligus.
  */
 export function buildPreloadPagePriorityQueue(
   totalPages: number,
   startPage: number,
-  alreadyCached: Set<number>
+  alreadyCached: Set<number>,
+  maxCount = 24
 ): number[] {
   const priorityOrder: number[] = [];
   const seen = new Set<number>(alreadyCached);
 
   const pushUnique = (p: number) => {
+    if (priorityOrder.length >= maxCount) return;
     if (p >= 1 && p <= totalPages && !seen.has(p)) {
       seen.add(p);
       priorityOrder.push(p);
     }
   };
 
-  // Prioritas 1: Halaman di sekitar posisi baca saat ini (radius 6 halaman maju & mundur)
-  for (let offset = 0; offset <= 6; offset++) {
+  // Prioritas 1: Halaman di sekitar posisi baca saat ini (radius 8 halaman maju & 4 halaman mundur)
+  for (let offset = 0; offset <= 8; offset++) {
     pushUnique(startPage + offset);
-    pushUnique(startPage - offset);
+    if (offset <= 4) {
+      pushUnique(startPage - offset);
+    }
   }
 
-  // Prioritas 2: Seluruh halaman dari posisi baca ke depan hingga akhir buku
-  for (let p = startPage + 7; p <= totalPages; p++) {
+  // Prioritas 2: Halaman lanjutan ke depan
+  for (let p = startPage + 9; p <= totalPages && priorityOrder.length < maxCount; p++) {
     pushUnique(p);
   }
 
-  // Prioritas 3: Halaman awal buku yang mungkin dilewati saat lompat halaman
-  for (let p = 1; p < startPage; p++) {
+  // Prioritas 3: Halaman awal buku
+  for (let p = 1; p < startPage && priorityOrder.length < maxCount; p++) {
     pushUnique(p);
   }
 
@@ -292,96 +439,197 @@ export function buildPreloadPagePriorityQueue(
 
 /**
  * Render satu halaman PDF menjadi gambar WebP ringan (0.82 quality),
- * simpan ke IndexedDB & decode ke L1 RAM agar siap ditampilkan 0ms.
+ * periksa apakah hasilnya kosong/putih akibat kegagalan dekode,
+ * simpan ke IndexedDB jika valid, & decode ke L1 RAM agar siap ditampilkan 0ms.
  */
 export async function renderAndCachePdfPage(
   pdfDoc: any,
   bookKey: string,
   pageNumber: number,
-  targetRenderWidth = 1080
+  targetRenderWidth = 1080,
+  forceRefresh = false
 ): Promise<HTMLImageElement | null> {
   const pageKey = makePageCacheKey(bookKey, pageNumber);
 
-  // Jika sudah ada di L1 atau L2, langsung kembalikan tanpa render PDF ulang
-  const existing = await getCachedPageImage(bookKey, pageNumber);
-  if (existing) return existing;
+  if (forceRefresh) {
+    await evictCachedPage(bookKey, pageNumber);
+  } else {
+    const existing = await getCachedPageImage(bookKey, pageNumber);
+    if (existing) return existing;
+  }
 
-  if (typeof document === 'undefined') return null;
+  // Deduplikasi jika halaman yang sama sedang dirender
+  const existingTask = inFlightPageRenders.get(pageKey);
+  if (existingTask && !forceRefresh) {
+    return existingTask;
+  }
 
+  if (typeof document === 'undefined' || !pdfDoc) return null;
+
+  const renderPromise = (async (): Promise<HTMLImageElement | null> => {
+    try {
+      const page = await pdfDoc.getPage(pageNumber);
+      const baseViewport = page.getViewport({ scale: 1.0 });
+
+      const renderScale = Math.min(2.2, Math.max(1.35, targetRenderWidth / Math.max(1, baseViewport.width)));
+      const viewport = page.getViewport({ scale: renderScale });
+
+      const offCanvas = document.createElement('canvas');
+      offCanvas.width = Math.max(1, Math.floor(viewport.width));
+      offCanvas.height = Math.max(1, Math.floor(viewport.height));
+
+      const ctx = offCanvas.getContext('2d', { alpha: false, willReadFrequently: true });
+      if (!ctx) return null;
+
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillRect(0, 0, offCanvas.width, offCanvas.height);
+
+      await page.render({
+        canvasContext: ctx,
+        canvas: offCanvas,
+        viewport,
+        background: '#ffffff',
+      }).promise;
+
+      // Deteksi apakah hasil render tampak putih kosong
+      let isBlank = isCanvasVisuallyBlank(ctx, offCanvas.width, offCanvas.height);
+
+      if (isBlank) {
+        // Periksa apakah halaman PDF sebenarnya memiliki operator grafis/gambar/teks
+        let hasOperators = true;
+        try {
+          if (typeof page.getOperatorList === 'function') {
+            const opList = await page.getOperatorList();
+            hasOperators = Array.isArray(opList?.fnArray) && opList.fnArray.length > 4;
+          }
+        } catch {
+          hasOperators = true;
+        }
+
+        if (hasOperators) {
+          // Coba render ulang sekali lagi setelah jeda singkat (memberi waktu decoder WASM/font selesai)
+          await new Promise((r) => setTimeout(r, 45));
+          ctx.fillStyle = '#FFFFFF';
+          ctx.fillRect(0, 0, offCanvas.width, offCanvas.height);
+          await page.render({
+            canvasContext: ctx,
+            canvas: offCanvas,
+            viewport,
+            background: '#ffffff',
+          }).promise;
+          isBlank = isCanvasVisuallyBlank(ctx, offCanvas.width, offCanvas.height);
+        }
+      }
+
+      const renderedWidth = offCanvas.width;
+      const renderedHeight = offCanvas.height;
+
+      // Konversi kanvas ke Blob WebP (dengan fallback ke JPEG jika browser lama tidak mendukung encode WebP)
+      const blob: Blob | null = await new Promise((resolve) => {
+        offCanvas.toBlob(
+          (b) => {
+            if (b && b.size >= 1800) {
+              resolve(b);
+            } else {
+              offCanvas.toBlob((fallbackBlob) => resolve(fallbackBlob), 'image/jpeg', 0.88);
+            }
+          },
+          'image/webp',
+          0.84
+        );
+      });
+
+      // Bebaskan memori kanvas sementara segera
+      offCanvas.width = 0;
+      offCanvas.height = 0;
+
+      if (!blob) return null;
+
+      // JANGAN simpan ke IndexedDB jika kanvas terdeteksi kosong/putih polos agar tidak mengotori cache secara permanen
+      if (!isBlank && blob.size >= 1800) {
+        const db = await openCacheDb();
+        if (db) {
+          try {
+            const tx = db.transaction(STORE_PAGES, 'readwrite');
+            const record: CachedPageRecord = {
+              id: pageKey,
+              bookKey,
+              pageNumber,
+              blob,
+              width: renderedWidth,
+              height: renderedHeight,
+              createdAt: Date.now(),
+              renderVersion: CACHE_RENDER_VERSION,
+            };
+            tx.objectStore(STORE_PAGES).put(record);
+          } catch {
+            // Abaikan jika kuota penyimpanan penuh
+          }
+        }
+      }
+
+      if (isBlank) {
+        return null;
+      }
+
+      // Decode ke HTMLImageElement di L1 RAM agar siap di-draw 0ms
+      return await decodeBlobToImage(pageKey, blob);
+    } catch (err) {
+      console.warn(`Gagal melakukan pre-render halaman ${pageNumber}:`, err);
+      return null;
+    }
+  })();
+
+  inFlightPageRenders.set(pageKey, renderPromise);
+  try {
+    return await renderPromise;
+  } finally {
+    inFlightPageRenders.delete(pageKey);
+  }
+}
+
+/**
+ * Render halaman PDF secara langsung ke elemen <canvas> di layar (Direct Fallback Render)
+ * apabila cache offscreen gagal atau untuk pemulihan paksa.
+ */
+export async function renderPdfPageDirectlyToCanvas(
+  pdfDoc: any,
+  pageNumber: number,
+  canvas: HTMLCanvasElement,
+  cssWidth: number,
+  cssHeight: number
+): Promise<boolean> {
+  if (!pdfDoc || !canvas || pageNumber < 1) return false;
   try {
     const page = await pdfDoc.getPage(pageNumber);
-    const baseViewport = page.getViewport({ scale: 1.0 });
-
-    // Tentukan skala optimal agar huruf PDF tajam di layar HP & Desktop tetapi hemat memori
-    const renderScale = Math.min(2.2, Math.max(1.35, targetRenderWidth / Math.max(1, baseViewport.width)));
+    const baseVp = page.getViewport({ scale: 1.0 });
+    const dpr = typeof window !== 'undefined' ? Math.min(2, window.devicePixelRatio || 1) : 1;
+    const desiredPixelWidth = Math.max(720, Math.ceil(cssWidth * dpr * 1.25));
+    const renderScale = Math.min(2.4, Math.max(1.2, desiredPixelWidth / Math.max(1, baseVp.width)));
     const viewport = page.getViewport({ scale: renderScale });
 
-    const offCanvas = document.createElement('canvas');
-    offCanvas.width = Math.floor(viewport.width);
-    offCanvas.height = Math.floor(viewport.height);
+    canvas.width = Math.max(1, Math.floor(viewport.width));
+    canvas.height = Math.max(1, Math.floor(viewport.height));
+    canvas.style.width = `${cssWidth}px`;
+    canvas.style.height = `${cssHeight}px`;
 
-    const ctx = offCanvas.getContext('2d', { alpha: false });
-    if (!ctx) return null;
+    const ctx = canvas.getContext('2d', { alpha: false });
+    if (!ctx) return false;
 
     ctx.fillStyle = '#FFFFFF';
-    ctx.fillRect(0, 0, offCanvas.width, offCanvas.height);
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
 
     await page.render({
       canvasContext: ctx,
-      canvas: offCanvas,
+      canvas,
       viewport,
-      background: '#ffffff'
+      background: '#ffffff',
     }).promise;
 
-    const renderedWidth = offCanvas.width;
-    const renderedHeight = offCanvas.height;
-
-    // Konversi kanvas ke Blob WebP (dengan fallback ke JPEG jika browser lama tidak mendukung encode WebP)
-    const blob: Blob | null = await new Promise((resolve) => {
-      offCanvas.toBlob(
-        (b) => {
-          if (b) {
-            resolve(b);
-          } else {
-            offCanvas.toBlob((fallbackBlob) => resolve(fallbackBlob), 'image/jpeg', 0.85);
-          }
-        },
-        'image/webp',
-        0.82
-      );
-    });
-
-    // Bebaskan memori kanvas sementara segera
-    offCanvas.width = 0;
-    offCanvas.height = 0;
-
-    if (!blob) return null;
-
-    // Simpan ke IndexedDB secara asinkron
-    const db = await openCacheDb();
-    if (db) {
-      try {
-        const tx = db.transaction(STORE_PAGES, 'readwrite');
-        const record: CachedPageRecord = {
-          id: pageKey,
-          bookKey,
-          pageNumber,
-          blob,
-          width: renderedWidth,
-          height: renderedHeight,
-          createdAt: Date.now()
-        };
-        tx.objectStore(STORE_PAGES).put(record);
-      } catch {
-        // Abaikan jika kuota penyimpanan penuh
-      }
-    }
-
-    // Decode ke HTMLImageElement di L1 RAM agar siap di-draw 0ms
-    return await decodeBlobToImage(pageKey, blob);
+    return true;
   } catch (err) {
-    console.warn(`Gagal melakukan pre-render halaman ${pageNumber}:`, err);
-    return null;
+    console.warn(`Gagal melakukan direct render halaman ${pageNumber}:`, err);
+    return false;
   }
 }
 
@@ -401,14 +649,9 @@ export async function prewarmUploadedPdfPages(
     const arrayBuffer = await pdfFile.arrayBuffer();
     if (!arrayBuffer || arrayBuffer.byteLength === 0) return;
 
-    const loadingTask = pdfjsLib.getDocument({
-      data: new Uint8Array(arrayBuffer),
-      cMapUrl: `https://unpkg.com/pdfjs-dist@${pdfjsLib.version}/cmaps/`,
-      cMapPacked: true,
-      standardFontDataUrl: `https://unpkg.com/pdfjs-dist@${pdfjsLib.version}/standard_fonts/`,
-      isImageDecoderSupported: false,
-      isOffscreenCanvasSupported: false,
-    });
+    const loadingTask = pdfjsLib.getDocument(
+      buildPdfDocumentInitParams(new Uint8Array(arrayBuffer))
+    );
 
     const doc = await loadingTask.promise;
     let pageWidth = 595;
@@ -432,7 +675,8 @@ export async function prewarmUploadedPdfPages(
       totalPages: doc.numPages,
       pageWidth,
       pageHeight,
-      updatedAt: Date.now()
+      updatedAt: Date.now(),
+      renderVersion: CACHE_RENDER_VERSION,
     });
 
     const pagesToWarm = Math.min(doc.numPages, maxInitialPages);
@@ -447,7 +691,7 @@ export async function prewarmUploadedPdfPages(
 }
 
 /**
- * Hapus cache untuk satu buku tertentu (dipanggil saat buku dihapus atau PDF diperbarui)
+ * Hapus cache untuk satu buku tertentu (dipanggil saat buku dihapus, PDF diperbarui, atau pengguna menekan Reset Cache Buku)
  */
 export async function invalidateBookFlipbookCache(bookId: string): Promise<void> {
   const prefix = `${bookId}::`;

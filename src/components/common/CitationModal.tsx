@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { Book } from '../../types/database';
 import { citationService, CitationStyle } from '../../services/citationService';
+import { useLanguage } from '../../contexts/LanguageContext';
 
 interface CitationModalProps {
   book: Book;
@@ -20,6 +21,7 @@ interface CitationModalProps {
 }
 
 export function CitationModal({ book, page, onClose }: CitationModalProps) {
+  const { isIndonesian } = useLanguage();
   const [selectedStyle, setSelectedStyle] = useState<CitationStyle>('apa');
   const [copied, setCopied] = useState(false);
 
@@ -44,7 +46,7 @@ export function CitationModal({ book, page, onClose }: CitationModalProps) {
 
   const handleDownload = () => {
     const isBibtex = selectedStyle === 'bibtex';
-    const filename = `${book.title.replace(/[^a-z0-9]/gi, '_').toLowerCase()}_sitasi.${isBibtex ? 'bib' : 'txt'}`;
+    const filename = `${book.title.replace(/[^a-z0-9]/gi, '_').toLowerCase()}_${isIndonesian ? 'sitasi' : 'citation'}.${isBibtex ? 'bib' : 'txt'}`;
     const blob = new Blob([activeCitation.text], { type: 'text/plain;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
@@ -61,7 +63,7 @@ export function CitationModal({ book, page, onClose }: CitationModalProps) {
       className="fixed inset-0 bg-black/65 backdrop-blur-xs z-50 flex items-center justify-center p-3 sm:p-5 select-none overscroll-contain"
       role="dialog"
       aria-modal="true"
-      aria-label="Modal Sitasi Akademik"
+      aria-label={isIndonesian ? 'Modal Sitasi Akademik' : 'Academic Citation Modal'}
     >
       <div className="bg-white rounded-3xl max-w-xl w-full max-h-[calc(100dvh-1.5rem)] sm:max-h-[90dvh] shadow-2xl border border-[#2EAF90]/30 overflow-hidden flex flex-col animate-in fade-in zoom-in-95 duration-200">
         
@@ -73,10 +75,12 @@ export function CitationModal({ book, page, onClose }: CitationModalProps) {
             </div>
             <div>
               <div className="flex items-center space-x-2">
-                <span className="text-xs font-bold text-[#2EAF90] uppercase tracking-wider">Sitasi Akademik</span>
+                <span className="text-xs font-bold text-[#2EAF90] uppercase tracking-wider">
+                  {isIndonesian ? 'Sitasi Akademik' : 'Academic Citation'}
+                </span>
                 {page && page > 0 && (
                   <span className="px-2 py-0.5 rounded-full text-[10px] font-mono bg-white/10 text-stone-200 border border-white/20">
-                    Hal. {page}
+                    {isIndonesian ? `Hal. ${page}` : `p. ${page}`}
                   </span>
                 )}
               </div>
@@ -88,7 +92,7 @@ export function CitationModal({ book, page, onClose }: CitationModalProps) {
           <button
             onClick={onClose}
             className="p-1.5 rounded-xl text-stone-300 hover:text-white hover:bg-white/10 transition-all cursor-pointer"
-            title="Tutup [Esc]"
+            title={isIndonesian ? 'Tutup [Esc]' : 'Close [Esc]'}
           >
             <X className="w-5 h-5" />
           </button>
@@ -136,7 +140,11 @@ export function CitationModal({ book, page, onClose }: CitationModalProps) {
             {page && page > 0 && (
               <div className="mt-2 flex items-center text-[11px] text-[#166554] space-x-1 font-medium">
                 <BookmarkCheck className="w-3.5 h-3.5 text-[#2EAF90]" />
-                <span>Sitasi ini mencantumkan nomor halaman aktif (Hal. {page}) yang sedang Anda baca.</span>
+                <span>
+                  {isIndonesian
+                    ? `Sitasi ini mencantumkan nomor halaman aktif (Hal. ${page}) yang sedang Anda baca.`
+                    : `This citation includes the active page number (p. ${page}) you are currently reading.`}
+                </span>
               </div>
             )}
           </div>
@@ -147,10 +155,10 @@ export function CitationModal({ book, page, onClose }: CitationModalProps) {
           <button
             onClick={handleDownload}
             className="px-3.5 py-2 rounded-xl border border-stone-300 hover:bg-white text-xs font-semibold text-[#2E5244] hover:text-[#166554] transition-all flex items-center space-x-1.5 cursor-pointer"
-            title="Unduh berkas sitasi (.bib / .txt)"
+            title={isIndonesian ? 'Unduh berkas sitasi (.bib / .txt)' : 'Download citation file (.bib / .txt)'}
           >
             <Download className="w-4 h-4 text-[#2EAF90]" />
-            <span>Unduh {selectedStyle === 'bibtex' ? '.bib' : '.txt'}</span>
+            <span>{isIndonesian ? 'Unduh' : 'Download'} {selectedStyle === 'bibtex' ? '.bib' : '.txt'}</span>
           </button>
 
           <div className="flex items-center space-x-2">
@@ -166,12 +174,12 @@ export function CitationModal({ book, page, onClose }: CitationModalProps) {
               {copied ? (
                 <>
                   <Check className="w-4 h-4 text-white" />
-                  <span>Tersalin ke Clipboard!</span>
+                  <span>{isIndonesian ? 'Tersalin ke Clipboard!' : 'Copied to Clipboard!'}</span>
                 </>
               ) : (
                 <>
                   <Copy className="w-4 h-4 text-[#2EAF90]" />
-                  <span>Salin Sitasi</span>
+                  <span>{isIndonesian ? 'Salin Sitasi' : 'Copy Citation'}</span>
                 </>
               )}
             </button>
@@ -179,7 +187,7 @@ export function CitationModal({ book, page, onClose }: CitationModalProps) {
               onClick={onClose}
               className="px-4 py-2 rounded-xl border border-stone-200 text-xs font-semibold text-stone-600 hover:bg-stone-100 transition-all cursor-pointer"
             >
-              Tutup
+              {isIndonesian ? 'Tutup' : 'Close'}
             </button>
           </div>
         </div>

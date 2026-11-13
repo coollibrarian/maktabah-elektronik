@@ -59,7 +59,7 @@ export function ActivityManagement() {
         setTotalCount(res.count || 0);
       }
     } catch (err) {
-      setErrorMessage(err instanceof Error ? err.message : 'Gagal memuat jejak aktivitas');
+      setErrorMessage(err instanceof Error ? err.message : (language === 'en' ? 'Failed to load activity logs' : 'Gagal memuat jejak aktivitas'));
     } finally {
       setLoading(false);
     }
@@ -71,8 +71,12 @@ export function ActivityManagement() {
 
   const handleManualSync = async () => {
     setSyncing(true);
+    setErrorMessage(null);
     try {
       const res = await catalogService.syncExistingBooksToActivity();
+      if (res.error) {
+        setErrorMessage(res.error);
+      }
       await loadActivities();
     } finally {
       setSyncing(false);
@@ -147,7 +151,7 @@ export function ActivityManagement() {
           <button
             onClick={() => setShowReportModal(true)}
             className="p-1.5 sm:px-3 sm:py-1.5 rounded-xl border border-[#2EAF90]/30 bg-white text-[#166554] text-[11px] sm:text-xs font-semibold hover:bg-gray-50 flex items-center space-x-1.5 transition-colors shadow-xs cursor-pointer"
-            title="Cetak atau unduh jurnal log aktivitas katalog"
+            title={language === 'en' ? 'Print or download catalog activity log journal' : 'Cetak atau unduh jurnal log aktivitas katalog'}
           >
             <Printer className="w-3.5 h-3.5 text-[#2EAF90]" />
             <span>{t('exportActivityLogBtn')}</span>
@@ -157,7 +161,7 @@ export function ActivityManagement() {
             onClick={handleManualSync}
             disabled={syncing || loading}
             className="p-1.5 sm:px-3 sm:py-1.5 rounded-xl border border-[#2EAF90]/30 bg-white text-[#166554] text-[11px] sm:text-xs font-semibold hover:bg-[#FAF7F0] flex items-center space-x-1.5 disabled:opacity-50 transition-colors shadow-xs cursor-pointer"
-            title="Muat ulang dan sinkronkan riwayat"
+            title={language === 'en' ? 'Reload and synchronize history' : 'Muat ulang dan sinkronkan riwayat'}
           >
             <RefreshCw className={`w-3.5 h-3.5 ${syncing || loading ? 'animate-spin' : ''}`} />
             <span className="hidden sm:inline">{t('syncBtn')}</span>
@@ -174,11 +178,11 @@ export function ActivityManagement() {
               className="bg-transparent text-[#166554] font-semibold text-[11px] sm:text-xs focus:outline-none pr-1 cursor-pointer"
             >
               <option value="all">{t('allActionTypes')}</option>
-              <option value="book_created">book_created</option>
-              <option value="book_updated">book_updated</option>
-              <option value="book_archived">book_archived</option>
-              <option value="book_restored">book_restored</option>
-              <option value="ddc_verified">ddc_verified</option>
+              <option value="book_created">{language === 'en' ? 'Book Added (book_created)' : 'Buku Ditambahkan (book_created)'}</option>
+              <option value="book_updated">{language === 'en' ? 'Metadata Updated (book_updated)' : 'Metadata Diperbarui (book_updated)'}</option>
+              <option value="book_archived">{language === 'en' ? 'Book Archived (book_archived)' : 'Buku Diarsipkan (book_archived)'}</option>
+              <option value="book_restored">{language === 'en' ? 'Book Restored (book_restored)' : 'Buku Dipulihkan (book_restored)'}</option>
+              <option value="ddc_verified">{language === 'en' ? 'DDC Verified (ddc_verified)' : 'Audit DDC (ddc_verified)'}</option>
             </select>
           </div>
         </div>
@@ -207,7 +211,9 @@ export function ActivityManagement() {
         {loading ? (
           <div className="flex-1 flex flex-col items-center justify-center py-8 text-center text-gray-500">
             <Loader2 className="w-6 h-6 animate-spin mx-auto text-[#166554] mb-2" />
-            <span className="text-xs">Memuat jejak audit dari tabel book_activity...</span>
+            <span className="text-xs">
+              {language === 'en' ? 'Loading audit trail from book_activity table...' : 'Memuat jejak audit dari tabel book_activity...'}
+            </span>
           </div>
         ) : activities.length === 0 ? (
           <div className="flex-1 flex flex-col items-center justify-center py-8 text-center text-[#2E5244]">

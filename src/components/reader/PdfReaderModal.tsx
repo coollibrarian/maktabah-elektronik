@@ -15,6 +15,7 @@ import {
   Loader2,
   Square,
   BookText,
+  FileText,
   Volume2,
   VolumeX,
   Layers,
@@ -29,6 +30,7 @@ import {
 } from 'lucide-react';
 import * as pdfjsLib from 'pdfjs-dist';
 import { useTheme } from '../../contexts/ThemeContext';
+import { useLanguage } from '../../contexts/LanguageContext';
 import { Book, BookBookmark } from '../../types/database';
 import { catalogService } from '../../services/catalogService';
 import { getSupabaseClient } from '../../lib/supabase';
@@ -63,6 +65,7 @@ import {
 } from '../../lib/pdf-resilience';
 import {
   buildBookCacheKey,
+  buildPdfDocumentInitParams,
   getCachedBookMeta,
   saveCachedBookMeta,
   getMemoryCachedPageImage,
@@ -70,6 +73,9 @@ import {
   getCachedPageNumbers,
   buildPreloadPagePriorityQueue,
   renderAndCachePdfPage,
+  renderPdfPageDirectlyToCanvas,
+  evictCachedPage,
+  invalidateBookFlipbookCache,
   clearAllFlipbookCache
 } from '../../lib/flipbookPageCache';
 import pdfWorker from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
@@ -95,10 +101,12 @@ interface PdfReaderModalProps {
 }
 
 type ReaderTheme = 'sepia' | 'light' | 'dark';
-type ViewMode = 'flipbook' | 'single';
+type ViewMode = 'flipbook' | 'single' | 'standard';
 
 export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReaderModalProps) {
   const { theme: appTheme } = useTheme();
+  const { language } = useLanguage();
+  const isEn = language === 'en';
   const initialReaderTheme: ReaderTheme = appTheme === 'brown' ? 'sepia' : appTheme === 'dark' ? 'dark' : 'light';
   
   const containerRef = useRef<HTMLDivElement>(null);
@@ -116,6 +124,11 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
   const [loading, setLoading] = useState<boolean>(true);
   const [rendering, setRendering] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [pdfBlobUrl, setPdfBlobUrl] = useState<string | null>(null);
+  const pdfBlobUrlRef = useRef<string | null>(null);
+  const [refreshingCache, setRefreshingCache] = useState<boolean>(false);
+  const [cacheFeedbackMessage, setCacheFeedbackMessage] = useState<string | null>(null);
+  const [showRecoveryMenu, setShowRecoveryMenu] = useState<boolean>(false);
 
   // Resume Reading State
   const [resumePrompt, setResumePrompt] = useState<{ page: number; progressPercent: number } | null>(null);
@@ -225,6 +238,16 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
     pdfDocRef.current = pdfDoc;
   }, [pdfDoc]);
 
+  const revokeLocalPdfBlobUrl = useCallback(() => {
+    if (pdfBlobUrlRef.current && typeof URL !== 'undefined' && URL.revokeObjectURL) {
+      try {
+        URL.revokeObjectURL(pdfBlobUrlRef.current);
+      } catch {}
+    }
+    pdfBlobUrlRef.current = null;
+    setPdfBlobUrl(null);
+  }, []);
+
   /**
    * Menggambar HTMLImageElement hasil cache (.webp) langsung ke <canvas> Flipbook secara instan (< 0.5ms)
    * tanpa memicu PDF.js parsing/rendering ulang dan tanpa mengosongkan buffer kanvas jika dimensi sama.
@@ -258,9 +281,9 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
   }, [scale]);
 
   /**
-   * Silent Background Full-Book Pre-Renderer:
-   * Mengonversi seluruh halaman buku menjadi gambar .webp di IndexedDB & L1 RAM secara berurutan
-   * di latar belakang tanpa memblokir UI ataupun animasi balik halaman.
+   * Windowed Background Pre-Renderer:
+   * Memuat halaman di sekitar posisi baca saat ini (maks 20 halaman terdekat) ke IndexedDB & L1 RAM
+   * tanpa memonopoli worker PDF.js pada buku ratusan halaman.
    */
   const startSilentFullBookPreload = useCallback(async (
     doc: any,
@@ -274,7 +297,7 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
     const existingSet = await getCachedPageNumbers(bookCacheKey);
     if (token.aborted) return;
 
-    const priorityQueue = buildPreloadPagePriorityQueue(numPages, startPage, existingSet);
+    const priorityQueue = buildPreloadPagePriorityQueue(numPages, startPage, existingSet, 20);
     const targetWidth = typeof window !== 'undefined' && window.innerWidth < 768 ? 960 : 1240;
 
     for (const pageNum of priorityQueue) {
@@ -283,8 +306,8 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
       await renderAndCachePdfPage(doc, bookCacheKey, pageNum, targetWidth);
       if (token.aborted) break;
 
-      // Beri jeda napas 12ms ke event loop agar animasi swipe/flip tetap 60fps mulus di HP
-      await new Promise((r) => setTimeout(r, 12));
+      // Beri jeda napas 25ms ke event loop agar on-demand render halaman aktif selalu dapat prioritas
+      await new Promise((r) => setTimeout(r, 25));
     }
   }, [bookCacheKey]);
 
@@ -356,14 +379,24 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
         throw new Error('Naskah PDF kosong atau gagal dibaca dari server.');
       }
 
-      const loadingTask = pdfjsLib.getDocument({
-        data: new Uint8Array(arrayBuffer),
-        cMapUrl: `https://unpkg.com/pdfjs-dist@${pdfjsLib.version}/cmaps/`,
-        cMapPacked: true,
-        standardFontDataUrl: `https://unpkg.com/pdfjs-dist@${pdfjsLib.version}/standard_fonts/`,
-        isImageDecoderSupported: false,
-        isOffscreenCanvasSupported: false,
-      });
+      // Buat Blob URL lokal terautentikasi untuk mendukung Mode PDF Standar (dibersihkan saat keluar/logout)
+      if (typeof URL !== 'undefined' && URL.createObjectURL) {
+        try {
+          const pdfBlob = new Blob([arrayBuffer.slice(0)], { type: 'application/pdf' });
+          const nextBlobUrl = URL.createObjectURL(pdfBlob);
+          if (pdfBlobUrlRef.current && pdfBlobUrlRef.current !== nextBlobUrl) {
+            URL.revokeObjectURL(pdfBlobUrlRef.current);
+          }
+          pdfBlobUrlRef.current = nextBlobUrl;
+          setPdfBlobUrl(nextBlobUrl);
+        } catch {
+          // Abaikan bila lingkungan tidak mendukung Blob URL
+        }
+      }
+
+      const loadingTask = pdfjsLib.getDocument(
+        buildPdfDocumentInitParams(new Uint8Array(arrayBuffer))
+      );
 
       const doc = await loadingTask.promise;
       pdfDocRef.current = doc;
@@ -380,7 +413,7 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
   }, [book.pdf_path]);
 
   // 1. Muat Buku: Cek IndexedDB Lokal terlebih dahulu (0ms Instant Open jika sudah ter-cache),
-  //    atau tampilkan Halaman 1 seketika sambil meng-cache seluruh sisa halaman di latar belakang.
+  //    atau tampilkan Halaman 1 seketika sambil meng-cache halaman sekitar di latar belakang.
   const loadPdfDocument = useCallback(async () => {
     if (!book.pdf_path) {
       setErrorMessage('Naskah PDF untuk buku ini belum diunggah ke repositori privat.');
@@ -429,19 +462,11 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
 
         setLoading(false);
         autoFitBookScale();
-
-        // Jika 100% seluruh halaman sudah ada di IndexedDB lokal HP, tidak perlu mengunduh ulang PDF dari jaringan!
-        if (cachedSet.size >= cachedMeta.totalPages) {
-          for (let p = 1; p <= Math.min(cachedMeta.totalPages, 8); p++) {
-            getCachedPageImage(bookCacheKey, p);
-          }
-          return;
-        }
       } else {
         setLoading(true);
       }
 
-      // LANGKAH B: Unduh PDF & jalankan Silent Background Full-Book Caching ke IndexedDB
+      // LANGKAH B: Unduh PDF & jalankan Windowed Background Caching ke IndexedDB
       const doc = await fetchAndParsePdfDocument();
       setTotalPages(doc.numPages);
 
@@ -469,37 +494,38 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
       const activeStartPage = (initialPage && initialPage >= 1 && initialPage <= doc.numPages) ? initialPage : 1;
       const targetWidth = typeof window !== 'undefined' && window.innerWidth < 768 ? 960 : 1240;
 
-      // Render halaman awal ke L1/L2 cache sekarang juga agar langsung tampil tanpa jeda begitu loading selesai
-      await renderAndCachePdfPage(doc, bookCacheKey, activeStartPage, targetWidth);
-      if (activeStartPage > 1 && activeStartPage + 1 <= doc.numPages) {
-        await renderAndCachePdfPage(doc, bookCacheKey, activeStartPage + 1, targetWidth);
+      // Render halaman awal ke L1/L2 cache sekarang juga jika tadi belum tampil dari cache
+      if (!cachedMeta || !cachedSet.has(targetInitialPage)) {
+        await renderAndCachePdfPage(doc, bookCacheKey, activeStartPage, targetWidth);
+        if (activeStartPage > 1 && activeStartPage + 1 <= doc.numPages) {
+          await renderAndCachePdfPage(doc, bookCacheKey, activeStartPage + 1, targetWidth);
+        }
+
+        autoFitBookScale();
+
+        if (initialPage && initialPage >= 1 && initialPage <= doc.numPages) {
+          hasUserInteractedRef.current = true;
+          lastRecordedPageRef.current = initialPage;
+          setCurrentPage(initialPage);
+          setPageInput(initialPage.toString());
+        } else if (savedProgress && savedProgress.page > 1 && savedProgress.page <= doc.numPages) {
+          hasUserInteractedRef.current = false;
+          lastRecordedPageRef.current = savedProgress.page;
+          setResumePrompt({ page: savedProgress.page, progressPercent: savedProgress.progressPercent });
+          setCurrentPage(1);
+          setPageInput('1');
+        } else {
+          hasUserInteractedRef.current = false;
+          lastRecordedPageRef.current = 1;
+          setCurrentPage(1);
+          setPageInput('1');
+        }
+
+        setLoading(false);
       }
 
-      autoFitBookScale();
-
-      // Cek apakah ada parameter initialPage atau riwayat memori bacaan tersimpan
-      if (initialPage && initialPage >= 1 && initialPage <= doc.numPages) {
-        hasUserInteractedRef.current = true;
-        lastRecordedPageRef.current = initialPage;
-        setCurrentPage(initialPage);
-        setPageInput(initialPage.toString());
-      } else if (savedProgress && savedProgress.page > 1 && savedProgress.page <= doc.numPages) {
-        hasUserInteractedRef.current = false;
-        lastRecordedPageRef.current = savedProgress.page;
-        setResumePrompt({ page: savedProgress.page, progressPercent: savedProgress.progressPercent });
-        setCurrentPage(1);
-        setPageInput('1');
-      } else {
-        hasUserInteractedRef.current = false;
-        lastRecordedPageRef.current = 1;
-        setCurrentPage(1);
-        setPageInput('1');
-      }
-
-      setLoading(false);
-
-      // Mulai Silent Background Full-Book Caching ke IndexedDB untuk seluruh halaman buku
-      startSilentFullBookPreload(doc, doc.numPages, activeStartPage);
+      // Mulai Windowed Background Caching ke IndexedDB untuk halaman di sekitar posisi aktif
+      startSilentFullBookPreload(doc, doc.numPages, currentPageRef.current || activeStartPage);
     } catch (err) {
       console.error('Error memuat PDF:', err);
       setErrorMessage(formatReaderError(err));
@@ -632,30 +658,49 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
 
   // 2. Background Auto-Renewal untuk Tiket Baca Signed URL (mencegah expired jika dibaca lama)
   useEffect(() => {
-    if (!book.pdf_path) return;
+    const rawPath = book.pdf_path?.trim();
+    if (!rawPath) return;
+    if (
+      rawPath.startsWith('http://') ||
+      rawPath.startsWith('https://') ||
+      rawPath.startsWith('blob:') ||
+      rawPath.startsWith('data:')
+    ) {
+      return;
+    }
 
+    const cleanStoragePath = rawPath.replace(/^\/?(ebooks-private\/)?/, '');
+    if (!cleanStoragePath) return;
+
+    let cancelled = false;
     const scheduleRenewal = () => {
       const delay = calculateNextRenewalDelay(tokenIssuedAtRef.current || Date.now(), 3600, 300);
       renewalTimerRef.current = setTimeout(async () => {
+        if (cancelled) return;
         try {
-          const freshUrl = await catalogService.getSignedMediaUrl('ebooks-private', book.pdf_path!, 3600);
-          if (freshUrl) {
+          const freshUrl = await catalogService.getSignedMediaUrl('ebooks-private', cleanStoragePath, 3600);
+          if (!cancelled && freshUrl) {
             activeSignedUrlRef.current = freshUrl;
             tokenIssuedAtRef.current = Date.now();
           }
         } catch (e) {
           console.warn('Gagal memperbarui tiket baca latar belakang:', e);
         }
-        scheduleRenewal();
+        if (!cancelled) {
+          scheduleRenewal();
+        }
       }, delay);
     };
 
     scheduleRenewal();
 
     return () => {
+      cancelled = true;
       if (renewalTimerRef.current) {
         clearTimeout(renewalTimerRef.current);
+        renewalTimerRef.current = null;
       }
+      activeSignedUrlRef.current = null;
     };
   }, [book.pdf_path]);
 
@@ -928,8 +973,17 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
         } catch {}
         pdfDocRef.current = null;
       }
+      activeSignedUrlRef.current = null;
+      revokeLocalPdfBlobUrl();
     };
-  }, [loadPdfDocument]);
+  }, [loadPdfDocument, revokeLocalPdfBlobUrl]);
+
+  // Pastikan pdfBlobUrl siap apabila pengguna beralih ke Mode PDF Standar
+  useEffect(() => {
+    if (viewMode === 'standard' && !pdfBlobUrl && !loading && book.pdf_path) {
+      fetchAndParsePdfDocument().catch(() => {});
+    }
+  }, [viewMode, pdfBlobUrl, loading, book.pdf_path, fetchAndParsePdfDocument]);
 
   // Otomatis sesuaikan ukuran bentangan buku dengan layar secara sinkron (0ms tanpa query ulang getPage ke PDF.js)
   const autoFitBookScale = useCallback(() => {
@@ -1018,12 +1072,13 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
     }
   };
 
-  // 5. Render Halaman ke Canvas menggunakan L1 RAM / L2 IndexedDB WebP Cache (0ms PDF Re-render saat Flip)
+  // 5. Render Halaman ke Canvas menggunakan L1 RAM / L2 IndexedDB WebP Cache + Direct Fallback
   const renderPageToCanvas = async (
     pageNum: number | null, 
     canvasRef: React.RefObject<HTMLCanvasElement | null>, 
     renderTaskRef: React.MutableRefObject<any>,
-    sessionId: number
+    sessionId: number,
+    forceFreshRender = false
   ) => {
     await cancelActiveTask(renderTaskRef);
 
@@ -1049,42 +1104,55 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
 
     if (!canvas || renderSessionRef.current !== sessionId) return;
 
-    // JALUR 1: L1 RAM Cache (0ms Sinkron — Tanpa Kedip Putih & 0% CPU PDF.js)
-    const memImg = getMemoryCachedPageImage(bookCacheKey, pageNum);
-    if (memImg) {
-      drawCachedImageToCanvas(memImg, canvas);
-      // Pre-decode halaman tetangga berikutnya ke L1 RAM secara asinkron
-      if (pageNum + 1 <= totalPages) getCachedPageImage(bookCacheKey, pageNum + 1);
-      if (pageNum + 2 <= totalPages) getCachedPageImage(bookCacheKey, pageNum + 2);
-      if (pageNum - 1 >= 1) getCachedPageImage(bookCacheKey, pageNum - 1);
-      return;
-    }
-
-    // JALUR 2: L2 IndexedDB Cache (Ambil Blob WebP dari penyimpanan lokal HP tanpa render PDF)
-    const idbImg = await getCachedPageImage(bookCacheKey, pageNum);
-    if (renderSessionRef.current !== sessionId) return;
-    if (idbImg && canvasRef.current) {
-      drawCachedImageToCanvas(idbImg, canvasRef.current);
-      if (pageNum + 1 <= totalPages) getCachedPageImage(bookCacheKey, pageNum + 1);
-      if (pageNum + 2 <= totalPages) getCachedPageImage(bookCacheKey, pageNum + 2);
-      if (pageNum - 1 >= 1) getCachedPageImage(bookCacheKey, pageNum - 1);
-      return;
-    }
-
-    // JALUR 3: On-Demand Render & Simpan ke IndexedDB (jika pengguna melompat ke halaman jauh sebelum background pre-cache selesai)
-    if (pdfDocRef.current) {
-      const targetWidth = typeof window !== 'undefined' && window.innerWidth < 768 ? 960 : 1240;
-      const newlyCachedImg = await renderAndCachePdfPage(pdfDocRef.current, bookCacheKey, pageNum, targetWidth);
-      if (renderSessionRef.current !== sessionId) return;
-      if (newlyCachedImg && canvasRef.current) {
-        drawCachedImageToCanvas(newlyCachedImg, canvasRef.current);
+    if (!forceFreshRender) {
+      // JALUR 1: L1 RAM Cache (0ms Sinkron — Tanpa Kedip Putih & 0% CPU PDF.js)
+      const memImg = getMemoryCachedPageImage(bookCacheKey, pageNum);
+      if (memImg) {
+        drawCachedImageToCanvas(memImg, canvas);
+        if (pageNum + 1 <= totalPages) getCachedPageImage(bookCacheKey, pageNum + 1);
+        if (pageNum + 2 <= totalPages) getCachedPageImage(bookCacheKey, pageNum + 2);
+        if (pageNum - 1 >= 1) getCachedPageImage(bookCacheKey, pageNum - 1);
         return;
       }
+
+      // JALUR 2: L2 IndexedDB Cache (Ambil Blob WebP dari penyimpanan lokal tanpa render PDF)
+      const idbImg = await getCachedPageImage(bookCacheKey, pageNum);
+      if (renderSessionRef.current !== sessionId) return;
+      if (idbImg && canvasRef.current) {
+        drawCachedImageToCanvas(idbImg, canvasRef.current);
+        if (pageNum + 1 <= totalPages) getCachedPageImage(bookCacheKey, pageNum + 1);
+        if (pageNum + 2 <= totalPages) getCachedPageImage(bookCacheKey, pageNum + 2);
+        if (pageNum - 1 >= 1) getCachedPageImage(bookCacheKey, pageNum - 1);
+        return;
+      }
+    }
+
+    // JALUR 3: On-Demand Render dari PDFDocumentProxy (tunggu fetchAndParsePdfDocument jika dokumen sedang diunduh)
+    const doc = pdfDocRef.current || (await fetchAndParsePdfDocument().catch(() => null));
+    if (!doc || renderSessionRef.current !== sessionId) return;
+
+    const targetWidth = typeof window !== 'undefined' && window.innerWidth < 768 ? 960 : 1240;
+    const newlyCachedImg = await renderAndCachePdfPage(doc, bookCacheKey, pageNum, targetWidth, forceFreshRender);
+    if (renderSessionRef.current !== sessionId) return;
+
+    if (newlyCachedImg && canvasRef.current) {
+      drawCachedImageToCanvas(newlyCachedImg, canvasRef.current);
+      return;
+    }
+
+    // JALUR 4: Direct Canvas Fallback (jika konversi WebP offscreen gagal atau halaman terdeteksi perlu direct render)
+    if (canvasRef.current) {
+      const baseWidth = basePageDimensionsRef.current.width || 595;
+      const baseHeight = basePageDimensionsRef.current.height || 842;
+      const cssWidth = Math.max(1, Math.floor(baseWidth * scale));
+      const cssHeight = Math.max(1, Math.floor(baseHeight * scale));
+      await renderPdfPageDirectlyToCanvas(doc, pageNum, canvasRef.current, cssWidth, cssHeight);
     }
   };
 
   // Render halaman sesuai mode tampilan
-  const renderActivePages = useCallback(async () => {
+  const renderActivePages = useCallback(async (forceFreshRender = false) => {
+    if (viewMode === 'standard') return;
     if (!pdfDoc && totalPages <= 0) return;
     const sessionId = ++renderSessionRef.current;
     setRendering(true);
@@ -1093,27 +1161,89 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
       if (viewMode === 'flipbook') {
         const spread = getFlipbookSpread(currentPage, totalPages);
         if (spread.leftPage) {
-          await renderPageToCanvas(spread.leftPage, canvasLeftRef, renderTaskLeftRef, sessionId);
+          await renderPageToCanvas(spread.leftPage, canvasLeftRef, renderTaskLeftRef, sessionId, forceFreshRender);
         }
         if (renderSessionRef.current === sessionId) {
-          await renderPageToCanvas(spread.rightPage, canvasRightRef, renderTaskRightRef, sessionId);
+          await renderPageToCanvas(spread.rightPage, canvasRightRef, renderTaskRightRef, sessionId, forceFreshRender);
         }
-      } else {
-        await renderPageToCanvas(currentPage, canvasSingleRef, renderTaskSingleRef, sessionId);
+      } else if (viewMode === 'single') {
+        await renderPageToCanvas(currentPage, canvasSingleRef, renderTaskSingleRef, sessionId, forceFreshRender);
       }
     } finally {
       if (sessionId === renderSessionRef.current) {
         setRendering(false);
       }
     }
-  }, [pdfDoc, totalPages, currentPage, scale, viewMode, bookCacheKey, drawCachedImageToCanvas]);
+  }, [pdfDoc, totalPages, currentPage, scale, viewMode, bookCacheKey, drawCachedImageToCanvas, fetchAndParsePdfDocument]);
+
+  // Aksi Pemulihan 1: Segarkan halaman yang sedang dibuka (bersihkan cache halaman aktif & render ulang dari PDF asli)
+  const handleRefreshCurrentPages = useCallback(async () => {
+    if (refreshingCache) return;
+    setRefreshingCache(true);
+    setShowRecoveryMenu(false);
+    try {
+      const spread = getFlipbookSpread(currentPage, totalPages);
+      const pagesToRefresh = viewMode === 'flipbook'
+        ? [spread.leftPage, spread.rightPage].filter((p): p is number => typeof p === 'number' && p >= 1)
+        : [currentPage];
+
+      for (const p of pagesToRefresh) {
+        await evictCachedPage(bookCacheKey, p);
+      }
+
+      await renderActivePages(true);
+      setCacheFeedbackMessage(
+        isEn
+          ? `Page ${pagesToRefresh.join(' & ')} refreshed from original PDF.`
+          : `Halaman ${pagesToRefresh.join(' & ')} berhasil disegarkan dari PDF asli.`
+      );
+      setTimeout(() => setCacheFeedbackMessage(null), 3200);
+    } finally {
+      setRefreshingCache(false);
+    }
+  }, [refreshingCache, currentPage, totalPages, viewMode, bookCacheKey, renderActivePages, isEn]);
+
+  // Aksi Pemulihan 2: Reset seluruh cache lokal untuk buku ini & muat ulang halaman
+  const handleResetBookCache = useCallback(async () => {
+    if (refreshingCache) return;
+    setRefreshingCache(true);
+    setShowRecoveryMenu(false);
+    try {
+      bgPreloadAbortRef.current.aborted = true;
+      await invalidateBookFlipbookCache(book.id);
+      await renderActivePages(true);
+      if (pdfDocRef.current && totalPages > 0) {
+        startSilentFullBookPreload(pdfDocRef.current, totalPages, currentPage);
+      }
+      setCacheFeedbackMessage(
+        isEn
+          ? 'Book local cache cleared and pages re-rendered.'
+          : 'Cache buku berhasil dibersihkan dan halaman dimuat ulang.'
+      );
+      setTimeout(() => setCacheFeedbackMessage(null), 3500);
+    } finally {
+      setRefreshingCache(false);
+    }
+  }, [refreshingCache, book.id, renderActivePages, totalPages, currentPage, startSilentFullBookPreload, isEn]);
 
   useEffect(() => {
     if ((pdfDoc || totalPages > 0) && !loading) {
-      renderActivePages();
+      renderActivePages(false);
       setPageInput(currentPage.toString());
     }
   }, [renderActivePages, currentPage, scale, viewMode, pdfDoc, totalPages, loading]);
+
+  // Lanjutkan windowed prefetch di sekitar halaman saat pengguna berpindah halaman jauh
+  useEffect(() => {
+    if (!loading && pdfDocRef.current && totalPages > 0 && viewMode !== 'standard') {
+      const timer = setTimeout(() => {
+        if (pdfDocRef.current) {
+          startSilentFullBookPreload(pdfDocRef.current, totalPages, currentPage);
+        }
+      }, 320);
+      return () => clearTimeout(timer);
+    }
+  }, [currentPage, loading, totalPages, viewMode, startSilentFullBookPreload]);
 
   // Reset posisi geser (pan) saat berpindah halaman atau mengganti mode baca
   useEffect(() => {
@@ -1733,7 +1863,7 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
             <div className="hidden md:flex items-center bg-black/15 p-0.5 rounded-lg border border-current/10">
               <button
                 onClick={() => setViewMode('flipbook')}
-                title="Mode Flipbook 3D (Buku Terbuka & Efek Balik Halaman) [Tekan M]"
+                title={isEn ? '3D Flipbook Mode (Open Book & Page Flip) [Press M]' : 'Mode Flipbook 3D (Buku Terbuka & Efek Balik Halaman) [Tekan M]'}
                 className={`px-2 py-1 rounded-md text-[10px] font-semibold flex items-center gap-1 transition-all cursor-pointer ${
                   viewMode === 'flipbook' ? themeConfig.btnActive : themeConfig.btnHover
                 }`}
@@ -1743,21 +1873,122 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
               </button>
               <button
                 onClick={() => setViewMode('single')}
-                title="Mode Halaman Tunggal (Fokus Baca) [Tekan M]"
+                title={isEn ? 'Single Page Mode (Focus View) [Press M]' : 'Mode Halaman Tunggal (Fokus Baca) [Tekan M]'}
                 className={`px-2 py-1 rounded-md text-[10px] font-semibold flex items-center gap-1 transition-all cursor-pointer ${
                   viewMode === 'single' ? themeConfig.btnActive : themeConfig.btnHover
                 }`}
               >
                 <Square className="w-3 h-3" />
-                <span>Tunggal</span>
+                <span>{isEn ? 'Single' : 'Tunggal'}</span>
               </button>
+              <button
+                onClick={() => setViewMode('standard')}
+                data-testid="reader-mode-standard-btn"
+                title={isEn ? 'Standard PDF Viewer (Fallback for complex scanned PDFs)' : 'Mode PDF Standar (Solusi cadangan untuk PDF hasil scan kompleks)'}
+                className={`px-2 py-1 rounded-md text-[10px] font-semibold flex items-center gap-1 transition-all cursor-pointer ${
+                  viewMode === 'standard' ? themeConfig.btnActive : themeConfig.btnHover
+                }`}
+              >
+                <FileText className="w-3 h-3" />
+                <span>{isEn ? 'Standard PDF' : 'PDF Standar'}</span>
+              </button>
+            </div>
+
+            {/* Tombol Segarkan Halaman & Reset Cache Buku (Solusi Halaman Putih/Kosong) */}
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setShowRecoveryMenu((prev) => !prev)}
+                disabled={loading || refreshingCache}
+                data-testid="reader-recovery-menu-btn"
+                title={
+                  isEn
+                    ? 'Page Recovery: Refresh blank page or reset book cache'
+                    : 'Pemulihan Halaman: Segarkan halaman kosong atau reset cache buku'
+                }
+                className={`flex items-center space-x-1 px-2 py-1.5 rounded-lg border border-current/15 text-[10px] font-semibold transition-all cursor-pointer ${
+                  showRecoveryMenu || refreshingCache ? themeConfig.btnActive : themeConfig.btnHover
+                }`}
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${refreshingCache ? 'animate-spin text-[#2EAF90]' : ''}`} />
+                <span className="hidden xl:inline">{isEn ? 'Refresh' : 'Segarkan'}</span>
+              </button>
+
+              {showRecoveryMenu && (
+                <div
+                  data-testid="reader-recovery-dropdown"
+                  className="absolute right-0 mt-2 w-64 rounded-2xl bg-neutral-900 border border-[#2EAF90]/40 shadow-2xl p-2 text-stone-100 z-50 space-y-1"
+                >
+                  <div className="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-[#2EAF90] border-b border-white/10">
+                    {isEn ? 'Blank Page Recovery' : 'Solusi Halaman Kosong'}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleRefreshCurrentPages}
+                    data-testid="reader-refresh-page-btn"
+                    className="w-full text-left px-2.5 py-2 rounded-xl hover:bg-white/10 text-xs flex items-start gap-2 transition-all cursor-pointer"
+                  >
+                    <RefreshCw className="w-3.5 h-3.5 text-[#2EAF90] shrink-0 mt-0.5" />
+                    <div>
+                      <div className="font-semibold text-white">
+                        {isEn ? 'Refresh Current Page' : 'Segarkan Halaman Ini'}
+                      </div>
+                      <div className="text-[10px] text-stone-400 leading-snug">
+                        {isEn
+                          ? 'Re-render active page directly from original PDF'
+                          : 'Render ulang halaman aktif langsung dari PDF asli'}
+                      </div>
+                    </div>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleResetBookCache}
+                    data-testid="reader-reset-book-cache-btn"
+                    className="w-full text-left px-2.5 py-2 rounded-xl hover:bg-white/10 text-xs flex items-start gap-2 transition-all cursor-pointer"
+                  >
+                    <RotateCw className="w-3.5 h-3.5 text-amber-400 shrink-0 mt-0.5" />
+                    <div>
+                      <div className="font-semibold text-amber-300">
+                        {isEn ? 'Reset Book Cache' : 'Reset Cache Buku Ini'}
+                      </div>
+                      <div className="text-[10px] text-stone-400 leading-snug">
+                        {isEn
+                          ? 'Clear all cached pages for this book in browser'
+                          : 'Bersihkan seluruh cache halaman buku ini di browser'}
+                      </div>
+                    </div>
+                  </button>
+                  {viewMode !== 'standard' && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setViewMode('standard');
+                        setShowRecoveryMenu(false);
+                      }}
+                      className="w-full text-left px-2.5 py-2 rounded-xl hover:bg-white/10 text-xs flex items-start gap-2 transition-all cursor-pointer border-t border-white/10 pt-2"
+                    >
+                      <FileText className="w-3.5 h-3.5 text-emerald-400 shrink-0 mt-0.5" />
+                      <div>
+                        <div className="font-semibold text-emerald-300">
+                          {isEn ? 'Open in Standard PDF Mode' : 'Gunakan Mode PDF Standar'}
+                        </div>
+                        <div className="text-[10px] text-stone-400 leading-snug">
+                          {isEn
+                            ? 'Use native scroll viewer for heavy scanned e-books'
+                            : 'Gunakan penampil PDF standar untuk e-book scan berat'}
+                        </div>
+                      </div>
+                    </button>
+                  )}
+                </div>
+              )}
             </div>
 
             {/* Active Reading Session Timer Card (Hitam Gradasi Emas di Sepia/Terang, Emas Teks Hitam di Gelap) */}
             <div
               data-testid="reader-timer-card"
               className={`flex items-center space-x-1.5 px-2.5 sm:px-3 py-1 rounded-xl font-mono text-[11px] sm:text-xs transition-all duration-300 shrink-0 ${themeConfig.timerCard}`}
-              title="Waktu sesi baca aktif (Reset saat keluar)"
+              title={isEn ? 'Active reading session time (Resets on exit)' : 'Waktu sesi baca aktif (Reset saat keluar)'}
             >
               <Clock className={`w-3.5 h-3.5 shrink-0 animate-pulse ${themeConfig.timerIcon}`} />
               <span className={`tracking-wider ${themeConfig.timerText}`}>
@@ -1768,7 +1999,7 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
             {/* Audio Effect Toggle (Desktop/Tablet) */}
             <button
               onClick={() => setSoundEnabled(prev => !prev)}
-              title={soundEnabled ? 'Suara Desiran Kertas Aktif [Tekan S]' : 'Suara Desiran Kertas Senyap [Tekan S]'}
+              title={soundEnabled ? (isEn ? 'Page Flip Sound On [Press S]' : 'Suara Desiran Kertas Aktif [Tekan S]') : (isEn ? 'Page Flip Sound Muted [Press S]' : 'Suara Desiran Kertas Senyap [Tekan S]')}
               className={`hidden md:flex p-1.5 rounded-lg border border-current/10 transition-all cursor-pointer ${
                 soundEnabled ? 'text-[#2EAF90] bg-[#166554]' : themeConfig.btnHover
               }`}
@@ -1780,7 +2011,7 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
             <div className="hidden md:flex items-center bg-black/15 p-0.5 rounded-lg border border-current/10">
               <button
                 onClick={() => setTheme('sepia')}
-                title="Kertas Klasik Sepia"
+                title={isEn ? 'Classic Sepia Paper' : 'Kertas Klasik Sepia'}
                 className={`px-2 py-1 rounded-md text-[10px] font-semibold transition-all cursor-pointer ${
                   theme === 'sepia' ? themeConfig.btnActive : themeConfig.btnHover
                 }`}
@@ -1789,21 +2020,21 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
               </button>
               <button
                 onClick={() => setTheme('light')}
-                title="Kertas Putih Terang"
+                title={isEn ? 'Bright White Paper' : 'Kertas Putih Terang'}
                 className={`px-2 py-1 rounded-md text-[10px] font-semibold transition-all cursor-pointer ${
                   theme === 'light' ? themeConfig.btnActive : themeConfig.btnHover
                 }`}
               >
-                Terang
+                {isEn ? 'Light' : 'Terang'}
               </button>
               <button
                 onClick={() => setTheme('dark')}
-                title="Kertas Malam Gelap"
+                title={isEn ? 'Dark Night Paper' : 'Kertas Malam Gelap'}
                 className={`px-2 py-1 rounded-md text-[10px] font-semibold transition-all cursor-pointer ${
                   theme === 'dark' ? themeConfig.btnActive : themeConfig.btnHover
                 }`}
               >
-                Gelap
+                {isEn ? 'Dark' : 'Gelap'}
               </button>
             </div>
 
@@ -1812,8 +2043,8 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
               <button
                 type="button"
                 onClick={() => openNavigationTab('toc')}
-                title="Daftar Isi Naskah [Tekan T]"
-                aria-label="Buka Daftar Isi"
+                title={isEn ? 'Table of Contents [Press T]' : 'Daftar Isi Naskah [Tekan T]'}
+                aria-label={isEn ? 'Open Table of Contents' : 'Buka Daftar Isi'}
                 className={`p-1.5 rounded-md transition-all cursor-pointer ${
                   navDrawerOpen && navTab === 'toc' ? themeConfig.btnActive : themeConfig.btnHover
                 }`}
@@ -1823,8 +2054,8 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
               <button
                 type="button"
                 onClick={() => openNavigationTab('search')}
-                title="Cari Kata di Dalam Naskah [Ctrl+F atau /]"
-                aria-label="Cari Kata di Dalam Naskah"
+                title={isEn ? 'Search Inside Book [Ctrl+F or /]' : 'Cari Kata di Dalam Naskah [Ctrl+F atau /]'}
+                aria-label={isEn ? 'Search Inside Book' : 'Cari Kata di Dalam Naskah'}
                 className={`p-1.5 rounded-md transition-all cursor-pointer ${
                   navDrawerOpen && navTab === 'search' ? themeConfig.btnActive : themeConfig.btnHover
                 }`}
@@ -1834,8 +2065,8 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
               <button
                 type="button"
                 onClick={() => openNavigationTab('bookmarks')}
-                title="Bookmark Multi-Halaman [Tekan B]"
-                aria-label="Buka Bookmark Halaman"
+                title={isEn ? 'Page Bookmarks [Press B]' : 'Bookmark Multi-Halaman [Tekan B]'}
+                aria-label={isEn ? 'Open Page Bookmarks' : 'Buka Bookmark Halaman'}
                 className={`px-1.5 py-1 rounded-md text-[10px] font-mono tabular-nums font-bold flex items-center gap-1 transition-all cursor-pointer ${
                   navDrawerOpen && navTab === 'bookmarks'
                     ? themeConfig.btnActive
@@ -1856,17 +2087,17 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
               onClick={() => setShowCitationModal(true)}
               data-testid="reader-citation-btn"
               className={`hidden md:flex p-1.5 sm:p-2 rounded-xl transition-all cursor-pointer ${themeConfig.btnHover} items-center space-x-1`}
-              title="Kutip naskah ilmiah / salin sitasi halaman ini (APA, Chicago, MLA, Turats, BibTeX)"
+              title={isEn ? 'Cite this page (APA, Chicago, MLA, Turats, BibTeX)' : 'Kutip naskah ilmiah / salin sitasi halaman ini (APA, Chicago, MLA, Turats, BibTeX)'}
             >
               <Quote className="w-4 h-4 text-[#2EAF90]" />
-              <span className="hidden xl:inline text-[11px] font-semibold text-[#2EAF90]">Kutip</span>
+              <span className="hidden xl:inline text-[11px] font-semibold text-[#2EAF90]">{isEn ? 'Cite' : 'Kutip'}</span>
             </button>
 
             {/* Fullscreen Toggle (Desktop/Tablet) */}
             <button
               onClick={toggleFullscreen}
               className={`hidden sm:flex p-1.5 sm:p-2 rounded-xl transition-all cursor-pointer ${themeConfig.btnHover}`}
-              title={isFullscreen ? 'Keluar Layar Penuh [Tekan F]' : 'Layar Penuh [Tekan F]'}
+              title={isFullscreen ? (isEn ? 'Exit Fullscreen [Press F]' : 'Keluar Layar Penuh [Tekan F]') : (isEn ? 'Fullscreen [Press F]' : 'Layar Penuh [Tekan F]')}
             >
               {isFullscreen ? <Minimize className="w-4 h-4" /> : <Maximize className="w-4 h-4" />}
             </button>
@@ -1876,24 +2107,24 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
               type="button"
               onClick={onClose}
               data-testid="reader-close-btn"
-              aria-label="Tutup Pembaca"
+              aria-label={isEn ? 'Close Reader' : 'Tutup Pembaca'}
               className="flex items-center space-x-1 px-2.5 py-1.5 sm:p-2 rounded-xl bg-red-500/15 hover:bg-red-500/25 border border-red-500/40 text-red-500 dark:text-red-400 hover:text-red-600 transition-all shrink-0 cursor-pointer shadow-2xs active:scale-95"
-              title="Tutup Pembaca [Esc]"
+              title={isEn ? 'Close Reader [Esc]' : 'Tutup Pembaca [Esc]'}
             >
               <X className="w-4 h-4 sm:w-5 sm:h-5 stroke-[2.5]" />
-              <span className="text-[11px] font-bold sm:hidden">Tutup</span>
+              <span className="text-[11px] font-bold sm:hidden">{isEn ? 'Close' : 'Tutup'}</span>
             </button>
           </div>
         </div>
 
         {/* Baris Kontrol Ringkas Khusus Mobile (< 768px) agar Mode, Tema, Audio & Kutipan Mudah Diakses Tanpa Menutupi Tombol X */}
         <div className="md:hidden px-2.5 py-1.5 border-t border-current/10 flex items-center justify-between gap-1.5 text-[10px]">
-          {/* Mode Flipbook vs Tunggal */}
+          {/* Mode Flipbook vs Tunggal vs PDF Standar */}
           <div className="flex items-center bg-black/15 p-0.5 rounded-lg border border-current/10 shrink-0">
             <button
               type="button"
               onClick={() => setViewMode('flipbook')}
-              className={`px-2 py-0.5 rounded-md font-semibold flex items-center gap-1 transition-all cursor-pointer ${
+              className={`px-1.5 py-0.5 rounded-md font-semibold flex items-center gap-1 transition-all cursor-pointer ${
                 viewMode === 'flipbook' ? themeConfig.btnActive : themeConfig.btnHover
               }`}
             >
@@ -1903,12 +2134,22 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
             <button
               type="button"
               onClick={() => setViewMode('single')}
-              className={`px-2 py-0.5 rounded-md font-semibold flex items-center gap-1 transition-all cursor-pointer ${
+              className={`px-1.5 py-0.5 rounded-md font-semibold flex items-center gap-1 transition-all cursor-pointer ${
                 viewMode === 'single' ? themeConfig.btnActive : themeConfig.btnHover
               }`}
             >
               <Square className="w-3 h-3" />
-              <span>Tunggal</span>
+              <span>{isEn ? 'Single' : 'Tunggal'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode('standard')}
+              className={`px-1.5 py-0.5 rounded-md font-semibold flex items-center gap-1 transition-all cursor-pointer ${
+                viewMode === 'standard' ? themeConfig.btnActive : themeConfig.btnHover
+              }`}
+            >
+              <FileText className="w-3 h-3" />
+              <span>PDF</span>
             </button>
           </div>
 
@@ -1930,7 +2171,7 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
                 theme === 'light' ? themeConfig.btnActive : themeConfig.btnHover
               }`}
             >
-              Terang
+              {isEn ? 'Light' : 'Terang'}
             </button>
             <button
               type="button"
@@ -1939,7 +2180,7 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
                 theme === 'dark' ? themeConfig.btnActive : themeConfig.btnHover
               }`}
             >
-              Gelap
+              {isEn ? 'Dark' : 'Gelap'}
             </button>
           </div>
 
@@ -1952,7 +2193,7 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
               className={`p-1 rounded-lg border border-current/10 cursor-pointer ${
                 navDrawerOpen && navTab === 'toc' ? themeConfig.btnActive : themeConfig.btnHover
               }`}
-              title="Daftar Isi"
+              title={isEn ? 'Table of Contents' : 'Daftar Isi'}
             >
               <ListTree className="w-3.5 h-3.5" />
             </button>
@@ -1963,7 +2204,7 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
               className={`p-1 rounded-lg border border-current/10 cursor-pointer ${
                 navDrawerOpen && navTab === 'search' ? themeConfig.btnActive : themeConfig.btnHover
               }`}
-              title="Cari Kata dalam Naskah"
+              title={isEn ? 'Search Inside Book' : 'Cari Kata dalam Naskah'}
             >
               <Search className="w-3.5 h-3.5" />
             </button>
@@ -1978,7 +2219,7 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
                   ? 'text-[#F5D77F] bg-[#166554]/50'
                   : themeConfig.btnHover
               }`}
-              title="Bookmark Halaman"
+              title={isEn ? 'Page Bookmarks' : 'Bookmark Halaman'}
             >
               <Bookmark className={`w-3.5 h-3.5 ${isCurrentSpreadBookmarked ? 'fill-current text-[#F5D77F]' : ''}`} />
             </button>
@@ -1988,7 +2229,7 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
               className={`p-1 rounded-lg border border-current/10 cursor-pointer ${
                 soundEnabled ? 'text-[#2EAF90] bg-[#166554]' : themeConfig.btnHover
               }`}
-              title="Suara Lembaran"
+              title={isEn ? 'Page Flip Sound' : 'Suara Lembaran'}
             >
               {soundEnabled ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}
             </button>
@@ -1996,7 +2237,7 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
               type="button"
               onClick={() => setShowCitationModal(true)}
               className={`p-1 rounded-lg border border-current/10 cursor-pointer ${themeConfig.btnHover}`}
-              title="Kutip Naskah"
+              title={isEn ? 'Cite Book' : 'Kutip Naskah'}
             >
               <Quote className="w-3.5 h-3.5 text-[#2EAF90]" />
             </button>
@@ -2004,12 +2245,36 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
         </div>
       </header>
 
+      {/* Banner Konfirmasi Segarkan Halaman / Reset Cache Buku */}
+      {cacheFeedbackMessage && (
+        <div
+          data-testid="reader-cache-feedback-banner"
+          className="bg-emerald-950/90 border-b border-[#2EAF90]/40 px-4 py-1.5 flex items-center justify-between text-emerald-100 text-xs shrink-0 z-30"
+        >
+          <div className="flex items-center space-x-2">
+            <RefreshCw className="w-3.5 h-3.5 text-[#2EAF90] shrink-0" />
+            <span>{cacheFeedbackMessage}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setCacheFeedbackMessage(null)}
+            className="text-emerald-300 hover:text-white p-0.5 cursor-pointer"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
+
       {/* Offline Status Alert Banner */}
       {!isOnline && (
         <div className="bg-amber-950/90 border-b border-amber-600/40 px-4 py-2 flex items-center justify-between text-amber-200 text-xs shrink-0 z-30 backdrop-blur-sm animate-pulse">
           <div className="flex items-center space-x-2">
             <WifiOff className="w-4 h-4 text-amber-400 shrink-0" />
-            <span>Koneksi internet terputus. Naskah yang sedang dibaca tetap aman tersimpan di memori layar.</span>
+            <span>
+              {isEn
+                ? 'Internet connection lost. Currently open pages remain safely stored in memory.'
+                : 'Koneksi internet terputus. Naskah yang sedang dibaca tetap aman tersimpan di memori layar.'}
+            </span>
           </div>
           <button 
             onClick={() => {
@@ -2021,7 +2286,7 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
             className="px-2.5 py-1 rounded-lg bg-amber-800/80 hover:bg-amber-700 text-[11px] font-semibold text-white flex items-center space-x-1 shadow-sm transition-all"
           >
             <RefreshCw className="w-3 h-3" />
-            <span>Periksa Jaringan</span>
+            <span>{isEn ? 'Check Network' : 'Periksa Jaringan'}</span>
           </button>
         </div>
       )}
@@ -2037,12 +2302,16 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
               <BookmarkCheck className="w-3.5 h-3.5" />
             </div>
             <div>
-              <span className="font-bold text-[#2EAF90]">Lanjutkan Membaca:</span>
+              <span className="font-bold text-[#2EAF90]">{isEn ? 'Resume Reading:' : 'Lanjutkan Membaca:'}</span>
               <span className="text-stone-200 ml-1.5 hidden sm:inline">
-                Sesi sebelumnya tersimpan di <strong>Halaman {resumePrompt.page}</strong> ({resumePrompt.progressPercent}% naskah).
+                {isEn ? (
+                  <>Previous session saved at <strong>Page {resumePrompt.page}</strong> ({resumePrompt.progressPercent}% read).</>
+                ) : (
+                  <>Sesi sebelumnya tersimpan di <strong>Halaman {resumePrompt.page}</strong> ({resumePrompt.progressPercent}% naskah).</>
+                )}
               </span>
               <span className="text-stone-200 ml-1 sm:hidden">
-                Hal. {resumePrompt.page} ({resumePrompt.progressPercent}%)
+                {isEn ? `P. ${resumePrompt.page} (${resumePrompt.progressPercent}%)` : `Hal. ${resumePrompt.page} (${resumePrompt.progressPercent}%)`}
               </span>
             </div>
           </div>
@@ -2056,7 +2325,7 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
               data-testid="resume-reading-jump-btn"
               className="px-3 py-1 rounded-lg bg-[#2EAF90] hover:bg-[#c9a759] text-[#166554] text-[11px] font-bold flex items-center space-x-1 shadow-sm transition-all active:scale-95 cursor-pointer"
             >
-              <span>Lompat ke Hal. {resumePrompt.page}</span>
+              <span>{isEn ? `Jump to P. ${resumePrompt.page}` : `Lompat ke Hal. ${resumePrompt.page}`}</span>
             </button>
             <button
               onClick={() => {
@@ -2067,7 +2336,7 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
               data-testid="resume-reading-start-btn"
               className="px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-stone-300 text-[11px] transition-all cursor-pointer"
             >
-              Awal
+              {isEn ? 'Start Over' : 'Awal'}
             </button>
             <button
               onClick={() => {
@@ -2075,7 +2344,7 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
                 setResumePrompt(null);
               }}
               className="p-1 rounded-md text-stone-400 hover:text-white transition-all cursor-pointer"
-              title="Tutup pemberitahuan"
+              title={isEn ? 'Dismiss notice' : 'Tutup pemberitahuan'}
             >
               <X className="w-3.5 h-3.5" />
             </button>
@@ -2094,16 +2363,31 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
       {/* 2. Panggung Flipbook HTML5 Interaktif (Tanpa Bingkai Hijau Tebal — Sesuai Referensi Buku Asli) */}
       <div 
         ref={bookStageRef}
+        onClick={() => {
+          if (showRecoveryMenu) setShowRecoveryMenu(false);
+        }}
         className={`flex-1 min-h-0 overflow-hidden p-1.5 sm:p-4 lg:p-6 flex items-center justify-center relative ${themeConfig.stageBg}`}
         style={{ perspective: '2200px' }}
       >
+        {/* Indikator halus ketika halaman baru sedang di-decode dari PDF besar */}
+        {!loading && (rendering || refreshingCache) && viewMode !== 'standard' && (
+          <div className="absolute top-3 left-1/2 -translate-x-1/2 z-30 px-3 py-1 rounded-full bg-neutral-900/85 border border-[#2EAF90]/40 text-stone-100 text-[11px] font-medium flex items-center gap-2 shadow-lg pointer-events-none">
+            <Loader2 className="w-3.5 h-3.5 animate-spin text-[#2EAF90]" />
+            <span>
+              {refreshingCache
+                ? (isEn ? 'Refreshing page from original PDF...' : 'Menyegarkan halaman dari PDF asli...')
+                : (isEn ? `Rendering page ${currentPage}...` : `Memuat halaman ${currentPage}...`)}
+            </span>
+          </div>
+        )}
+
         {/* Loading Spinner */}
         {loading && (
           <div className="absolute inset-0 flex items-center justify-center bg-black/60 backdrop-blur-sm z-30">
             <div className="flex flex-col items-center justify-center space-y-3 p-8 rounded-2xl bg-neutral-900/90 border border-[#2EAF90]/20 shadow-2xl">
               <Loader2 className="w-8 h-8 animate-spin text-[#2EAF90]" />
               <p className="text-xs font-medium text-stone-200">
-                Membuka naskah digital Maktabah Elektronik...
+                {isEn ? 'Opening digital manuscript...' : 'Membuka naskah digital Maktabah Elektronik...'}
               </p>
             </div>
           </div>
@@ -2115,7 +2399,7 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
             <div className="w-12 h-12 rounded-2xl bg-red-950/80 border border-red-800/40 flex items-center justify-center mx-auto text-red-400">
               <AlertCircle className="w-6 h-6" />
             </div>
-            <h3 className="text-sm font-bold text-red-200">Gagal Membuka Naskah</h3>
+            <h3 className="text-sm font-bold text-red-200">{isEn ? 'Failed to Open Manuscript' : 'Gagal Membuka Naskah'}</h3>
             <p className="text-xs text-neutral-400 leading-relaxed">
               {errorMessage}
             </p>
@@ -2125,13 +2409,13 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
                 className="px-4 py-2 rounded-xl bg-[#166554] border border-[#2EAF90]/40 text-[#2EAF90] text-xs font-semibold flex items-center space-x-1.5 shadow-sm hover:bg-[#0D3222]"
               >
                 <RotateCw className="w-3.5 h-3.5" />
-                <span>Coba Lagi</span>
+                <span>{isEn ? 'Retry' : 'Coba Lagi'}</span>
               </button>
               <button
                 onClick={onClose}
                 className="px-4 py-2 rounded-xl border border-neutral-700 text-xs font-semibold text-neutral-300 hover:bg-neutral-800"
               >
-                Tutup
+                {isEn ? 'Close' : 'Tutup'}
               </button>
             </div>
           </div>
@@ -2152,7 +2436,7 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
                   if (textZoom > 1.0 || panDragRef.current.moved || Date.now() < pinchCooldownUntilRef.current) return;
                   handleNextPage();
                 }}
-                title={textZoom > 1.0 ? 'Geser untuk membaca teks yang diperbesar' : 'Klik untuk membuka halaman buku'}
+                title={textZoom > 1.0 ? (isEn ? 'Drag to pan zoomed text' : 'Geser untuk membaca teks yang diperbesar') : (isEn ? 'Click to open book page' : 'Klik untuk membuka halaman buku')}
                 className={`relative flex items-stretch select-none animate-slide-smooth ${
                   textZoom > 1.0 ? (isPanning ? 'cursor-grabbing' : 'cursor-grab') : 'cursor-pointer group'
                 }`}
@@ -2265,7 +2549,7 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
                         if (textZoom > 1.0 || panDragRef.current.moved || Date.now() < pinchCooldownUntilRef.current) return;
                         handlePrevPage();
                       }}
-                      title={textZoom > 1.0 ? 'Geser untuk membaca teks yang diperbesar' : 'Klik untuk membalik ke halaman sebelumnya'}
+                      title={textZoom > 1.0 ? (isEn ? 'Drag to pan zoomed text' : 'Geser untuk membaca teks yang diperbesar') : (isEn ? 'Click to turn to previous page' : 'Klik untuk membalik ke halaman sebelumnya')}
                       className={`relative flex flex-col items-center justify-center shrink-0 ${
                         textZoom > 1.0 ? '' : 'cursor-pointer group'
                       } ${themeConfig.pageBg}`}
@@ -2307,7 +2591,7 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
                         if (textZoom > 1.0 || panDragRef.current.moved || Date.now() < pinchCooldownUntilRef.current) return;
                         handleNextPage();
                       }}
-                      title={textZoom > 1.0 ? 'Geser untuk membaca teks yang diperbesar' : 'Klik untuk membalik ke halaman berikutnya'}
+                      title={textZoom > 1.0 ? (isEn ? 'Drag to pan zoomed text' : 'Geser untuk membaca teks yang diperbesar') : (isEn ? 'Click to turn to next page' : 'Klik untuk membalik ke halaman berikutnya')}
                       className={`relative flex flex-col items-center justify-center shrink-0 ${
                         textZoom > 1.0 ? '' : 'cursor-pointer group'
                       } ${themeConfig.pageBg} ${currentSpread.rightPage ? '' : 'hidden'}`}
@@ -2386,7 +2670,7 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
               onClick={handlePrevPage}
               disabled={currentPage <= 1 || isFlipping}
               className="absolute left-1 sm:-left-11 top-1/2 -translate-y-1/2 w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-black/70 hover:bg-[#166554] text-white border border-[#2EAF90]/45 flex items-center justify-center shadow-xl disabled:opacity-20 transition-all hover:scale-105 active:scale-95 z-20 cursor-pointer"
-              title="Balik ke Halaman Sebelumnya (Panah Kiri)"
+              title={isEn ? 'Previous Page (Left Arrow)' : 'Balik ke Halaman Sebelumnya (Panah Kiri)'}
             >
               <ChevronLeft className="w-4 h-4 sm:w-5 sm:h-5 text-[#2EAF90]" />
             </button>
@@ -2396,7 +2680,7 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
               onClick={handleNextPage}
               disabled={currentPage >= totalPages || isFlipping}
               className="absolute right-1 sm:-right-11 top-1/2 -translate-y-1/2 w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-black/70 hover:bg-[#166554] text-white border border-[#2EAF90]/45 flex items-center justify-center shadow-xl disabled:opacity-20 transition-all hover:scale-105 active:scale-95 z-20 cursor-pointer"
-              title="Balik ke Halaman Berikutnya (Panah Kanan)"
+              title={isEn ? 'Next Page (Right Arrow)' : 'Balik ke Halaman Berikutnya (Panah Kanan)'}
             >
               <ChevronRight className="w-4 h-4 sm:w-5 sm:h-5 text-[#2EAF90]" />
             </button>
@@ -2468,7 +2752,7 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
               onClick={handlePrevPage}
               disabled={currentPage <= 1}
               className="absolute left-2 sm:left-6 top-1/2 -translate-y-1/2 w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-black/70 hover:bg-[#166554] text-white border border-[#2EAF90]/45 flex items-center justify-center shadow-xl disabled:opacity-20 transition-all hover:scale-105 active:scale-95 z-20 cursor-pointer"
-              title="Halaman Sebelumnya"
+              title={isEn ? 'Previous Page' : 'Halaman Sebelumnya'}
             >
               <ChevronLeft className="w-4 h-4 sm:w-5 sm:h-5 text-[#2EAF90]" />
             </button>
@@ -2477,44 +2761,101 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
               onClick={handleNextPage}
               disabled={currentPage >= totalPages}
               className="absolute right-2 sm:right-6 top-1/2 -translate-y-1/2 w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-black/70 hover:bg-[#166554] text-white border border-[#2EAF90]/45 flex items-center justify-center shadow-xl disabled:opacity-20 transition-all hover:scale-105 active:scale-95 z-20 cursor-pointer"
-              title="Halaman Berikutnya"
+              title={isEn ? 'Next Page' : 'Halaman Berikutnya'}
             >
               <ChevronRight className="w-4 h-4 sm:w-5 sm:h-5 text-[#2EAF90]" />
             </button>
+          </div>
+        )}
+
+        {/* ========================================================================= */}
+        {/* MODE 3: PENAMPIL PDF STANDAR (Solusi Cadangan untuk PDF Hasil Scan Berat) */}
+        {/* ========================================================================= */}
+        {!loading && !errorMessage && viewMode === 'standard' && (
+          <div
+            data-testid="reader-standard-pdf-container"
+            className="w-full h-full max-w-5xl flex flex-col rounded-2xl overflow-hidden border border-white/15 bg-neutral-900 shadow-2xl"
+          >
+            <div className="px-3 py-2 bg-neutral-900/95 border-b border-white/10 flex items-center justify-between text-xs text-stone-300">
+              <div className="flex items-center gap-2">
+                <FileText className="w-4 h-4 text-[#2EAF90]" />
+                <span>
+                  {isEn
+                    ? 'Standard PDF Viewer Mode (Direct browser PDF rendering)'
+                    : 'Mode Penampil PDF Standar (Rendering PDF langsung oleh browser)'}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setViewMode('flipbook')}
+                className="px-2.5 py-1 rounded-lg bg-[#166554] hover:bg-[#0D3222] text-[#2EAF90] text-[11px] font-semibold transition-all cursor-pointer"
+              >
+                {isEn ? 'Back to 3D Flipbook' : 'Kembali ke Flipbook 3D'}
+              </button>
+            </div>
+            {pdfBlobUrl ? (
+              <iframe
+                key={`${pdfBlobUrl}#page=${currentPage}`}
+                src={`${pdfBlobUrl}#page=${currentPage}&view=FitH`}
+                title={`PDF Standar: ${book.title}`}
+                className="w-full flex-1 bg-white border-0"
+              />
+            ) : (
+              <div className="flex-1 flex flex-col items-center justify-center space-y-3 p-8 text-stone-300">
+                <Loader2 className="w-7 h-7 animate-spin text-[#2EAF90]" />
+                <p className="text-xs">
+                  {isEn
+                    ? 'Preparing authenticated PDF stream...'
+                    : 'Menyiapkan dokumen PDF terautentikasi untuk penampil standar...'}
+                </p>
+              </div>
+            )}
           </div>
         )}
       </div>
 
       {/* 3. Toolbar Bawah Navigasi & Zoom Lengkap (Responsif Mobile, Tablet, Desktop) */}
       <footer className={`px-2.5 sm:px-4 py-2 shrink-0 ${themeConfig.toolbarBg} border-t flex items-center justify-between gap-2 shadow-lg z-20`}>
-        {/* Kontrol Zoom Fokus Teks (Tanpa Mengubah Ukuran/Bentuk Wadah Buku) */}
+        {/* Kontrol Zoom Fokus Teks & Segarkan Cepat */}
         <div className="flex items-center space-x-1 sm:space-x-1.5 shrink-0">
           <button
             onClick={handleZoomOut}
-            disabled={textZoom <= 1.0}
+            disabled={textZoom <= 1.0 || viewMode === 'standard'}
             className={`p-1 sm:p-1.5 rounded-xl border border-current/15 disabled:opacity-40 transition-all cursor-pointer ${themeConfig.btnHover}`}
-            title="Perkecil Fokus Teks (-25%) [Tekan -]"
+            title={isEn ? 'Zoom Out (-25%) [Press -]' : 'Perkecil Fokus Teks (-25%) [Tekan -]'}
           >
             <ZoomOut className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
           </button>
           
           <button
             onClick={handleResetZoom}
+            disabled={viewMode === 'standard'}
             className={`px-2 sm:px-2.5 py-1 rounded-xl border border-current/15 text-[11px] sm:text-xs font-mono font-bold cursor-pointer ${
               textZoom > 1.0 ? themeConfig.btnActive : themeConfig.btnHover
             }`}
-            title="Kembalikan Fokus Teks ke 100% [Tekan 0]"
+            title={isEn ? 'Reset Zoom to 100% [Press 0]' : 'Kembalikan Fokus Teks ke 100% [Tekan 0]'}
           >
             {Math.round(textZoom * 100)}%
           </button>
 
           <button
             onClick={handleZoomIn}
-            disabled={textZoom >= 3.0}
+            disabled={textZoom >= 3.0 || viewMode === 'standard'}
             className={`p-1 sm:p-1.5 rounded-xl border border-current/15 disabled:opacity-40 transition-all cursor-pointer ${themeConfig.btnHover}`}
-            title="Perbesar & Fokuskan Teks (+25%) [Tekan +]"
+            title={isEn ? 'Zoom In (+25%) [Press +]' : 'Perbesar & Fokuskan Teks (+25%) [Tekan +]'}
           >
             <ZoomIn className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+          </button>
+
+          <button
+            type="button"
+            onClick={handleRefreshCurrentPages}
+            disabled={loading || refreshingCache}
+            data-testid="footer-refresh-page-btn"
+            className={`p-1 sm:p-1.5 rounded-xl border border-current/15 disabled:opacity-40 transition-all cursor-pointer ${themeConfig.btnHover}`}
+            title={isEn ? 'Refresh current page if blank' : 'Segarkan halaman ini jika tampak putih/kosong'}
+          >
+            <RefreshCw className={`w-3.5 h-3.5 sm:w-4 sm:h-4 ${refreshingCache ? 'animate-spin text-[#2EAF90]' : ''}`} />
           </button>
         </div>
 
@@ -2524,7 +2865,7 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
             onClick={handleFirstPage}
             disabled={currentPage <= 1 || loading || isFlipping}
             className={`p-1 sm:p-1.5 rounded-xl border border-current/15 disabled:opacity-30 cursor-pointer ${themeConfig.btnHover}`}
-            title="Sampul Depan [Home]"
+            title={isEn ? 'First Page [Home]' : 'Sampul Depan [Home]'}
           >
             <ChevronsLeft className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
           </button>
@@ -2533,15 +2874,15 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
             onClick={handlePrevPage}
             disabled={currentPage <= 1 || loading || isFlipping}
             className={`px-2 sm:px-3 py-1 sm:py-1.5 rounded-xl border border-current/15 text-xs font-semibold flex items-center space-x-1 disabled:opacity-30 cursor-pointer ${themeConfig.btnHover}`}
-            title="Balik Halaman Sebelumnya [Panah Kiri]"
+            title={isEn ? 'Previous Page [Left Arrow]' : 'Balik Halaman Sebelumnya [Panah Kiri]'}
           >
             <ChevronLeft className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-            <span className="hidden sm:inline">Sebelumnya</span>
+            <span className="hidden sm:inline">{isEn ? 'Previous' : 'Sebelumnya'}</span>
           </button>
 
           {/* Form Lompat ke Halaman */}
           <form onSubmit={handlePageSubmit} className="flex items-center space-x-1 text-[11px] sm:text-xs font-medium">
-            <span className="hidden xs:inline">Hal.</span>
+            <span className="hidden xs:inline">{isEn ? 'P.' : 'Hal.'}</span>
             <input
               type="text"
               value={pageInput}
@@ -2555,9 +2896,9 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
             onClick={handleNextPage}
             disabled={currentPage >= totalPages || loading || isFlipping}
             className={`px-2 sm:px-3 py-1 sm:py-1.5 rounded-xl border border-current/15 text-xs font-semibold flex items-center space-x-1 disabled:opacity-30 cursor-pointer ${themeConfig.btnHover}`}
-            title="Balik Halaman Berikutnya [Panah Kanan / Spasi]"
+            title={isEn ? 'Next Page [Right Arrow / Space]' : 'Balik Halaman Berikutnya [Panah Kanan / Spasi]'}
           >
-            <span className="hidden sm:inline">Berikutnya</span>
+            <span className="hidden sm:inline">{isEn ? 'Next' : 'Berikutnya'}</span>
             <ChevronRight className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
           </button>
 
@@ -2565,7 +2906,7 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
             onClick={handleLastPage}
             disabled={currentPage >= totalPages || loading || isFlipping}
             className={`p-1 sm:p-1.5 rounded-xl border border-current/15 disabled:opacity-30 cursor-pointer ${themeConfig.btnHover}`}
-            title="Halaman Terakhir [End]"
+            title={isEn ? 'Last Page [End]' : 'Halaman Terakhir [End]'}
           >
             <ChevronsRight className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
           </button>
@@ -2576,10 +2917,10 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
           {currentPage >= totalPages && totalPages > 0 ? (
             <span className="text-amber-400 font-bold flex items-center gap-1.5 bg-amber-500/20 px-3 py-1 rounded-full border border-amber-400/50 shadow-xs">
               <span>📜</span>
-              <span>100% Naskah Tamat Sempurna</span>
+              <span>{isEn ? '100% Book Completed' : '100% Naskah Tamat Sempurna'}</span>
             </span>
           ) : (
-            <span className="opacity-75">{progressPercentage}% Telah Dibaca</span>
+            <span className="opacity-75">{progressPercentage}% {isEn ? 'Read' : 'Telah Dibaca'}</span>
           )}
         </div>
       </footer>

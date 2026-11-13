@@ -79,7 +79,7 @@ export function DdcReferenceSelectorModal({
         setTotalCount(res.count || (res.references ? res.references.length : 0));
       }
     } catch {
-      setSearchError('Gagal memuat referensi DDC');
+      setSearchError(isIndonesian ? 'Gagal memuat referensi DDC' : 'Failed to load DDC references');
     } finally {
       setLoadingSearch(false);
     }
@@ -161,21 +161,23 @@ export function DdcReferenceSelectorModal({
             <div>
               <div className="flex items-center space-x-2">
                 <h3 className="font-bold text-sm sm:text-base text-[#166554]">
-                  Cari &amp; Pilih Referensi Master DDC
+                  {isIndonesian ? 'Cari & Pilih Referensi Master DDC' : 'Search & Select Master DDC Reference'}
                 </h3>
                 <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#166554]/10 text-[#166554]">
-                  Edisi 23
+                  {isIndonesian ? 'Edisi 23' : 'Edition 23'}
                 </span>
               </div>
               <p className="text-[11px] text-[#2E5244] line-clamp-1">
-                Pilih notasi resmi dari standar OCLC DDC 23 atau adaptasi Perpusnas untuk mengklasifikasikan buku
+                {isIndonesian
+                  ? 'Pilih notasi resmi dari standar OCLC DDC 23 atau adaptasi Perpusnas untuk mengklasifikasikan buku'
+                  : 'Select official notation from OCLC DDC 23 standard or National Library adaptation to classify books'}
               </p>
             </div>
           </div>
           <button 
             onClick={onClose}
             className="p-1.5 rounded-full hover:bg-stone-200/60 text-gray-400 hover:text-gray-700 transition-colors"
-            title="Tutup (Esc)"
+            title={isIndonesian ? 'Tutup (Esc)' : 'Close (Esc)'}
           >
             <X className="w-5 h-5" />
           </button>
@@ -223,10 +225,10 @@ export function DdcReferenceSelectorModal({
                     onChange={(e) => setAuthorityScope(e.target.value)}
                     className="px-2.5 py-1.5 rounded-lg border border-gray-200 bg-white font-medium text-xs focus:outline-none focus:border-[#166554]"
                   >
-                    <option value="all">Semua Otoritas</option>
-                    <option value="international_standard">OCLC Standard (Internasional)</option>
-                    <option value="national_adaptation">Perpusnas (Adaptasi Nasional)</option>
-                    <option value="local_library">Kebijakan Lokal Perpustakaan</option>
+                    <option value="all">{isIndonesian ? 'Semua Otoritas' : 'All Authorities'}</option>
+                    <option value="international_standard">{isIndonesian ? 'OCLC Standard (Internasional)' : 'OCLC Standard (International)'}</option>
+                    <option value="national_adaptation">{isIndonesian ? 'Perpusnas (Adaptasi Nasional)' : 'National Library Adaptation'}</option>
+                    <option value="local_library">{isIndonesian ? 'Kebijakan Lokal Perpustakaan' : 'Local Library Policy'}</option>
                   </select>
                 </div>
 
@@ -235,9 +237,9 @@ export function DdcReferenceSelectorModal({
                   onChange={(e) => setReferenceStatus(e.target.value)}
                   className="px-2.5 py-1.5 rounded-lg border border-gray-200 bg-white font-medium text-xs focus:outline-none focus:border-[#166554]"
                 >
-                  <option value="all">Semua Status</option>
-                  <option value="verified">Terverifikasi (Verified)</option>
-                  <option value="pending_human_verification">Menunggu Pemeriksaan (Pending)</option>
+                  <option value="all">{isIndonesian ? 'Semua Status' : 'All Statuses'}</option>
+                  <option value="verified">{isIndonesian ? 'Terverifikasi (Verified)' : 'Verified'}</option>
+                  <option value="pending_human_verification">{isIndonesian ? 'Menunggu Pemeriksaan (Pending)' : 'Pending Verification'}</option>
                 </select>
               </div>
             )}
@@ -251,7 +253,11 @@ export function DdcReferenceSelectorModal({
                 type="text"
                 value={searchInput}
                 onChange={(e) => setSearchInput(e.target.value)}
-                placeholder="Ketik nomor notasi (misal: 297, 912.598) atau tajuk subjek (misal: Komputer, Sejarah, Peta, Banda Aceh)..."
+                placeholder={
+                  isIndonesian
+                    ? 'Ketik nomor notasi (misal: 297, 912.598) atau tajuk subjek (misal: Komputer, Sejarah, Peta, Banda Aceh)...'
+                    : 'Type notation code (e.g., 297, 912.598) or subject heading (e.g., Computer, History, Maps)...'
+                }
                 className="w-full pl-10 pr-9 py-2.5 rounded-xl border border-gray-200 text-xs text-[#0D3222] placeholder:text-gray-400 focus:outline-none focus:border-[#166554] focus:ring-1 focus:ring-[#166554]"
                 autoFocus
               />
@@ -259,7 +265,7 @@ export function DdcReferenceSelectorModal({
                 <button
                   onClick={() => setSearchInput('')}
                   className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
-                  title="Hapus kata kunci"
+                  title={isIndonesian ? 'Hapus kata kunci' : 'Clear keyword'}
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -283,24 +289,46 @@ export function DdcReferenceSelectorModal({
               {loadingSearch ? (
                 <div className="py-16 text-center text-gray-500 space-y-2">
                   <Loader2 className="w-7 h-7 animate-spin mx-auto text-[#166554]" />
-                  <p className="text-xs font-semibold text-[#166554]">Mencari referensi notasi DDC...</p>
-                  <p className="text-[11px] text-gray-400">Menyaring 14.000+ data referensi resmi</p>
+                  <p className="text-xs font-semibold text-[#166554]">
+                    {isIndonesian ? 'Mencari referensi notasi DDC...' : 'Searching DDC notation references...'}
+                  </p>
+                  <p className="text-[11px] text-gray-400">
+                    {isIndonesian ? 'Menyaring 14.000+ data referensi resmi' : 'Filtering 14,000+ official reference records'}
+                  </p>
                 </div>
               ) : references.length === 0 ? (
                 <div className="py-16 text-center text-[#2E5244] space-y-2">
                   <div className="w-12 h-12 rounded-full bg-[#FAF7F0] border border-[#2EAF90]/30 flex items-center justify-center mx-auto text-[#2EAF90]">
                     <Binary className="w-6 h-6" />
                   </div>
-                  <p className="font-bold text-sm text-[#0D3222]">Tidak ada referensi DDC yang cocok.</p>
+                  <p className="font-bold text-sm text-[#0D3222]">
+                    {isIndonesian ? 'Tidak ada referensi DDC yang cocok.' : 'No matching DDC references found.'}
+                  </p>
                   <p className="text-xs text-gray-400 max-w-md mx-auto">
-                    Coba sesuaikan kata kunci (misal: "Sejarah", "Filsafat", "297") atau jelajahi melalui tab <strong>10 Kelas Utama DDC</strong>.
+                    {isIndonesian ? (
+                      <>
+                        Coba sesuaikan kata kunci (misal: "Sejarah", "Filsafat", "297") atau jelajahi melalui tab <strong>10 Kelas Utama DDC</strong>.
+                      </>
+                    ) : (
+                      <>
+                        Try adjusting your keyword (e.g., "History", "Philosophy", "297") or browse via the <strong>10 DDC Main Classes</strong> tab.
+                      </>
+                    )}
                   </p>
                 </div>
               ) : (
                 <div className="space-y-2">
                   <div className="flex items-center justify-between text-[11px] text-[#2E5244] px-1 pb-1">
-                    <span>Ditemukan <strong>{totalCount}</strong> referensi DDC</span>
-                    <span className="text-gray-400 italic">Klik kartu atau tombol "Pilih" untuk memilih notasi</span>
+                    <span>
+                      {isIndonesian ? (
+                        <>Ditemukan <strong>{totalCount}</strong> referensi DDC</>
+                      ) : (
+                        <>Found <strong>{totalCount}</strong> DDC references</>
+                      )}
+                    </span>
+                    <span className="text-gray-400 italic">
+                      {isIndonesian ? 'Klik kartu atau tombol "Pilih" untuk memilih notasi' : 'Click card or "Select" button to choose notation'}
+                    </span>
                   </div>
 
                   {references.map((ref) => {
@@ -379,7 +407,7 @@ export function DdcReferenceSelectorModal({
                             className="py-1 px-3.5 rounded-xl bg-[#166554] text-white text-xs font-semibold hover:bg-[#0D3222] transition-all shadow-2xs flex items-center space-x-1 group-hover:scale-102"
                           >
                             <Check className="w-3.5 h-3.5" />
-                            <span>Pilih</span>
+                            <span>{isIndonesian ? 'Pilih' : 'Select'}</span>
                           </button>
                         </div>
                       </div>
@@ -495,7 +523,7 @@ export function DdcReferenceSelectorModal({
                         className="py-1.5 px-3 rounded-xl bg-white border border-stone-300 text-xs font-semibold text-[#166554] hover:bg-stone-50 transition-colors flex items-center space-x-1 shadow-2xs"
                       >
                         <ChevronLeft className="w-3.5 h-3.5" />
-                        <span>10 Kelas Utama</span>
+                        <span>{isIndonesian ? '10 Kelas Utama' : '10 Main Classes'}</span>
                       </button>
 
                       <div>
@@ -504,11 +532,11 @@ export function DdcReferenceSelectorModal({
                             {selectedMainClass.class_range}
                           </span>
                           <h4 className="font-bold text-xs sm:text-sm text-[#0D3222]">
-                            {selectedMainClass.title_id}
+                            {isIndonesian ? selectedMainClass.title_id : selectedMainClass.title_en || selectedMainClass.title_id}
                           </h4>
                         </div>
                         <p className="text-[11px] text-gray-500 italic mt-0.5">
-                          {selectedMainClass.title_en}
+                          {isIndonesian ? selectedMainClass.title_en : selectedMainClass.title_id}
                         </p>
                       </div>
                     </div>
@@ -520,7 +548,11 @@ export function DdcReferenceSelectorModal({
                         className="py-1.5 px-3 rounded-xl bg-[#166554] text-white text-xs font-semibold hover:bg-[#0D3222] transition-all shadow-2xs flex items-center space-x-1 shrink-0"
                       >
                         <Check className="w-3.5 h-3.5 text-[#2EAF90]" />
-                        <span>Pilih Kelas Utama ({selectedMainClass.class_number})</span>
+                        <span>
+                          {isIndonesian
+                            ? `Pilih Kelas Utama (${selectedMainClass.class_number})`
+                            : `Select Main Class (${selectedMainClass.class_number})`}
+                        </span>
                       </button>
                     )}
                   </div>
@@ -532,7 +564,11 @@ export function DdcReferenceSelectorModal({
                       type="text"
                       value={classSearchFilter}
                       onChange={(e) => setClassSearchFilter(e.target.value)}
-                      placeholder={`Cari notasi atau tajuk dalam Kelas ${selectedMainClass.class_range}...`}
+                      placeholder={
+                        isIndonesian
+                          ? `Cari notasi atau tajuk dalam Kelas ${selectedMainClass.class_range}...`
+                          : `Search notation or heading in Class ${selectedMainClass.class_range}...`
+                      }
                       className="w-full pl-9 pr-8 py-2 rounded-xl border border-gray-200 text-xs text-[#0D3222] placeholder:text-gray-400 focus:outline-none focus:border-[#166554]"
                     />
                     {classSearchFilter && (
@@ -550,18 +586,30 @@ export function DdcReferenceSelectorModal({
                     <div className="py-16 text-center text-gray-500 space-y-2">
                       <Loader2 className="w-7 h-7 animate-spin mx-auto text-[#166554]" />
                       <p className="text-xs font-semibold text-[#166554]">
-                        Memuat seluruh daftar referensi Kelas {selectedMainClass.class_range}...
+                        {isIndonesian
+                          ? `Memuat seluruh daftar referensi Kelas ${selectedMainClass.class_range}...`
+                          : `Loading full reference list for Class ${selectedMainClass.class_range}...`}
                       </p>
                     </div>
                   ) : filteredClassReferences.length === 0 ? (
                     <div className="py-12 text-center text-gray-500 text-xs">
-                      Tidak ada notasi yang cocok dengan pencarian "{classSearchFilter}".
+                      {isIndonesian
+                        ? `Tidak ada notasi yang cocok dengan pencarian "${classSearchFilter}".`
+                        : `No notations match "${classSearchFilter}".`}
                     </div>
                   ) : (
                     <div className="space-y-2">
                       <div className="text-[11px] text-gray-500 px-1 pb-1 flex items-center justify-between">
-                        <span>Menampilkan <strong>{filteredClassReferences.length}</strong> notasi dalam Kelas {selectedMainClass.class_range}:</span>
-                        <span className="text-gray-400 italic">Daftar dapat di-scroll sepenuhnya</span>
+                        <span>
+                          {isIndonesian ? (
+                            <>Menampilkan <strong>{filteredClassReferences.length}</strong> notasi dalam Kelas {selectedMainClass.class_range}:</>
+                          ) : (
+                            <>Showing <strong>{filteredClassReferences.length}</strong> notations in Class {selectedMainClass.class_range}:</>
+                          )}
+                        </span>
+                        <span className="text-gray-400 italic">
+                          {isIndonesian ? 'Daftar dapat di-scroll sepenuhnya' : 'Fully scrollable list'}
+                        </span>
                       </div>
 
                       {filteredClassReferences.map((ref) => {
@@ -619,7 +667,7 @@ export function DdcReferenceSelectorModal({
                                 className="py-1 px-3.5 rounded-xl bg-[#166554] text-white text-xs font-semibold hover:bg-[#0D3222] transition-all flex items-center space-x-1 shadow-2xs group-hover:scale-102"
                               >
                                 <Check className="w-3.5 h-3.5" />
-                                <span>Pilih</span>
+                                <span>{isIndonesian ? 'Pilih' : 'Select'}</span>
                               </button>
                             </div>
                           </div>
@@ -638,14 +686,18 @@ export function DdcReferenceSelectorModal({
           <div className="flex items-center space-x-2">
             <Info className="w-4 h-4 text-[#2EAF90] shrink-0" />
             <span className="text-[11px]">
-              Memilih notasi terverifikasi otomatis menautkan <code>ddc_reference_id</code> resmi dan tajuk kanonik.
+              {isIndonesian ? (
+                <>Memilih notasi terverifikasi otomatis menautkan <code>ddc_reference_id</code> resmi dan tajuk kanonik.</>
+              ) : (
+                <>Selecting a verified notation automatically links the official <code>ddc_reference_id</code> and canonical heading.</>
+              )}
             </span>
           </div>
           <button
             onClick={onClose}
             className="py-1.5 px-4 rounded-xl border border-gray-300 font-semibold hover:bg-stone-200/50 transition-colors"
           >
-            Tutup
+            {isIndonesian ? 'Tutup' : 'Close'}
           </button>
         </div>
 

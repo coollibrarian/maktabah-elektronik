@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#166554" />
+      <stop offset="50%" stop-color="#0D3222" />
+      <stop offset="100%" stop-color="#081F15" />
+    </linearGradient>
+    <linearGradient id="goldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#F6E08E" />
+      <stop offset="50%" stop-color="#D4AF37" />
+      <stop offset="100%" stop-color="#9B7820" />
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bgGrad)" />
+  <rect x="28" y="28" width="456" height="456" rx="92" fill="none" stroke="url(#goldGrad)" stroke-width="6" stroke-opacity="0.65" />
+  <!-- Open Classical Manuscript Book Motif -->
+  <path d="M256 168 C216 146 156 146 112 164 L112 356 C156 338 216 338 256 360 C296 338 356 338 400 356 L400 164 C356 146 296 146 256 168 Z" fill="#FAF7F0" stroke="url(#goldGrad)" stroke-width="10" stroke-linejoin="round" />
+  <line x1="256" y1="168" x2="256" y2="360" stroke="url(#goldGrad)" stroke-width="8" stroke-linecap="round" />
+  <!-- Eight-Pointed Islamic Star / Rub el Hizb Accent Above Book -->
+  <g transform="translate(256, 108)">
+    <rect x="-22" y="-22" width="44" height="44" fill="url(#goldGrad)" rx="4" />
+    <rect x="-22" y="-22" width="44" height="44" fill="url(#goldGrad)" rx="4" transform="rotate(45)" />
+    <circle cx="0" cy="0" r="9" fill="#0D3222" />
+  </g>
+  <!-- Arabic Script Accent Lines on Book Pages -->
+  <path d="M144 216 H224 M144 252 H224 M144 288 H204" stroke="#166554" stroke-width="8" stroke-linecap="round" opacity="0.85" />
+  <path d="M288 216 H368 M288 252 H368 M308 288 H368" stroke="#166554" stroke-width="8" stroke-linecap="round" opacity="0.85" />
+</svg>

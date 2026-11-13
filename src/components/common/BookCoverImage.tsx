@@ -16,6 +16,11 @@ interface BookCoverImageProps {
 const coverUrlCache = new Map<string, { url: string; expiresAt: number }>();
 const inflightCoverRequests = new Map<string, Promise<string | null>>();
 
+export function clearCoverUrlCache(): void {
+  coverUrlCache.clear();
+  inflightCoverRequests.clear();
+}
+
 export function getSyncCachedCoverUrl(coverPath?: string | null): string | null {
   if (!coverPath) return null;
   const cached = coverUrlCache.get(coverPath);

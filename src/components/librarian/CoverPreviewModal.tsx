@@ -10,10 +10,12 @@ import {
   Bookmark,
   Layers,
   FileText,
-  Quote
+  Quote,
+  Globe
 } from 'lucide-react';
 import { Book } from '../../types/database';
 import { catalogService } from '../../services/catalogService';
+import { formatBookLanguageLabel } from '../../lib/catalog-helpers';
 import { CitationModal } from '../common/CitationModal';
 import { useLanguage } from '../../contexts/LanguageContext';
 
@@ -182,21 +184,42 @@ export function CoverPreviewModal({
             {/* Kolom Kanan: Informasi Bibliografi Buku (Tampil Utuh Tanpa Terpotong) */}
             <div className="space-y-4 min-w-0">
               <div>
-                <span className={`inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${
-                  book.status === 'published'
-                    ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                    : book.status === 'draft'
-                    ? 'bg-amber-50 text-amber-700 border border-amber-200'
-                    : 'bg-stone-100 text-stone-700 border border-stone-200'
-                }`}>
-                  Status: {book.status}
-                </span>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className={`inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${
+                    book.status === 'published'
+                      ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                      : book.status === 'draft'
+                      ? 'bg-amber-50 text-amber-700 border border-amber-200'
+                      : 'bg-stone-100 text-stone-700 border border-stone-200'
+                  }`}>
+                    Status: {book.status}
+                  </span>
+                  <span className="inline-flex items-center space-x-1 px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-[#FAF7F0] border border-[#2EAF90]/30 text-[#166554]">
+                    <Globe className="w-3 h-3 text-[#2EAF90]" />
+                    <span>{formatBookLanguageLabel(book.language, isIndonesian)}</span>
+                  </span>
+                </div>
                 <h4 className="text-base sm:text-lg font-bold text-[#166554] mt-1.5 leading-snug break-words">
                   {book.title}
                 </h4>
+                {book.subtitle && book.subtitle.trim() && (
+                  <p className="text-xs italic text-[#166554]/90 mt-0.5 break-words">
+                    {book.subtitle}
+                  </p>
+                )}
                 <p className="text-xs text-[#2E5244] mt-1 font-medium break-words">
                   {isIndonesian ? `Karya ${book.author}` : `By ${book.author}`}
                 </p>
+                {book.translator && book.translator.trim() && (
+                  <p className="text-[11px] text-[#2E5244] mt-0.5 break-words">
+                    {isIndonesian ? `Penerjemah: ${book.translator}` : `Translator: ${book.translator}`}
+                  </p>
+                )}
+                {book.original_title && book.original_title.trim() && (
+                  <p className="text-[11px] text-stone-500 mt-0.5 break-words">
+                    {isIndonesian ? `Judul Asli: ${book.original_title}` : `Original Title: ${book.original_title}`}
+                  </p>
+                )}
               </div>
 
               <div className="p-3.5 rounded-xl bg-[#FAF7F0]/60 border border-[#2EAF90]/20 space-y-2.5 text-xs">

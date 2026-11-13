@@ -191,8 +191,9 @@ export interface ReadingDailySummary {
   booksRead: string[]; // unique bookIds
   bookDetails?: Record<string, DailyBookDetail>; // rincian judul buku & halaman terakhir dibaca pada hari itu
   ddcCodes: string[]; // unique ddcCodes
-  isQualified: boolean; // >= 5 mins
-  isTargetMet: boolean; // >= dailyTargetMinutes
+  isQualified: boolean; // >= 15 mins (900s) mulai hari ini ke depan; >= 5 mins (300s) untuk hari-hari sebelumnya
+  isTargetMet: boolean; // >= dailyTargetMinutes (15 mins)
+  requiredMinutes?: number; // 15 untuk hari baru, 5 untuk hari historis
 }
 
 export interface UserStreakProfile {
@@ -215,6 +216,10 @@ export interface UserStreakProfile {
 }
 
 const STORAGE_PREFIX = 'maktabah_reading_streak_';
+export const CURRENT_STREAK_TARGET_MINUTES = 15;
+export const CURRENT_STREAK_TARGET_SECONDS = 900;
+export const LEGACY_STREAK_TARGET_MINUTES = 5;
+export const LEGACY_STREAK_TARGET_SECONDS = 300;
 
 class ReadingStreakService {
   /**
@@ -250,15 +255,53 @@ class ReadingStreakService {
   }
 
   /**
-   * Memeriksa apakah obor streak pada suatu hari dinyatakan menyala (qualified):
-   * minimal 5 menit (300 detik) membaca aktif atau telah ditandai isQualified.
+   * Menentukan batas syarat minimal streak untuk suatu tanggal:
+   * - Hari-hari sebelumnya (dateStr < todayStr) yang belum ditandai aturan 15 menit tetap memakai syarat historis 5 menit (300 detik).
+   * - Hari ini dan ke depannya (dateStr >= todayStr) memakai syarat 15 menit (900 detik).
    */
-  public isDayStreakIgnited(summary?: ReadingDailySummary | null): boolean {
+  public getStreakRequirementForDate(
+    dateStr?: string,
+    summary?: ReadingDailySummary | null,
+    todayDateStr?: string
+  ): { minSeconds: number; minMinutes: number } {
+    const today = todayDateStr || this.getTodayDateStr();
+    const isLegacyDay =
+      Boolean(dateStr && dateStr < today) &&
+      summary?.requiredMinutes !== CURRENT_STREAK_TARGET_MINUTES;
+
+    if (isLegacyDay) {
+      return {
+        minSeconds: LEGACY_STREAK_TARGET_SECONDS,
+        minMinutes: LEGACY_STREAK_TARGET_MINUTES
+      };
+    }
+
+    return {
+      minSeconds: CURRENT_STREAK_TARGET_SECONDS,
+      minMinutes: CURRENT_STREAK_TARGET_MINUTES
+    };
+  }
+
+  /**
+   * Memeriksa apakah obor streak pada suatu hari dinyatakan menyala (qualified):
+   * - Untuk hari-hari sebelumnya (dateStr < today): tetap menyala bila sudah isQualified atau >= 5 menit (300 detik).
+   * - Untuk hari ini dan ke depannya: wajib minimal 15 menit (900 detik) membaca aktif.
+   */
+  public isDayStreakIgnited(summary?: ReadingDailySummary | null, todayDateStr?: string): boolean {
     if (!summary) return false;
+    const today = todayDateStr || this.getTodayDateStr();
+    const { minSeconds, minMinutes } = this.getStreakRequirementForDate(summary.dateStr, summary, today);
+    const isHistoricalLegacy =
+      Boolean(summary.dateStr && summary.dateStr < today) &&
+      summary.requiredMinutes !== CURRENT_STREAK_TARGET_MINUTES;
+
+    if (isHistoricalLegacy && summary.isQualified) {
+      return true;
+    }
+
     return Boolean(
-      summary.isQualified ||
-      (summary.totalSeconds ?? 0) >= 300 ||
-      (summary.totalMinutes ?? 0) >= 5
+      (summary.totalSeconds ?? 0) >= minSeconds ||
+      (summary.totalMinutes ?? 0) >= minMinutes
     );
   }
 
@@ -599,10 +642,15 @@ class ReadingStreakService {
       currentDaily.ddcCodes.push(params.ddcCode);
     }
 
-    // Validasi 5 menit (300 detik) durasi aktif harian
-    const wasQualified = this.isDayStreakIgnited(currentDaily);
-    currentDaily.isQualified = currentDaily.totalSeconds >= 300 || currentDaily.totalMinutes >= 5;
-    currentDaily.isTargetMet = currentDaily.totalMinutes >= (profile.dailyTargetMinutes || 15);
+    // Validasi 15 menit (900 detik) durasi aktif harian untuk hari ini dan ke depannya
+    const wasQualified = this.isDayStreakIgnited(currentDaily, today);
+    currentDaily.requiredMinutes = CURRENT_STREAK_TARGET_MINUTES;
+    currentDaily.isQualified =
+      currentDaily.totalSeconds >= CURRENT_STREAK_TARGET_SECONDS ||
+      currentDaily.totalMinutes >= CURRENT_STREAK_TARGET_MINUTES;
+    currentDaily.isTargetMet =
+      currentDaily.totalSeconds >= CURRENT_STREAK_TARGET_SECONDS ||
+      currentDaily.totalMinutes >= (profile.dailyTargetMinutes || CURRENT_STREAK_TARGET_MINUTES);
 
     summaries[today] = currentDaily;
     this.saveDailySummaries(userId, summaries);
@@ -917,6 +965,7 @@ class ReadingStreakService {
       this.purgeDeletedBooks(userId, validBookIds);
     }
 
+    const todayStr = this.getTodayDateStr();
     const summaries = this.getDailySummaries(userId);
     const activeDates = new Set<string>();
     let summariesUpdated = false;
@@ -959,6 +1008,8 @@ class ReadingStreakService {
             : Math.round((csSecs * filteredCsBooks.length) / Math.max(1, csBookIds.length));
         }
         const csMins = Math.floor(csSecs / 60);
+        const { minSeconds, minMinutes } = this.getStreakRequirementForDate(dateStr, existing || cs, todayStr);
+        const isLegacyDay = dateStr < todayStr && (existing?.requiredMinutes ?? cs.requiredMinutes) !== CURRENT_STREAK_TARGET_MINUTES;
 
         if (!existing) {
           summaries[dateStr] = {
@@ -969,7 +1020,8 @@ class ReadingStreakService {
             booksRead: Array.from(new Set(filteredCsBooks)),
             ddcCodes: Array.from(new Set(cs.ddcCodes || [])),
             bookDetails: filteredCsDetails,
-            isQualified: Boolean(cs.isQualified || csSecs >= 300 || csMins >= 5),
+            requiredMinutes: isLegacyDay ? LEGACY_STREAK_TARGET_MINUTES : CURRENT_STREAK_TARGET_MINUTES,
+            isQualified: Boolean((isLegacyDay && cs.isQualified) || csSecs >= minSeconds || csMins >= minMinutes),
             isTargetMet: Boolean(cs.isTargetMet || csMins >= 15)
           };
           summariesUpdated = true;
@@ -981,7 +1033,11 @@ class ReadingStreakService {
           const mergedBooks = Array.from(new Set([...(existing.booksRead || []), ...filteredCsBooks]));
           const mergedDdc = Array.from(new Set([...(existing.ddcCodes || []), ...(cs.ddcCodes || [])]));
           const mergedDetails = { ...(existing.bookDetails || {}), ...filteredCsDetails };
-          const mergedQualified = Boolean(existing.isQualified || cs.isQualified || mergedSecs >= 300 || mergedMins >= 5);
+          const mergedQualified = Boolean(
+            (isLegacyDay && (existing.isQualified || cs.isQualified)) ||
+            mergedSecs >= minSeconds ||
+            mergedMins >= minMinutes
+          );
           const mergedTargetMet = Boolean(existing.isTargetMet || cs.isTargetMet || mergedMins >= 15);
 
           if (
@@ -1116,6 +1172,8 @@ class ReadingStreakService {
       const effectiveAggMinutes = Math.floor(effectiveAggSeconds / 60);
       const maxPageFromDetails = Object.values(agg.bookDetails).reduce((acc, b) => acc + (b.lastReadPage || 0), 0);
       const effectiveAggPages = Math.max(agg.totalPages, maxPageFromDetails);
+      const { minSeconds, minMinutes } = this.getStreakRequirementForDate(dateStr, existing, todayStr);
+      const isLegacyDay = dateStr < todayStr && existing?.requiredMinutes !== CURRENT_STREAK_TARGET_MINUTES;
 
       if (!existing) {
         summaries[dateStr] = {
@@ -1126,7 +1184,8 @@ class ReadingStreakService {
           booksRead: Array.from(agg.booksRead),
           ddcCodes: Array.from(agg.ddcCodes),
           bookDetails: agg.bookDetails,
-          isQualified: effectiveAggSeconds >= 300 || effectiveAggMinutes >= 5,
+          requiredMinutes: isLegacyDay ? LEGACY_STREAK_TARGET_MINUTES : CURRENT_STREAK_TARGET_MINUTES,
+          isQualified: effectiveAggSeconds >= minSeconds || effectiveAggMinutes >= minMinutes,
           isTargetMet: effectiveAggMinutes >= 15
         };
         summariesUpdated = true;
@@ -1156,7 +1215,11 @@ class ReadingStreakService {
             };
           }
         });
-        const mergedQualified = Boolean(existing.isQualified || mergedSeconds >= 300 || mergedMinutes >= 5);
+        const mergedQualified = Boolean(
+          (isLegacyDay && existing.isQualified) ||
+          mergedSeconds >= minSeconds ||
+          mergedMinutes >= minMinutes
+        );
         const mergedTargetMet = Boolean(existing.isTargetMet || mergedMinutes >= 15);
 
         if (
@@ -1315,6 +1378,7 @@ class ReadingStreakService {
         });
 
         const newDayMins = Math.floor(newDaySecs / 60);
+        const { minSeconds, minMinutes } = this.getStreakRequirementForDate(dateStr, sum);
         summaries[dateStr] = {
           ...sum,
           dateStr,
@@ -1324,7 +1388,7 @@ class ReadingStreakService {
           booksRead: keptIds,
           bookDetails: newBookDetails,
           ddcCodes: Array.from(ddcSet),
-          isQualified: newDaySecs >= 300 || newDayMins >= 5,
+          isQualified: newDaySecs >= minSeconds || newDayMins >= minMinutes,
           isTargetMet: newDayMins >= 15
         };
       }
@@ -1405,6 +1469,7 @@ class ReadingStreakService {
             0
           );
 
+          const { minSeconds, minMinutes } = this.getStreakRequirementForDate(dateStr, sum);
           summaries[dateStr] = {
             ...sum,
             booksRead: keptIds,
@@ -1412,7 +1477,7 @@ class ReadingStreakService {
             totalSeconds: newDaySecs,
             totalMinutes: newDayMins,
             totalPages: newDayPages,
-            isQualified: newDaySecs >= 300 || newDayMins >= 5,
+            isQualified: newDaySecs >= minSeconds || newDayMins >= minMinutes,
             isTargetMet: newDayMins >= 15
           };
         });
@@ -1898,11 +1963,11 @@ class ReadingStreakService {
     const currentSeconds = todaySummary?.totalSeconds ?? ((todaySummary?.totalMinutes || 0) * 60);
     const currentMinutes = Math.max(todaySummary?.totalMinutes || 0, Math.floor(currentSeconds / 60));
 
-    // Kriteria validasi 5 menit (300 detik)
-    if (!this.isDayStreakIgnited(todaySummary)) {
+    // Kriteria validasi 15 menit (900 detik) untuk hari ini dan ke depannya
+    if (!this.isDayStreakIgnited(todaySummary, today)) {
       return {
         success: false,
-        message: `Aktivitas membaca hari ini baru ${currentMinutes} / 5 menit. Membaca naskah minimal 5 menit di PDF Reader untuk mengunci streak!`,
+        message: `Aktivitas membaca hari ini baru ${currentMinutes} / ${CURRENT_STREAK_TARGET_MINUTES} menit. Membaca naskah minimal ${CURRENT_STREAK_TARGET_MINUTES} menit di PDF Reader untuk mengunci streak!`,
         streakCount: profile.currentStreak,
         isQualified: false
       };
@@ -2124,9 +2189,12 @@ class ReadingStreakService {
     }
 
     // 1. PENJAGA OBOR (torch_keeper)
-    // Syarat: Minimal 5 menit membaca aktif dalam 1 hari.
+    // Syarat: Minimal 15 menit membaca aktif dalam 1 hari (hari-hari sebelumnya yang telah menyala tetap diakui).
     // Sekali tercapai, badge ini terbuka permanen!
-    const hasQualifiedDay = profile.totalReadingDays >= 1 || todayMinutes >= 5 || Object.values(summaries).some(s => (s.totalMinutes || 0) >= 5);
+    const hasQualifiedDay =
+      profile.totalReadingDays >= 1 ||
+      this.isDayStreakIgnited(todaySummary, todayStr) ||
+      Object.values(summaries).some(s => this.isDayStreakIgnited(s, todayStr));
     const torchUnlocked = Boolean(hasQualifiedDay || savedMeta['torch_keeper']?.unlockedAt);
     if (torchUnlocked && !savedMeta['torch_keeper']) {
       savedMeta['torch_keeper'] = { unlockedAt: todayStr };
@@ -2144,18 +2212,18 @@ class ReadingStreakService {
       title: 'Penjaga Obor',
       subtitle: 'The Torch Keeper',
       arabicTitle: 'حَارِسُ الشُّعْلَةِ',
-      desc: 'Penghargaan atas keistiqamahan membaca naskah harian minimal 5 menit.',
+      desc: 'Penghargaan atas keistiqamahan membaca naskah harian minimal 15 menit.',
       quote: 'Obor keistiqamahan menyalakan lentera hati di setiap baris naskah ilmu.',
       icon: '🔥',
       status: torchStatus,
       unlocked: torchUnlocked,
       unlockedAt: savedMeta['torch_keeper']?.unlockedAt || (torchUnlocked ? todayStr : null),
-      progressCurrent: torchUnlocked ? 5 : Math.min(5, todayMinutes),
-      progressTarget: 5,
+      progressCurrent: torchUnlocked ? CURRENT_STREAK_TARGET_MINUTES : Math.min(CURRENT_STREAK_TARGET_MINUTES, todayMinutes),
+      progressTarget: CURRENT_STREAK_TARGET_MINUTES,
       progressText: torchUnlocked 
         ? 'Obor Abadi Terbuka' 
         : todayMinutes > 0 
-        ? `${todayMinutes} / 5 menit hari ini` 
+        ? `${todayMinutes} / ${CURRENT_STREAK_TARGET_MINUTES} menit hari ini` 
         : 'Belum membaca hari ini',
       badgeColor: torchUnlocked 
         ? 'bg-amber-500/10 border-amber-500/50 text-amber-800' 
@@ -2163,10 +2231,10 @@ class ReadingStreakService {
         ? 'bg-amber-500/5 border-amber-500/30 text-amber-700' 
         : 'bg-stone-100 border-stone-200 text-stone-400 opacity-60',
       accentGradient: 'from-amber-500 via-orange-500 to-amber-600',
-      requirementsText: 'Minimal 5 menit membaca aktif dalam 1 hari di Book Reader atau PDF Reader.',
+      requirementsText: 'Minimal 15 menit membaca aktif dalam 1 hari di Book Reader atau PDF Reader.',
       details: [
-        { label: 'Syarat Minimal', value: '5 Menit Sesi Aktif' },
-        { label: 'Status Obor Hari Ini', value: todayMinutes >= 5 ? 'Aktif (Memenuhi Syarat)' : `${todayMinutes} Menit` },
+        { label: 'Syarat Minimal', value: '15 Menit Sesi Aktif' },
+        { label: 'Status Obor Hari Ini', value: this.isDayStreakIgnited(todaySummary, todayStr) ? 'Aktif (Memenuhi Syarat)' : `${todayMinutes} Menit` },
         { label: 'Total Hari Terverifikasi', value: `${profile.totalReadingDays} Hari` }
       ]
     };

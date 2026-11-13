@@ -16,6 +16,7 @@ import { PdfReaderModal } from './components/reader/PdfReaderModal';
 import { MemberCardModal } from './components/common/MemberCardModal';
 import { BookOpeningTransition } from './components/common/BookOpeningTransition';
 import { MaktabahLogo } from './components/common/MaktabahLogo';
+import { OfflineIndicator } from './components/common/OfflineIndicator';
 import { Book, Profile } from './types/database';
 
 
@@ -107,8 +108,8 @@ function MainApp() {
     );
   }
 
-  // Jalur Pengujian Visual Kartu Anggota
-  if (typeof window !== 'undefined' && window.location.search.includes('test_card=1')) {
+  // Jalur Pengujian Visual Kartu Anggota (Hanya Mode Pengembang)
+  if (import.meta.env.DEV && typeof window !== 'undefined' && window.location.search.includes('test_card=1')) {
     const isLib = window.location.search.includes('role=librarian');
 
     const sampleProfile: Profile = {
@@ -134,8 +135,8 @@ function MainApp() {
   }
 
 
-  // Jalur Pengujian Visual Animasi Loading Buku Terbuka (Durasi 8-14 detik)
-  if (typeof window !== 'undefined' && window.location.search.includes('test_loading=1')) {
+  // Jalur Pengujian Visual Animasi Loading Buku Terbuka (Hanya Mode Pengembang)
+  if (import.meta.env.DEV && typeof window !== 'undefined' && window.location.search.includes('test_loading=1')) {
     const isLib = window.location.search.includes('role=librarian');
     return (
       <BookOpeningTransition
@@ -155,7 +156,7 @@ function MainApp() {
         <MaktabahLogo
           size="hero"
           imageClassName="h-32 sm:h-40 w-auto mb-3 animate-pulse"
-          title="Klik untuk memuat ulang halaman (Refresh)"
+          title={isIndonesian ? 'Klik untuk memuat ulang halaman (Refresh)' : 'Click to reload page (Refresh)'}
         />
         <div className="flex items-center space-x-2 text-xs text-[#2E5244] mt-2 font-medium">
           <Loader2 className="w-4 h-4 animate-spin text-[#166554]" />
@@ -169,9 +170,13 @@ function MainApp() {
   if (isRecoveryMode) {
     return (
       <AuthCardLayout
-        rightBadgeText="Keamanan Akun"
-        rightTitle="Pembaruan Kata Sandi"
-        rightDescription="Sistem mendeteksi tautan verifikasi pemulihan kata sandi yang sah. Silakan tentukan kata sandi baru."
+        rightBadgeText={isIndonesian ? 'Keamanan Akun' : 'Account Security'}
+        rightTitle={isIndonesian ? 'Pembaruan Kata Sandi' : 'Password Update'}
+        rightDescription={
+          isIndonesian
+            ? 'Sistem mendeteksi tautan verifikasi pemulihan kata sandi yang sah. Silakan tentukan kata sandi baru.'
+            : 'Valid password recovery link verified. Please set your new password.'
+        }
       >
         <ResetPasswordForm onSuccess={() => setPublicRoute('login')} />
       </AuthCardLayout>
@@ -421,6 +426,7 @@ export default function App() {
     <ThemeProvider>
       <LanguageProvider>
         <AuthProvider>
+          <OfflineIndicator />
           <MainApp />
         </AuthProvider>
       </LanguageProvider>

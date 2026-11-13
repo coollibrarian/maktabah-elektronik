@@ -275,6 +275,15 @@ export function Book3DCard({
         >
           {book.title}
         </h4>
+        {book.subtitle && book.subtitle.trim() && (
+          <p
+            title={book.subtitle}
+            data-testid="card-book-subtitle"
+            className="text-[10px] sm:text-[10.5px] text-[#2E5244]/90 italic line-clamp-1 mt-0.5 leading-tight break-words"
+          >
+            {book.subtitle}
+          </p>
+        )}
         <p
           title={book.author}
           className="text-[10px] sm:text-[11px] text-[#2E5244] line-clamp-1 mt-0.5 leading-tight font-medium break-words"

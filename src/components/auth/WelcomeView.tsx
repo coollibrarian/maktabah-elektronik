@@ -4,6 +4,7 @@ import { AuthCardLayout } from './AuthCardLayout';
 import { Login3DVisual } from './Login3DVisual';
 import { useLanguage } from '../../contexts/LanguageContext';
 import { LanguageSwitcher } from '../common/LanguageSwitcher';
+import { PWAInstallButton } from '../common/PWAInstallButton';
 
 interface WelcomeViewProps {
   onGoToLogin: () => void;
@@ -55,14 +56,17 @@ export function WelcomeView({ onGoToLogin, onGoToRegister }: WelcomeViewProps) {
       }
     >
       <div className="space-y-5 animate-in fade-in-50 duration-500">
-        {/* Bar Atas: Language Selector */}
-        <div className="flex items-center justify-between pb-2 border-b border-[#FAF7F0]">
+        {/* Bar Atas: Language Selector & PWA Install */}
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[#FAF7F0]">
           <span className="inline-flex items-center space-x-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-[#166554]/10 text-[#166554] border border-[#166554]/20">
             <Sparkles className="w-3 h-3 text-[#2EAF90]" />
             <span>{isIndonesian ? 'Gerbang Resmi Maktabah' : 'Official Library Portal'}</span>
           </span>
 
-          <LanguageSwitcher />
+          <div className="flex items-center gap-1.5">
+            <PWAInstallButton variant="compact" />
+            <LanguageSwitcher />
+          </div>
         </div>
 
         {/* Judul & Penjelasan */}

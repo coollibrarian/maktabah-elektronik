@@ -1,5 +1,14 @@
-import { getSupabaseClient } from '../lib/supabase';
-import { compareDdcCodes, DiscoverSortOption, rankRelatedBooks, RelatedBookMatch } from '../lib/catalog-helpers';
+import { getSupabaseClient, supabaseAnonKey, supabaseUrl } from '../lib/supabase';
+import {
+  BOOK_LANGUAGE_OPTIONS,
+  compareDdcCodes,
+  DiscoverSortOption,
+  extractSafeImageExtension,
+  getLanguageFilterAliases,
+  normalizeBookLanguageCode,
+  rankRelatedBooks,
+  RelatedBookMatch
+} from '../lib/catalog-helpers';
 import { DDC_MAIN_CLASSES } from './ddcReaderService';
 
 // Fallback staging loader untuk lingkungan pengujian Node.js (npm test) sahaja.
@@ -15,7 +24,7 @@ export async function getStagingEntriesForClass(classKey: string): Promise<Parti
     const sub = rangeMap[normalizedKey];
     if (!sub) return [];
     try {
-      const mod = await import(`../data/ddcStagingEntries${sub}`);
+      const mod = await import(/* @vite-ignore */ `../data/ddcStagingEntries${sub}.ts`);
       const exportName = `DDC_STAGING_ENTRIES_${normalizedKey}00_${normalizedKey}99`;
       return (mod as Record<string, Partial<DdcReference>[] | undefined>)[exportName] || [];
     } catch {
@@ -243,6 +252,113 @@ async function clearDdcClassIndexedDB(): Promise<void> {
   });
 }
 
+const EXTENDED_BOOK_META_STORAGE_KEY = 'maktabah_book_extended_meta_v1';
+const fallbackExtendedMetaMemory = new Map<
+  string,
+  { subtitle?: string | null; original_title?: string | null; translator?: string | null }
+>();
+
+function readExtendedMetaMap(): Record<
+  string,
+  { subtitle?: string | null; original_title?: string | null; translator?: string | null }
+> {
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      const raw = window.localStorage.getItem(EXTENDED_BOOK_META_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object') return parsed;
+      }
+    }
+  } catch {
+    // Abaikan kesalahan akses localStorage
+  }
+  const obj: Record<string, { subtitle?: string | null; original_title?: string | null; translator?: string | null }> = {};
+  fallbackExtendedMetaMemory.forEach((v, k) => {
+    obj[k] = v;
+  });
+  return obj;
+}
+
+function saveLocalBookExtendedMetadata(
+  bookId: string,
+  meta: { subtitle?: string | null; original_title?: string | null; translator?: string | null }
+): void {
+  if (!bookId) return;
+  const cleaned = {
+    subtitle: meta.subtitle?.trim() || null,
+    original_title: meta.original_title?.trim() || null,
+    translator: meta.translator?.trim() || null
+  };
+  fallbackExtendedMetaMemory.set(bookId, cleaned);
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      const map = readExtendedMetaMap();
+      map[bookId] = cleaned;
+      window.localStorage.setItem(EXTENDED_BOOK_META_STORAGE_KEY, JSON.stringify(map));
+    }
+  } catch {
+    // Abaikan jika storage penuh
+  }
+}
+
+function removeLocalBookExtendedMetadata(bookId: string): void {
+  if (!bookId) return;
+  fallbackExtendedMetaMemory.delete(bookId);
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      const map = readExtendedMetaMap();
+      if (bookId in map) {
+        delete map[bookId];
+        window.localStorage.setItem(EXTENDED_BOOK_META_STORAGE_KEY, JSON.stringify(map));
+      }
+    }
+  } catch {
+    // Abaikan
+  }
+}
+
+export function clearLocalBookExtendedMetadataCache(): void {
+  fallbackExtendedMetaMemory.clear();
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      window.localStorage.removeItem(EXTENDED_BOOK_META_STORAGE_KEY);
+    }
+  } catch {
+    // Abaikan
+  }
+}
+
+function enrichBookWithExtendedMetadata(book: Book): Book {
+  if (!book || !book.id) return book;
+  const map = readExtendedMetaMap();
+  const cached = map[book.id];
+  return {
+    ...book,
+    subtitle: book.subtitle !== undefined && book.subtitle !== null ? book.subtitle : cached?.subtitle ?? null,
+    original_title:
+      book.original_title !== undefined && book.original_title !== null
+        ? book.original_title
+        : cached?.original_title ?? null,
+    translator:
+      book.translator !== undefined && book.translator !== null ? book.translator : cached?.translator ?? null
+  };
+}
+
+function enrichBooksWithExtendedMetadata(books: Book[]): Book[] {
+  if (!Array.isArray(books) || books.length === 0) return [];
+  return books.map(enrichBookWithExtendedMetadata);
+}
+
+function isMissingExtendedColumnError(message?: string | null): boolean {
+  if (!message) return false;
+  const lower = message.toLowerCase();
+  return (
+    (lower.includes('subtitle') || lower.includes('original_title') || lower.includes('translator')) &&
+    (lower.includes('column') || lower.includes('schema cache') || lower.includes('does not exist') || lower.includes('pgrst204'))
+  );
+}
+
 export const catalogService = {
   // ==========================================
   // BUKU (BOOKS)
@@ -267,89 +383,110 @@ export const catalogService = {
     const to = from + pageSize - 1;
 
     try {
-      let query = supabase
-        .from('books')
-        .select('*, category:categories(*)', { count: 'exact' });
+      const executeBooksQuery = async (useExtendedSearchColumns: boolean) => {
+        let query = supabase
+          .from('books')
+          .select('*, category:categories(*)', { count: 'exact' });
 
-      // Filter status
-      if (params.status && params.status !== 'all') {
-        query = query.eq('status', params.status);
-      }
-
-      // Filter kategori
-      if (params.categoryId && params.categoryId !== 'all') {
-        query = query.eq('category_id', params.categoryId);
-      }
-
-      // Filter bahasa naskah
-      if (params.language && params.language !== 'all') {
-        query = query.eq('language', params.language);
-      }
-
-      // Filter kelas DDC utama (000-900; digit awal termasuk notasi 2X pada kelas 2)
-      if (params.ddcMainClass && params.ddcMainClass !== 'all') {
-        const digit = params.ddcMainClass.trim().charAt(0);
-        if (digit >= '0' && digit <= '9') {
-          query = query.ilike('ddc_number', `${digit}%`);
+        // Filter status
+        if (params.status && params.status !== 'all') {
+          query = query.eq('status', params.status);
         }
-      }
 
-      // Filter ID buku inklusif / eksklusif (untuk filter Status Baca pada Discover)
-      if (params.includeBookIds !== undefined) {
-        const validIncludeIds = params.includeBookIds.filter((id) => uuidRegex.test(id));
-        query = query.in('id', validIncludeIds);
-      }
-      if (params.excludeBookIds && params.excludeBookIds.length > 0) {
-        const validExcludeIds = params.excludeBookIds.filter((id) => uuidRegex.test(id));
-        if (validExcludeIds.length > 0) {
-          query = query.not('id', 'in', `(${validExcludeIds.join(',')})`);
+        // Filter kategori
+        if (params.categoryId && params.categoryId !== 'all') {
+          query = query.eq('category_id', params.categoryId);
         }
+
+        // Filter bahasa naskah (mendukung 3 opsi standar id, en, ar beserta alias historisnya)
+        if (params.language && params.language !== 'all') {
+          const langAliases = getLanguageFilterAliases(params.language);
+          if (langAliases.length > 1) {
+            query = query.in('language', langAliases);
+          } else {
+            query = query.eq('language', params.language);
+          }
+        }
+
+        // Filter kelas DDC utama (000-900; digit awal termasuk notasi 2X pada kelas 2)
+        if (params.ddcMainClass && params.ddcMainClass !== 'all') {
+          const digit = params.ddcMainClass.trim().charAt(0);
+          if (digit >= '0' && digit <= '9') {
+            query = query.ilike('ddc_number', `${digit}%`);
+          }
+        }
+
+        // Filter ID buku inklusif / eksklusif (untuk filter Status Baca pada Discover)
+        if (params.includeBookIds !== undefined) {
+          const validIncludeIds = params.includeBookIds.filter((id) => uuidRegex.test(id));
+          query = query.in('id', validIncludeIds);
+        }
+        if (params.excludeBookIds && params.excludeBookIds.length > 0) {
+          const validExcludeIds = params.excludeBookIds.filter((id) => uuidRegex.test(id));
+          if (validExcludeIds.length > 0) {
+            query = query.not('id', 'in', `(${validExcludeIds.join(',')})`);
+          }
+        }
+
+        // Pencarian kata kunci (Judul, Subjudul, Judul Asli, Penulis, Penerjemah, ISBN)
+        if (params.searchQuery?.trim()) {
+          const q = params.searchQuery.trim();
+          if (useExtendedSearchColumns) {
+            query = query.or(
+              `title.ilike.%${q}%,subtitle.ilike.%${q}%,original_title.ilike.%${q}%,author.ilike.%${q}%,translator.ilike.%${q}%,isbn.ilike.%${q}%`
+            );
+          } else {
+            query = query.or(`title.ilike.%${q}%,author.ilike.%${q}%,isbn.ilike.%${q}%`);
+          }
+        }
+
+        // Pengurutan
+        switch (params.sortBy) {
+          case 'title_asc':
+            query = query.order('title', { ascending: true }).order('created_at', { ascending: false });
+            break;
+          case 'title_desc':
+            query = query.order('title', { ascending: false }).order('created_at', { ascending: false });
+            break;
+          case 'year_desc':
+            query = query
+              .order('publication_year', { ascending: false, nullsFirst: false })
+              .order('created_at', { ascending: false });
+            break;
+          case 'year_asc':
+            query = query
+              .order('publication_year', { ascending: true, nullsFirst: false })
+              .order('created_at', { ascending: false });
+            break;
+          case 'ddc_asc':
+            query = query
+              .order('ddc_number', { ascending: true, nullsFirst: false })
+              .order('title', { ascending: true });
+            break;
+          case 'newest':
+          default:
+            query = query.order('created_at', { ascending: false });
+            break;
+        }
+
+        query = query.range(from, to);
+        return await query;
+      };
+
+      let { data, count, error } = await executeBooksQuery(true);
+      if (error && params.searchQuery?.trim() && isMissingExtendedColumnError(error.message)) {
+        const retryRes = await executeBooksQuery(false);
+        data = retryRes.data;
+        count = retryRes.count;
+        error = retryRes.error;
       }
 
-      // Pencarian judul / penulis / ISBN
-      if (params.searchQuery?.trim()) {
-        const q = params.searchQuery.trim();
-        query = query.or(`title.ilike.%${q}%,author.ilike.%${q}%,isbn.ilike.%${q}%`);
-      }
-
-      // Pengurutan
-      switch (params.sortBy) {
-        case 'title_asc':
-          query = query.order('title', { ascending: true }).order('created_at', { ascending: false });
-          break;
-        case 'title_desc':
-          query = query.order('title', { ascending: false }).order('created_at', { ascending: false });
-          break;
-        case 'year_desc':
-          query = query
-            .order('publication_year', { ascending: false, nullsFirst: false })
-            .order('created_at', { ascending: false });
-          break;
-        case 'year_asc':
-          query = query
-            .order('publication_year', { ascending: true, nullsFirst: false })
-            .order('created_at', { ascending: false });
-          break;
-        case 'ddc_asc':
-          query = query
-            .order('ddc_number', { ascending: true, nullsFirst: false })
-            .order('title', { ascending: true });
-          break;
-        case 'newest':
-        default:
-          query = query.order('created_at', { ascending: false });
-          break;
-      }
-
-      query = query.range(from, to);
-
-      const { data, count, error } = await query;
       if (error) {
         return { books: [], count: 0, error: error.message };
       }
 
       return {
-        books: (data as Book[]) || [],
+        books: enrichBooksWithExtendedMetadata((data as Book[]) || []),
         count: count || 0
       };
     } catch (err) {
@@ -358,27 +495,8 @@ export const catalogService = {
   },
 
   async getPublishedLanguages(): Promise<string[]> {
-    const supabase = getSupabaseClient();
-    if (!supabase) return [];
-
-    try {
-      const { data, error } = await supabase
-        .from('books')
-        .select('language')
-        .eq('status', 'published')
-        .is('deleted_at', null);
-
-      if (error || !data) return [];
-
-      const unique = new Set<string>();
-      for (const row of data as Array<{ language?: string | null }>) {
-        const clean = (row.language || '').trim();
-        if (clean) unique.add(clean);
-      }
-      return Array.from(unique).sort((a, b) => a.localeCompare(b));
-    } catch {
-      return [];
-    }
+    // Selalu sediakan tiga opsi bahasa standar perpustakaan: Indonesia (id), Inggris (en), dan Arab (ar)
+    return BOOK_LANGUAGE_OPTIONS.map((opt) => opt.code);
   },
 
   async getBooksByIds(ids: string[]): Promise<Book[]> {
@@ -398,7 +516,7 @@ export const catalogService = {
         .is('deleted_at', null);
 
       if (error || !data) return [];
-      return data as Book[];
+      return enrichBooksWithExtendedMetadata(data as Book[]);
     } catch {
       return [];
     }
@@ -416,7 +534,7 @@ export const catalogService = {
         .single();
 
       if (error) return { book: null, error: error.message };
-      return { book: data as Book };
+      return { book: enrichBookWithExtendedMetadata(data as Book) };
     } catch (err) {
       return { book: null, error: err instanceof Error ? err.message : 'Gagal mengambil detail buku' };
     }
@@ -437,7 +555,7 @@ export const catalogService = {
 
       if (error || !data || data.length === 0) return [];
 
-      const candidates = data as Book[];
+      const candidates = enrichBooksWithExtendedMetadata(data as Book[]);
       const ranked = rankRelatedBooks(targetBook, candidates, limit);
       if (ranked.length > 0) {
         return ranked;
@@ -499,7 +617,7 @@ export const catalogService = {
 
       // 2. Upload cover jika ada
       if (coverFile) {
-        const fileExt = coverFile.name.split('.').pop() || 'jpg';
+        const fileExt = extractSafeImageExtension(coverFile);
         const coverFileName = `cover_${Date.now()}.${fileExt}`;
         coverPath = `${bookId}/${coverFileName}`;
 
@@ -531,7 +649,12 @@ export const catalogService = {
       }
 
       // 4. Simpan ke database
-      const insertPayload: Record<string, unknown> = {
+      const cleanSubtitle = bookData.subtitle?.trim() || null;
+      const cleanOriginalTitle = bookData.original_title?.trim() || null;
+      const cleanTranslator = bookData.translator?.trim() || null;
+      const normalizedLang = normalizeBookLanguageCode(bookData.language);
+
+      const baseInsertPayload: Record<string, unknown> = {
         id: bookId,
         title: bookData.title?.trim(),
         author: bookData.author?.trim(),
@@ -539,7 +662,7 @@ export const catalogService = {
         publication_year: bookData.publication_year ? Number(bookData.publication_year) : null,
         isbn: bookData.isbn?.trim() || null,
         description: bookData.description?.trim() || null,
-        language: bookData.language || 'id',
+        language: normalizedLang,
         page_count: bookData.page_count ? Number(bookData.page_count) : null,
         category_id: bookData.category_id || null,
         cover_path: coverPath,
@@ -554,11 +677,29 @@ export const catalogService = {
         updated_by: user.id
       };
 
-      const { data, error } = await supabase
+      const insertPayload: Record<string, unknown> = {
+        ...baseInsertPayload,
+        subtitle: cleanSubtitle,
+        original_title: cleanOriginalTitle,
+        translator: cleanTranslator
+      };
+
+      let { data, error } = await supabase
         .from('books')
         .insert(insertPayload)
         .select()
         .single();
+
+      // Fallback otomatis jika migrasi kolom baru (subtitle/original_title/translator) belum dieksekusi di Supabase SQL Editor
+      if (error && isMissingExtendedColumnError(error.message)) {
+        const retryInsert = await supabase
+          .from('books')
+          .insert(baseInsertPayload)
+          .select()
+          .single();
+        data = retryInsert.data;
+        error = retryInsert.error;
+      }
 
       if (error) {
         // Kompensasi penghapusan file orphan jika insert database gagal
@@ -566,6 +707,12 @@ export const catalogService = {
         if (pdfPath) await supabase.storage.from('ebooks-private').remove([pdfPath]);
         return { success: false, error: error.message };
       }
+
+      saveLocalBookExtendedMetadata(bookId, {
+        subtitle: cleanSubtitle,
+        original_title: cleanOriginalTitle,
+        translator: cleanTranslator
+      });
 
       // Catat peristiwa ke book_activity
       try {
@@ -575,8 +722,12 @@ export const catalogService = {
           action: 'book_created',
           summary: `Buku baru "${insertPayload.title}" ditambahkan ke katalog (${insertPayload.status})`,
           changed_fields: { 
-            title: insertPayload.title, 
-            author: insertPayload.author, 
+            title: insertPayload.title,
+            subtitle: cleanSubtitle,
+            original_title: cleanOriginalTitle,
+            author: insertPayload.author,
+            translator: cleanTranslator,
+            language: normalizedLang,
             category_id: insertPayload.category_id,
             status: insertPayload.status 
           }
@@ -592,7 +743,7 @@ export const catalogService = {
           .catch(() => {});
       }
 
-      return { success: true, book: data as Book };
+      return { success: true, book: enrichBookWithExtendedMetadata(data as Book) };
     } catch (err) {
       return { success: false, error: err instanceof Error ? err.message : 'Gagal menambahkan buku' };
     }
@@ -607,16 +758,42 @@ export const catalogService = {
     const supabase = getSupabaseClient();
     if (!supabase) return { success: false, error: 'Klien Supabase tidak tersedia' };
 
+    let uploadedCoverPath: string | null = null;
+    let uploadedPdfPath: string | null = null;
+
+    const cleanupUploadedOrphans = async () => {
+      if (uploadedCoverPath) {
+        await supabase.storage.from('book-covers').remove([uploadedCoverPath]).catch(() => {});
+      }
+      if (uploadedPdfPath) {
+        await supabase.storage.from('ebooks-private').remove([uploadedPdfPath]).catch(() => {});
+      }
+    };
+
     try {
       const { data: { user } } = await supabase.auth.getUser();
-      const updates: Record<string, unknown> = {
+
+      // Ambil path lama agar berkas terganti dapat dibersihkan setelah update DB berhasil
+      const { data: existingBook } = await supabase
+        .from('books')
+        .select('cover_path, pdf_path')
+        .eq('id', bookId)
+        .maybeSingle();
+
+      const cleanSubtitle = bookData.subtitle !== undefined ? (bookData.subtitle?.trim() || null) : undefined;
+      const cleanOriginalTitle =
+        bookData.original_title !== undefined ? (bookData.original_title?.trim() || null) : undefined;
+      const cleanTranslator = bookData.translator !== undefined ? (bookData.translator?.trim() || null) : undefined;
+      const normalizedLang = normalizeBookLanguageCode(bookData.language);
+
+      const baseUpdates: Record<string, unknown> = {
         title: bookData.title?.trim(),
         author: bookData.author?.trim(),
         publisher: bookData.publisher?.trim() || null,
         publication_year: bookData.publication_year ? Number(bookData.publication_year) : null,
         isbn: bookData.isbn?.trim() || null,
         description: bookData.description?.trim() || null,
-        language: bookData.language || 'id',
+        language: normalizedLang,
         page_count: bookData.page_count ? Number(bookData.page_count) : null,
         category_id: bookData.category_id || null,
         ddc_reference_id: bookData.ddc_reference_id !== undefined ? (bookData.ddc_reference_id || null) : undefined,
@@ -630,14 +807,14 @@ export const catalogService = {
       };
 
       if (bookData.status === 'archived') {
-        updates.deleted_at = new Date().toISOString();
+        baseUpdates.deleted_at = new Date().toISOString();
       } else if (bookData.status === 'published' || bookData.status === 'draft') {
-        updates.deleted_at = null;
+        baseUpdates.deleted_at = null;
       }
 
       // Upload cover baru jika disediakan
       if (coverFile) {
-        const fileExt = coverFile.name.split('.').pop() || 'jpg';
+        const fileExt = extractSafeImageExtension(coverFile);
         const coverFileName = `cover_${Date.now()}.${fileExt}`;
         const newCoverPath = `${bookId}/${coverFileName}`;
 
@@ -648,7 +825,8 @@ export const catalogService = {
         if (coverErr) {
           return { success: false, error: `Gagal mengunggah sampul: ${coverErr.message}` };
         }
-        updates.cover_path = newCoverPath;
+        uploadedCoverPath = newCoverPath;
+        baseUpdates.cover_path = newCoverPath;
       }
 
       // Upload PDF baru jika disediakan
@@ -661,25 +839,70 @@ export const catalogService = {
           .upload(newPdfPath, pdfFile, { upsert: true, contentType: 'application/pdf' });
 
         if (pdfErr) {
+          await cleanupUploadedOrphans();
           return { success: false, error: `Gagal mengunggah naskah PDF: ${pdfErr.message}` };
         }
-        updates.pdf_path = newPdfPath;
-
-        // Bersihkan cache lama dan pre-warm berkas PDF baru ke IndexedDB lokal di latar belakang
-        import('../lib/flipbookPageCache')
-          .then(async ({ invalidateBookFlipbookCache, prewarmUploadedPdfPages }) => {
-            await invalidateBookFlipbookCache(bookId);
-            await prewarmUploadedPdfPages(bookId, newPdfPath, pdfFile);
-          })
-          .catch(() => {});
+        uploadedPdfPath = newPdfPath;
+        baseUpdates.pdf_path = newPdfPath;
       }
 
-      const { error } = await supabase
+      const updates: Record<string, unknown> = { ...baseUpdates };
+      if (cleanSubtitle !== undefined) updates.subtitle = cleanSubtitle;
+      if (cleanOriginalTitle !== undefined) updates.original_title = cleanOriginalTitle;
+      if (cleanTranslator !== undefined) updates.translator = cleanTranslator;
+
+      let { error } = await supabase
         .from('books')
         .update(updates)
         .eq('id', bookId);
 
-      if (error) return { success: false, error: error.message };
+      // Fallback otomatis jika migrasi kolom baru belum dieksekusi di Supabase SQL Editor
+      if (error && isMissingExtendedColumnError(error.message)) {
+        const retryUpdate = await supabase
+          .from('books')
+          .update(baseUpdates)
+          .eq('id', bookId);
+        error = retryUpdate.error;
+      }
+
+      if (error) {
+        await cleanupUploadedOrphans();
+        return { success: false, error: error.message };
+      }
+
+      saveLocalBookExtendedMetadata(bookId, {
+        subtitle: cleanSubtitle ?? null,
+        original_title: cleanOriginalTitle ?? null,
+        translator: cleanTranslator ?? null
+      });
+
+      // Hapus file lama setelah path baru berhasil disimpan di database
+      const prevCover = existingBook?.cover_path as string | null | undefined;
+      if (uploadedCoverPath && prevCover && prevCover !== uploadedCoverPath && !prevCover.startsWith('http')) {
+        const cleanPrevCover = prevCover.replace(/^\/?(book-covers\/)?/, '');
+        if (cleanPrevCover) {
+          supabase.storage.from('book-covers').remove([cleanPrevCover]).catch(() => {});
+        }
+      }
+
+      const prevPdf = existingBook?.pdf_path as string | null | undefined;
+      if (uploadedPdfPath && prevPdf && prevPdf !== uploadedPdfPath && !prevPdf.startsWith('http')) {
+        const cleanPrevPdf = prevPdf.replace(/^\/?(ebooks-private\/)?/, '');
+        if (cleanPrevPdf) {
+          supabase.storage.from('ebooks-private').remove([cleanPrevPdf]).catch(() => {});
+        }
+      }
+
+      // Bersihkan cache lama dan pre-warm berkas PDF baru ke IndexedDB lokal di latar belakang
+      if (pdfFile && uploadedPdfPath) {
+        const nextPdfPath = uploadedPdfPath;
+        import('../lib/flipbookPageCache')
+          .then(async ({ invalidateBookFlipbookCache, prewarmUploadedPdfPages }) => {
+            await invalidateBookFlipbookCache(bookId);
+            await prewarmUploadedPdfPages(bookId, nextPdfPath, pdfFile);
+          })
+          .catch(() => {});
+      }
 
       // Catat ke book_activity
       try {
@@ -699,6 +922,7 @@ export const catalogService = {
 
       return { success: true };
     } catch (err) {
+      await cleanupUploadedOrphans();
       return { success: false, error: err instanceof Error ? err.message : 'Gagal memperbarui buku' };
     }
   },
@@ -889,6 +1113,7 @@ export const catalogService = {
         ]);
         readingStreakService.removeBookFromAllLocalHistories(bookId);
         featuredBooksService.removeBookFromFeatured(bookId);
+        removeLocalBookExtendedMetadata(bookId);
         await invalidateBookFlipbookCache(bookId);
       } catch (e) {
         console.warn('Gagal membersihkan local reading progress / flipbook cache:', e);
@@ -1181,8 +1406,6 @@ export const catalogService = {
     try {
       // Buat klien sekunder terisolasi tanpa persistSession agar sesi Pustakawan yang aktif tidak terputus
       const { createClient } = await import('@supabase/supabase-js');
-      const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
-      const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY || import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
 
       if (!supabaseUrl || !supabaseAnonKey) {
         return { success: false, error: 'Konfigurasi VITE_SUPABASE_URL atau key tidak ditemukan.' };
@@ -2244,7 +2467,7 @@ export const catalogService = {
 
       if (bookErr) return { books: [], error: bookErr.message };
 
-      return { books: (books as Book[]) || [] };
+      return { books: enrichBooksWithExtendedMetadata((books as Book[]) || []) };
     } catch (err) {
       return { books: [], error: err instanceof Error ? err.message : 'Gagal memuat My Library' };
     }
@@ -2276,7 +2499,7 @@ export const catalogService = {
 
       if (bookErr) return { books: [], error: bookErr.message };
 
-      return { books: (books as Book[]) || [] };
+      return { books: enrichBooksWithExtendedMetadata((books as Book[]) || []) };
     } catch (err) {
       return { books: [], error: err instanceof Error ? err.message : 'Gagal memuat Favourites' };
     }
@@ -2408,10 +2631,22 @@ export const catalogService = {
     const supabase = getSupabaseClient();
     if (!supabase || !path) return null;
 
+    const trimmed = path.trim();
+    if (trimmed.startsWith('http://') || trimmed.startsWith('https://') || trimmed.startsWith('blob:') || trimmed.startsWith('data:')) {
+      return trimmed;
+    }
+
+    const bucketPrefix = `${bucket}/`;
+    let cleanPath = trimmed.replace(/^\/+/, '');
+    if (cleanPath.startsWith(bucketPrefix)) {
+      cleanPath = cleanPath.slice(bucketPrefix.length);
+    }
+    if (!cleanPath) return null;
+
     try {
       const { data, error } = await supabase.storage
         .from(bucket)
-        .createSignedUrl(path, expiresIn);
+        .createSignedUrl(cleanPath, expiresIn);
 
       if (error || !data) return null;
       return data.signedUrl;

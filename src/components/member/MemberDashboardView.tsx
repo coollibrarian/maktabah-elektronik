@@ -438,7 +438,7 @@ export function MemberDashboardView({
   const todaySummary = allSummaries[todayDateStr];
   const todaySeconds = todaySummary?.totalSeconds || ((todaySummary?.totalMinutes || 0) * 60) || ((userStats.todayMinutes || 0) * 60);
   const todayMinutes = Math.floor(todaySeconds / 60);
-  const targetSeconds = 300; // Syarat minimal 5 menit = 300 detik
+  const targetSeconds = 900; // Syarat minimal 15 menit = 900 detik untuk hari ini dan ke depannya
   const remainingSeconds = Math.max(0, targetSeconds - todaySeconds);
   const remMins = Math.floor(remainingSeconds / 60);
   const remSecs = remainingSeconds % 60;
@@ -447,7 +447,7 @@ export function MemberDashboardView({
     : (remMins > 0 ? `${remMins} min${remMins !== 1 ? 's' : ''} ${remSecs > 0 ? `${remSecs} sec${remSecs !== 1 ? 's' : ''}` : ''}` : `${remSecs} seconds`);
 
   type FlameVisualState = 'inactive' | 'in_progress' | 'active';
-  const flameState: FlameVisualState = (todaySeconds >= 300 || readingStreakService.isDayStreakIgnited(todaySummary))
+  const flameState: FlameVisualState = (todaySeconds >= 900 || readingStreakService.isDayStreakIgnited(todaySummary, todayDateStr))
     ? 'active' 
     : todaySeconds > 0 
     ? 'in_progress' 
@@ -513,7 +513,7 @@ export function MemberDashboardView({
       <ReadingTimeReminder
         userId={user?.id}
         todaySeconds={todaySeconds}
-        targetSeconds={300}
+        targetSeconds={900}
         onNavigateDiscover={onNavigateDiscover}
         isIndonesian={isIndonesian}
       />
@@ -688,12 +688,12 @@ export function MemberDashboardView({
             </div>
           </div>
 
-          {/* Target 5 Menit Membaca Progress Bar */}
+          {/* Target 15 Menit Membaca Progress Bar */}
           <div className="p-3 rounded-2xl bg-black/35 border border-[#2EAF90]/25 space-y-1.5 shadow-inner relative z-10">
             <div className="flex items-center justify-between text-xs">
               <span className="font-semibold text-stone-200 text-[11px]">{t('dashboardDailyStreakRequirement')}</span>
               <span className="font-mono font-bold text-amber-300 text-[11px]">
-                {todayMinutes} / 5 {isIndonesian ? 'mnt' : 'min'} ({Math.min(100, Math.round((todaySeconds / 300) * 100))}%)
+                {todayMinutes} / 15 {isIndonesian ? 'mnt' : 'min'} ({Math.min(100, Math.round((todaySeconds / 900) * 100))}%)
               </span>
             </div>
 
@@ -706,7 +706,7 @@ export function MemberDashboardView({
                     ? 'bg-gradient-to-r from-amber-600 to-amber-400'
                     : 'bg-stone-700'
                 }`}
-                style={{ width: `${Math.min(100, Math.round((todaySeconds / 300) * 100))}%` }}
+                style={{ width: `${Math.min(100, Math.round((todaySeconds / 900) * 100))}%` }}
               />
             </div>
           </div>
@@ -945,7 +945,7 @@ export function MemberDashboardView({
           <div className="relative z-10 pt-2 border-t border-white/10 space-y-1.5 sm:space-y-2">
             <div className="flex items-center justify-between">
               <span className="text-[10px] sm:text-[11px] font-mono font-bold text-[#2EAF90] tracking-wider uppercase">
-                MAKTABAH HONORS (3 LENCANA)
+                {isIndonesian ? 'MAKTABAH HONORS (3 LENCANA)' : 'MAKTABAH HONORS (3 BADGES)'}
               </span>
               <span className="text-[10px] text-stone-300 font-mono tabular-nums">
                 {unlockedHonorsCount} / 3 {isIndonesian ? 'Terbuka' : 'Unlocked'}
@@ -975,7 +975,7 @@ export function MemberDashboardView({
                     {badge.title}
                   </span>
                   <span className="text-[9px] font-mono text-[#2EAF90]">
-                    {badge.unlocked ? (isIndonesian ? 'Terbuka' : 'Unlocked') : 'Terkunci'}
+                    {badge.unlocked ? (isIndonesian ? 'Terbuka' : 'Unlocked') : (isIndonesian ? 'Terkunci' : 'Locked')}
                   </span>
                 </div>
               ))}
@@ -1537,7 +1537,9 @@ export function MemberDashboardView({
               <div className="space-y-0.5">
                 <span className="text-xs font-bold block">
                   {selectedCalendarDay.status === 'qualified'
-                    ? t('dashboardDayDetailQualified')
+                    ? (selectedCalendarDay.dateStr < todayDateStr && selectedCalendarDay.minutes < 15
+                        ? (isIndonesian ? 'Syarat Streak Terpenuhi (Historis 5 Menit)' : 'Streak Requirement Met (5-Min Historical)')
+                        : t('dashboardDayDetailQualified'))
                     : selectedCalendarDay.status === 'in_progress'
                     ? t('dashboardDayDetailInProgress')
                     : selectedCalendarDay.status === 'future'
@@ -1692,9 +1694,9 @@ export function MemberDashboardView({
                               <span>
                                 {isIndonesian ? 'Halaman terakhir:' : 'Last page:'}{' '}
                                 <strong className="text-[#166554] font-extrabold">
-                                  Hal. {b.lastReadPage}
+                                  {isIndonesian ? 'Hal.' : 'p.'} {b.lastReadPage}
                                 </strong>{' '}
-                                {effectiveTotalPages > 0 ? `dari ${effectiveTotalPages}` : ''}
+                                {effectiveTotalPages > 0 ? (isIndonesian ? `dari ${effectiveTotalPages}` : `of ${effectiveTotalPages}`) : ''}
                               </span>
                               {matchedBook && (
                                 <span className="text-[9px] font-bold text-[#2EAF90] opacity-0 group-hover:opacity-100 transition-opacity flex items-center gap-0.5">
@@ -1797,7 +1799,7 @@ export function MemberDashboardView({
               onClick={() => setSelectedHonorBadge(null)}
               className="w-full py-3 rounded-2xl bg-gradient-to-r from-[#2EAF90] to-[#cbb061] text-[#166554] font-extrabold text-xs shadow-xl transition-all hover:brightness-110 cursor-pointer"
             >
-              Tutup Showcase Lencana
+              {isIndonesian ? 'Tutup Showcase Lencana' : 'Close Badge Showcase'}
             </button>
           </div>
         </div>
@@ -1814,7 +1816,9 @@ export function MemberDashboardView({
                 </div>
                 <div>
                   <h3 className="text-base font-bold text-[#166554] font-serif">MARATIB AL-QURRA'</h3>
-                  <span className="text-xs text-[#2E5244]">The Ranks of Readers (6 Tingkatan)</span>
+                  <span className="text-xs text-[#2E5244]">
+                    {isIndonesian ? 'The Ranks of Readers (6 Tingkatan)' : 'The Ranks of Readers (6 Tiers)'}
+                  </span>
                 </div>
               </div>
               <button
@@ -1882,11 +1886,15 @@ export function MemberDashboardView({
                             {isIndonesian ? 'Tercapai' : 'Unlocked'}
                           </span>
                         ) : (
-                          <span>{tTier.minStreak - currentStreak} hari lagi</span>
+                          <span>
+                            {tTier.minStreak - currentStreak} {isIndonesian ? 'hari lagi' : 'days left'}
+                          </span>
                         )}
                       </span>
                       <span>
-                        {isMaxRank ? '91+ Hari' : `${tTier.minStreak}–${tTier.maxStreak} Hari`}
+                        {isMaxRank
+                          ? (isIndonesian ? '91+ Hari' : '91+ Days')
+                          : `${tTier.minStreak}–${tTier.maxStreak} ${isIndonesian ? 'Hari' : 'Days'}`}
                       </span>
                     </div>
                   </div>

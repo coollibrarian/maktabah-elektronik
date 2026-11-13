@@ -29,7 +29,7 @@ import { formatMemberNumber } from '../../services/memberCardService';
 import { useLanguage } from '../../contexts/LanguageContext';
 
 export function MemberManagement() {
-  const { t } = useLanguage();
+  const { t, isIndonesian } = useLanguage();
   const [members, setMembers] = useState<Profile[]>([]);
   const [loading, setLoading] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -104,24 +104,24 @@ export function MemberManagement() {
     setAddError(null);
 
     if (!addFormData.fullName.trim()) {
-      setAddError('Nama lengkap pemustaka wajib diisi.');
+      setAddError(isIndonesian ? 'Nama lengkap pemustaka wajib diisi.' : 'Member full name is required.');
       return;
     }
 
     const emailCheck = validateEmail(addFormData.email);
     if (!emailCheck.isValid) {
-      setAddError(emailCheck.error || 'Format email tidak valid.');
+      setAddError(emailCheck.error || (isIndonesian ? 'Format email tidak valid.' : 'Invalid email format.'));
       return;
     }
 
     const passCheck = validatePassword(addFormData.password);
     if (!passCheck.isValid) {
-      setAddError(passCheck.error || 'Kata sandi minimal 8 karakter.');
+      setAddError(passCheck.error || (isIndonesian ? 'Kata sandi minimal 8 karakter.' : 'Password must be at least 8 characters.'));
       return;
     }
 
     if (addFormData.password !== addFormData.confirmPassword) {
-      setAddError('Konfirmasi kata sandi tidak cocok.');
+      setAddError(isIndonesian ? 'Konfirmasi kata sandi tidak cocok.' : 'Password confirmation does not match.');
       return;
     }
 
@@ -134,11 +134,13 @@ export function MemberManagement() {
       });
 
       if (!res.success) {
-        setAddError(res.error || 'Gagal mendaftarkan pemustaka baru.');
+        setAddError(res.error || (isIndonesian ? 'Gagal mendaftarkan pemustaka baru.' : 'Failed to register new member.'));
       } else {
         setNotification({ 
           type: 'success', 
-          message: `Pemustaka baru "${addFormData.fullName.trim()}" berhasil ditambahkan!` 
+          message: isIndonesian
+            ? `Pemustaka baru "${addFormData.fullName.trim()}" berhasil ditambahkan!`
+            : `New member "${addFormData.fullName.trim()}" added successfully!`
         });
         setShowAddModal(false);
         loadMembers();
@@ -161,7 +163,7 @@ export function MemberManagement() {
     setEditError(null);
 
     if (!editDisplayName.trim()) {
-      setEditError('Nama tampilan tidak boleh kosong.');
+      setEditError(isIndonesian ? 'Nama tampilan tidak boleh kosong.' : 'Display name cannot be empty.');
       return;
     }
 
@@ -173,11 +175,13 @@ export function MemberManagement() {
         editingMember.email
       );
       if (!res.success) {
-        setEditError(res.error || 'Gagal memperbarui data pemustaka.');
+        setEditError(res.error || (isIndonesian ? 'Gagal memperbarui data pemustaka.' : 'Failed to update member data.'));
       } else {
         setNotification({
           type: 'success',
-          message: `Profil pemustaka "${editDisplayName.trim()}" berhasil diperbarui!`
+          message: isIndonesian
+            ? `Profil pemustaka "${editDisplayName.trim()}" berhasil diperbarui!`
+            : `Member profile "${editDisplayName.trim()}" updated successfully!`
         });
         setEditingMember(null);
         loadMembers();
@@ -194,11 +198,13 @@ export function MemberManagement() {
     try {
       const res = await catalogService.deleteMemberProfile(deletingMember.id);
       if (!res.success) {
-        setNotification({ type: 'error', message: res.error || 'Gagal menghapus data pemustaka.' });
+        setNotification({ type: 'error', message: res.error || (isIndonesian ? 'Gagal menghapus data pemustaka.' : 'Failed to delete member data.') });
       } else {
         setNotification({ 
           type: 'success', 
-          message: `Profil pemustaka "${deletingMember.display_name || deletingMember.email}" berhasil dihapus.` 
+          message: isIndonesian
+            ? `Profil pemustaka "${deletingMember.display_name || deletingMember.email}" berhasil dihapus.`
+            : `Member profile "${deletingMember.display_name || deletingMember.email}" deleted successfully.`
         });
         setDeletingMember(null);
         loadMembers();
@@ -305,7 +311,7 @@ export function MemberManagement() {
                     />
                     <div className="min-w-0 flex-1 space-y-0.5">
                       <div className="flex items-center justify-between">
-                        <span className="font-bold text-xs text-[#0D3222] truncate">{m.display_name || 'Tanpa Nama'}</span>
+                        <span className="font-bold text-xs text-[#0D3222] truncate">{m.display_name || (isIndonesian ? 'Tanpa Nama' : 'Unnamed')}</span>
                         <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 font-semibold capitalize">
                           {m.role}
                         </span>
@@ -317,7 +323,7 @@ export function MemberManagement() {
                       <div className="text-[10px] text-gray-400 flex items-center space-x-1 pt-0.5">
                         <Calendar className="w-3 h-3 text-gray-400" />
                         <span>
-                          Bergabung: {new Date(m.created_at).toLocaleDateString('id-ID', {
+                          {isIndonesian ? 'Bergabung:' : 'Joined:'} {new Date(m.created_at).toLocaleDateString(isIndonesian ? 'id-ID' : 'en-US', {
                             day: 'numeric',
                             month: 'short',
                             year: 'numeric'
@@ -331,35 +337,35 @@ export function MemberManagement() {
                   <div className="flex items-center justify-between pt-2 border-t border-gray-100">
                     <span className="text-[10px] font-semibold text-emerald-700 flex items-center space-x-1">
                       <UserCheck className="w-3.5 h-3.5 text-emerald-600" />
-                      <span>Aktif</span>
+                      <span>{isIndonesian ? 'Aktif' : 'Active'}</span>
                     </span>
 
                     <div className="flex items-center space-x-1.5">
                       <button
                         onClick={() => setCardModalMember(m)}
                         className="p-1.5 rounded-lg text-[#166554] bg-[#166554]/10 hover:bg-[#166554]/20 transition-colors"
-                        title="Cetak Kartu Anggota Digital"
+                        title={isIndonesian ? 'Cetak Kartu Anggota Digital' : 'Print Digital Member Card'}
                       >
                         <CreditCard className="w-4 h-4 text-[#2EAF90]" />
                       </button>
                       <button
                         onClick={() => setViewingMember(m)}
                         className="p-1.5 rounded-lg text-emerald-700 bg-emerald-50 hover:bg-emerald-100 transition-colors"
-                        title="Lihat Detail Profil Pemustaka"
+                        title={isIndonesian ? 'Lihat Detail Profil Pemustaka' : 'View Member Profile Details'}
                       >
                         <Eye className="w-4 h-4" />
                       </button>
                       <button
                         onClick={() => handleOpenEdit(m)}
                         className="p-1.5 rounded-lg text-blue-700 bg-blue-50 hover:bg-blue-100 transition-colors"
-                        title="Edit Profil Pemustaka"
+                        title={isIndonesian ? 'Edit Profil Pemustaka' : 'Edit Member Profile'}
                       >
                         <Edit className="w-4 h-4" />
                       </button>
                       <button
                         onClick={() => setDeletingMember(m)}
                         className="p-1.5 rounded-lg text-red-700 bg-red-50 hover:bg-red-100 transition-colors"
-                        title="Hapus Pemustaka"
+                        title={isIndonesian ? 'Hapus Pemustaka' : 'Delete Member'}
                       >
                         <Trash2 className="w-4 h-4" />
                       </button>
@@ -412,7 +418,7 @@ export function MemberManagement() {
                           borderClassName="border-[#166554]/20"
                         />
                         <div>
-                          <div className="font-bold text-[#0D3222]">{m.display_name || 'Tanpa Nama'}</div>
+                          <div className="font-bold text-[#0D3222]">{m.display_name || (isIndonesian ? 'Tanpa Nama' : 'Unnamed')}</div>
                           <div className="text-[10px] text-[#166554] font-mono font-bold">
                             {formatMemberNumber({ role: m.role, createdAt: m.created_at, id: m.id })}
                           </div>
@@ -431,7 +437,7 @@ export function MemberManagement() {
                       <div className="flex items-center space-x-1.5 text-[11px]">
                         <Calendar className="w-3.5 h-3.5 text-gray-400" />
                         <span>
-                          {new Date(m.created_at).toLocaleDateString('id-ID', {
+                          {new Date(m.created_at).toLocaleDateString(isIndonesian ? 'id-ID' : 'en-US', {
                             day: 'numeric',
                             month: 'short',
                             year: 'numeric'
@@ -442,7 +448,7 @@ export function MemberManagement() {
                     <td className="py-3 px-4">
                       <span className="text-xs font-semibold text-emerald-700 flex items-center space-x-1">
                         <UserCheck className="w-3.5 h-3.5 text-emerald-600" />
-                        <span>Aktif</span>
+                        <span>{isIndonesian ? 'Aktif' : 'Active'}</span>
                       </span>
                     </td>
                     <td className="py-3 px-4 text-right">
@@ -450,28 +456,28 @@ export function MemberManagement() {
                         <button
                           onClick={() => setCardModalMember(m)}
                           className="p-1.5 rounded-lg text-[#166554] hover:bg-[#166554]/10 transition-colors"
-                          title="Cetak Kartu Anggota Digital"
+                          title={isIndonesian ? 'Cetak Kartu Anggota Digital' : 'Print Digital Member Card'}
                         >
                           <CreditCard className="w-4 h-4 text-[#2EAF90]" />
                         </button>
                         <button
                           onClick={() => setViewingMember(m)}
                           className="p-1.5 rounded-lg text-emerald-700 hover:bg-emerald-50 transition-colors"
-                          title="Lihat Detail Profil Pemustaka"
+                          title={isIndonesian ? 'Lihat Detail Profil Pemustaka' : 'View Member Profile Details'}
                         >
                           <Eye className="w-4 h-4" />
                         </button>
                         <button
                           onClick={() => handleOpenEdit(m)}
                           className="p-1.5 rounded-lg text-blue-600 hover:bg-blue-50 transition-colors"
-                          title="Edit Profil Pemustaka"
+                          title={isIndonesian ? 'Edit Profil Pemustaka' : 'Edit Member Profile'}
                         >
                           <Edit className="w-4 h-4" />
                         </button>
                         <button
                           onClick={() => setDeletingMember(m)}
                           className="p-1.5 rounded-lg text-red-600 hover:bg-red-50 transition-colors"
-                          title="Hapus Pemustaka"
+                          title={isIndonesian ? 'Hapus Pemustaka' : 'Delete Member'}
                         >
                           <Trash2 className="w-4 h-4" />
                         </button>
@@ -522,7 +528,9 @@ export function MemberManagement() {
                 <div className="w-9 h-9 rounded-xl bg-[#166554] flex items-center justify-center text-[#2EAF90]">
                   <UserPlus className="w-5 h-5" />
                 </div>
-                <h3 className="font-bold text-base text-[#166554]">Tambah Pemustaka Baru</h3>
+                <h3 className="font-bold text-base text-[#166554]">
+                  {isIndonesian ? 'Tambah Pemustaka Baru' : 'Add New Member'}
+                </h3>
               </div>
               <button 
                 onClick={() => setShowAddModal(false)}
@@ -542,21 +550,21 @@ export function MemberManagement() {
             <form onSubmit={handleAddSubmit} className="space-y-4">
               <div>
                 <label className="block text-xs font-semibold text-[#0D3222] mb-1">
-                  Nama Lengkap Pemustaka <span className="text-red-500">*</span>
+                  {isIndonesian ? 'Nama Lengkap Pemustaka' : 'Member Full Name'} <span className="text-red-500">*</span>
                 </label>
                 <input
                   type="text"
                   required
                   value={addFormData.fullName}
                   onChange={(e) => setAddFormData({ ...addFormData, fullName: e.target.value })}
-                  placeholder="Contoh: Muhammad Dimas"
+                  placeholder={isIndonesian ? 'Contoh: Muhammad Dimas' : 'e.g., Muhammad Dimas'}
                   className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-xs focus:outline-none focus:border-[#166554]"
                 />
               </div>
 
               <div>
                 <label className="block text-xs font-semibold text-[#0D3222] mb-1">
-                  Alamat Email Akun <span className="text-red-500">*</span>
+                  {isIndonesian ? 'Alamat Email Akun' : 'Account Email Address'} <span className="text-red-500">*</span>
                 </label>
                 <div className="relative">
                   <Mail className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
@@ -573,7 +581,7 @@ export function MemberManagement() {
 
               <div>
                 <label className="block text-xs font-semibold text-[#0D3222] mb-1">
-                  Kata Sandi <span className="text-red-500">*</span>
+                  {isIndonesian ? 'Kata Sandi' : 'Password'} <span className="text-red-500">*</span>
                 </label>
                 <div className="relative">
                   <Lock className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
@@ -583,7 +591,7 @@ export function MemberManagement() {
                     minLength={8}
                     value={addFormData.password}
                     onChange={(e) => setAddFormData({ ...addFormData, password: e.target.value })}
-                    placeholder="Minimal 8 karakter"
+                    placeholder={isIndonesian ? 'Minimal 8 karakter' : 'At least 8 characters'}
                     className="w-full pl-9 pr-3.5 py-2.5 rounded-xl border border-gray-200 text-xs focus:outline-none focus:border-[#166554]"
                   />
                 </div>
@@ -591,7 +599,7 @@ export function MemberManagement() {
 
               <div>
                 <label className="block text-xs font-semibold text-[#0D3222] mb-1">
-                  Konfirmasi Kata Sandi <span className="text-red-500">*</span>
+                  {isIndonesian ? 'Konfirmasi Kata Sandi' : 'Confirm Password'} <span className="text-red-500">*</span>
                 </label>
                 <div className="relative">
                   <Lock className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
@@ -600,7 +608,7 @@ export function MemberManagement() {
                     required
                     value={addFormData.confirmPassword}
                     onChange={(e) => setAddFormData({ ...addFormData, confirmPassword: e.target.value })}
-                    placeholder="Ulangi kata sandi"
+                    placeholder={isIndonesian ? 'Ulangi kata sandi' : 'Repeat password'}
                     className="w-full pl-9 pr-3.5 py-2.5 rounded-xl border border-gray-200 text-xs focus:outline-none focus:border-[#166554]"
                   />
                 </div>
@@ -608,7 +616,13 @@ export function MemberManagement() {
 
               <div className="p-3 rounded-xl bg-[#FAF7F0] border border-[#2EAF90]/20 text-[11px] text-[#2E5244] flex items-center space-x-2">
                 <ShieldCheck className="w-4 h-4 text-[#166554] shrink-0" />
-                <span>Akun baru akan otomatis mendapatkan peran sebagai <strong>Pemustaka (member)</strong>.</span>
+                <span>
+                  {isIndonesian ? (
+                    <>Akun baru akan otomatis mendapatkan peran sebagai <strong>Pemustaka (member)</strong>.</>
+                  ) : (
+                    <>New accounts are automatically assigned the <strong>Member</strong> role.</>
+                  )}
+                </span>
               </div>
 
               <div className="flex justify-end space-x-2 pt-2 border-t border-gray-100">
@@ -617,14 +631,14 @@ export function MemberManagement() {
                   onClick={() => setShowAddModal(false)}
                   className="px-4 py-2 rounded-xl border border-gray-200 text-xs font-semibold text-gray-600 hover:bg-gray-50"
                 >
-                  Batal
+                  {isIndonesian ? 'Batal' : 'Cancel'}
                 </button>
                 <button
                   type="submit"
                   disabled={addSubmitting}
                   className="px-4 py-2 rounded-xl bg-[#166554] hover:bg-[#0D3222] text-white text-xs font-semibold flex items-center space-x-1.5 shadow-sm disabled:opacity-50"
                 >
-                  {addSubmitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <span>Daftarkan Pemustaka</span>}
+                  {addSubmitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <span>{isIndonesian ? 'Daftarkan Pemustaka' : 'Register Member'}</span>}
                 </button>
               </div>
             </form>
@@ -643,7 +657,9 @@ export function MemberManagement() {
                 <div className="w-9 h-9 rounded-xl bg-[#166554] flex items-center justify-center text-[#2EAF90]">
                   <Edit className="w-5 h-5" />
                 </div>
-                <h3 className="font-bold text-base text-[#166554]">Edit Identitas Pemustaka</h3>
+                <h3 className="font-bold text-base text-[#166554]">
+                  {isIndonesian ? 'Edit Identitas Pemustaka' : 'Edit Member Identity'}
+                </h3>
               </div>
               <button 
                 onClick={() => setEditingMember(null)}
@@ -662,7 +678,9 @@ export function MemberManagement() {
 
             <form onSubmit={handleEditSubmit} className="space-y-4">
               <div>
-                <label className="block text-xs font-semibold text-gray-400 mb-1">Email Akun (Terkunci)</label>
+                <label className="block text-xs font-semibold text-gray-400 mb-1">
+                  {isIndonesian ? 'Email Akun (Terkunci)' : 'Account Email (Locked)'}
+                </label>
                 <input
                   type="email"
                   disabled
@@ -673,14 +691,14 @@ export function MemberManagement() {
 
               <div>
                 <label className="block text-xs font-semibold text-[#0D3222] mb-1">
-                  Nama Tampilan Pemustaka <span className="text-red-500">*</span>
+                  {isIndonesian ? 'Nama Tampilan Pemustaka' : 'Member Display Name'} <span className="text-red-500">*</span>
                 </label>
                 <input
                   type="text"
                   required
                   value={editDisplayName}
                   onChange={(e) => setEditDisplayName(e.target.value)}
-                  placeholder="Masukkan nama tampilan"
+                  placeholder={isIndonesian ? 'Masukkan nama tampilan' : 'Enter display name'}
                   className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-xs focus:outline-none focus:border-[#166554]"
                 />
               </div>
@@ -691,14 +709,14 @@ export function MemberManagement() {
                   onClick={() => setEditingMember(null)}
                   className="px-4 py-2 rounded-xl border border-gray-200 text-xs font-semibold text-gray-600 hover:bg-gray-50"
                 >
-                  Batal
+                  {isIndonesian ? 'Batal' : 'Cancel'}
                 </button>
                 <button
                   type="submit"
                   disabled={editSubmitting}
                   className="px-4 py-2 rounded-xl bg-[#166554] hover:bg-[#0D3222] text-white text-xs font-semibold flex items-center space-x-1.5 shadow-sm disabled:opacity-50"
                 >
-                  {editSubmitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <span>Simpan Perubahan</span>}
+                  {editSubmitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <span>{isIndonesian ? 'Simpan Perubahan' : 'Save Changes'}</span>}
                 </button>
               </div>
             </form>
@@ -730,7 +748,7 @@ export function MemberManagement() {
               />
               <div>
                 <h3 className="font-bold text-base text-[#0D3222]">
-                  {viewingMember.display_name || 'Tanpa Nama'}
+                  {viewingMember.display_name || (isIndonesian ? 'Tanpa Nama' : 'Unnamed')}
                 </h3>
                 <p className="text-xs text-[#2E5244] font-mono mt-0.5">{viewingMember.email}</p>
               </div>
@@ -741,13 +759,13 @@ export function MemberManagement() {
 
             <div className="p-3.5 rounded-2xl bg-[#FAF7F0] border border-[#2EAF90]/20 text-xs text-[#2E5244] space-y-2 text-left">
               <div className="flex items-center justify-between">
-                <span className="text-gray-400">ID Anggota:</span>
+                <span className="text-gray-400">{isIndonesian ? 'ID Anggota:' : 'Member ID:'}</span>
                 <span className="font-mono text-[11px] font-semibold text-[#0D3222]">{viewingMember.id.substring(0, 12)}...</span>
               </div>
               <div className="flex items-center justify-between">
-                <span className="text-gray-400">Tanggal Bergabung:</span>
+                <span className="text-gray-400">{isIndonesian ? 'Tanggal Bergabung:' : 'Date Joined:'}</span>
                 <span className="font-semibold text-[#0D3222]">
-                  {new Date(viewingMember.created_at).toLocaleDateString('id-ID', {
+                  {new Date(viewingMember.created_at).toLocaleDateString(isIndonesian ? 'id-ID' : 'en-US', {
                     day: 'numeric',
                     month: 'long',
                     year: 'numeric'
@@ -755,10 +773,10 @@ export function MemberManagement() {
                 </span>
               </div>
               <div className="flex items-center justify-between">
-                <span className="text-gray-400">Status Akun:</span>
+                <span className="text-gray-400">{isIndonesian ? 'Status Akun:' : 'Account Status:'}</span>
                 <span className="text-emerald-700 font-bold flex items-center space-x-1">
                   <UserCheck className="w-3.5 h-3.5 text-emerald-600" />
-                  <span>Aktif</span>
+                  <span>{isIndonesian ? 'Aktif' : 'Active'}</span>
                 </span>
               </div>
             </div>
@@ -767,7 +785,7 @@ export function MemberManagement() {
               onClick={() => setViewingMember(null)}
               className="w-full py-2.5 rounded-xl bg-[#166554] text-white text-xs font-semibold hover:bg-[#0D3222]"
             >
-              Tutup
+              {isIndonesian ? 'Tutup' : 'Close'}
             </button>
           </div>
         </div>
@@ -782,14 +800,26 @@ export function MemberManagement() {
             <div className="w-12 h-12 rounded-2xl bg-red-100 flex items-center justify-center mx-auto text-red-600">
               <Trash2 className="w-6 h-6" />
             </div>
-            <h3 className="font-bold text-base text-gray-900">Hapus Profil Pemustaka?</h3>
+            <h3 className="font-bold text-base text-gray-900">
+              {isIndonesian ? 'Hapus Profil Pemustaka?' : 'Delete Member Profile?'}
+            </h3>
             <p className="text-xs text-gray-500 leading-relaxed">
-              Apakah Anda yakin ingin menghapus data profil pemustaka <strong>"{deletingMember.display_name || deletingMember.email}"</strong>?
+              {isIndonesian ? (
+                <>Apakah Anda yakin ingin menghapus data profil pemustaka <strong>"{deletingMember.display_name || deletingMember.email}"</strong>?</>
+              ) : (
+                <>Are you sure you want to delete the member profile <strong>"{deletingMember.display_name || deletingMember.email}"</strong>?</>
+              )}
             </p>
             <div className="p-3 rounded-2xl bg-[#FAF7F0] border border-[#2EAF90]/30 text-left text-[11px] text-[#2E5244] space-y-1">
-              <span className="font-bold text-[#166554] block">Catatan Keamanan &amp; Akun:</span>
+              <span className="font-bold text-[#166554] block">
+                {isIndonesian ? 'Catatan Keamanan & Akun:' : 'Security & Account Note:'}
+              </span>
               <p className="leading-snug">
-                Tindakan ini menghapus profil keanggotaan dan riwayat perpustakaan dari aplikasi secara permanen. Kredensial akun Supabase Auth dapat dikelola atau dihapus oleh pemilik proyek melalui <strong>Supabase Dashboard &rarr; Authentication</strong>.
+                {isIndonesian ? (
+                  <>Tindakan ini menghapus profil keanggotaan dan riwayat perpustakaan dari aplikasi secara permanen. Kredensial akun Supabase Auth dapat dikelola atau dihapus oleh pemilik proyek melalui <strong>Supabase Dashboard &rarr; Authentication</strong>.</>
+                ) : (
+                  <>This action permanently deletes the membership profile and library records from the application. Supabase Auth credentials can be managed or removed by the project owner via <strong>Supabase Dashboard &rarr; Authentication</strong>.</>
+                )}
               </p>
             </div>
             <div className="flex justify-center space-x-2 pt-2">
@@ -798,7 +828,7 @@ export function MemberManagement() {
                 onClick={() => setDeletingMember(null)}
                 className="px-4 py-2 rounded-xl border border-gray-200 text-xs font-semibold text-gray-600 hover:bg-gray-50"
               >
-                Batal
+                {isIndonesian ? 'Batal' : 'Cancel'}
               </button>
               <button
                 type="button"
@@ -806,7 +836,7 @@ export function MemberManagement() {
                 onClick={handleDeleteConfirm}
                 className="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-semibold flex items-center space-x-1.5 shadow-sm disabled:opacity-50"
               >
-                {deleteSubmitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <span>Hapus Sekarang</span>}
+                {deleteSubmitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <span>{isIndonesian ? 'Hapus Sekarang' : 'Delete Now'}</span>}
               </button>
             </div>
           </div>

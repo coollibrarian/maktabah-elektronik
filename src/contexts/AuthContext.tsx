@@ -3,6 +3,17 @@ import { User, Session } from '@supabase/supabase-js';
 import { getSupabaseClient } from '../lib/supabase';
 import { Profile, UserRole } from '../types/database';
 import { sanitizePublicRole } from '../lib/auth-validation';
+import { clearAllFlipbookCache } from '../lib/flipbookPageCache';
+import { bookmarkService } from '../services/bookmarkService';
+import { clearCoverUrlCache } from '../components/common/BookCoverImage';
+import { clearLocalBookExtendedMetadataCache } from '../services/catalogService';
+
+function clearPrivateClientCaches(userId?: string | null): void {
+  clearCoverUrlCache();
+  clearLocalBookExtendedMetadataCache();
+  bookmarkService.clearLocalBookmarkCache(userId);
+  clearAllFlipbookCache().catch(() => {});
+}
 
 interface AuthContextType {
   user: User | null;
@@ -96,11 +107,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
-  // Referensi mutable user aktif
+  // Referensi mutable user aktif & signOut terbaru agar event listener aman dari stale closure
   const activeUserRef = useRef(user);
   useEffect(() => {
     activeUserRef.current = user;
   }, [user]);
+
+  const signOutRef = useRef<(options?: { isAutoLock?: boolean }) => Promise<void>>(async () => {});
 
   // Handle focus window
   useEffect(() => {
@@ -128,7 +141,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         sessionStorage.removeItem('maktabah_active_tab_session');
         localStorage.removeItem('maktabah_tab_hidden_at');
       } catch {}
-      signOut({ isAutoLock: true });
+      signOutRef.current({ isAutoLock: true });
     };
 
     const handleVisibilityChange = () => {
@@ -166,7 +179,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const handleBeforeUnloadOrPageHide = () => {
       try {
         const isManualRefresh = sessionStorage.getItem('maktabah_manual_refresh') === '1';
-        if (!isManualRefresh) {
+        const isOAuthRedirect = sessionStorage.getItem('maktabah_oauth_pending') === '1';
+        if (!isManualRefresh && !isOAuthRedirect) {
           // Tandai bahwa tab/browser/aplikasi ditutup agar saat dibuka kembali wajib mulai dari Login
           sessionStorage.removeItem('maktabah_active_tab_session');
           if (activeUserRef.current) {
@@ -211,12 +225,30 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       return;
     }
 
-    // Periksa apakah URL memuat token recovery Supabase (#access_token=...&type=recovery)
-    const isAuthHashCallback =
+    // Periksa apakah URL memuat callback Supabase (implicit hash maupun PKCE ?code= / token_hash / OAuth redirect)
+    const searchParams = new URLSearchParams(window.location.search);
+    const isRecoveryCallback =
       window.location.hash.includes('type=recovery') ||
-      window.location.hash.includes('access_token=');
+      searchParams.get('type') === 'recovery';
 
-    if (window.location.hash.includes('type=recovery')) {
+    let isOAuthPendingRecent = false;
+    try {
+      const oauthTs = Number(localStorage.getItem('maktabah_oauth_pending_ts') || '0');
+      isOAuthPendingRecent =
+        sessionStorage.getItem('maktabah_oauth_pending') === '1' ||
+        (oauthTs > 0 && Date.now() - oauthTs < 5 * 60 * 1000);
+      sessionStorage.removeItem('maktabah_oauth_pending');
+      localStorage.removeItem('maktabah_oauth_pending_ts');
+    } catch {}
+
+    const isAuthHashCallback =
+      isRecoveryCallback ||
+      window.location.hash.includes('access_token=') ||
+      searchParams.has('code') ||
+      searchParams.has('token_hash') ||
+      isOAuthPendingRecent;
+
+    if (isRecoveryCallback) {
       setIsRecoveryMode(true);
     }
 
@@ -275,6 +307,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           }
           sessionStorage.removeItem('maktabah_active_tab_session');
           localStorage.removeItem('maktabah_browser_closed');
+          clearPrivateClientCaches(initialSession.user.id);
           await supabase.auth.signOut();
         } catch {}
         setSession(null);
@@ -327,6 +360,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             setProfile(p);
           }
         } else if (event === 'SIGNED_OUT') {
+          clearPrivateClientCaches(activeUserRef.current?.id);
           setProfile(null);
           setIsRecoveryMode(false);
         }
@@ -403,22 +437,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return { success: false, error: signUpErr.message };
       }
 
-      // Jika auto-confirm aktif dan user langsung tersedia
-      if (data.user) {
-        if (data.session) {
-          try {
-            sessionStorage.setItem('maktabah_active_tab_session', '1');
-            localStorage.setItem('maktabah_had_prior_login', 'true');
-            localStorage.removeItem('maktabah_browser_closed');
-          } catch {}
-        }
+      // Jika auto-confirm aktif dan session langsung tersedia, baru aktifkan sesi privat
+      if (data.user && data.session) {
+        try {
+          sessionStorage.setItem('maktabah_active_tab_session', '1');
+          localStorage.setItem('maktabah_had_prior_login', 'true');
+          localStorage.removeItem('maktabah_browser_closed');
+        } catch {}
         setUser(data.user);
         setSession(data.session);
         const p = await fetchProfile(data.user.id, data.user.email, data.user.user_metadata);
         setProfile(p);
       }
 
-      const isEmailConfirmRequired = data.user && (!data.session);
+      const isEmailConfirmRequired = Boolean(data.user && !data.session);
       return { 
         success: true, 
         message: isEmailConfirmRequired 
@@ -438,6 +470,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
     setError(null);
     try {
+      try {
+        sessionStorage.setItem('maktabah_oauth_pending', '1');
+        localStorage.setItem('maktabah_oauth_pending_ts', Date.now().toString());
+        localStorage.removeItem('maktabah_browser_closed');
+      } catch {}
       const { error: oauthErr } = await supabase.auth.signInWithOAuth({
         provider: 'google',
         options: {
@@ -445,10 +482,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         }
       });
       if (oauthErr) {
+        try {
+          sessionStorage.removeItem('maktabah_oauth_pending');
+          localStorage.removeItem('maktabah_oauth_pending_ts');
+        } catch {}
         return { success: false, error: oauthErr.message };
       }
       return { success: true };
     } catch (err) {
+      try {
+        sessionStorage.removeItem('maktabah_oauth_pending');
+        localStorage.removeItem('maktabah_oauth_pending_ts');
+      } catch {}
       const msg = err instanceof Error ? err.message : 'Gagal memulai masuk dengan Google.';
       setError(msg);
       return { success: false, error: msg };
@@ -456,6 +501,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   const signOut = async (options?: { isAutoLock?: boolean }) => {
+    const prevUserId = activeUserRef.current?.id;
+    clearPrivateClientCaches(prevUserId);
     try {
       sessionStorage.removeItem('maktabah_active_tab_session');
       if (!options?.isAutoLock) {
@@ -477,6 +524,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setIsRecoveryMode(false);
     }
   };
+  signOutRef.current = signOut;
 
   const resetPassword = async (email: string) => {
     if (!supabase) {
@@ -485,7 +533,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setError(null);
     try {
       const { error: resetErr } = await supabase.auth.resetPasswordForEmail(email.trim(), {
-        redirectTo: `${window.location.origin}/#type=recovery`
+        redirectTo: `${window.location.origin}/?type=recovery`
       });
       if (resetErr) {
         return { success: false, error: resetErr.message };
@@ -533,7 +581,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             email: user.email || null,
             display_name: trimmedName,
             avatar_path: avatarPath !== undefined ? avatarPath : null,
-            role: (user.app_metadata?.role as UserRole) || (user.user_metadata?.role as UserRole) || 'member',
+            role: (user.app_metadata?.role as UserRole) || (user.email?.toLowerCase() === 'pustakawanganteng.workspace@gmail.com' ? 'librarian' : 'member'),
             created_at: now,
             updated_at: now
           };
@@ -573,10 +621,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         }
       } else {
         // Jika baris belum ada di profiles, lakukan insert
-        const isLibrarian = 
+        const isLibrarian =
           (user.email && user.email.toLowerCase() === 'pustakawanganteng.workspace@gmail.com') ||
           (user.app_metadata?.role === 'librarian') ||
-          (user.user_metadata?.role === 'librarian') ||
           (profile?.role === 'librarian');
 
         const newRow: Profile = {
@@ -623,7 +670,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const role = useMemo<UserRole | null>(() => {
     if (!user) return null;
     if (profile?.role) return profile.role;
-    const metaRole = (user.app_metadata?.role as UserRole) || (user.user_metadata?.role as UserRole);
+    if (user.email?.toLowerCase() === 'pustakawanganteng.workspace@gmail.com') return 'librarian';
+    const metaRole = user.app_metadata?.role as UserRole | undefined;
     if (metaRole === 'librarian') return 'librarian';
     return 'member';
   }, [user, profile]);

@@ -6,7 +6,8 @@ import {
   validateDdcNumber, 
   validateBookPublishRequirements,
   validateCategoryInput,
-  compareDdcCodes
+  compareDdcCodes,
+  extractSafeImageExtension
 } from './catalog-helpers';
 
 test('calculatePagination: handles standard ranges correctly', () => {
@@ -449,3 +450,113 @@ test('recentSearchService: menyimpan, mendeduplikasi, membatasi maks 6 kata kunc
   assert.deepEqual(recentSearchService.getRecentSearches(userA), []);
 });
 
+test('BOOK_LANGUAGE_OPTIONS, normalizeBookLanguageCode, getLanguageFilterAliases & matchesBookExtendedSearch: standarisasi 3 bahasa (id, en, ar) dan pencarian subjudul/judul asli/penerjemah', async () => {
+  const {
+    BOOK_LANGUAGE_OPTIONS,
+    normalizeBookLanguageCode,
+    getLanguageFilterAliases,
+    formatBookLanguageLabel,
+    matchesBookExtendedSearch,
+    validateBookPublishRequirements
+  } = await import('./catalog-helpers');
+  const { citationService } = await import('../services/citationService');
+
+  // 1. Tiga opsi bahasa tetap: id, en, ar
+  assert.deepEqual(
+    BOOK_LANGUAGE_OPTIONS.map((o) => o.code),
+    ['id', 'en', 'ar']
+  );
+
+  // 2. Normalisasi berbagai variasi penulisan bahasa ke kode kanonik
+  assert.equal(normalizeBookLanguageCode('id'), 'id');
+  assert.equal(normalizeBookLanguageCode('Bahasa Indonesia'), 'id');
+  assert.equal(normalizeBookLanguageCode('en'), 'en');
+  assert.equal(normalizeBookLanguageCode('Bahasa Inggris'), 'en');
+  assert.equal(normalizeBookLanguageCode('English'), 'en');
+  assert.equal(normalizeBookLanguageCode('ar'), 'ar');
+  assert.equal(normalizeBookLanguageCode('Bahasa Arab'), 'ar');
+  assert.equal(normalizeBookLanguageCode('Arabic'), 'ar');
+  assert.equal(normalizeBookLanguageCode(null), 'id');
+
+  // 3. Alias filter bahasa mencakup nilai kanonik dan historis
+  assert.ok(getLanguageFilterAliases('id').includes('id'));
+  assert.ok(getLanguageFilterAliases('id').includes('Bahasa Indonesia'));
+  assert.ok(getLanguageFilterAliases('en').includes('en'));
+  assert.ok(getLanguageFilterAliases('en').includes('English'));
+  assert.ok(getLanguageFilterAliases('ar').includes('ar'));
+  assert.ok(getLanguageFilterAliases('ar').includes('Arab'));
+
+  assert.equal(formatBookLanguageLabel('Bahasa Inggris', true), 'Bahasa Inggris');
+  assert.equal(formatBookLanguageLabel('Bahasa Arab', false), 'Arabic');
+
+  // 4. Pencarian mencakup judul, subjudul, judul asli, penulis, penerjemah, dan ISBN
+  const translatedBook = {
+    title: 'Riyadhus Shalihin',
+    subtitle: 'Taman Orang-Orang Shalih',
+    original_title: 'رياض الصالحين من كلام سيد المرسلين',
+    author: 'Imam An-Nawawi',
+    translator: 'Ust. Ahmad Fulan, Lc.',
+    isbn: '978-602-1234-56-7'
+  };
+
+  assert.equal(matchesBookExtendedSearch(translatedBook, 'Taman Orang'), true);
+  assert.equal(matchesBookExtendedSearch(translatedBook, 'رياض الصالحين'), true);
+  assert.equal(matchesBookExtendedSearch(translatedBook, 'Ahmad Fulan'), true);
+  assert.equal(matchesBookExtendedSearch(translatedBook, 'Imam An-Nawawi'), true);
+  assert.equal(matchesBookExtendedSearch(translatedBook, 'KataTidakAda'), false);
+
+  // 5. Metadata baru bersifat opsional (buku lama tanpa subjudul/judul asli/penerjemah tetap lolos validasi publish)
+  const legacyBookCheck = validateBookPublishRequirements({
+    title: 'Buku Lama Tanpa Subjudul',
+    author: 'Penulis Klasik',
+    category_id: 'cat-1',
+    cover_path: 'book-covers/1/cover.jpg',
+    pdf_path: 'ebooks-private/1/book.pdf'
+  });
+  assert.equal(legacyBookCheck.canPublish, true);
+
+  // 6. Sitasi akademik menyertakan subjudul dan penerjemah bila tersedia
+  const apaWithMeta = citationService.generateApa({
+    id: 'b-meta-1',
+    title: 'Riyadhus Shalihin',
+    subtitle: 'Taman Orang-Orang Shalih',
+    original_title: 'رياض الصالحين',
+    author: 'Imam An-Nawawi',
+    translator: 'Ahmad Fulan',
+    publisher: 'Darul Haq',
+    publication_year: 2024,
+    isbn: '978-602',
+    description: null,
+    language: 'id',
+    page_count: 500,
+    category_id: null,
+    cover_path: null,
+    pdf_path: null,
+    ddc_number: '297.124',
+    ddc_subject_label: 'Hadits',
+    ddc_status: 'verified',
+    ddc_source_name: null,
+    ddc_verified_by: null,
+    ddc_verified_at: null,
+    status: 'published',
+    created_by: null,
+    updated_by: null,
+    created_at: '',
+    updated_at: '',
+    deleted_at: null
+  });
+  assert.ok(apaWithMeta.includes('Riyadhus Shalihin: Taman Orang-Orang Shalih'));
+  assert.ok(apaWithMeta.includes('Ahmad Fulan, Penerj.'));
+});
+
+test('extractSafeImageExtension mengekstrak ekstensi aman untuk upload avatar dan sampul', () => {
+  assert.equal(extractSafeImageExtension({ name: 'cover.png', type: 'image/png' }), 'png');
+  assert.equal(extractSafeImageExtension({ name: 'COVER.WEBP', type: 'image/webp' }), 'webp');
+  assert.equal(extractSafeImageExtension({ name: 'photo.jpeg', type: 'image/jpeg' }), 'jpeg');
+  // File tanpa titik/ekstensi (mis. blob kamera mobile) harus fallback ke MIME type
+  assert.equal(extractSafeImageExtension({ name: 'blob', type: 'image/png' }), 'png');
+  assert.equal(extractSafeImageExtension({ name: 'avatar', type: 'image/webp' }), 'webp');
+  // Ekstensi berbahaya/aneh ditolak dan fallback ke MIME/jpg
+  assert.equal(extractSafeImageExtension({ name: 'payload.html', type: 'image/jpeg' }), 'jpg');
+  assert.equal(extractSafeImageExtension({ name: 'unknown', type: '' }), 'jpg');
+});

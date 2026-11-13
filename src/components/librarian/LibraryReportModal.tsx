@@ -70,7 +70,7 @@ export function LibraryReportModal({
     ddcStats: { unverified: 0, verified: 0, rejected: 0 },
     generatedAt: formatIndonesianDate(new Date()),
     librarianName: librarianProfile?.display_name || 'Pustakawan',
-    librarianEmail: librarianProfile?.id || ''
+    librarianEmail: librarianProfile?.email || ''
   });
 
   const supabase = getSupabaseClient();
@@ -135,8 +135,8 @@ export function LibraryReportModal({
           categoryDistribution: catMap,
           ddcStats: { verified: ddcVer, unverified: ddcUnver, rejected: ddcRej },
           generatedAt: formatIndonesianDate(new Date()),
-          librarianName: librarianProfile?.display_name || 'Muhammad Dimas Alfathir',
-          librarianEmail: 'pustakawanganteng.workspace@gmail.com'
+          librarianName: librarianProfile?.display_name || 'Pustakawan',
+          librarianEmail: librarianProfile?.email || '-'
         });
       } catch (err) {
         console.error('Gagal mengambil data laporan lengkap:', err);

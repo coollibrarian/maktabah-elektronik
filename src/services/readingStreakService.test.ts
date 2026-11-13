@@ -20,7 +20,7 @@ test('readingStreakService: menghitung getPreviousDateStr dan calculateDaysBetwe
   assert.equal(readingStreakService.calculateDaysBetween('2026-11-08', '2026-11-10'), 2);
 });
 
-test('readingStreakService: menambah +1 pada angka streak setiap kali obor streak harian menyala (>= 5 menit / 300 detik)', () => {
+test('readingStreakService: hari-hari sebelumnya tetap diakui (>= 5 menit), sedangkan hari ini dan ke depannya wajib minimal 15 menit (900 detik) untuk menyalakan obor (+1 streak)', () => {
   localStorage.clear();
   const testUserId = 'user-streak-test-001';
   const todayStr = readingStreakService.getTodayDateStr();
@@ -30,8 +30,8 @@ test('readingStreakService: menambah +1 pada angka streak setiap kali obor strea
   const summaries: Record<string, ReadingDailySummary> = {
     [day1Str]: {
       dateStr: day1Str,
-      totalMinutes: 6,
-      totalSeconds: 360,
+      totalMinutes: 8,
+      totalSeconds: 480,
       totalPages: 10,
       booksRead: ['b1'],
       ddcCodes: ['200'],
@@ -40,8 +40,8 @@ test('readingStreakService: menambah +1 pada angka streak setiap kali obor strea
     },
     [day2Str]: {
       dateStr: day2Str,
-      totalMinutes: 5,
-      totalSeconds: 300,
+      totalMinutes: 11,
+      totalSeconds: 660,
       totalPages: 8,
       booksRead: ['b1'],
       ddcCodes: ['200'],
@@ -52,14 +52,14 @@ test('readingStreakService: menambah +1 pada angka streak setiap kali obor strea
 
   readingStreakService.saveDailySummaries(testUserId, summaries);
 
-  // Sebelum hari ini menyala: sudah ada 2 hari menyala -> streak = 2
+  // Sebelum hari ini menyala: 2 hari sebelumnya (8m dan 11m) tetap diakui -> streak = 2
   const beforeToday = readingStreakService.calculateDeterministicStreak(testUserId, summaries);
   assert.equal(beforeToday.yesterdayStreak, 2);
   assert.equal(beforeToday.isTodayQualified, false);
   assert.equal(beforeToday.currentStreak, 2);
 
-  // Saat hari ini menyala (300 detik = 5 menit) -> otomatis bertambah +1 menjadi 3 HARI!
-  readingStreakService.recordReadingSession({
+  // Saat hari ini baru membaca 5 menit (300 detik) -> belum mencapai syarat baru 15 menit (streak tetap 2)
+  const partialToday = readingStreakService.recordReadingSession({
     userId: testUserId,
     bookId: 'b2',
     bookTitle: 'Kitab Adab',
@@ -68,22 +68,38 @@ test('readingStreakService: menambah +1 pada angka streak setiap kali obor strea
     durationSeconds: 300,
     skipSupabaseSync: true
   });
+  assert.equal(partialToday.isQualifiedToday, false);
+  const profilePartial = readingStreakService.getStreakProfile(testUserId);
+  assert.equal(profilePartial.currentStreak, 2);
+  assert.equal(profilePartial.totalReadingDays, 2);
+
+  // Saat hari ini genap mencapai 15 menit (+600 detik -> total 900 detik = 15 menit) -> obor menyala (+1 menjadi 3 HARI!)
+  const qualifiedToday = readingStreakService.recordReadingSession({
+    userId: testUserId,
+    bookId: 'b2',
+    bookTitle: 'Kitab Adab',
+    ddcCode: '200',
+    pagesRead: 10,
+    durationSeconds: 600,
+    skipSupabaseSync: true
+  });
+  assert.equal(qualifiedToday.isQualifiedToday, true);
 
   const profileAfter = readingStreakService.getStreakProfile(testUserId);
   assert.equal(profileAfter.currentStreak, 3);
   assert.equal(profileAfter.totalReadingDays, 3);
 });
 
-test('readingStreakService: mengagregasi beberapa baris reading_sessions (batch 30 detik) pada tanggal yang sama dari Supabase hingga obor menyala (+1 per hari)', () => {
+test('readingStreakService: mengagregasi baris reading_sessions (batch 30 detik) dengan menjaga hari sebelumnya (>= 5m) dan menerapkan syarat 15m (900 detik) untuk hari ini', () => {
   localStorage.clear();
   const testUserId = 'user-streak-test-002';
   const todayStr = readingStreakService.getTodayDateStr();
   const yesterdayStr = readingStreakService.getPreviousDateStr(todayStr, 1);
   const twoDaysAgoStr = readingStreakService.getPreviousDateStr(todayStr, 2);
 
-  // Simulasi 10 baris batch @30 detik (total 300 detik = 5 menit) untuk setiap hari
-  const createBatchRows = (wibDateStr: string) =>
-    Array.from({ length: 10 }, (_, idx) => ({
+  // Fungsi pembuat baris batch @30 detik
+  const createBatchRows = (wibDateStr: string, batchCount: number) =>
+    Array.from({ length: batchCount }, (_, idx) => ({
       id: `${wibDateStr}-${idx}`,
       user_id: testUserId,
       book_id: 'book-turats-1',
@@ -97,22 +113,25 @@ test('readingStreakService: mengagregasi beberapa baris reading_sessions (batch 
     }));
 
   const sessionRows = [
-    ...createBatchRows(twoDaysAgoStr),
-    ...createBatchRows(yesterdayStr),
-    ...createBatchRows(todayStr)
+    ...createBatchRows(twoDaysAgoStr, 10), // 300 detik (5 menit) pada 2 hari lalu -> tetap menyala
+    ...createBatchRows(yesterdayStr, 16),  // 480 detik (8 menit) pada kemarin -> tetap menyala
+    ...createBatchRows(todayStr, 30)       // 900 detik (15 menit) pada hari ini -> menyala dengan syarat baru 15 menit
   ];
 
   const updatedProfile = readingStreakService.syncSessionsFromSupabaseRows(testUserId, sessionRows, []);
 
-  // Ketiga hari masing-masing memiliki akumulasi 300 detik (5 menit) -> 3 hari menyala = 3 HARI
+  // 2 hari historis + hari ini (15 menit) = 3 HARI
   assert.equal(updatedProfile.currentStreak, 3);
   assert.equal(updatedProfile.totalReadingDays, 3);
   assert.ok(updatedProfile.totalLoginDays >= 3);
 
-  // Pastikan 10 batch @30 detik dihitung tepat 300 detik (5 menit), bukan digelembungkan menjadi 10 menit
+  // Pastikan 30 batch @30 detik hari ini dihitung tepat 900 detik (15 menit)
   const summaries = readingStreakService.getDailySummaries(testUserId);
-  assert.equal(summaries[todayStr]?.totalSeconds, 300);
-  assert.equal(summaries[todayStr]?.totalMinutes, 5);
+  assert.equal(summaries[todayStr]?.totalSeconds, 900);
+  assert.equal(summaries[todayStr]?.totalMinutes, 15);
+  assert.equal(summaries[todayStr]?.isQualified, true);
+  assert.equal(summaries[yesterdayStr]?.isQualified, true);
+  assert.equal(summaries[twoDaysAgoStr]?.isQualified, true);
 });
 
 test('readingStreakService & readingProgressService: sinkronisasi lintas perangkat (Laptop vs Mobile) menghasilkan Statistik Literasi yang 100% identik untuk akun yang sama', async () => {

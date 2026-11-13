@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { 
   User, 
   KeyRound, 
@@ -24,14 +24,16 @@ import { getSupabaseClient } from '../../lib/supabase';
 import { UserAvatar } from './UserAvatar';
 import { MemberCardModal } from './MemberCardModal';
 import { formatMemberNumber } from '../../services/memberCardService';
+import { extractSafeImageExtension } from '../../lib/catalog-helpers';
 
 export function SettingsView() {
   const { user, profile, role, updateProfile, updatePassword } = useAuth();
   const { theme, setTheme } = useTheme();
-  const { language, setLanguage, t, currentOption } = useLanguage();
+  const { language, setLanguage, t, isIndonesian, currentOption } = useLanguage();
   const supabase = getSupabaseClient();
 
   const [displayName, setDisplayName] = useState(profile?.display_name || '');
+  const lastSyncedNameRef = useRef<string>(profile?.display_name || '');
   const [isUpdatingProfile, setIsUpdatingProfile] = useState(false);
   const [profileMsg, setProfileMsg] = useState<{ text: string; error?: boolean } | null>(null);
 
@@ -45,6 +47,31 @@ export function SettingsView() {
   const [avatarMsg, setAvatarMsg] = useState<{ text: string; error?: boolean } | null>(null);
   const [showCardModal, setShowCardModal] = useState(false);
   const [langToast, setLangToast] = useState<string | null>(null);
+  const langToastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    const incomingName = profile?.display_name || '';
+    if (incomingName && (displayName === '' || displayName === lastSyncedNameRef.current)) {
+      setDisplayName(incomingName);
+      lastSyncedNameRef.current = incomingName;
+    }
+  }, [profile?.display_name]);
+
+  useEffect(() => {
+    return () => {
+      if (localPreviewUrl && localPreviewUrl.startsWith('blob:')) {
+        URL.revokeObjectURL(localPreviewUrl);
+      }
+    };
+  }, [localPreviewUrl]);
+
+  useEffect(() => {
+    return () => {
+      if (langToastTimerRef.current) {
+        clearTimeout(langToastTimerRef.current);
+      }
+    };
+  }, []);
 
   const handleProfileSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -99,6 +126,7 @@ export function SettingsView() {
 
   const handleAvatarUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file || !user || !supabase) return;
 
     setAvatarMsg(null);
@@ -113,13 +141,20 @@ export function SettingsView() {
       return;
     }
 
-    // Preview lokal instan saat file dipilih
+    // Preview lokal instan saat file dipilih (URL lama otomatis direvoke oleh useEffect cleanup)
     const objectUrl = URL.createObjectURL(file);
     setLocalPreviewUrl(objectUrl);
 
+    const prevAvatarPath = profile?.avatar_path;
+    const safeDisplayName =
+      displayName.trim() ||
+      profile?.display_name?.trim() ||
+      user.email?.split('@')[0] ||
+      'Pengguna';
+
     setIsUploadingAvatar(true);
     try {
-      const fileExt = file.name.split('.').pop() || 'jpg';
+      const fileExt = extractSafeImageExtension(file);
       const fileName = `${Date.now()}.${fileExt}`;
       const filePath = `${user.id}/${fileName}`;
 
@@ -131,17 +166,25 @@ export function SettingsView() {
         });
 
       if (uploadErr) {
+        setLocalPreviewUrl(null);
         setAvatarMsg({ text: `Gagal: ${uploadErr.message}`, error: true });
         return;
       }
 
-      const updateRes = await updateProfile(displayName || user.email || 'Pengguna', filePath);
+      const updateRes = await updateProfile(safeDisplayName, filePath);
       if (updateRes.success) {
         setAvatarMsg({ text: t('avatarUploadSuccess'), error: false });
+        if (prevAvatarPath && prevAvatarPath !== filePath && prevAvatarPath.startsWith(`${user.id}/`)) {
+          supabase.storage.from('avatars').remove([prevAvatarPath]).catch(() => {});
+        }
       } else {
+        // Kompensasi hapus berkas orphan jika pembaruan profil gagal
+        await supabase.storage.from('avatars').remove([filePath]).catch(() => {});
+        setLocalPreviewUrl(null);
         setAvatarMsg({ text: updateRes.error || t('error'), error: true });
       }
     } catch (err) {
+      setLocalPreviewUrl(null);
       setAvatarMsg({ text: err instanceof Error ? err.message : t('error'), error: true });
     } finally {
       setIsUploadingAvatar(false);
@@ -153,7 +196,10 @@ export function SettingsView() {
     const selected = LANGUAGE_OPTIONS.find(o => o.code === code);
     if (selected) {
       setLangToast(`${t('languageChangedToast')} ${selected.flag} ${selected.label}`);
-      setTimeout(() => setLangToast(null), 3000);
+      if (langToastTimerRef.current) {
+        clearTimeout(langToastTimerRef.current);
+      }
+      langToastTimerRef.current = setTimeout(() => setLangToast(null), 3000);
     }
   };
 
@@ -191,7 +237,7 @@ export function SettingsView() {
           }`}
         >
           <User className="w-3.5 h-3.5 shrink-0" />
-          <span className="truncate">Profil &amp; Kartu</span>
+          <span className="truncate">{isIndonesian ? 'Profil & Kartu' : 'Profile & Card'}</span>
         </button>
         <button
           type="button"
@@ -203,7 +249,7 @@ export function SettingsView() {
           }`}
         >
           <Palette className="w-3.5 h-3.5 shrink-0" />
-          <span className="truncate">Tema &amp; Bahasa</span>
+          <span className="truncate">{isIndonesian ? 'Tema & Bahasa' : 'Theme & Language'}</span>
         </button>
         <button
           type="button"
@@ -215,7 +261,7 @@ export function SettingsView() {
           }`}
         >
           <KeyRound className="w-3.5 h-3.5 shrink-0" />
-          <span className="truncate">Kata Sandi</span>
+          <span className="truncate">{isIndonesian ? 'Kata Sandi' : 'Password'}</span>
         </button>
       </div>
 

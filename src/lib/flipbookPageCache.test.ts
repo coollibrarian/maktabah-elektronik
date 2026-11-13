@@ -3,6 +3,9 @@ import assert from 'node:assert/strict';
 import {
   buildBookCacheKey,
   makePageCacheKey,
+  buildPdfDocumentInitParams,
+  isCanvasPixelDataBlank,
+  CACHE_RENDER_VERSION,
   buildPreloadPagePriorityQueue,
   saveCachedBookMeta,
   getCachedBookMeta,
@@ -18,24 +21,54 @@ test('flipbookPageCache: buildBookCacheKey normalizes storage path and binds to 
   assert.equal(makePageCacheKey(key1, 5), 'book-123::book-123/book_170000.pdf:p:5');
 });
 
-test('flipbookPageCache: buildPreloadPagePriorityQueue prioritizes nearby pages first then remaining pages', () => {
-  const alreadyCached = new Set<number>([1]);
-  const queue = buildPreloadPagePriorityQueue(15, 5, alreadyCached);
+test('flipbookPageCache: buildPdfDocumentInitParams includes wasmUrl, cMapUrl, and standardFontDataUrl for scanned PDFs', () => {
+  const sampleBytes = new Uint8Array([37, 80, 68, 70]);
+  const params = buildPdfDocumentInitParams(sampleBytes);
 
-  // Halaman 5 belum di-cache sehingga harus berada di urutan pertama, diikuti halaman sekitar (6, 4, 7, 3, dst.)
+  assert.equal(params.data, sampleBytes);
+  assert.ok(typeof params.wasmUrl === 'string' && params.wasmUrl.includes('/wasm/'), 'wasmUrl harus dikonfigurasi untuk JBIG2 & JPEG2000');
+  assert.ok(typeof params.cMapUrl === 'string' && params.cMapUrl.includes('/cmaps/'));
+  assert.ok(typeof params.standardFontDataUrl === 'string' && params.standardFontDataUrl.includes('/standard_fonts/'));
+  assert.equal(params.useSystemFonts, true);
+});
+
+test('flipbookPageCache: isCanvasPixelDataBlank detects pure white/transparent vs rendered ink pixels', () => {
+  // 100% putih (RGBA: 255, 255, 255, 255)
+  const allWhite = [255, 255, 255, 255, 254, 254, 254, 255];
+  assert.equal(isCanvasPixelDataBlank(allWhite), true);
+
+  // Transparan penuh
+  const allTransparent = [0, 0, 0, 0, 120, 120, 120, 0];
+  assert.equal(isCanvasPixelDataBlank(allTransparent), true);
+
+  // Memiliki piksel teks/gambar gelap (misal hitam/abu-abu/warna)
+  const withInk = [255, 255, 255, 255, 42, 42, 42, 255];
+  assert.equal(isCanvasPixelDataBlank(withInk), false);
+});
+
+test('flipbookPageCache: buildPreloadPagePriorityQueue prioritizes nearby pages and respects maxCount on 633-page books', () => {
+  const alreadyCached = new Set<number>([1]);
+  const queue = buildPreloadPagePriorityQueue(15, 5, alreadyCached, 50);
+
+  // Halaman 5 belum di-cache sehingga harus berada di urutan pertama, diikuti halaman sekitar
   assert.equal(queue[0], 5);
   assert.ok(!queue.includes(1), 'Halaman 1 yang sudah di-cache tidak boleh masuk antrean ulang');
   assert.equal(queue.length, 14);
 
-  // Pastikan halaman 6 dan 4 diprioritaskan di awal antrean sebelum halaman jauh seperti 15
   const idxPage6 = queue.indexOf(6);
   const idxPage4 = queue.indexOf(4);
   const idxPage15 = queue.indexOf(15);
   assert.ok(idxPage6 < idxPage15);
   assert.ok(idxPage4 < idxPage15);
+
+  // Uji pembatasan windowed preload untuk buku tebal 633 halaman
+  const largeBookQueue = buildPreloadPagePriorityQueue(633, 2, new Set([1]), 20);
+  assert.equal(largeBookQueue.length, 20);
+  assert.equal(largeBookQueue[0], 2);
+  assert.ok(largeBookQueue.includes(3));
 });
 
-test('flipbookPageCache: saveCachedBookMeta, getCachedBookMeta, invalidateBookFlipbookCache, and clearAllFlipbookCache work in L1 memory', async () => {
+test('flipbookPageCache: saveCachedBookMeta attaches CACHE_RENDER_VERSION and supports invalidation', async () => {
   const bookKey = buildBookCacheKey('book-abc', 'book-abc/naskah.pdf');
   await saveCachedBookMeta({
     bookKey,
@@ -51,6 +84,7 @@ test('flipbookPageCache: saveCachedBookMeta, getCachedBookMeta, invalidateBookFl
   assert.ok(fetched);
   assert.equal(fetched?.totalPages, 42);
   assert.equal(fetched?.bookId, 'book-abc');
+  assert.equal(fetched?.renderVersion, CACHE_RENDER_VERSION);
 
   await invalidateBookFlipbookCache('book-abc');
   const afterInvalidate = await getCachedBookMeta(bookKey);

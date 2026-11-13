@@ -310,22 +310,154 @@ export function hasActiveDiscoverFilters(state: {
   );
 }
 
-export function formatBookLanguageLabel(rawLanguage: string, isIndonesian: boolean): string {
+export type StandardBookLanguageCode = 'id' | 'en' | 'ar';
+
+export interface BookLanguageOption {
+  code: StandardBookLanguageCode;
+  labelId: string;
+  labelEn: string;
+}
+
+export const BOOK_LANGUAGE_OPTIONS: readonly BookLanguageOption[] = [
+  { code: 'id', labelId: 'Bahasa Indonesia', labelEn: 'Indonesian' },
+  { code: 'en', labelId: 'Bahasa Inggris', labelEn: 'English' },
+  { code: 'ar', labelId: 'Bahasa Arab', labelEn: 'Arabic' }
+] as const;
+
+export function normalizeBookLanguageCode(rawLanguage?: string | null): StandardBookLanguageCode {
+  const normalized = (rawLanguage || '').trim().toLowerCase();
+  if (
+    normalized === 'en' ||
+    normalized === 'eng' ||
+    normalized === 'english' ||
+    normalized === 'inggris' ||
+    normalized === 'bahasa inggris'
+  ) {
+    return 'en';
+  }
+  if (
+    normalized === 'ar' ||
+    normalized === 'ara' ||
+    normalized === 'arab' ||
+    normalized === 'arabic' ||
+    normalized === 'bahasa arab'
+  ) {
+    return 'ar';
+  }
+  return 'id';
+}
+
+export function getLanguageFilterAliases(rawLanguage?: string | null): string[] {
+  const clean = (rawLanguage || '').trim();
+  if (!clean || clean === 'all') return [];
+  const code = normalizeBookLanguageCode(clean);
+  if (
+    code === 'id' &&
+    ['id', 'ind', 'indonesia', 'indonesian', 'bahasa indonesia'].includes(clean.toLowerCase())
+  ) {
+    return [
+      'id',
+      'ID',
+      'ind',
+      'IND',
+      'Indonesia',
+      'indonesia',
+      'Indonesian',
+      'indonesian',
+      'Bahasa Indonesia',
+      'bahasa indonesia'
+    ];
+  }
+  if (code === 'en') {
+    return [
+      'en',
+      'EN',
+      'eng',
+      'ENG',
+      'English',
+      'english',
+      'Inggris',
+      'inggris',
+      'Bahasa Inggris',
+      'bahasa inggris'
+    ];
+  }
+  if (code === 'ar') {
+    return [
+      'ar',
+      'AR',
+      'ara',
+      'ARA',
+      'Arab',
+      'arab',
+      'Arabic',
+      'arabic',
+      'Bahasa Arab',
+      'bahasa arab'
+    ];
+  }
+  return [clean];
+}
+
+export function formatBookLanguageLabel(rawLanguage?: string | null, isIndonesian = true): string {
   const clean = (rawLanguage || '').trim();
   const normalized = clean.toLowerCase();
-  if (normalized === 'id' || normalized === 'ind' || normalized === 'indonesia' || normalized === 'indonesian') {
+  if (
+    !normalized ||
+    normalized === 'id' ||
+    normalized === 'ind' ||
+    normalized === 'indonesia' ||
+    normalized === 'indonesian' ||
+    normalized === 'bahasa indonesia'
+  ) {
     return isIndonesian ? 'Bahasa Indonesia' : 'Indonesian';
   }
-  if (normalized === 'ar' || normalized === 'ara' || normalized === 'arab' || normalized === 'arabic') {
+  if (
+    normalized === 'ar' ||
+    normalized === 'ara' ||
+    normalized === 'arab' ||
+    normalized === 'arabic' ||
+    normalized === 'bahasa arab'
+  ) {
     return isIndonesian ? 'Bahasa Arab' : 'Arabic';
   }
-  if (normalized === 'en' || normalized === 'eng' || normalized === 'english' || normalized === 'inggris') {
+  if (
+    normalized === 'en' ||
+    normalized === 'eng' ||
+    normalized === 'english' ||
+    normalized === 'inggris' ||
+    normalized === 'bahasa inggris'
+  ) {
     return isIndonesian ? 'Bahasa Inggris' : 'English';
   }
   if (normalized === 'ms' || normalized === 'may' || normalized === 'melayu' || normalized === 'malay') {
     return isIndonesian ? 'Bahasa Melayu' : 'Malay';
   }
-  return clean || (isIndonesian ? 'Lainnya' : 'Other');
+  return clean || (isIndonesian ? 'Bahasa Indonesia' : 'Indonesian');
+}
+
+export function matchesBookExtendedSearch(
+  book: {
+    title?: string | null;
+    subtitle?: string | null;
+    original_title?: string | null;
+    author?: string | null;
+    translator?: string | null;
+    isbn?: string | null;
+  },
+  searchQuery?: string | null
+): boolean {
+  const q = (searchQuery || '').trim().toLowerCase();
+  if (!q) return true;
+  const fields = [
+    book.title,
+    book.subtitle,
+    book.original_title,
+    book.author,
+    book.translator,
+    book.isbn
+  ];
+  return fields.some((val) => typeof val === 'string' && val.toLowerCase().includes(q));
 }
 
 export function extractDdcMainClassDigit(ddcCode?: string | null): string | null {
@@ -601,3 +733,32 @@ export function getVisiblePaginationPages(
   return pages;
 }
 
+const ALLOWED_IMAGE_EXTENSIONS = new Set(['jpg', 'jpeg', 'png', 'webp', 'gif', 'svg']);
+const MIME_TO_IMAGE_EXT: Record<string, string> = {
+  'image/jpeg': 'jpg',
+  'image/jpg': 'jpg',
+  'image/png': 'png',
+  'image/webp': 'webp',
+  'image/gif': 'gif',
+  'image/svg+xml': 'svg',
+};
+
+/**
+ * Mengekstrak ekstensi gambar yang aman dari nama file atau MIME type.
+ * Mencegah ekstensi tidak valid saat file unggahan berasal dari blob/clipboard tanpa ekstensi.
+ */
+export function extractSafeImageExtension(file: { name?: string | null; type?: string | null }): string {
+  const rawName = (file.name || '').trim();
+  const lastDotIdx = rawName.lastIndexOf('.');
+  if (lastDotIdx > 0 && lastDotIdx < rawName.length - 1) {
+    const ext = rawName
+      .slice(lastDotIdx + 1)
+      .toLowerCase()
+      .replace(/[^a-z0-9]/g, '');
+    if (ALLOWED_IMAGE_EXTENSIONS.has(ext)) {
+      return ext;
+    }
+  }
+  const mime = (file.type || '').trim().toLowerCase();
+  return MIME_TO_IMAGE_EXT[mime] || 'jpg';
+}

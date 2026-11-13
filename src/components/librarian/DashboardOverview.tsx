@@ -55,11 +55,11 @@ export function DashboardOverview({ onNavigateToTab }: DashboardOverviewProps) {
     try {
       const [pubRes, draftRes, archRes, memRes, catRes, allBooksRes, actRes, shelfBooksRes] = await Promise.all([
         supabase.from('books').select('*', { count: 'exact', head: true }).eq('status', 'published').is('deleted_at', null),
-        supabase.from('books').select('*', { count: 'exact', head: true }).eq('status', 'draft'),
+        supabase.from('books').select('*', { count: 'exact', head: true }).eq('status', 'draft').is('deleted_at', null),
         supabase.from('books').select('*', { count: 'exact', head: true }).or('status.eq.archived,deleted_at.not.is.null'),
         supabase.from('profiles').select('*', { count: 'exact', head: true }).eq('role', 'member'),
         supabase.from('categories').select('*'),
-        supabase.from('books').select('category_id, ddc_status'),
+        supabase.from('books').select('category_id, ddc_status').is('deleted_at', null).neq('status', 'archived'),
         supabase.from('book_activity').select('*').order('created_at', { ascending: false }).limit(5),
         supabase
           .from('books')
@@ -167,7 +167,7 @@ export function DashboardOverview({ onNavigateToTab }: DashboardOverviewProps) {
           <button
             onClick={() => { setReportTab('executive'); setShowReportModal(true); }}
             className="inline-flex items-center space-x-1.5 py-1.5 px-2.5 sm:px-3 rounded-xl bg-[#166554] hover:bg-[#0D3222] text-white text-[11px] sm:text-xs font-semibold shadow-2xs transition-all cursor-pointer"
-            title="Buka pratinjau cetak dan ekspor berkas laporan resmi"
+            title={isIndonesian ? 'Buka pratinjau cetak dan ekspor berkas laporan resmi' : 'Open print preview and export official report files'}
           >
             <Printer className="w-3.5 h-3.5 text-[#2EAF90]" />
             <span>{t('exportReport')}</span>
@@ -326,39 +326,49 @@ export function DashboardOverview({ onNavigateToTab }: DashboardOverviewProps) {
             <div className="flex items-center justify-between pb-2 border-b border-gray-100 mb-2.5 shrink-0">
               <div className="flex items-center space-x-2">
                 <FolderTree className="w-4 h-4 text-[#166554]" />
-                <h3 className="font-bold text-xs sm:text-sm text-[#0D3222] font-serif">Distribusi Koleksi per Kategori</h3>
+                <h3 className="font-bold text-xs sm:text-sm text-[#0D3222] font-serif">
+                  {isIndonesian ? 'Distribusi Koleksi per Kategori' : 'Collection Distribution by Category'}
+                </h3>
               </div>
               <button
                 onClick={() => onNavigateToTab('categories')}
                 className="text-xs font-semibold text-[#166554] hover:underline flex items-center space-x-0.5 cursor-pointer"
               >
-                <span>Kelola</span>
+                <span>{isIndonesian ? 'Kelola' : 'Manage'}</span>
                 <ArrowUpRight className="w-3.5 h-3.5" />
               </button>
             </div>
 
             {categories.length === 0 ? (
-              <p className="text-xs text-gray-400 py-6 text-center my-auto">Belum ada kategori yang ditambahkan.</p>
+              <p className="text-xs text-gray-400 py-6 text-center my-auto">
+                {isIndonesian ? 'Belum ada kategori yang ditambahkan.' : 'No categories added yet.'}
+              </p>
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-2 sm:gap-2.5 content-start flex-1">
-                {categories.slice(0, 6).map((c) => {
-                  const count = categoryDistribution[c.id] || 0;
-                  const percentage = activeBooksCount > 0 ? Math.round((count / activeBooksCount) * 100) : 0;
-                  return (
-                    <div key={c.id} className="space-y-1 p-1.5 sm:p-2 lg:p-0 rounded-xl bg-[#FAF7F0] lg:bg-transparent border border-[#2EAF90]/15 lg:border-0">
-                      <div className="flex items-center justify-between text-xs">
-                        <span className="font-semibold text-[#0D3222] truncate pr-2">{c.name}</span>
-                        <span className="text-[#2E5244] shrink-0 font-mono text-[10px] sm:text-[11px]">{count} buku ({percentage}%)</span>
+                {(() => {
+                  const totalCategorizedBooks = activeBooksCount + draftBooksCount;
+                  const denominator = totalCategorizedBooks > 0 ? totalCategorizedBooks : activeBooksCount;
+                  return categories.slice(0, 6).map((c) => {
+                    const count = categoryDistribution[c.id] || 0;
+                    const percentage = denominator > 0 ? Math.min(100, Math.round((count / denominator) * 100)) : 0;
+                    return (
+                      <div key={c.id} className="space-y-1 p-1.5 sm:p-2 lg:p-0 rounded-xl bg-[#FAF7F0] lg:bg-transparent border border-[#2EAF90]/15 lg:border-0">
+                        <div className="flex items-center justify-between text-xs">
+                          <span className="font-semibold text-[#0D3222] truncate pr-2">{c.name}</span>
+                          <span className="text-[#2E5244] shrink-0 font-mono text-[10px] sm:text-[11px]">
+                            {count} {isIndonesian ? 'buku' : 'books'} ({percentage}%)
+                          </span>
+                        </div>
+                        <div className="w-full bg-[#FAF7F0] h-1.5 rounded-full overflow-hidden">
+                          <div
+                            className="bg-[#166554] h-full rounded-full transition-all duration-500"
+                            style={{ width: `${Math.min(100, Math.max(denominator > 0 ? (count / denominator) * 100 : 0, 0))}%` }}
+                          />
+                        </div>
                       </div>
-                      <div className="w-full bg-[#FAF7F0] h-1.5 rounded-full overflow-hidden">
-                        <div
-                          className="bg-[#166554] h-full rounded-full transition-all duration-500"
-                          style={{ width: `${Math.min(100, Math.max(activeBooksCount > 0 ? (count / activeBooksCount) * 100 : 0, 0))}%` }}
-                        />
-                      </div>
-                    </div>
-                  );
-                })}
+                    );
+                  });
+                })()}
               </div>
             )}
           </div>
@@ -370,19 +380,23 @@ export function DashboardOverview({ onNavigateToTab }: DashboardOverviewProps) {
             <div className="flex items-center justify-between pb-2 border-b border-gray-100 mb-2.5 shrink-0">
               <div className="flex items-center space-x-2">
                 <Activity className="w-4 h-4 text-[#166554]" />
-                <h3 className="font-bold text-xs sm:text-sm text-[#0D3222] font-serif">Riwayat Aktivitas Terakhir</h3>
+                <h3 className="font-bold text-xs sm:text-sm text-[#0D3222] font-serif">
+                  {isIndonesian ? 'Riwayat Aktivitas Terakhir' : 'Recent Activity History'}
+                </h3>
               </div>
               <button
                 onClick={() => onNavigateToTab('activity')}
                 className="text-xs font-semibold text-[#166554] hover:underline flex items-center space-x-0.5 cursor-pointer"
               >
-                <span>Selengkapnya</span>
+                <span>{isIndonesian ? 'Selengkapnya' : 'View All'}</span>
                 <ArrowUpRight className="w-3.5 h-3.5" />
               </button>
             </div>
 
             {recentActivities.length === 0 ? (
-              <p className="text-xs text-gray-400 py-6 text-center my-auto">Belum ada aktivitas katalog tercatat.</p>
+              <p className="text-xs text-gray-400 py-6 text-center my-auto">
+                {isIndonesian ? 'Belum ada aktivitas katalog tercatat.' : 'No catalog activity recorded yet.'}
+              </p>
             ) : (
               <div className="space-y-1.5 sm:space-y-2 flex-1">
                 {recentActivities.slice(0, 4).map((a) => (
@@ -394,7 +408,7 @@ export function DashboardOverview({ onNavigateToTab }: DashboardOverviewProps) {
                       <span className="font-medium text-[#0D3222]">{a.summary}</span>
                     </div>
                     <span className="text-[10px] text-gray-400 shrink-0 font-mono">
-                      {new Date(a.created_at).toLocaleDateString('id-ID', { day: 'numeric', month: 'short' })}
+                      {new Date(a.created_at).toLocaleDateString(isIndonesian ? 'id-ID' : 'en-US', { day: 'numeric', month: 'short' })}
                     </span>
                   </div>
                 ))}

@@ -20,7 +20,7 @@ import {
 } from 'lucide-react';
 import { Book } from '../../types/database';
 import { catalogService } from '../../services/catalogService';
-import { RelatedBookMatch } from '../../lib/catalog-helpers';
+import { formatBookLanguageLabel, RelatedBookMatch } from '../../lib/catalog-helpers';
 import { readingProgressService, BookReadingProgress } from '../../services/readingProgressService';
 import { CitationModal } from '../common/CitationModal';
 import { useLanguage } from '../../contexts/LanguageContext';
@@ -282,21 +282,36 @@ export function BookDetailModal({
       >
         <div className="p-6 md:p-8 space-y-6">
           {/* Header Modal */}
-          <div className="flex items-start justify-between">
-            <div>
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
               <span className="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-[#166554]/10 text-[#166554] border border-[#166554]/20 mb-2">
                 {book.category?.name || t('catalogGeneral')}
               </span>
-              <h2 className="text-xl md:text-2xl font-bold text-[#166554] leading-snug">
+              <h2 className="text-xl md:text-2xl font-bold text-[#166554] leading-snug break-words">
                 {book.title}
               </h2>
-              <p className="text-xs text-[#2E5244] mt-1 font-medium">
-                {t('authorPrefix')} <span className="font-semibold text-[#0D3222]">{book.author}</span>
-              </p>
+              {book.subtitle && book.subtitle.trim() && (
+                <p
+                  data-testid="detail-book-subtitle"
+                  className="text-xs sm:text-sm font-serif italic text-[#2E5244] mt-0.5 leading-snug break-words"
+                >
+                  {book.subtitle}
+                </p>
+              )}
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#2E5244] mt-1.5 font-medium">
+                <span>
+                  {t('authorPrefix')} <span className="font-semibold text-[#0D3222]">{book.author}</span>
+                </span>
+                {book.translator && book.translator.trim() && (
+                  <span className="text-[#2E5244]">
+                    • {t('translatorLabel')}: <span className="font-semibold text-[#0D3222]">{book.translator}</span>
+                  </span>
+                )}
+              </div>
             </div>
             <button
               onClick={onClose}
-              className="p-2 rounded-xl text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition-all cursor-pointer touch-manipulation"
+              className="p-2 rounded-xl text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition-all cursor-pointer touch-manipulation shrink-0"
             >
               <X className="w-5 h-5" />
             </button>
@@ -371,7 +386,11 @@ export function BookDetailModal({
               {/* Sub-caption Bawah Canvas 3D */}
               <div className="text-center pt-1 border-t border-[#2EAF90]/20 z-30">
                 <span className="text-[10px] font-medium text-[#2E5244]">
-                  {isRotateActive ? `${t('mode3DActive')} (${Math.round(customYAngle)}°)` : 'Hover & Putar 3D'}
+                  {isRotateActive
+                    ? `${t('mode3DActive')} (${Math.round(customYAngle)}°)`
+                    : isIndonesian
+                    ? 'Hover & Putar 3D'
+                    : 'Hover & Rotate 3D'}
                 </span>
               </div>
             </div>
@@ -381,7 +400,7 @@ export function BookDetailModal({
               <div className="grid grid-cols-2 gap-2.5 p-3.5 rounded-2xl bg-[#FAF7F0]/50 border border-[#2EAF90]/20">
                 <div>
                   <span className="text-[10px] text-gray-400 block">{t('publisherLabel')}</span>
-                  <span className="font-semibold text-[#0D3222]">{book.publisher || '-'}</span>
+                  <span className="font-semibold text-[#0D3222] break-words">{book.publisher || '-'}</span>
                 </div>
                 <div>
                   <span className="text-[10px] text-gray-400 block">{t('publicationYearLabel')}</span>
@@ -389,11 +408,31 @@ export function BookDetailModal({
                 </div>
                 <div>
                   <span className="text-[10px] text-gray-400 block">{t('isbnLabel')}</span>
-                  <span className="font-semibold font-mono text-[#0D3222]">{book.isbn || '-'}</span>
+                  <span className="font-semibold font-mono text-[#0D3222] break-all">{book.isbn || '-'}</span>
                 </div>
                 <div>
                   <span className="text-[10px] text-gray-400 block">{t('pagesLabel')}</span>
                   <span className="font-semibold text-[#0D3222]">{book.page_count ? `${book.page_count} ${t('pageProgress')}` : '-'}</span>
+                </div>
+                <div>
+                  <span className="text-[10px] text-gray-400 block">{t('languageLabel')}</span>
+                  <span data-testid="detail-book-language" className="font-semibold text-[#0D3222]">
+                    {formatBookLanguageLabel(book.language, isIndonesian)}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-[10px] text-gray-400 block">{t('translatorLabel')}</span>
+                  <span data-testid="detail-book-translator" className="font-semibold text-[#0D3222] break-words">
+                    {book.translator?.trim() || '-'}
+                  </span>
+                </div>
+                <div className="col-span-2 pt-1.5 border-t border-[#2EAF90]/15">
+                  <span className="text-[10px] text-gray-400 block">
+                    {isIndonesian ? 'Judul Asli (Apabila Terjemahan)' : 'Original Title (If Translated)'}
+                  </span>
+                  <span data-testid="detail-book-original-title" className="font-semibold text-[#0D3222] break-words">
+                    {book.original_title?.trim() || '-'}
+                  </span>
                 </div>
               </div>
 

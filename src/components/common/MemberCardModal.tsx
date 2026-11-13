@@ -43,22 +43,10 @@ export function MemberCardModal({ isOpen, onClose, profile }: MemberCardModalPro
   };
 
   const handleDownload = async () => {
-    const readyState = typeof window !== 'undefined' ? window.document.readyState : 'unknown';
     const elementById = document.getElementById('digital-member-card-render');
     const cardEl = elementById || cardRef.current;
 
-    console.log('[MemberCardModal] Verifikasi elemen target unduh PNG:', {
-      documentReadyState: readyState,
-      isDomReady: readyState === 'complete' || readyState === 'interactive',
-      cardElementById: elementById,
-      cardElementByRef: cardRef.current,
-      resolvedTargetElement: cardEl,
-      foundInDOM: Boolean(elementById),
-      foundInRef: Boolean(cardRef.current)
-    });
-
     if (!cardEl) {
-      console.error('[MemberCardModal] ERROR KRITIS: Elemen target #digital-member-card-render tidak ditemukan di DOM saat unduh!');
       return;
     }
 

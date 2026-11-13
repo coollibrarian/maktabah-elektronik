@@ -31,6 +31,7 @@ import { ActivityManagement } from './ActivityManagement';
 import { triggerMaktabahRefresh } from '../../lib/navigation-helpers';
 import { MobileScreenScrollButtons } from '../common/MobileScreenScrollButtons';
 import { MaktabahLogo } from '../common/MaktabahLogo';
+import { PWAInstallButton } from '../common/PWAInstallButton';
 
 export function LibrarianShell() {
   const { user, profile, signOut } = useAuth();
@@ -311,6 +312,8 @@ export function LibrarianShell() {
               <p className="text-[10px] text-gray-300 truncate font-mono">{user?.email}</p>
             </div>
           </button>
+
+          <PWAInstallButton variant="sidebar-dark" />
         </div>
       </aside>
 

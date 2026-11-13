@@ -3,6 +3,7 @@ node_modules/
 
 # Production Build Output
 dist/
+dev-dist/
 dist-ssr/
 build/
 coverage/

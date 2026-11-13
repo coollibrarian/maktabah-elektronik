@@ -9,8 +9,7 @@ import {
   Mail, 
   Lock, 
   ArrowLeft,
-  Sparkles,
-  Check
+  Sparkles
 } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { useLanguage } from '../../contexts/LanguageContext';
@@ -34,7 +33,6 @@ export function LoginForm({
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [rememberMe, setRememberMe] = useState(true);
   const [localError, setLocalError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSessionLocked] = useState(() => {
@@ -281,22 +279,6 @@ export function LoginForm({
               {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
             </button>
           </div>
-        </div>
-
-        {/* Checkbox Ingat Sesi */}
-        <div className="flex items-center justify-between py-1">
-          <label className="flex items-center space-x-2 cursor-pointer select-none">
-            <input
-              id="remember-me"
-              type="checkbox"
-              checked={rememberMe}
-              onChange={(e) => setRememberMe(e.target.checked)}
-              className="w-4 h-4 rounded text-[#166554] border-stone-300 focus:ring-[#166554] transition-all accent-[#166554]"
-            />
-            <span className="text-xs text-[#2E5244]">
-              {isIndonesian ? 'Ingat sesi masuk saya' : 'Remember my session'}
-            </span>
-          </label>
         </div>
 
         {/* Tombol Submit dengan Efek Shimmer & Tactile Feedback */}
