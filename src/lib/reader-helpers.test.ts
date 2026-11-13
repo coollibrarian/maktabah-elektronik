@@ -4,6 +4,12 @@ import {
   calculateNextPage, 
   calculatePrevPage, 
   calculateZoom, 
+  clampPanOffset,
+  calculatePinchZoom,
+  calculateFocalPanOffset,
+  findActiveOutlineItemId,
+  normalizeSearchText,
+  extractSearchSnippets,
   calculateReadingProgress,
   getFlipbookSpread,
   getNextFlipbookPage,
@@ -31,6 +37,60 @@ test('calculateZoom: clamps zoom between min and max bounds', () => {
   assert.equal(calculateZoom(0.65, -0.2), 0.6); // min clamp
   assert.equal(calculateZoom(0.25, -0.15, 0.18), 0.18); // mobile min clamp
   assert.equal(calculateZoom(0.30, 0.15, 0.18), 0.45); // mobile scale increment
+  assert.equal(calculateZoom(1.0, 0.25, 1.0, 3.0), 1.25); // text-focus zoom in
+  assert.equal(calculateZoom(1.0, -0.25, 1.0, 3.0), 1.0); // text-focus zoom out floor
+});
+
+test('clampPanOffset: keeps zoomed text strictly within fixed frame bounds and resets at 1.0x', () => {
+  assert.deepEqual(clampPanOffset(120, -80, 400, 300, 1.0), { x: 0, y: 0 });
+  assert.deepEqual(clampPanOffset(50, -40, 400, 300, 2.0), { x: 50, y: -40 });
+  assert.deepEqual(clampPanOffset(350, -300, 400, 300, 2.0), { x: 200, y: -150 });
+});
+
+test('calculatePinchZoom & calculateFocalPanOffset: scales proportionally by finger distance and anchors focal point', () => {
+  assert.equal(calculatePinchZoom(1.0, 100, 150, 1.0, 3.0), 1.5);
+  assert.equal(calculatePinchZoom(2.0, 100, 200, 1.0, 3.0), 3.0);
+  assert.equal(calculatePinchZoom(1.5, 100, 40, 1.0, 3.0), 1.0);
+  assert.equal(calculatePinchZoom(1.25, 0, 100, 1.0, 3.0), 1.25);
+
+  // Membesar dari 1.0x ke 2.0x pada titik fokus x=+80, y=-50 di viewport 400x300
+  const anchored = calculateFocalPanOffset(0, 0, 1.0, 2.0, 80, -50, 400, 300);
+  assert.deepEqual(anchored, { x: -80, y: 50 });
+
+  // Kembali ke 1.0x mereset pan ke pusat
+  assert.deepEqual(calculateFocalPanOffset(-80, 50, 2.0, 1.0, 80, -50, 400, 300), { x: 0, y: 0 });
+});
+
+test('findActiveOutlineItemId: picks the deepest chapter at or before current page', () => {
+  const items = [
+    { id: 'c1', title: 'Bab 1 Pendahuluan', pageNumber: 1, level: 0 },
+    { id: 'c1-1', title: '1.1 Latar Belakang', pageNumber: 4, level: 1 },
+    { id: 'c2', title: 'Bab 2 Pembahasan', pageNumber: 12, level: 0 },
+  ];
+  assert.equal(findActiveOutlineItemId(items, 1), 'c1');
+  assert.equal(findActiveOutlineItemId(items, 8), 'c1-1');
+  assert.equal(findActiveOutlineItemId(items, 15), 'c2');
+  assert.equal(findActiveOutlineItemId([], 3), null);
+});
+
+test('normalizeSearchText & extractSearchSnippets: matches Latin and Arabic text with diacritic tolerance', () => {
+  assert.equal(normalizeSearchText('  Al-Qur’an   Al-Karim  '), 'al-qur’an al-karim');
+  assert.equal(normalizeSearchText('تَفْسِيرُ القُرْآنِ', true), 'تفسير القرآن');
+
+  const latinText = 'Sejarah peradaban Islam mencatat peran penting perpustakaan Baitul Hikmah di Baghdad pada masa klasik.';
+  const latinMatches = extractSearchSnippets(latinText, 'baitul hikmah', 7);
+  assert.equal(latinMatches.length, 1);
+  assert.equal(latinMatches[0].pageNumber, 7);
+  assert.equal(latinMatches[0].match, 'Baitul Hikmah');
+
+  const arabicText = 'بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ كِتَابُ التَّفْسِيرِ الْمُيَسَّرِ لِطَلَبَةِ الْعِلْمِ';
+  const arabicMatches = extractSearchSnippets(arabicText, 'التفسير', 3);
+  assert.equal(arabicMatches.length, 1);
+  assert.equal(arabicMatches[0].pageNumber, 3);
+  assert.ok(arabicMatches[0].match.includes('التَّفْسِير'));
+
+  // Abaikan query < 2 karakter
+  assert.deepEqual(extractSearchSnippets(latinText, 'a', 1), []);
 });
 
 test('calculateReadingProgress: returns accurate integer percentage between 0 and 100', () => {

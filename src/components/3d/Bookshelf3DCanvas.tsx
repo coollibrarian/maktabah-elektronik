@@ -28,7 +28,7 @@ export function Bookshelf3DCanvas({
     : 0;
 
   return (
-    <div className="bg-[#FAF7F0] rounded-2xl sm:rounded-3xl p-3 sm:p-4 lg:p-5 border border-[#2EAF90]/40 shadow-sm space-y-2.5 sm:space-y-4 flex-1 h-full lg:h-auto flex flex-col justify-between">
+    <div className="bg-[#FAF7F0] rounded-2xl sm:rounded-3xl p-3 sm:p-4 lg:p-5 border border-[#2EAF90]/40 shadow-sm space-y-2.5 sm:space-y-4 flex-1 min-w-0 h-full lg:h-auto flex flex-col justify-between">
       {/* HEADER SECTION */}
       <div className="flex flex-wrap items-center justify-between gap-2 shrink-0">
         <div className="flex items-center space-x-2">
@@ -84,7 +84,7 @@ export function Bookshelf3DCanvas({
 
       {/* 3D BOOKSHELF RACK DISPLAY */}
       {activeTab === 'shelf' ? (
-        <div className="relative p-3.5 sm:p-5 lg:p-7 rounded-2xl sm:rounded-3xl bg-gradient-to-b from-[#3b2515] via-[#24170d] to-[#150d07] border-2 sm:border-4 border-[#2EAF90]/50 shadow-2xl overflow-hidden flex-1 flex flex-col justify-between min-h-[250px] sm:min-h-[280px] lg:min-h-0">
+        <div className="relative p-3.5 sm:p-5 lg:p-7 rounded-2xl sm:rounded-3xl bg-gradient-to-b from-[#3b2515] via-[#24170d] to-[#150d07] border-2 sm:border-4 border-[#2EAF90]/50 shadow-2xl overflow-hidden flex-1 min-w-0 flex flex-col justify-between min-h-[250px] sm:min-h-[280px] lg:min-h-0">
           {/* GOLD ORNAMENT CORNERS */}
           <div className="absolute top-2 left-2 w-3.5 h-3.5 border-t-2 border-l-2 border-[#2EAF90]" />
           <div className="absolute top-2 right-2 w-3.5 h-3.5 border-t-2 border-r-2 border-[#2EAF90]" />
@@ -106,23 +106,25 @@ export function Bookshelf3DCanvas({
           </div>
 
           {/* WOODEN SHELF PLANK 3D SURFACE */}
-          <div className="relative z-10 flex-1 flex flex-col justify-center my-2">
+          <div className="relative z-10 flex-1 min-w-0 w-full flex flex-col justify-center my-2">
             {loading ? (
               <div className="py-10 lg:py-16 text-center text-xs text-[#2EAF90] animate-pulse">
                 {t('bookshelfLoading')}
               </div>
             ) : recentBooks.length > 0 ? (
-              <div className="flex items-end justify-center sm:justify-start space-x-4 sm:space-x-8 lg:space-x-10 overflow-x-auto pb-3 pt-2 px-2 scrollbar-thin scrollbar-thumb-[#2EAF90]/40">
-                {recentBooks.map(({ book, progress, coverUrl }) => (
-                  <Interactive3DBook
-                    key={book.id}
-                    book={book}
-                    progress={progress}
-                    coverUrl={coverUrl}
-                    onReadBook={onReadBook}
-                    size="md"
-                  />
-                ))}
+              <div className="w-full min-w-0 overflow-x-auto pb-3 pt-2 overscroll-x-contain shelf-scrollbar scrollbar-thin scrollbar-thumb-[#2EAF90]/40">
+                <div className="flex items-end justify-center sm:justify-start gap-4 sm:gap-8 lg:gap-10 w-max min-w-full px-3 sm:px-2">
+                  {recentBooks.map(({ book, progress, coverUrl }) => (
+                    <Interactive3DBook
+                      key={book.id}
+                      book={book}
+                      progress={progress}
+                      coverUrl={coverUrl}
+                      onReadBook={onReadBook}
+                      size="md"
+                    />
+                  ))}
+                </div>
               </div>
             ) : (
               <div className="py-6 sm:py-8 lg:py-12 text-center text-xs text-stone-300 space-y-3 flex flex-col items-center justify-center">

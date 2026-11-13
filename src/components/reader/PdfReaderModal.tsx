@@ -22,21 +22,33 @@ import {
   RefreshCw,
   BookmarkCheck,
   Quote,
-  Clock
+  Clock,
+  ListTree,
+  Search,
+  Bookmark
 } from 'lucide-react';
 import * as pdfjsLib from 'pdfjs-dist';
 import { useTheme } from '../../contexts/ThemeContext';
-import { Book } from '../../types/database';
+import { Book, BookBookmark } from '../../types/database';
 import { catalogService } from '../../services/catalogService';
 import { getSupabaseClient } from '../../lib/supabase';
 import { readingProgressService } from '../../services/readingProgressService';
 import { readingStreakService } from '../../services/readingStreakService';
+import { bookmarkService } from '../../services/bookmarkService';
 import { CitationModal } from '../common/CitationModal';
 import { MaktabahLogo } from '../common/MaktabahLogo';
+import { ReaderNavigationDrawer, ReaderNavTab } from './ReaderNavigationDrawer';
 import { 
   calculateNextPage, 
   calculatePrevPage, 
   calculateZoom, 
+  clampPanOffset,
+  calculatePinchZoom,
+  calculateFocalPanOffset,
+  PanOffset,
+  PdfOutlineNode,
+  InBookSearchMatch,
+  extractSearchSnippets,
   calculateReadingProgress,
   getFlipbookSpread,
   getNextFlipbookPage,
@@ -114,15 +126,33 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
   // Network State
   const [isOnline, setIsOnline] = useState<boolean>(isOnlineStatus());
 
-  // View Settings
+  // View Settings: `scale` menjaga ukuran/bentuk luar buku tetap pas di layar; `textZoom` memfokuskan & memperjelas teks di dalam frame tetap
   const [scale, setScale] = useState<number>(1.0);
+  const [textZoom, setTextZoom] = useState<number>(1.0);
+  const [panOffset, setPanOffset] = useState<PanOffset>({ x: 0, y: 0 });
+  const [isPanning, setIsPanning] = useState<boolean>(false);
   const [theme, setTheme] = useState<ReaderTheme>(initialReaderTheme);
-  const isMobileInitial = typeof window !== 'undefined' && window.innerWidth < 768;
-  const [isMobile, setIsMobile] = useState<boolean>(isMobileInitial);
   const [viewMode, setViewMode] = useState<ViewMode>('flipbook');
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
   const [pageInput, setPageInput] = useState<string>('1');
   const [soundEnabled, setSoundEnabled] = useState<boolean>(true);
+
+  // Panel Navigasi Pembaca (Daftar Isi, Pencarian Kata, Bookmark Multi-Halaman)
+  const [navDrawerOpen, setNavDrawerOpen] = useState<boolean>(false);
+  const [navTab, setNavTab] = useState<ReaderNavTab>('toc');
+  const [outlineItems, setOutlineItems] = useState<PdfOutlineNode[]>([]);
+  const [loadingOutline, setLoadingOutline] = useState<boolean>(false);
+
+  const [inBookSearchQuery, setInBookSearchQuery] = useState<string>('');
+  const [searchMatches, setSearchMatches] = useState<InBookSearchMatch[]>([]);
+  const [isIndexingText, setIsIndexingText] = useState<boolean>(false);
+  const [indexedPageCount, setIndexedPageCount] = useState<number>(0);
+  const [hasScannedNoText, setHasScannedNoText] = useState<boolean>(false);
+
+  const [bookmarks, setBookmarks] = useState<BookBookmark[]>([]);
+  const [loadingBookmarks, setLoadingBookmarks] = useState<boolean>(false);
+  const [bookmarksSyncedWithCloud, setBookmarksSyncedWithCloud] = useState<boolean>(false);
+  const [bookmarkError, setBookmarkError] = useState<string | null>(null);
 
   // Active Reading Session Timer (resets on exit, runs while open)
   const [readingTimerSeconds, setReadingTimerSeconds] = useState<number>(0);
@@ -144,12 +174,6 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
     return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
   };
 
-  useEffect(() => {
-    const handleResize = () => setIsMobile(window.innerWidth < 768);
-    window.addEventListener('resize', handleResize);
-    return () => window.removeEventListener('resize', handleResize);
-  }, []);
-  
   // Flip Animation State
   const [isFlipping, setIsFlipping] = useState<boolean>(false);
   const [flipDirection, setFlipDirection] = useState<'next' | 'prev' | null>(null);
@@ -161,7 +185,30 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
   const renderSessionRef = useRef<number>(0);
   const pdfDocRef = useRef<any>(null);
   const touchStartXRef = useRef<number | null>(null);
-  const renderCountRef = useRef<number>(0);
+  const zoomViewportRef = useRef<HTMLDivElement>(null);
+  const panDragRef = useRef<{
+    active: boolean;
+    startX: number;
+    startY: number;
+    originX: number;
+    originY: number;
+    moved: boolean;
+  }>({ active: false, startX: 0, startY: 0, originX: 0, originY: 0, moved: false });
+
+  const pinchStateRef = useRef<{
+    active: boolean;
+    startDistance: number;
+    startZoom: number;
+    startPan: PanOffset;
+    focalOffsetX: number;
+    focalOffsetY: number;
+  } | null>(null);
+  const pinchCooldownUntilRef = useRef<number>(0);
+  const lastTapRef = useRef<{ time: number; x: number; y: number } | null>(null);
+  const pageTextCacheRef = useRef<Map<number, string>>(new Map());
+  const textIndexAbortRef = useRef<{ aborted: boolean }>({ aborted: false });
+  const textIndexingInFlightRef = useRef<boolean>(false);
+  const pdfDocLoadPromiseRef = useRef<Promise<any> | null>(null);
 
   const activeSignedUrlRef = useRef<string | null>(null);
   const tokenIssuedAtRef = useRef<number>(0);
@@ -241,6 +288,97 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
     }
   }, [bookCacheKey]);
 
+  // Helper terpusat untuk mengambil & mem-parsing PDFDocumentProxy saat diperlukan
+  const fetchAndParsePdfDocument = useCallback(async (): Promise<any> => {
+    if (pdfDocRef.current) return pdfDocRef.current;
+    if (pdfDocLoadPromiseRef.current) return pdfDocLoadPromiseRef.current;
+
+    const task = (async () => {
+      if (!book.pdf_path) {
+        throw new Error('Naskah PDF untuk buku ini belum diunggah ke repositori privat.');
+      }
+
+      let arrayBuffer: ArrayBuffer | null = null;
+      const rawPath = book.pdf_path.trim();
+
+      if (rawPath.startsWith('http://') || rawPath.startsWith('https://') || rawPath.startsWith('blob:') || rawPath.startsWith('data:')) {
+        const response = await fetch(rawPath);
+        if (!response.ok) {
+          throw new Error(`Gagal mengunduh berkas naskah dari sumber eksternal (HTTP ${response.status}).`);
+        }
+        arrayBuffer = await response.arrayBuffer();
+      } else {
+        const cleanStoragePath = rawPath.replace(/^\/?(ebooks-private\/)?/, '');
+
+        try {
+          const signedUrl = await executeWithRetry(
+            async () => {
+              const url = await catalogService.getSignedMediaUrl('ebooks-private', cleanStoragePath, 3600);
+              if (!url) {
+                throw new Error('Akses ditolak atau sesi kedaluwarsa.');
+              }
+              return url;
+            },
+            { maxRetries: 2, initialDelayMs: 300 }
+          );
+
+          if (signedUrl) {
+            activeSignedUrlRef.current = signedUrl;
+            tokenIssuedAtRef.current = Date.now();
+
+            const response = await fetch(signedUrl);
+            if (response.ok) {
+              arrayBuffer = await response.arrayBuffer();
+            }
+          }
+        } catch (signedErr) {
+          console.warn('Percobaan tiket baca bertanda tangan dialihkan ke unduhan terautentikasi:', signedErr);
+        }
+
+        if (!arrayBuffer) {
+          const supabase = getSupabaseClient();
+          if (supabase) {
+            const { data: blobData, error: downloadError } = await supabase.storage
+              .from('ebooks-private')
+              .download(cleanStoragePath);
+
+            if (downloadError || !blobData) {
+              throw new Error(downloadError?.message || 'Akses ditolak atau naskah tidak ditemukan di repositori privat.');
+            }
+            arrayBuffer = await blobData.arrayBuffer();
+          } else {
+            throw new Error('Klien Supabase tidak tersedia untuk membuka repositori naskah.');
+          }
+        }
+      }
+
+      if (!arrayBuffer || arrayBuffer.byteLength === 0) {
+        throw new Error('Naskah PDF kosong atau gagal dibaca dari server.');
+      }
+
+      const loadingTask = pdfjsLib.getDocument({
+        data: new Uint8Array(arrayBuffer),
+        cMapUrl: `https://unpkg.com/pdfjs-dist@${pdfjsLib.version}/cmaps/`,
+        cMapPacked: true,
+        standardFontDataUrl: `https://unpkg.com/pdfjs-dist@${pdfjsLib.version}/standard_fonts/`,
+        isImageDecoderSupported: false,
+        isOffscreenCanvasSupported: false,
+      });
+
+      const doc = await loadingTask.promise;
+      pdfDocRef.current = doc;
+      setPdfDoc(doc);
+      return doc;
+    })();
+
+    pdfDocLoadPromiseRef.current = task;
+    try {
+      return await task;
+    } finally {
+      pdfDocLoadPromiseRef.current = null;
+    }
+  }, [book.pdf_path]);
+
   // 1. Muat Buku: Cek IndexedDB Lokal terlebih dahulu (0ms Instant Open jika sudah ter-cache),
   //    atau tampilkan Halaman 1 seketika sambil meng-cache seluruh sisa halaman di latar belakang.
   const loadPdfDocument = useCallback(async () => {
@@ -304,81 +442,7 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
       }
 
       // LANGKAH B: Unduh PDF & jalankan Silent Background Full-Book Caching ke IndexedDB
-      let arrayBuffer: ArrayBuffer | null = null;
-      const rawPath = book.pdf_path.trim();
-
-      // Jalur 1: Jika merupakan direct URL eksternal (blob/data/http)
-      if (rawPath.startsWith('http://') || rawPath.startsWith('https://') || rawPath.startsWith('blob:') || rawPath.startsWith('data:')) {
-        const response = await fetch(rawPath);
-        if (!response.ok) {
-          throw new Error(`Gagal mengunduh berkas naskah dari sumber eksternal (HTTP ${response.status}).`);
-        }
-        arrayBuffer = await response.arrayBuffer();
-      } else {
-        // Normalisasi path storage: hapus slash di awal dan prefix bucket 'ebooks-private/' jika ada
-        const cleanStoragePath = rawPath.replace(/^\/?(ebooks-private\/)?/, '');
-
-        // Jalur A: Unduh naskah menggunakan signed URL berumur pendek
-        try {
-          const signedUrl = await executeWithRetry(
-            async () => {
-              const url = await catalogService.getSignedMediaUrl('ebooks-private', cleanStoragePath, 3600);
-              if (!url) {
-                throw new Error('Akses ditolak atau sesi kedaluwarsa.');
-              }
-              return url;
-            },
-            { maxRetries: 2, initialDelayMs: 300 }
-          );
-
-          if (signedUrl) {
-            activeSignedUrlRef.current = signedUrl;
-            tokenIssuedAtRef.current = Date.now();
-
-            const response = await fetch(signedUrl);
-            if (response.ok) {
-              arrayBuffer = await response.arrayBuffer();
-            }
-          }
-        } catch (signedErr) {
-          console.warn('Percobaan tiket baca bertanda tangan dialihkan ke unduhan terautentikasi:', signedErr);
-        }
-
-        // Jalur B: Jika Jalur A belum berhasil, gunakan unduhan langsung terautentikasi Supabase Client
-        if (!arrayBuffer) {
-          const supabase = getSupabaseClient();
-          if (supabase) {
-            const { data: blobData, error: downloadError } = await supabase.storage
-              .from('ebooks-private')
-              .download(cleanStoragePath);
-
-            if (downloadError || !blobData) {
-              throw new Error(downloadError?.message || 'Akses ditolak atau naskah tidak ditemukan di repositori privat.');
-            }
-            arrayBuffer = await blobData.arrayBuffer();
-          } else {
-            throw new Error('Klien Supabase tidak tersedia untuk membuka repositori naskah.');
-          }
-        }
-      }
-
-      if (!arrayBuffer || arrayBuffer.byteLength === 0) {
-        throw new Error('Naskah PDF kosong atau gagal dibaca dari server.');
-      }
-
-      // Muat berkas ke worker PDF.js menggunakan Uint8Array murni di memori
-      const loadingTask = pdfjsLib.getDocument({
-        data: new Uint8Array(arrayBuffer),
-        cMapUrl: `https://unpkg.com/pdfjs-dist@${pdfjsLib.version}/cmaps/`,
-        cMapPacked: true,
-        standardFontDataUrl: `https://unpkg.com/pdfjs-dist@${pdfjsLib.version}/standard_fonts/`,
-        isImageDecoderSupported: false,
-        isOffscreenCanvasSupported: false,
-      });
-
-      const doc = await loadingTask.promise;
-      pdfDocRef.current = doc;
-      setPdfDoc(doc);
+      const doc = await fetchAndParsePdfDocument();
       setTotalPages(doc.numPages);
 
       // Ukur dimensi asli halaman 1 sekali saja dan simpan ke IndexedDB Meta
@@ -438,7 +502,7 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
       setErrorMessage(formatReaderError(err));
       setLoading(false);
     }
-  }, [book.pdf_path, book.id, bookCacheKey, userId, initialPage, startSilentFullBookPreload]);
+  }, [book.pdf_path, book.id, bookCacheKey, userId, initialPage, startSilentFullBookPreload, fetchAndParsePdfDocument]);
 
   const currentPageRef = useRef<number>(currentPage);
   const totalPagesRef = useRef<number>(totalPages);
@@ -622,6 +686,7 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event) => {
       if (event === 'SIGNED_OUT') {
         clearAllFlipbookCache().catch(() => {});
+        bookmarkService.clearLocalBookmarkCache(userId);
         onClose();
       }
     });
@@ -629,14 +694,220 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
     return () => {
       subscription?.unsubscribe();
     };
-  }, [onClose]);
+  }, [onClose, userId]);
+
+  // Muat Bookmark Multi-Halaman untuk buku ini
+  useEffect(() => {
+    let active = true;
+    setLoadingBookmarks(true);
+    bookmarkService
+      .listBookmarks(book.id, userId)
+      .then((res) => {
+        if (!active) return;
+        setBookmarks(res.bookmarks);
+        setBookmarksSyncedWithCloud(res.syncedWithCloud);
+        setBookmarkError(res.error ? 'Tersimpan lokal sementara (migrasi bookmark belum dijalankan di server).' : null);
+      })
+      .finally(() => {
+        if (active) setLoadingBookmarks(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [book.id, userId]);
+
+  // Ekstrak Daftar Isi (PDF Outline) dari dokumen PDF secara asinkron
+  const extractPdfOutline = useCallback(async (doc: any) => {
+    if (!doc || typeof doc.getOutline !== 'function') return;
+    setLoadingOutline(true);
+    try {
+      const rawOutline = await doc.getOutline();
+      if (!Array.isArray(rawOutline) || rawOutline.length === 0) {
+        setOutlineItems([]);
+        return;
+      }
+
+      const flattened: PdfOutlineNode[] = [];
+      let counter = 0;
+
+      const resolveDestPage = async (dest: any): Promise<number | null> => {
+        if (!dest) return null;
+        try {
+          const destArray = typeof dest === 'string' ? await doc.getDestination(dest) : dest;
+          if (!Array.isArray(destArray) || !destArray[0]) return null;
+          const ref = destArray[0];
+          const pageIndex = typeof ref === 'number' ? ref : await doc.getPageIndex(ref);
+          return Number.isFinite(pageIndex) && pageIndex >= 0 ? pageIndex + 1 : null;
+        } catch {
+          return null;
+        }
+      };
+
+      const walk = async (nodes: any[], level: number) => {
+        for (const node of nodes) {
+          const id = `toc-${counter++}`;
+          const title = typeof node.title === 'string' && node.title.trim() ? node.title.trim() : 'Bagian Tanpa Judul';
+          const pageNumber = await resolveDestPage(node.dest);
+          flattened.push({ id, title, pageNumber, level });
+          if (Array.isArray(node.items) && node.items.length > 0 && level < 4) {
+            await walk(node.items, level + 1);
+          }
+        }
+      };
+
+      await walk(rawOutline, 0);
+      setOutlineItems(flattened);
+    } catch {
+      setOutlineItems([]);
+    } finally {
+      setLoadingOutline(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (pdfDoc) {
+      extractPdfOutline(pdfDoc);
+    }
+  }, [pdfDoc, extractPdfOutline]);
+
+  // Pastikan pdfDoc siap ketika pengguna membuka Daftar Isi / Cari Kata pada buku yang dibuka dari cache IndexedDB
+  useEffect(() => {
+    if (!navDrawerOpen || (navTab !== 'toc' && navTab !== 'search')) return;
+    if (pdfDocRef.current || !book.pdf_path) return;
+
+    let cancelled = false;
+    setLoadingOutline(true);
+    fetchAndParsePdfDocument()
+      .then((doc) => {
+        if (!cancelled && doc) {
+          extractPdfOutline(doc);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setLoadingOutline(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [navDrawerOpen, navTab, book.pdf_path, fetchAndParsePdfDocument, extractPdfOutline]);
+
+  // Ekstraksi & Pencocokan Teks Naskah Bertahap (Non-Blocking) saat Tab Cari Kata Aktif
+  const recomputeSearchMatches = useCallback((query: string) => {
+    const trimmed = query.trim();
+    if (trimmed.length < 2) {
+      setSearchMatches([]);
+      return;
+    }
+    const matches: InBookSearchMatch[] = [];
+    const maxTotalResults = 150;
+    const total = totalPagesRef.current || pageTextCacheRef.current.size;
+
+    for (let p = 1; p <= total; p++) {
+      const pageText = pageTextCacheRef.current.get(p);
+      if (!pageText) continue;
+      const pageHits = extractSearchSnippets(pageText, trimmed, p, 4, 36);
+      for (const hit of pageHits) {
+        matches.push(hit);
+        if (matches.length >= maxTotalResults) break;
+      }
+      if (matches.length >= maxTotalResults) break;
+    }
+    setSearchMatches(matches);
+  }, []);
+
+  useEffect(() => {
+    recomputeSearchMatches(inBookSearchQuery);
+  }, [inBookSearchQuery, recomputeSearchMatches]);
+
+  useEffect(() => {
+    const shouldIndex = navDrawerOpen && navTab === 'search';
+    if (!shouldIndex || loading || errorMessage || totalPages <= 0) return;
+
+    const alreadyIndexedAll = pageTextCacheRef.current.size >= totalPages;
+    if (alreadyIndexedAll || textIndexingInFlightRef.current) {
+      if (alreadyIndexedAll) {
+        recomputeSearchMatches(inBookSearchQuery);
+      }
+      return;
+    }
+
+    textIndexAbortRef.current.aborted = false;
+    const abortToken = textIndexAbortRef.current;
+    textIndexingInFlightRef.current = true;
+    setIsIndexingText(true);
+
+    const runIncrementalIndexing = async () => {
+      try {
+        const doc = pdfDocRef.current || (await fetchAndParsePdfDocument());
+        if (!doc || abortToken.aborted) return;
+
+        let totalChars = 0;
+        for (const cached of pageTextCacheRef.current.values()) {
+          totalChars += cached.length;
+        }
+
+        for (let p = 1; p <= doc.numPages; p++) {
+          if (abortToken.aborted) break;
+          if (!pageTextCacheRef.current.has(p)) {
+            try {
+              const page = await doc.getPage(p);
+              if (abortToken.aborted) break;
+              const content = await page.getTextContent();
+              const joined = Array.isArray(content?.items)
+                ? content.items
+                    .map((it: any) => (typeof it?.str === 'string' ? it.str : ''))
+                    .join(' ')
+                    .replace(/\s+/g, ' ')
+                    .trim()
+                : '';
+              pageTextCacheRef.current.set(p, joined);
+              totalChars += joined.length;
+            } catch {
+              pageTextCacheRef.current.set(p, '');
+            }
+          }
+
+          if (p % 5 === 0 || p === doc.numPages) {
+            setIndexedPageCount(pageTextCacheRef.current.size);
+            recomputeSearchMatches(inBookSearchQuery);
+            await new Promise((r) => setTimeout(r, 10));
+          }
+        }
+
+        if (!abortToken.aborted) {
+          setIndexedPageCount(pageTextCacheRef.current.size);
+          setHasScannedNoText(pageTextCacheRef.current.size >= doc.numPages && totalChars === 0);
+          recomputeSearchMatches(inBookSearchQuery);
+        }
+      } catch {
+        // Abaikan jika gagal memuat dokumen saat menutup modal
+      } finally {
+        textIndexingInFlightRef.current = false;
+        if (!abortToken.aborted) {
+          setIsIndexingText(false);
+        }
+      }
+    };
+
+    runIncrementalIndexing();
+  }, [navDrawerOpen, navTab, loading, errorMessage, totalPages, fetchAndParsePdfDocument, recomputeSearchMatches, inBookSearchQuery]);
 
   // Muat dokumen saat modal dibuka atau saat path naskah buku berubah
   useEffect(() => {
+    pageTextCacheRef.current.clear();
+    setIndexedPageCount(0);
+    setHasScannedNoText(false);
+    setOutlineItems([]);
+    textIndexAbortRef.current.aborted = true;
+    textIndexingInFlightRef.current = false;
+
     loadPdfDocument();
 
     return () => {
       bgPreloadAbortRef.current.aborted = true;
+      textIndexAbortRef.current.aborted = true;
+      textIndexingInFlightRef.current = false;
       renderSessionRef.current++;
       try { renderTaskLeftRef.current?.cancel(); } catch {}
       try { renderTaskRightRef.current?.cancel(); } catch {}
@@ -674,8 +945,8 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
 
     if (viewMode === 'flipbook' && !isSingleCoverView) {
       // Bentangan 2 halaman terbuka (Halaman 2-3 dst.) tanpa bingkai hijau tebal
-      const vertChrome = isMobileViewport ? 28 : isTabletViewport ? 40 : 48;
-      const horizChrome = isMobileViewport ? 18 : isTabletViewport ? 44 : 72;
+      const vertChrome = isMobileViewport ? 28 : isTabletViewport ? 44 : 52;
+      const horizChrome = isMobileViewport ? 28 : isTabletViewport ? 56 : 96;
 
       const maxCanvasHeight = Math.max(120, availableHeight - vertChrome);
       const maxCanvasWidthPerPage = Math.max(90, (availableWidth - horizChrome) / 2);
@@ -690,8 +961,8 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
       setScale(Math.max(minScale, Math.min(maxScale, Number(computedScale.toFixed(3)))));
     } else {
       // Mode halaman tunggal ATAU Sampul Depan (Halaman 1 berdiri sendiri di tengah panggung)
-      const vertChrome = isMobileViewport ? 28 : isTabletViewport ? 40 : 48;
-      const horizChrome = isMobileViewport ? 20 : isTabletViewport ? 48 : 80;
+      const vertChrome = isMobileViewport ? 28 : isTabletViewport ? 44 : 52;
+      const horizChrome = isMobileViewport ? 28 : isTabletViewport ? 52 : 88;
 
       const maxCanvasHeight = Math.max(120, availableHeight - vertChrome);
       const maxCanvasWidth = Math.max(120, availableWidth - horizChrome);
@@ -841,6 +1112,95 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
     }
   }, [renderActivePages, currentPage, scale, viewMode, pdfDoc, totalPages, loading]);
 
+  // Reset posisi geser (pan) saat berpindah halaman atau mengganti mode baca
+  useEffect(() => {
+    setPanOffset({ x: 0, y: 0 });
+  }, [currentPage, viewMode]);
+
+  // Pastikan offset geser selalu berada di dalam batas frame tetap ketika level textZoom berubah
+  useEffect(() => {
+    const vp = zoomViewportRef.current;
+    if (!vp || textZoom <= 1) {
+      setPanOffset({ x: 0, y: 0 });
+      return;
+    }
+    setPanOffset(prev => clampPanOffset(prev.x, prev.y, vp.clientWidth, vp.clientHeight, textZoom));
+  }, [textZoom, scale, viewMode, currentPage]);
+
+  // Penajaman Teks Vektor PDF.js Otomatis saat Zoom In (> 100%) tanpa mengubah ukuran/bentuk luar buku
+  useEffect(() => {
+    if (loading || errorMessage || textZoom <= 1.05 || !pdfDocRef.current) return;
+
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      const doc = pdfDocRef.current;
+      if (!doc || cancelled) return;
+
+      const dpr = typeof window !== 'undefined' ? Math.min(2, window.devicePixelRatio || 1) : 1;
+      const baseW = basePageDimensionsRef.current.width || 595;
+      const cssPageWidth = Math.max(1, Math.floor(baseW * scale));
+      const targetPixelWidth = Math.min(2600, Math.ceil(cssPageWidth * textZoom * dpr));
+
+      const sharpenPageOnCanvas = async (pageNum: number | null, canvas: HTMLCanvasElement | null) => {
+        if (!pageNum || !canvas || cancelled) return;
+        if (canvas.width >= targetPixelWidth * 0.92) return;
+        try {
+          const page = await doc.getPage(pageNum);
+          if (cancelled) return;
+          const baseVp = page.getViewport({ scale: 1.0 });
+          const renderScale = Math.min(3.5, Math.max(1.4, targetPixelWidth / Math.max(1, baseVp.width)));
+          const vp = page.getViewport({ scale: renderScale });
+
+          const offCanvas = document.createElement('canvas');
+          offCanvas.width = Math.floor(vp.width);
+          offCanvas.height = Math.floor(vp.height);
+          const offCtx = offCanvas.getContext('2d', { alpha: false });
+          if (!offCtx) return;
+
+          offCtx.fillStyle = '#FFFFFF';
+          offCtx.fillRect(0, 0, offCanvas.width, offCanvas.height);
+
+          await page.render({
+            canvasContext: offCtx,
+            canvas: offCanvas,
+            viewport: vp,
+            background: '#ffffff'
+          }).promise;
+
+          if (cancelled) {
+            offCanvas.width = 0;
+            offCanvas.height = 0;
+            return;
+          }
+
+          canvas.width = offCanvas.width;
+          canvas.height = offCanvas.height;
+          const ctx = canvas.getContext('2d', { alpha: false });
+          if (ctx) {
+            ctx.drawImage(offCanvas, 0, 0);
+          }
+          offCanvas.width = 0;
+          offCanvas.height = 0;
+        } catch {
+          // Abaikan bila render hi-res dibatalkan saat pindah halaman
+        }
+      };
+
+      if (viewMode === 'flipbook') {
+        const spread = getFlipbookSpread(currentPage, totalPages);
+        await sharpenPageOnCanvas(spread.leftPage, canvasLeftRef.current);
+        await sharpenPageOnCanvas(spread.rightPage, canvasRightRef.current);
+      } else {
+        await sharpenPageOnCanvas(currentPage, canvasSingleRef.current);
+      }
+    }, 110);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [textZoom, currentPage, viewMode, scale, totalPages, loading, errorMessage]);
+
   // 6. Navigasi Halaman dengan Animasi Balik Halaman Flipbook GPU-Accelerated (Smooth & Bebas Lag)
   const triggerPageFlip = (direction: 'next' | 'prev', targetPage: number) => {
     if (isFlipping || targetPage === currentPage) return;
@@ -920,9 +1280,229 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
     }
   };
 
-  // Zoom Controls
-  const handleZoomIn = () => setScale(prev => calculateZoom(prev, 0.15, isMobile ? 0.22 : 0.45));
-  const handleZoomOut = () => setScale(prev => calculateZoom(prev, -0.15, isMobile ? 0.22 : 0.45));
+  // Navigasi Lompat Halaman Langsung (untuk Daftar Isi, Hasil Pencarian, & Bookmark)
+  const handleJumpToPage = useCallback((targetPage: number) => {
+    const clamped = Math.max(1, Math.min(totalPages || 1, Math.floor(targetPage)));
+    if (clamped === currentPage) return;
+    hasUserInteractedRef.current = true;
+    const dir = clamped > currentPage ? 'next' : 'prev';
+    if (isFlipping) return;
+    setFlipDirection(dir);
+    setCurrentPage(clamped);
+    setTimeout(() => {
+      setFlipDirection(null);
+    }, 200);
+  }, [totalPages, currentPage, isFlipping]);
+
+  // Aksi Simpan & Hapus Bookmark Multi-Halaman
+  const handleSaveBookmark = useCallback(async (pageNumber: number, label: string) => {
+    const res = await bookmarkService.upsertBookmark(book.id, pageNumber, label, userId);
+    setBookmarks(res.bookmarks);
+    setBookmarksSyncedWithCloud(res.syncedWithCloud);
+    setBookmarkError(res.error ? 'Tersimpan di perangkat sesi ini (sinkronisasi server tertunda).' : null);
+  }, [book.id, userId]);
+
+  const handleDeleteBookmark = useCallback(async (pageNumber: number) => {
+    const res = await bookmarkService.deleteBookmark(book.id, pageNumber, userId);
+    setBookmarks(res.bookmarks);
+    setBookmarksSyncedWithCloud(res.syncedWithCloud);
+    setBookmarkError(res.error ? 'Perubahan disimpan di perangkat sesi ini.' : null);
+  }, [book.id, userId]);
+
+  const openNavigationTab = useCallback((tab: ReaderNavTab) => {
+    setNavTab(tab);
+    setNavDrawerOpen(true);
+  }, []);
+
+  // Zoom Controls: hanya memfokuskan & memperjelas teks di dalam frame buku (ukuran & bentuk buku tetap sama)
+  const handleZoomIn = useCallback(() => {
+    setTextZoom(prev => calculateZoom(prev, 0.25, 1.0, 3.0));
+  }, []);
+
+  const handleZoomOut = useCallback(() => {
+    setTextZoom(prev => calculateZoom(prev, -0.25, 1.0, 3.0));
+  }, []);
+
+  const handleResetZoom = useCallback(() => {
+    setTextZoom(1.0);
+    setPanOffset({ x: 0, y: 0 });
+    autoFitBookScale();
+  }, [autoFitBookScale]);
+
+  // Panning & Pinch-to-Zoom Dua Jari Controls di dalam frame buku tetap
+  const handleZoomPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (pinchStateRef.current?.active || Date.now() < pinchCooldownUntilRef.current) return;
+    if (textZoom <= 1.0) return;
+    if (e.button !== 0 && e.pointerType === 'mouse') return;
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {}
+    panDragRef.current = {
+      active: true,
+      startX: e.clientX,
+      startY: e.clientY,
+      originX: panOffset.x,
+      originY: panOffset.y,
+      moved: false,
+    };
+    setIsPanning(true);
+  };
+
+  const handleZoomPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (pinchStateRef.current?.active) return;
+    if (!panDragRef.current.active || textZoom <= 1.0) return;
+    const dx = e.clientX - panDragRef.current.startX;
+    const dy = e.clientY - panDragRef.current.startY;
+    if (Math.abs(dx) > 4 || Math.abs(dy) > 4) {
+      panDragRef.current.moved = true;
+    }
+    const vp = zoomViewportRef.current;
+    const vpW = vp ? vp.clientWidth : 0;
+    const vpH = vp ? vp.clientHeight : 0;
+    setPanOffset(
+      clampPanOffset(
+        panDragRef.current.originX + dx,
+        panDragRef.current.originY + dy,
+        vpW,
+        vpH,
+        textZoom
+      )
+    );
+  };
+
+  const handleZoomPointerEnd = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!panDragRef.current.active) return;
+    panDragRef.current.active = false;
+    setIsPanning(false);
+    try {
+      if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+        e.currentTarget.releasePointerCapture(e.pointerId);
+      }
+    } catch {}
+    // Tunda reset flag `moved` sekejap agar click handler tidak salah mengira akhir drag sebagai klik balik halaman
+    if (panDragRef.current.moved) {
+      setTimeout(() => {
+        panDragRef.current.moved = false;
+      }, 60);
+    }
+  };
+
+  // Gestur Pinch-to-Zoom Dua Jari + Double-Tap Quick Focus Zoom (Mobile & Tablet)
+  const handleViewportTouchStart = (e: React.TouchEvent<HTMLDivElement>) => {
+    const vp = zoomViewportRef.current;
+    if (!vp) return;
+
+    if (e.touches.length === 2) {
+      const t1 = e.touches[0];
+      const t2 = e.touches[1];
+      const dist = Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
+      const midX = (t1.clientX + t2.clientX) / 2;
+      const midY = (t1.clientY + t2.clientY) / 2;
+      const rect = vp.getBoundingClientRect();
+
+      // Batalkan single-finger drag & swipe-to-flip agar tidak konflik dengan cubitan dua jari
+      panDragRef.current.active = false;
+      touchStartXRef.current = null;
+      lastTapRef.current = null;
+
+      pinchStateRef.current = {
+        active: true,
+        startDistance: Math.max(1, dist),
+        startZoom: textZoom,
+        startPan: panOffset,
+        focalOffsetX: midX - (rect.left + rect.width / 2),
+        focalOffsetY: midY - (rect.top + rect.height / 2),
+      };
+      setIsPanning(true);
+      return;
+    }
+
+    if (e.touches.length === 1 && !pinchStateRef.current?.active) {
+      const t = e.touches[0];
+      const now = Date.now();
+      const prevTap = lastTapRef.current;
+
+      // Double-Tap Quick Focus Zoom (di mode Tunggal selalu aktif; di Flipbook aktif saat sedang zoom > 100% untuk reset cepat)
+      const allowDoubleTapToggle = viewMode === 'single' || textZoom > 1.0;
+      if (
+        allowDoubleTapToggle &&
+        prevTap &&
+        now - prevTap.time < 280 &&
+        Math.hypot(t.clientX - prevTap.x, t.clientY - prevTap.y) < 26
+      ) {
+        lastTapRef.current = null;
+        const rect = vp.getBoundingClientRect();
+        const focalX = t.clientX - (rect.left + rect.width / 2);
+        const focalY = t.clientY - (rect.top + rect.height / 2);
+        const targetZoom = textZoom > 1.05 ? 1.0 : 2.0;
+        const nextPan = calculateFocalPanOffset(
+          panOffset.x,
+          panOffset.y,
+          textZoom,
+          targetZoom,
+          focalX,
+          focalY,
+          vp.clientWidth,
+          vp.clientHeight
+        );
+        setTextZoom(targetZoom);
+        setPanOffset(nextPan);
+        pinchCooldownUntilRef.current = now + 180;
+        return;
+      }
+
+      lastTapRef.current = { time: now, x: t.clientX, y: t.clientY };
+    }
+  };
+
+  const handleViewportTouchMove = (e: React.TouchEvent<HTMLDivElement>) => {
+    const pinch = pinchStateRef.current;
+    const vp = zoomViewportRef.current;
+    if (!pinch || !pinch.active || e.touches.length < 2 || !vp) return;
+
+    const t1 = e.touches[0];
+    const t2 = e.touches[1];
+    const currentDistance = Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
+    const nextZoom = calculatePinchZoom(pinch.startZoom, pinch.startDistance, currentDistance, 1.0, 3.0);
+    const nextPan = calculateFocalPanOffset(
+      pinch.startPan.x,
+      pinch.startPan.y,
+      pinch.startZoom,
+      nextZoom,
+      pinch.focalOffsetX,
+      pinch.focalOffsetY,
+      vp.clientWidth,
+      vp.clientHeight
+    );
+
+    setTextZoom(nextZoom);
+    setPanOffset(nextPan);
+  };
+
+  const handleViewportTouchEnd = (e: React.TouchEvent<HTMLDivElement>) => {
+    if (pinchStateRef.current?.active && e.touches.length < 2) {
+      pinchStateRef.current = null;
+      pinchCooldownUntilRef.current = Date.now() + 200;
+      touchStartXRef.current = null;
+      setIsPanning(false);
+    }
+  };
+
+  const handleZoomWheel = (e: React.WheelEvent<HTMLDivElement>) => {
+    if (e.ctrlKey || e.metaKey) {
+      e.preventDefault();
+      if (e.deltaY < 0) handleZoomIn();
+      else if (e.deltaY > 0) handleZoomOut();
+      return;
+    }
+    if (textZoom <= 1.0) return;
+    const vp = zoomViewportRef.current;
+    const vpW = vp ? vp.clientWidth : 0;
+    const vpH = vp ? vp.clientHeight : 0;
+    setPanOffset(prev =>
+      clampPanOffset(prev.x - e.deltaX, prev.y - e.deltaY, vpW, vpH, textZoom)
+    );
+  };
 
   // Fullscreen Handler
   const toggleFullscreen = () => {
@@ -938,6 +1518,22 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
   // Keyboard Shortcuts Lengkap (Aksesibilitas)
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f') {
+        e.preventDefault();
+        openNavigationTab('search');
+        return;
+      }
+
+      if (e.key === 'Escape') {
+        if (navDrawerOpen) {
+          e.preventDefault();
+          setNavDrawerOpen(false);
+        } else if (!document.fullscreenElement) {
+          onClose();
+        }
+        return;
+      }
+
       if (document.activeElement?.tagName === 'INPUT') return;
 
       if (e.key === 'ArrowRight' || e.key === 'PageDown' || e.key === ' ') {
@@ -952,8 +1548,6 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
       } else if (e.key === 'End') {
         e.preventDefault();
         handleLastPage();
-      } else if (e.key === 'Escape' && !document.fullscreenElement) {
-        onClose();
       } else if (e.key === '+' || e.key === '=') {
         e.preventDefault();
         handleZoomIn();
@@ -962,7 +1556,7 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
         handleZoomOut();
       } else if (e.key === '0') {
         e.preventDefault();
-        autoFitBookScale();
+        handleResetZoom();
       } else if (e.key === 'f' || e.key === 'F') {
         e.preventDefault();
         toggleFullscreen();
@@ -972,20 +1566,46 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
       } else if (e.key === 's' || e.key === 'S') {
         e.preventDefault();
         setSoundEnabled(prev => !prev);
+      } else if (e.key === '/') {
+        e.preventDefault();
+        openNavigationTab('search');
+      } else if (e.key === 't' || e.key === 'T') {
+        e.preventDefault();
+        openNavigationTab('toc');
+      } else if (e.key === 'b' || e.key === 'B') {
+        e.preventDefault();
+        openNavigationTab('bookmarks');
       }
     };
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [totalPages, viewMode, currentPage, isFlipping, onClose, autoFitBookScale]);
+  }, [totalPages, viewMode, currentPage, isFlipping, navDrawerOpen, onClose, handleZoomIn, handleZoomOut, handleResetZoom, openNavigationTab]);
 
-  // Touch Swipe Handlers untuk Tablet & Mobile
+  // Touch Swipe Handlers untuk Tablet & Mobile (nonaktif saat Zoom In atau Pinch Dua Jari agar tidak membalik halaman)
   const handleTouchStart = (e: React.TouchEvent) => {
+    if (
+      textZoom > 1.0 ||
+      e.touches.length >= 2 ||
+      pinchStateRef.current?.active ||
+      Date.now() < pinchCooldownUntilRef.current
+    ) {
+      touchStartXRef.current = null;
+      return;
+    }
     touchStartXRef.current = e.touches[0].clientX;
   };
 
   const handleTouchEnd = (e: React.TouchEvent) => {
-    if (touchStartXRef.current === null) return;
+    if (
+      textZoom > 1.0 ||
+      pinchStateRef.current?.active ||
+      Date.now() < pinchCooldownUntilRef.current ||
+      touchStartXRef.current === null
+    ) {
+      touchStartXRef.current = null;
+      return;
+    }
     const deltaX = e.changedTouches[0].clientX - touchStartXRef.current;
     if (deltaX < -42) {
       handleNextPage();
@@ -998,6 +1618,10 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
   // Palet & Tema Visual Pembaca (Sesuai Referensi Buku Tanpa Pembatas Hijau Tebal)
   const currentSpread = getFlipbookSpread(currentPage, totalPages);
   const isCoverSpread = currentPage <= 1;
+  const activeSpreadPages = viewMode === 'flipbook'
+    ? [currentSpread.leftPage, currentSpread.rightPage].filter((p): p is number => typeof p === 'number')
+    : [currentPage];
+  const isCurrentSpreadBookmarked = bookmarks.some((b) => activeSpreadPages.includes(b.page_number));
 
   const themeConfig = {
     sepia: {
@@ -1046,6 +1670,14 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
   }[theme];
 
   const progressPercentage = calculateReadingProgress(currentPage, totalPages);
+  const fitPageWidth = Math.max(1, Math.floor((basePageDimensionsRef.current.width || 595) * scale));
+  const fitPageHeight = Math.max(1, Math.floor((basePageDimensionsRef.current.height || 842) * scale));
+  const zoomLayerStyle: React.CSSProperties = {
+    transform: `translate3d(${panOffset.x}px, ${panOffset.y}px, 0) scale(${textZoom})`,
+    transformOrigin: 'center center',
+    transition: isPanning ? 'none' : 'transform 160ms cubic-bezier(0.22, 1, 0.36, 1)',
+    willChange: textZoom > 1 ? 'transform' : 'auto',
+  };
 
   return (
     <div 
@@ -1161,6 +1793,50 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
               </button>
             </div>
 
+            {/* Alat Navigasi Naskah: Daftar Isi, Cari Kata, & Bookmark (Desktop/Tablet) */}
+            <div className="hidden md:flex items-center bg-black/15 p-0.5 rounded-lg border border-current/10">
+              <button
+                type="button"
+                onClick={() => openNavigationTab('toc')}
+                title="Daftar Isi Naskah [Tekan T]"
+                aria-label="Buka Daftar Isi"
+                className={`p-1.5 rounded-md transition-all cursor-pointer ${
+                  navDrawerOpen && navTab === 'toc' ? themeConfig.btnActive : themeConfig.btnHover
+                }`}
+              >
+                <ListTree className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => openNavigationTab('search')}
+                title="Cari Kata di Dalam Naskah [Ctrl+F atau /]"
+                aria-label="Cari Kata di Dalam Naskah"
+                className={`p-1.5 rounded-md transition-all cursor-pointer ${
+                  navDrawerOpen && navTab === 'search' ? themeConfig.btnActive : themeConfig.btnHover
+                }`}
+              >
+                <Search className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => openNavigationTab('bookmarks')}
+                title="Bookmark Multi-Halaman [Tekan B]"
+                aria-label="Buka Bookmark Halaman"
+                className={`px-1.5 py-1 rounded-md text-[10px] font-mono tabular-nums font-bold flex items-center gap-1 transition-all cursor-pointer ${
+                  navDrawerOpen && navTab === 'bookmarks'
+                    ? themeConfig.btnActive
+                    : isCurrentSpreadBookmarked
+                    ? 'text-[#F5D77F] bg-[#166554]/50'
+                    : themeConfig.btnHover
+                }`}
+              >
+                <Bookmark
+                  className={`w-3.5 h-3.5 ${isCurrentSpreadBookmarked ? 'fill-current text-[#F5D77F]' : ''}`}
+                />
+                {bookmarks.length > 0 && <span>{bookmarks.length}</span>}
+              </button>
+            </div>
+
             {/* Tombol Kutip Naskah Akademik (Desktop/Tablet) */}
             <button
               onClick={() => setShowCitationModal(true)}
@@ -1253,8 +1929,45 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
             </button>
           </div>
 
-          {/* Audio & Sitasi Mobile */}
+          {/* Daftar Isi, Cari, Bookmark, Audio & Sitasi Mobile */}
           <div className="flex items-center space-x-1 shrink-0">
+            <button
+              type="button"
+              onClick={() => openNavigationTab('toc')}
+              aria-label="Daftar Isi"
+              className={`p-1 rounded-lg border border-current/10 cursor-pointer ${
+                navDrawerOpen && navTab === 'toc' ? themeConfig.btnActive : themeConfig.btnHover
+              }`}
+              title="Daftar Isi"
+            >
+              <ListTree className="w-3.5 h-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => openNavigationTab('search')}
+              aria-label="Cari Kata"
+              className={`p-1 rounded-lg border border-current/10 cursor-pointer ${
+                navDrawerOpen && navTab === 'search' ? themeConfig.btnActive : themeConfig.btnHover
+              }`}
+              title="Cari Kata dalam Naskah"
+            >
+              <Search className="w-3.5 h-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => openNavigationTab('bookmarks')}
+              aria-label="Bookmark Halaman"
+              className={`p-1 rounded-lg border border-current/10 cursor-pointer ${
+                navDrawerOpen && navTab === 'bookmarks'
+                  ? themeConfig.btnActive
+                  : isCurrentSpreadBookmarked
+                  ? 'text-[#F5D77F] bg-[#166554]/50'
+                  : themeConfig.btnHover
+              }`}
+              title="Bookmark Halaman"
+            >
+              <Bookmark className={`w-3.5 h-3.5 ${isCurrentSpreadBookmarked ? 'fill-current text-[#F5D77F]' : ''}`} />
+            </button>
             <button
               type="button"
               onClick={() => setSoundEnabled(prev => !prev)}
@@ -1421,30 +2134,54 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
             {isCoverSpread ? (
               /* ---- SAMPUL DEPAN (HALAMAN 1): Tampil Berdiri Sendiri di Tengah Sesuai Referensi 1 ---- */
               <div
-                onClick={handleNextPage}
-                title="Klik untuk membuka halaman buku"
-                className="relative flex items-stretch cursor-pointer group select-none animate-slide-smooth"
+                onClick={() => {
+                  if (textZoom > 1.0 || panDragRef.current.moved || Date.now() < pinchCooldownUntilRef.current) return;
+                  handleNextPage();
+                }}
+                title={textZoom > 1.0 ? 'Geser untuk membaca teks yang diperbesar' : 'Klik untuk membuka halaman buku'}
+                className={`relative flex items-stretch select-none animate-slide-smooth ${
+                  textZoom > 1.0 ? (isPanning ? 'cursor-grabbing' : 'cursor-grab') : 'cursor-pointer group'
+                }`}
                 style={{
                   boxShadow: '0 24px 60px -12px rgba(0, 0, 0, 0.7), 0 4px 16px rgba(0, 0, 0, 0.35)',
                 }}
               >
-                {/* Kertas Sampul Depan */}
-                <div className={`relative ${themeConfig.pageBg} overflow-hidden`}>
-                  <canvas
-                    ref={canvasRightRef}
-                    className="block max-w-full bg-white"
-                    style={{
-                      backgroundColor: '#ffffff',
-                      filter: themeConfig.pageFilter,
-                    }}
-                  />
-                  {/* Lipatan Engsel Sampul Kiri Halus */}
-                  <div
-                    className="absolute inset-y-0 left-0 w-3 sm:w-4 pointer-events-none"
-                    style={{
-                      background: 'linear-gradient(to right, rgba(0,0,0,0.16) 0%, rgba(255,255,255,0.28) 35%, rgba(0,0,0,0.05) 70%, transparent 100%)',
-                    }}
-                  />
+                {/* Kertas Sampul Depan (Ukuran & Bentuk Frame Tetap Konstan Saat Zoom In/Out & Pinch) */}
+                <div
+                  ref={zoomViewportRef}
+                  onPointerDown={handleZoomPointerDown}
+                  onPointerMove={handleZoomPointerMove}
+                  onPointerUp={handleZoomPointerEnd}
+                  onPointerCancel={handleZoomPointerEnd}
+                  onTouchStart={handleViewportTouchStart}
+                  onTouchMove={handleViewportTouchMove}
+                  onTouchEnd={handleViewportTouchEnd}
+                  onTouchCancel={handleViewportTouchEnd}
+                  onWheel={handleZoomWheel}
+                  className={`relative shrink-0 ${themeConfig.pageBg} overflow-hidden`}
+                  style={{
+                    width: `${fitPageWidth}px`,
+                    height: `${fitPageHeight}px`,
+                    touchAction: 'none',
+                  }}
+                >
+                  <div className="relative w-full h-full" style={zoomLayerStyle}>
+                    <canvas
+                      ref={canvasRightRef}
+                      className="block bg-white"
+                      style={{
+                        backgroundColor: '#ffffff',
+                        filter: themeConfig.pageFilter,
+                      }}
+                    />
+                    {/* Lipatan Engsel Sampul Kiri Halus */}
+                    <div
+                      className="absolute inset-y-0 left-0 w-3 sm:w-4 pointer-events-none"
+                      style={{
+                        background: 'linear-gradient(to right, rgba(0,0,0,0.16) 0%, rgba(255,255,255,0.28) 35%, rgba(0,0,0,0.05) 70%, transparent 100%)',
+                      }}
+                    />
+                  </div>
                 </div>
 
                 {/* Ketebalan Tumpukan Kertas Samping Kanan (3D Page Block Edge) */}
@@ -1485,70 +2222,101 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
                   }}
                 />
 
-                {/* Bentangan Kertas Kiri & Kanan Menyatu Tanpa Pembatas Hijau */}
+                {/* Bentangan Kertas Kiri & Kanan Menyatu (Ukuran & Bentuk Frame Tetap Konstan Saat Zoom In/Out & Pinch) */}
                 <div
-                  className="relative flex items-stretch overflow-hidden max-w-full"
-                  style={{ transformStyle: 'preserve-3d' }}
+                  ref={zoomViewportRef}
+                  onPointerDown={handleZoomPointerDown}
+                  onPointerMove={handleZoomPointerMove}
+                  onPointerUp={handleZoomPointerEnd}
+                  onPointerCancel={handleZoomPointerEnd}
+                  onTouchStart={handleViewportTouchStart}
+                  onTouchMove={handleViewportTouchMove}
+                  onTouchEnd={handleViewportTouchEnd}
+                  onTouchCancel={handleViewportTouchEnd}
+                  onWheel={handleZoomWheel}
+                  className={`relative shrink-0 overflow-hidden ${
+                    textZoom > 1.0 ? (isPanning ? 'cursor-grabbing' : 'cursor-grab') : ''
+                  }`}
+                  style={{
+                    transformStyle: 'preserve-3d',
+                    width: `${currentSpread.rightPage ? fitPageWidth * 2 + 1 : fitPageWidth}px`,
+                    height: `${fitPageHeight}px`,
+                    touchAction: 'none',
+                  }}
                 >
-                  {/* ----------------- HALAMAN KIRI ----------------- */}
-                  <div
-                    onClick={handlePrevPage}
-                    title="Klik untuk membalik ke halaman sebelumnya"
-                    className={`relative flex flex-col items-center justify-center cursor-pointer group ${themeConfig.pageBg}`}
-                    style={{ minWidth: 0 }}
-                  >
-                    <canvas
-                      ref={canvasLeftRef}
-                      className="block max-w-full bg-white"
-                      style={{
-                        backgroundColor: '#ffffff',
-                        filter: themeConfig.pageFilter,
-                      }}
-                    />
-
-                    {/* Bayangan Sudut Kiri Atas & Lipatan Tengah Kiri (Sesuai Referensi 2) */}
+                  <div className="relative flex items-stretch w-full h-full" style={zoomLayerStyle}>
+                    {/* ----------------- HALAMAN KIRI ----------------- */}
                     <div
-                      className="absolute inset-0 pointer-events-none"
-                      style={{
-                        background:
-                          'radial-gradient(circle at top left, rgba(0,0,0,0.10) 0%, transparent 32%), linear-gradient(to left, rgba(0,0,0,0.20) 0%, rgba(0,0,0,0.07) 8%, rgba(0,0,0,0.015) 20%, transparent 45%)',
+                      onClick={() => {
+                        if (textZoom > 1.0 || panDragRef.current.moved || Date.now() < pinchCooldownUntilRef.current) return;
+                        handlePrevPage();
                       }}
-                    />
-                  </div>
+                      title={textZoom > 1.0 ? 'Geser untuk membaca teks yang diperbesar' : 'Klik untuk membalik ke halaman sebelumnya'}
+                      className={`relative flex flex-col items-center justify-center shrink-0 ${
+                        textZoom > 1.0 ? '' : 'cursor-pointer group'
+                      } ${themeConfig.pageBg}`}
+                      style={{ width: `${fitPageWidth}px`, height: `${fitPageHeight}px` }}
+                    >
+                      <canvas
+                        ref={canvasLeftRef}
+                        className="block bg-white"
+                        style={{
+                          backgroundColor: '#ffffff',
+                          filter: themeConfig.pageFilter,
+                        }}
+                      />
 
-                  {/* ----------------- GARIS LIPATAN TENGAH KERTAS HALUS (REALISTIC PAPER CREASE) ----------------- */}
-                  <div
-                    className="w-[1px] shrink-0 z-10 pointer-events-none"
-                    style={{
-                      background: 'rgba(0, 0, 0, 0.22)',
-                      boxShadow: '0 0 12px 1px rgba(0, 0, 0, 0.28)',
-                    }}
-                  />
+                      {/* Bayangan Sudut Kiri Atas & Lipatan Tengah Kiri (Sesuai Referensi 2) */}
+                      <div
+                        className="absolute inset-0 pointer-events-none"
+                        style={{
+                          background:
+                            'radial-gradient(circle at top left, rgba(0,0,0,0.10) 0%, transparent 32%), linear-gradient(to left, rgba(0,0,0,0.20) 0%, rgba(0,0,0,0.07) 8%, rgba(0,0,0,0.015) 20%, transparent 45%)',
+                        }}
+                      />
+                    </div>
 
-                  {/* ----------------- HALAMAN KANAN ----------------- */}
-                  <div
-                    onClick={handleNextPage}
-                    title="Klik untuk membalik ke halaman berikutnya"
-                    className={`relative flex flex-col items-center justify-center cursor-pointer group ${themeConfig.pageBg}`}
-                    style={{ minWidth: 0 }}
-                  >
-                    <canvas
-                      ref={canvasRightRef}
-                      className="block max-w-full bg-white"
-                      style={{
-                        backgroundColor: '#ffffff',
-                        filter: themeConfig.pageFilter,
-                      }}
-                    />
+                    {/* ----------------- GARIS LIPATAN TENGAH KERTAS HALUS (REALISTIC PAPER CREASE) ----------------- */}
+                    {currentSpread.rightPage && (
+                      <div
+                        className="w-[1px] shrink-0 z-10 pointer-events-none"
+                        style={{
+                          background: 'rgba(0, 0, 0, 0.22)',
+                          boxShadow: '0 0 12px 1px rgba(0, 0, 0, 0.28)',
+                        }}
+                      />
+                    )}
 
-                    {/* Bayangan Lipatan Tengah Kanan & Highlight Kertas Melengkung (Sesuai Referensi 2) */}
+                    {/* ----------------- HALAMAN KANAN ----------------- */}
                     <div
-                      className="absolute inset-0 pointer-events-none"
-                      style={{
-                        background:
-                          'linear-gradient(to right, rgba(0,0,0,0.20) 0%, rgba(0,0,0,0.06) 6%, rgba(255,255,255,0.35) 12%, rgba(0,0,0,0.01) 24%, transparent 50%)',
+                      onClick={() => {
+                        if (textZoom > 1.0 || panDragRef.current.moved || Date.now() < pinchCooldownUntilRef.current) return;
+                        handleNextPage();
                       }}
-                    />
+                      title={textZoom > 1.0 ? 'Geser untuk membaca teks yang diperbesar' : 'Klik untuk membalik ke halaman berikutnya'}
+                      className={`relative flex flex-col items-center justify-center shrink-0 ${
+                        textZoom > 1.0 ? '' : 'cursor-pointer group'
+                      } ${themeConfig.pageBg} ${currentSpread.rightPage ? '' : 'hidden'}`}
+                      style={{ width: `${fitPageWidth}px`, height: `${fitPageHeight}px` }}
+                    >
+                      <canvas
+                        ref={canvasRightRef}
+                        className="block bg-white"
+                        style={{
+                          backgroundColor: '#ffffff',
+                          filter: themeConfig.pageFilter,
+                        }}
+                      />
+
+                      {/* Bayangan Lipatan Tengah Kanan & Highlight Kertas Melengkung (Sesuai Referensi 2) */}
+                      <div
+                        className="absolute inset-0 pointer-events-none"
+                        style={{
+                          background:
+                            'linear-gradient(to right, rgba(0,0,0,0.20) 0%, rgba(0,0,0,0.06) 6%, rgba(255,255,255,0.35) 12%, rgba(0,0,0,0.01) 24%, transparent 50%)',
+                        }}
+                      />
+                    </div>
                   </div>
 
                   {/* ----------------- DAUN LEMBAR ANIMASI BALIK HALAMAN 3D SMOOTH ----------------- */}
@@ -1625,29 +2393,50 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
         {/* MODE 2: HALAMAN TUNGGAL (Tanpa Pembatas Hijau Tebal — Sesuai Referensi 1) */}
         {/* ========================================================================= */}
         {!loading && !errorMessage && viewMode === 'single' && (
-          <div className="relative flex flex-col items-center justify-center max-w-full max-h-full overflow-auto p-1.5 sm:p-3">
+          <div className="relative flex flex-col items-center justify-center max-w-full max-h-full overflow-hidden p-1.5 sm:p-3">
             <div
               className={`relative flex items-stretch ${ flipDirection ? 'animate-slide-smooth' : '' }`}
               style={{
                 boxShadow: '0 24px 60px -12px rgba(0, 0, 0, 0.7), 0 4px 16px rgba(0, 0, 0, 0.35)',
               }}
             >
-              <div className={`relative overflow-hidden ${themeConfig.pageBg}`}>
-                <canvas 
-                  ref={canvasSingleRef} 
-                  className="block max-w-full bg-white" 
-                  style={{
-                    backgroundColor: '#ffffff',
-                    filter: themeConfig.pageFilter,
-                  }}
-                />
-                {/* Shading halus tepi kiri buku */}
-                <div
-                  className="absolute inset-y-0 left-0 w-3 pointer-events-none"
-                  style={{
-                    background: 'linear-gradient(to right, rgba(0,0,0,0.14) 0%, rgba(255,255,255,0.22) 40%, transparent 100%)',
-                  }}
-                />
+              <div
+                ref={zoomViewportRef}
+                onPointerDown={handleZoomPointerDown}
+                onPointerMove={handleZoomPointerMove}
+                onPointerUp={handleZoomPointerEnd}
+                onPointerCancel={handleZoomPointerEnd}
+                onTouchStart={handleViewportTouchStart}
+                onTouchMove={handleViewportTouchMove}
+                onTouchEnd={handleViewportTouchEnd}
+                onTouchCancel={handleViewportTouchEnd}
+                onWheel={handleZoomWheel}
+                className={`relative shrink-0 overflow-hidden ${themeConfig.pageBg} ${
+                  textZoom > 1.0 ? (isPanning ? 'cursor-grabbing' : 'cursor-grab') : ''
+                }`}
+                style={{
+                  width: `${fitPageWidth}px`,
+                  height: `${fitPageHeight}px`,
+                  touchAction: 'none',
+                }}
+              >
+                <div className="relative w-full h-full" style={zoomLayerStyle}>
+                  <canvas 
+                    ref={canvasSingleRef} 
+                    className="block bg-white" 
+                    style={{
+                      backgroundColor: '#ffffff',
+                      filter: themeConfig.pageFilter,
+                    }}
+                  />
+                  {/* Shading halus tepi kiri buku */}
+                  <div
+                    className="absolute inset-y-0 left-0 w-3 pointer-events-none"
+                    style={{
+                      background: 'linear-gradient(to right, rgba(0,0,0,0.14) 0%, rgba(255,255,255,0.22) 40%, transparent 100%)',
+                    }}
+                  />
+                </div>
               </div>
               {/* Ketebalan Tumpukan Kertas Kanan */}
               <div
@@ -1684,30 +2473,32 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
 
       {/* 3. Toolbar Bawah Navigasi & Zoom Lengkap (Responsif Mobile, Tablet, Desktop) */}
       <footer className={`px-2.5 sm:px-4 py-2 shrink-0 ${themeConfig.toolbarBg} border-t flex items-center justify-between gap-2 shadow-lg z-20`}>
-        {/* Kontrol Zoom & Fit */}
+        {/* Kontrol Zoom Fokus Teks (Tanpa Mengubah Ukuran/Bentuk Wadah Buku) */}
         <div className="flex items-center space-x-1 sm:space-x-1.5 shrink-0">
           <button
             onClick={handleZoomOut}
-            disabled={scale <= 0.22}
+            disabled={textZoom <= 1.0}
             className={`p-1 sm:p-1.5 rounded-xl border border-current/15 disabled:opacity-40 transition-all cursor-pointer ${themeConfig.btnHover}`}
-            title="Perkecil (-15%) [Tekan -]"
+            title="Perkecil Fokus Teks (-25%) [Tekan -]"
           >
             <ZoomOut className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
           </button>
           
           <button
-            onClick={autoFitBookScale}
-            className={`px-2 sm:px-2.5 py-1 rounded-xl border border-current/15 text-[11px] sm:text-xs font-mono font-bold cursor-pointer ${themeConfig.btnHover}`}
-            title="Sesuaikan Ukuran Buku Otomatis [Tekan 0]"
+            onClick={handleResetZoom}
+            className={`px-2 sm:px-2.5 py-1 rounded-xl border border-current/15 text-[11px] sm:text-xs font-mono font-bold cursor-pointer ${
+              textZoom > 1.0 ? themeConfig.btnActive : themeConfig.btnHover
+            }`}
+            title="Kembalikan Fokus Teks ke 100% [Tekan 0]"
           >
-            {Math.round(scale * 100)}%
+            {Math.round(textZoom * 100)}%
           </button>
 
           <button
             onClick={handleZoomIn}
-            disabled={scale >= 2.2}
+            disabled={textZoom >= 3.0}
             className={`p-1 sm:p-1.5 rounded-xl border border-current/15 disabled:opacity-40 transition-all cursor-pointer ${themeConfig.btnHover}`}
-            title="Perbesar (+15%) [Tekan +]"
+            title="Perbesar & Fokuskan Teks (+25%) [Tekan +]"
           >
             <ZoomIn className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
           </button>
@@ -1778,6 +2569,33 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
           )}
         </div>
       </footer>
+
+      {/* Panel Navigasi Pembaca: Daftar Isi, Pencarian Kata, & Bookmark Multi-Halaman */}
+      <ReaderNavigationDrawer
+        isOpen={navDrawerOpen}
+        activeTab={navTab}
+        onTabChange={setNavTab}
+        onClose={() => setNavDrawerOpen(false)}
+        theme={theme}
+        currentPage={currentPage}
+        spreadPages={activeSpreadPages}
+        totalPages={totalPages}
+        onJumpToPage={handleJumpToPage}
+        outlineItems={outlineItems}
+        loadingOutline={loadingOutline}
+        searchQuery={inBookSearchQuery}
+        onSearchQueryChange={setInBookSearchQuery}
+        searchMatches={searchMatches}
+        isIndexingText={isIndexingText}
+        indexedPageCount={indexedPageCount}
+        hasScannedNoText={hasScannedNoText}
+        bookmarks={bookmarks}
+        loadingBookmarks={loadingBookmarks}
+        bookmarksSyncedWithCloud={bookmarksSyncedWithCloud}
+        bookmarkError={bookmarkError}
+        onSaveBookmark={handleSaveBookmark}
+        onDeleteBookmark={handleDeleteBookmark}
+      />
 
       {/* Modal Sitasi Akademik Otomatis */}
       {showCitationModal && (

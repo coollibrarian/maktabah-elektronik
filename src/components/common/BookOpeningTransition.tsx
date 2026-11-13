@@ -1,12 +1,15 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { ShieldCheck, Sparkles, ArrowRight } from 'lucide-react';
 import { useLanguage } from '../../contexts/LanguageContext';
-import { MaktabahLogo, OFFICIAL_LOGO_3D_URL } from './MaktabahLogo';
+import { MaktabahLogo } from './MaktabahLogo';
+
+export const LOGIN_ANIMATION_WEBM_NOBG_URL = '/assets/aistudio/login_animation_3d_nobg.webm';
+export const LOGIN_ANIMATION_MP4_CLEAN_URL = '/assets/aistudio/Gemini_video_Loading_Login_Page_No_Background_6532fdf1.mp4';
 
 interface BookOpeningTransitionProps {
   role?: 'member' | 'librarian' | null;
   onComplete: () => void;
-  durationMs?: number; // Default 10.000 ms (10 detik, sesuai rentang 8-14 detik)
+  durationMs?: number; // Default 10.000 ms (10 detik, sinkron dengan durasi video 10 detik)
 }
 
 export function BookOpeningTransition({
@@ -17,8 +20,15 @@ export function BookOpeningTransition({
   const { isIndonesian } = useLanguage();
   const [progress, setProgress] = useState(0);
   const [isFadingOut, setIsFadingOut] = useState(false);
+  const [videoReady, setVideoReady] = useState(false);
+  const [useCanvasKeyer, setUseCanvasKeyer] = useState(false);
+
   const startTimeRef = useRef<number | null>(null);
   const animFrameRef = useRef<number | null>(null);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const onCompleteRef = useRef(onComplete);
+  onCompleteRef.current = onComplete;
 
   useEffect(() => {
     const animate = (timestamp: number) => {
@@ -32,8 +42,8 @@ export function BookOpeningTransition({
       } else {
         setIsFadingOut(true);
         setTimeout(() => {
-          onComplete();
-        }, 500);
+          onCompleteRef.current();
+        }, 450);
       }
     };
 
@@ -44,43 +54,116 @@ export function BookOpeningTransition({
         cancelAnimationFrame(animFrameRef.current);
       }
     };
-  }, [durationMs, onComplete]);
+  }, [durationMs]);
+
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video) return;
+
+    video.muted = true;
+    video.playsInline = true;
+    video.playbackRate = 1.0;
+
+    // Deteksi apakah browser memakai fallback MP4 (mis. Safari/iOS yang belum mendukung WebM VP9 alpha)
+    const detectModeAndPlay = () => {
+      const src = video.currentSrc || '';
+      const isSafariUa =
+        typeof navigator !== 'undefined' &&
+        /^((?!chrome|chromium|android|crios|fxios).)*safari/i.test(navigator.userAgent);
+      const needsCanvasKey = src.endsWith('.mp4') || isSafariUa;
+      setUseCanvasKeyer(needsCanvasKey);
+      setVideoReady(true);
+
+      const p = video.play();
+      if (p && typeof p.catch === 'function') {
+        p.catch(() => {
+          // Abaikan bila autoplay tertunda sebelum siap
+        });
+      }
+    };
+
+    if (video.readyState >= 2) {
+      detectModeAndPlay();
+    }
+    video.addEventListener('loadeddata', detectModeAndPlay);
+    const p = video.play();
+    if (p && typeof p.catch === 'function') {
+      p.catch(() => {});
+    }
+
+    return () => {
+      video.removeEventListener('loadeddata', detectModeAndPlay);
+    };
+  }, []);
+
+  // Real-time black-background keyer khusus saat fallback MP4 (Safari/iOS) aktif
+  useEffect(() => {
+    if (!useCanvasKeyer) return;
+    const video = videoRef.current;
+    const canvas = canvasRef.current;
+    if (!video || !canvas) return;
+
+    const W = 640;
+    const H = 360;
+    canvas.width = W;
+    canvas.height = H;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    if (!ctx) return;
+
+    let rafId = 0;
+    let active = true;
+
+    const renderKeyedFrame = () => {
+      if (!active) return;
+      if (video.readyState >= 2) {
+        try {
+          ctx.clearRect(0, 0, W, H);
+          ctx.drawImage(video, 0, 0, W, H);
+          const frame = ctx.getImageData(0, 0, W, H);
+          const data = frame.data;
+          const total = W * H;
+
+          for (let i = 0; i < total; i++) {
+            const idx = i * 4;
+            const r = data[idx];
+            const g = data[idx + 1];
+            const b = data[idx + 2];
+            const maxC = r > g ? (r > b ? r : b) : g > b ? g : b;
+            if (maxC <= 22) {
+              data[idx + 3] = 0;
+            } else if (maxC < 48 || (r >= g && r - b >= 16 && maxC < 104)) {
+              const isWarmGlow = r >= g && r - b >= 16 && maxC < 104;
+              const a = isWarmGlow
+                ? Math.max(0, Math.min(1, (maxC - 22) / 82))
+                : Math.max(0, Math.min(1, (maxC - 22) / 26));
+              const invA = 1 / Math.max(0.2, a);
+              data[idx] = Math.min(255, Math.round(r * invA));
+              data[idx + 1] = Math.min(255, Math.round(g * invA));
+              data[idx + 2] = Math.min(255, Math.round(b * invA));
+              data[idx + 3] = Math.round(a * 255);
+            }
+          }
+          ctx.putImageData(frame, 0, 0);
+        } catch {
+          // Abaikan jika frame belum siap
+        }
+      }
+      rafId = requestAnimationFrame(renderKeyedFrame);
+    };
+
+    rafId = requestAnimationFrame(renderKeyedFrame);
+    return () => {
+      active = false;
+      cancelAnimationFrame(rafId);
+    };
+  }, [useCanvasKeyer]);
 
   const handleSkip = () => {
     setIsFadingOut(true);
     setTimeout(() => {
-      onComplete();
+      onCompleteRef.current();
     }, 200);
   };
-
-  // Hitung sudut rotasi 3D buku dan lembaran halaman berdasarkan progress (0 - 100)
-  // Cover mulai membuka dari progress 20% sampai 60%
-  const coverAngle = progress < 20 
-    ? 0 
-    : progress > 60 
-      ? -180 
-      : -((progress - 20) / 40) * 180;
-
-  // Lembar 1 membuka dari 35% sampai 70%
-  const page1Angle = progress < 35 
-    ? 0 
-    : progress > 70 
-      ? -170 
-      : -((progress - 35) / 35) * 170;
-
-  // Lembar 2 membuka dari 50% sampai 82%
-  const page2Angle = progress < 50 
-    ? 0 
-    : progress > 82 
-      ? -158 
-      : -((progress - 50) / 32) * 158;
-
-  // Lembar 3 membuka dari 65% sampai 92%
-  const page3Angle = progress < 65 
-    ? 0 
-    : progress > 92 
-      ? -144 
-      : -((progress - 65) / 27) * 144;
 
   // Teks tahapan loading adaptif peran (Pustakawan vs Pemustaka)
   const isLibrarian = role === 'librarian';
@@ -136,11 +219,11 @@ export function BookOpeningTransition({
 
   return (
     <div 
-      className={`fixed inset-0 z-50 bg-gradient-to-br from-[#0D3222] via-[#166554] to-[#0D3222] text-white flex flex-col items-center justify-between p-6 sm:p-10 select-none transition-opacity duration-500 overflow-hidden ${
+      className={`fixed inset-0 z-50 bg-gradient-to-br from-[#0D3222] via-[#166554] to-[#0D3222] text-white flex flex-col items-center justify-between p-4 sm:p-8 md:p-10 select-none transition-opacity duration-500 overflow-hidden ${
         isFadingOut ? 'opacity-0 pointer-events-none' : 'opacity-100'
       }`}
     >
-      {/* Background Islamic Aura & Mint Motes */}
+      {/* Background Islamic Aura & Mint Motes (Tetap Sama Seperti Sebelumnya) */}
       <div className="absolute inset-0 pointer-events-none">
         {/* Glow Radial Sentral */}
         <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[550px] h-[550px] rounded-full bg-[#2EAF90]/15 blur-3xl animate-pulse-glow" />
@@ -164,10 +247,10 @@ export function BookOpeningTransition({
       </div>
 
       {/* Header Loading: Logo 3D Transparan (Tanpa Bungkus Kotak, Lebih Besar) & Tombol Lewati */}
-      <div className="relative z-10 w-full max-w-2xl flex items-center justify-between">
+      <div className="relative z-10 w-full max-w-2xl flex items-center justify-between shrink-0">
         <MaktabahLogo
           size="md"
-          imageClassName="h-20 sm:h-24 w-auto"
+          imageClassName="h-16 sm:h-24 w-auto"
           interactive={false}
         />
 
@@ -181,172 +264,50 @@ export function BookOpeningTransition({
         </button>
       </div>
 
-      {/* Bagian Tengah: Animasi Buku 3D Sedang Dibuka */}
-      <div className="relative z-20 my-auto flex flex-col items-center justify-center perspective-1400 py-6">
-        
-        {/* Pancaran Cahaya Emas dari Dalam Buku saat Dibuka */}
-        <div 
-          className="absolute -top-12 w-80 h-40 bg-gradient-to-t from-[#2EAF90]/30 to-transparent blur-2xl rounded-full transition-opacity duration-700 pointer-events-none"
-          style={{ opacity: progress > 30 ? Math.min(1, (progress - 30) / 40) : 0 }}
+      {/* Bagian Tengah: Elemen Video Animasi 3D Murni Tanpa Latar Belakang */}
+      <div className="relative z-20 my-auto w-full max-w-3xl flex flex-col items-center justify-center px-2">
+        {/* Ambient Glow Lembut di Belakang Objek 3D */}
+        <div
+          className="absolute w-64 sm:w-80 h-64 sm:h-80 rounded-full bg-[#2EAF90]/18 blur-3xl pointer-events-none transition-opacity duration-700"
+          style={{ opacity: videoReady ? 0.9 : 0.35 }}
         />
 
-        {/* Bayangan Kontak di Bawah Buku */}
-        <div 
-          className="absolute -bottom-8 w-72 sm:w-88 h-10 bg-black/60 blur-xl rounded-full transition-transform duration-500 pointer-events-none"
-          style={{
-            transform: `scale(${progress > 30 ? 1.25 : 0.95})`
-          }}
-        />
-
-        {/* Kontainer Utama Buku 3D */}
-        <div 
-          className="relative w-64 sm:w-76 h-48 sm:h-54 transform-style-3d transition-transform duration-500 ease-out"
-          style={{
-            transform: 'rotateX(22deg) rotateZ(-2deg)'
-          }}
-        >
-          {/* Cover Belakang Buku (Back Cover Base) */}
-          <div 
-            className="absolute inset-0 bg-[#0D3222] rounded-r-lg border-r-4 border-y-2 border-[#2EAF90]/30 shadow-2xl transform-style-3d"
-            style={{ transform: 'translateZ(-10px)' }}
-          />
-
-          {/* Tulang Punggung Buku Tengah (Book Spine) */}
-          <div 
-            className="absolute left-0 top-0 bottom-0 w-6 bg-gradient-to-r from-[#091F14] via-[#166554] to-[#0D3222] border-l-2 border-y-2 border-[#2EAF90]/40 rounded-l-md shadow-md z-30"
-          >
-            <div className="w-full h-full flex flex-col justify-around py-3 items-center opacity-40">
-              <div className="w-1 h-3 bg-[#2EAF90]" />
-              <div className="w-1 h-3 bg-[#2EAF90]" />
-              <div className="w-1 h-3 bg-[#2EAF90]" />
-            </div>
-          </div>
-
-          {/* Halaman Kanan Dasar (Right Page Bed) */}
-          <div 
-            className="absolute left-6 inset-y-0 right-0 bg-[#FAF7F0] rounded-r-lg border-y border-r border-[#166554]/30 p-4 flex flex-col justify-between shadow-inner transform-style-3d"
+        <div className="relative w-full max-w-[380px] sm:max-w-[540px] md:max-w-[660px] lg:max-w-[740px] aspect-video flex items-center justify-center">
+          {/* Elemen Video 3D Transparan (WebM VP9 yuva420p Native Alpha + MP4 Fallback) */}
+          <video
+            ref={videoRef}
+            autoPlay
+            muted
+            playsInline
+            preload="auto"
+            onPlaying={() => setVideoReady(true)}
+            className={`w-full h-full object-contain pointer-events-none select-none transition-opacity duration-300 ${
+              useCanvasKeyer
+                ? 'opacity-0 absolute inset-0'
+                : videoReady
+                ? 'opacity-100 relative z-10'
+                : 'opacity-0 relative z-10'
+            }`}
             style={{
-              background: 'linear-gradient(to right, #E8DEC9 0%, #FAF7F0 15%, #FAF7F0 95%, #EDE3D1 100%)'
+              filter: 'drop-shadow(0 12px 24px rgba(6, 28, 19, 0.32))',
             }}
           >
-            {/* Ornamen Garis Halaman */}
-            <div className="absolute inset-2 border border-[#2EAF90]/35 rounded-sm pointer-events-none" />
+            <source src={LOGIN_ANIMATION_WEBM_NOBG_URL} type="video/webm" />
+            <source src={LOGIN_ANIMATION_MP4_CLEAN_URL} type="video/mp4" />
+          </video>
 
-            <div className="flex items-center justify-between text-[#166554]/70 text-[8px] font-semibold uppercase tracking-wider">
-              <span>{isLibrarian ? 'Maktabah Admin Codex' : 'Maktabah Reader Codex'}</span>
-              <span className="font-arabic">ص ٢</span>
-            </div>
-
-            {/* Konten Halaman Terbuka Kanan */}
-            <div className="my-auto text-center px-1 flex flex-col items-center">
-              <img
-                src={OFFICIAL_LOGO_3D_URL}
-                alt="مَكْتَبَةٌ إِلِكْتُرُونِيَّةٌ"
-                className="h-20 sm:h-24 w-auto object-contain select-none"
-              />
-              <p className="text-[9px] text-[#2E5244] font-medium tracking-wide mt-1">
-                {isLibrarian ? 'نِظَامُ إِدَارَةِ الْمَكْتَبَةِ' : 'خِزَانَةُ الْعِلْمِ وَالْمَعْرِفَةِ'}
-              </p>
-            </div>
-
-            <div className="text-[8px] text-[#2E5244]/60 text-center font-mono">
-              {isLibrarian ? 'Portal Pustakawan Terverifikasi' : 'Pustaka Terkurasi & Terproteksi'}
-            </div>
-          </div>
-
-          {/* Lembar Halaman 3 (Page 3 Turning) */}
-          <div 
-            className="absolute left-6 inset-y-0 right-0 rounded-r-lg p-4 transform-style-3d origin-left-3d transition-transform duration-300 pointer-events-none"
-            style={{
-              transform: `rotateY(${page3Angle}deg)`,
-              background: 'linear-gradient(to left, #EDE4D3 0%, #FAF8F2 90%, #E3D7C1 100%)',
-              boxShadow: page3Angle < -10 ? '-4px 2px 10px rgba(0,0,0,0.15)' : 'none'
-            }}
-          >
-            <div className="absolute inset-2 border border-[#2EAF90]/20 rounded-sm" />
-          </div>
-
-          {/* Lembar Halaman 2 (Page 2 Turning) */}
-          <div 
-            className="absolute left-6 inset-y-0 right-0 rounded-r-lg p-4 transform-style-3d origin-left-3d transition-transform duration-300 pointer-events-none"
-            style={{
-              transform: `rotateY(${page2Angle}deg)`,
-              background: 'linear-gradient(to left, #EDE4D3 0%, #FAF8F2 90%, #E3D7C1 100%)',
-              boxShadow: page2Angle < -10 ? '-6px 3px 14px rgba(0,0,0,0.2)' : 'none'
-            }}
-          >
-            <div className="absolute inset-2 border border-[#2EAF90]/25 rounded-sm" />
-          </div>
-
-          {/* Lembar Halaman 1 (Page 1 Turning) */}
-          <div 
-            className="absolute left-6 inset-y-0 right-0 rounded-r-lg p-4 transform-style-3d origin-left-3d transition-transform duration-300 pointer-events-none"
-            style={{
-              transform: `rotateY(${page1Angle}deg)`,
-              background: 'linear-gradient(to left, #EAE0CD 0%, #FAF8F2 85%, #DFD2BC 100%)',
-              boxShadow: page1Angle < -10 ? '-8px 4px 18px rgba(0,0,0,0.25)' : 'none'
-            }}
-          >
-            <div className="absolute inset-2 border border-[#2EAF90]/30 rounded-sm" />
-            <div className="my-auto text-center px-1">
-              <p className="font-arabic text-sm font-bold text-[#166554]" dir="rtl">
-                اقْرَأْ بِاسْمِ رَبِّكَ الَّذِي خَلَقَ
-              </p>
-            </div>
-          </div>
-
-          {/* Cover Depan Buku 3D yang Membuka (Front Leather Hardcover Opening) */}
-          <div 
-            className="absolute left-6 inset-y-0 right-0 bg-[#0D3222] rounded-r-lg border-y-2 border-r-4 border-[#2EAF90]/40 p-4 flex flex-col justify-between shadow-2xl transform-style-3d origin-left-3d transition-transform duration-300"
-            style={{
-              transform: `rotateY(${coverAngle}deg)`,
-              background: 'linear-gradient(135deg, #166554 0%, #0D3222 60%, #071F14 100%)'
-            }}
-          >
-            {/* Bagian Luar Cover (Terlihat saat Buku Tertutup) */}
-            <div className={`w-full h-full flex flex-col justify-between items-center text-center p-2 ${coverAngle < -90 ? 'opacity-0' : 'opacity-100'} transition-opacity duration-200`}>
-              <div className="w-full flex justify-between items-center text-[#2EAF90]/60 text-[9px]">
-                <span className="font-arabic">۞</span>
-                <span className="font-arabic">۞</span>
-              </div>
-
-              <div className="my-auto flex flex-col items-center justify-center">
-                <img
-                  src={OFFICIAL_LOGO_3D_URL}
-                  alt="مَكْتَبَةٌ إِلِكْتُرُونِيَّةٌ"
-                  className="h-28 sm:h-32 w-auto object-contain select-none drop-shadow-[0_12px_24px_rgba(0,0,0,0.45)]"
-                />
-              </div>
-
-              <div className="w-full flex justify-between items-center text-[#2EAF90]/60 text-[9px]">
-                <span className="font-arabic">۞</span>
-                <span className="font-arabic">۞</span>
-              </div>
-            </div>
-
-            {/* Bagian Dalam Cover (Terlihat setelah Membuka > 90 derajat) */}
-            <div 
-              className={`absolute inset-0 bg-[#FAF7F0] rounded-l-lg border-y-2 border-l-4 border-[#2EAF90]/40 p-4 flex flex-col justify-between ${coverAngle < -90 ? 'opacity-100' : 'opacity-0'} transition-opacity duration-200`}
-              style={{ transform: 'rotateY(180deg)' }}
-            >
-              <div className="absolute inset-2 border border-[#2EAF90]/30 rounded-sm pointer-events-none" />
-              <div className="flex items-center justify-between text-[#166554]/70 text-[8px] font-semibold uppercase tracking-wider">
-                <span className="font-arabic">ص ١</span>
-                <span>Al-Fatihah • Mukaddimah</span>
-              </div>
-              <div className="my-auto text-center px-1">
-                <p className="font-arabic text-sm sm:text-base font-bold text-[#166554] leading-relaxed" dir="rtl">
-                  اقْرَأْ بِاسْمِ رَبِّكَ الَّذِي خَلَقَ
-                </p>
-                <p className="text-[8px] text-[#2E5244] italic mt-1 leading-tight">
-                  &ldquo;Bacalah dengan nama Tuhanmu yang menciptakan.&rdquo;
-                </p>
-              </div>
-              <div className="text-[8px] text-[#2E5244]/60 text-center font-mono">
-                {isLibrarian ? 'Hak Akses Administrator Aktif' : 'Hak Baca Pemustaka Aktif'}
-              </div>
-            </div>
-          </div>
+          {/* Canvas Keyer Khusus Safari/iOS Fallback */}
+          {useCanvasKeyer && (
+            <canvas
+              ref={canvasRef}
+              className={`w-full h-full object-contain pointer-events-none select-none relative z-10 transition-opacity duration-300 ${
+                videoReady ? 'opacity-100' : 'opacity-0'
+              }`}
+              style={{
+                filter: 'drop-shadow(0 12px 24px rgba(6, 28, 19, 0.32))',
+              }}
+            />
+          )}
         </div>
       </div>
 

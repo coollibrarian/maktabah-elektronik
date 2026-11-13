@@ -1,5 +1,5 @@
 import { getSupabaseClient } from '../lib/supabase';
-import { compareDdcCodes } from '../lib/catalog-helpers';
+import { compareDdcCodes, DiscoverSortOption } from '../lib/catalog-helpers';
 import { DDC_MAIN_CLASSES } from './ddcReaderService';
 
 // Fallback staging loader untuk lingkungan pengujian Node.js (npm test) sahaja.
@@ -54,6 +54,11 @@ export interface BookFilterParams {
   categoryId?: string;
   searchQuery?: string;
   status?: BookStatus | 'all';
+  language?: string;
+  ddcMainClass?: string;
+  sortBy?: DiscoverSortOption;
+  includeBookIds?: string[];
+  excludeBookIds?: string[];
   page?: number;
   pageSize?: number;
 }
@@ -247,6 +252,15 @@ export const catalogService = {
     const supabase = getSupabaseClient();
     if (!supabase) return { books: [], count: 0, error: 'Klien Supabase tidak tersedia' };
 
+    const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+    if (params.includeBookIds !== undefined) {
+      const validIncludeIds = params.includeBookIds.filter((id) => uuidRegex.test(id));
+      if (validIncludeIds.length === 0) {
+        return { books: [], count: 0 };
+      }
+    }
+
     const page = Math.max(1, params.page || 1);
     const pageSize = Math.max(1, params.pageSize || 12);
     const from = (page - 1) * pageSize;
@@ -267,13 +281,67 @@ export const catalogService = {
         query = query.eq('category_id', params.categoryId);
       }
 
-      // Pencarian judul / penulis
+      // Filter bahasa naskah
+      if (params.language && params.language !== 'all') {
+        query = query.eq('language', params.language);
+      }
+
+      // Filter kelas DDC utama (000-900; digit awal termasuk notasi 2X pada kelas 2)
+      if (params.ddcMainClass && params.ddcMainClass !== 'all') {
+        const digit = params.ddcMainClass.trim().charAt(0);
+        if (digit >= '0' && digit <= '9') {
+          query = query.ilike('ddc_number', `${digit}%`);
+        }
+      }
+
+      // Filter ID buku inklusif / eksklusif (untuk filter Status Baca pada Discover)
+      if (params.includeBookIds !== undefined) {
+        const validIncludeIds = params.includeBookIds.filter((id) => uuidRegex.test(id));
+        query = query.in('id', validIncludeIds);
+      }
+      if (params.excludeBookIds && params.excludeBookIds.length > 0) {
+        const validExcludeIds = params.excludeBookIds.filter((id) => uuidRegex.test(id));
+        if (validExcludeIds.length > 0) {
+          query = query.not('id', 'in', `(${validExcludeIds.join(',')})`);
+        }
+      }
+
+      // Pencarian judul / penulis / ISBN
       if (params.searchQuery?.trim()) {
         const q = params.searchQuery.trim();
         query = query.or(`title.ilike.%${q}%,author.ilike.%${q}%,isbn.ilike.%${q}%`);
       }
 
-      query = query.order('created_at', { ascending: false }).range(from, to);
+      // Pengurutan
+      switch (params.sortBy) {
+        case 'title_asc':
+          query = query.order('title', { ascending: true }).order('created_at', { ascending: false });
+          break;
+        case 'title_desc':
+          query = query.order('title', { ascending: false }).order('created_at', { ascending: false });
+          break;
+        case 'year_desc':
+          query = query
+            .order('publication_year', { ascending: false, nullsFirst: false })
+            .order('created_at', { ascending: false });
+          break;
+        case 'year_asc':
+          query = query
+            .order('publication_year', { ascending: true, nullsFirst: false })
+            .order('created_at', { ascending: false });
+          break;
+        case 'ddc_asc':
+          query = query
+            .order('ddc_number', { ascending: true, nullsFirst: false })
+            .order('title', { ascending: true });
+          break;
+        case 'newest':
+        default:
+          query = query.order('created_at', { ascending: false });
+          break;
+      }
+
+      query = query.range(from, to);
 
       const { data, count, error } = await query;
       if (error) {
@@ -286,6 +354,53 @@ export const catalogService = {
       };
     } catch (err) {
       return { books: [], count: 0, error: err instanceof Error ? err.message : 'Gagal memuat buku' };
+    }
+  },
+
+  async getPublishedLanguages(): Promise<string[]> {
+    const supabase = getSupabaseClient();
+    if (!supabase) return [];
+
+    try {
+      const { data, error } = await supabase
+        .from('books')
+        .select('language')
+        .eq('status', 'published')
+        .is('deleted_at', null);
+
+      if (error || !data) return [];
+
+      const unique = new Set<string>();
+      for (const row of data as Array<{ language?: string | null }>) {
+        const clean = (row.language || '').trim();
+        if (clean) unique.add(clean);
+      }
+      return Array.from(unique).sort((a, b) => a.localeCompare(b));
+    } catch {
+      return [];
+    }
+  },
+
+  async getBooksByIds(ids: string[]): Promise<Book[]> {
+    const supabase = getSupabaseClient();
+    if (!supabase || ids.length === 0) return [];
+
+    const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    const validIds = Array.from(new Set(ids)).filter((id) => uuidRegex.test(id));
+    if (validIds.length === 0) return [];
+
+    try {
+      const { data, error } = await supabase
+        .from('books')
+        .select('*, category:categories(*)')
+        .in('id', validIds)
+        .eq('status', 'published')
+        .is('deleted_at', null);
+
+      if (error || !data) return [];
+      return data as Book[];
+    } catch {
+      return [];
     }
   },
 

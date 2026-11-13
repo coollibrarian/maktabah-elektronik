@@ -190,4 +190,137 @@ test('catalogService DDC Master Reference L1 cache & pre-computed metadata membe
   assert.deepEqual(pageParsed, { pdfPage: '42', wordPage: '18' });
 });
 
+test('classifyBookReadStatus, filterBooksByReadStatus & countBooksByReadStatus: mengklasifikasikan Belum Dibaca, Sedang Dibaca, dan Selesai dengan akurat', async () => {
+  const {
+    classifyBookReadStatus,
+    filterBooksByReadStatus,
+    countBooksByReadStatus,
+    getBookIdsByReadStatus
+  } = await import('./catalog-helpers');
 
+  const sampleBooks = [
+    { id: 'book-unread-1' },
+    { id: 'book-unread-reset' },
+    { id: 'book-progress-1' },
+    { id: 'book-completed-1' }
+  ];
+
+  const progressMap = {
+    'book-unread-reset': { page: 1, totalPages: 100, progressPercent: 0, isCompleted: false },
+    'book-progress-1': { page: 24, totalPages: 100, progressPercent: 24, isCompleted: false },
+    'book-completed-1': { page: 100, totalPages: 100, progressPercent: 100, isCompleted: true }
+  };
+
+  assert.equal(classifyBookReadStatus(undefined), 'unread');
+  assert.equal(classifyBookReadStatus(progressMap['book-unread-reset']), 'unread');
+  assert.equal(classifyBookReadStatus(progressMap['book-progress-1']), 'in_progress');
+  assert.equal(classifyBookReadStatus(progressMap['book-completed-1']), 'completed');
+
+  const counts = countBooksByReadStatus(sampleBooks, progressMap);
+  assert.deepEqual(counts, {
+    all: 4,
+    unread: 2,
+    in_progress: 1,
+    completed: 1
+  });
+
+  assert.deepEqual(
+    filterBooksByReadStatus(sampleBooks, progressMap, 'unread').map((b) => b.id),
+    ['book-unread-1', 'book-unread-reset']
+  );
+  assert.deepEqual(
+    filterBooksByReadStatus(sampleBooks, progressMap, 'in_progress').map((b) => b.id),
+    ['book-progress-1']
+  );
+  assert.deepEqual(
+    filterBooksByReadStatus(sampleBooks, progressMap, 'completed').map((b) => b.id),
+    ['book-completed-1']
+  );
+
+  assert.deepEqual(getBookIdsByReadStatus(progressMap, 'in_progress'), {
+    includeBookIds: ['book-progress-1']
+  });
+  assert.deepEqual(getBookIdsByReadStatus(progressMap, 'completed'), {
+    includeBookIds: ['book-completed-1']
+  });
+  assert.deepEqual(getBookIdsByReadStatus(progressMap, 'unread'), {
+    excludeBookIds: ['book-progress-1', 'book-completed-1']
+  });
+});
+
+test('getContinueReadingStripItems: membatasi maks 4 buku aktif dan mengurutkan berdasarkan waktu baca terbaru', async () => {
+  const { getContinueReadingStripItems } = await import('./catalog-helpers');
+
+  const books = [
+    { id: 'b1' },
+    { id: 'b2' },
+    { id: 'b3' },
+    { id: 'b4' },
+    { id: 'b5' },
+    { id: 'b6-done' },
+    { id: 'b7-unread' }
+  ];
+
+  const progressMap = {
+    b1: { page: 10, progressPercent: 10, updatedAt: '2026-11-01T10:00:00Z' },
+    b2: { page: 20, progressPercent: 20, updatedAt: '2026-11-05T10:00:00Z' },
+    b3: { page: 30, progressPercent: 30, updatedAt: '2026-11-03T10:00:00Z' },
+    b4: { page: 40, progressPercent: 40, updatedAt: '2026-11-04T10:00:00Z' },
+    b5: { page: 50, progressPercent: 50, updatedAt: '2026-11-02T10:00:00Z' },
+    'b6-done': { page: 100, progressPercent: 100, isCompleted: true, updatedAt: '2026-11-06T10:00:00Z' },
+    'b7-unread': { page: 1, progressPercent: 0, updatedAt: '2026-11-07T10:00:00Z' }
+  };
+
+  const strip = getContinueReadingStripItems(books, progressMap, 4);
+  assert.equal(strip.length, 4);
+  assert.deepEqual(
+    strip.map((item) => item.book.id),
+    ['b2', 'b4', 'b3', 'b5']
+  );
+});
+
+test('hasActiveDiscoverFilters, formatBookLanguageLabel & getVisiblePaginationPages: bekerja konsisten untuk Discover desktop 12 buku/halaman', async () => {
+  const {
+    hasActiveDiscoverFilters,
+    formatBookLanguageLabel,
+    getVisiblePaginationPages,
+    calculatePagination
+  } = await import('./catalog-helpers');
+
+  assert.equal(
+    hasActiveDiscoverFilters({
+      searchQuery: '',
+      selectedCategory: 'all',
+      selectedLanguage: 'all',
+      selectedDdcClass: 'all',
+      selectedReadStatus: 'all',
+      sortBy: 'newest'
+    }),
+    false
+  );
+
+  assert.equal(
+    hasActiveDiscoverFilters({
+      searchQuery: '',
+      selectedCategory: 'all',
+      selectedLanguage: 'ar',
+      selectedDdcClass: 'all',
+      selectedReadStatus: 'all',
+      sortBy: 'newest'
+    }),
+    true
+  );
+
+  assert.equal(formatBookLanguageLabel('id', true), 'Bahasa Indonesia');
+  assert.equal(formatBookLanguageLabel('ar', true), 'Bahasa Arab');
+  assert.equal(formatBookLanguageLabel('en', false), 'English');
+
+  const desktopPageCalc = calculatePagination({ totalItems: 30, currentPage: 2, pageSize: 12 });
+  assert.equal(desktopPageCalc.totalPages, 3);
+  assert.equal(desktopPageCalc.startIndex, 12);
+  assert.equal(desktopPageCalc.endIndex, 24);
+
+  assert.deepEqual(getVisiblePaginationPages(1, 5), [1, 2, 3, 4, 5]);
+  assert.deepEqual(getVisiblePaginationPages(5, 10), [1, 'ellipsis', 4, 5, 6, 'ellipsis', 10]);
+  assert.deepEqual(getVisiblePaginationPages(1, 10), [1, 2, 'ellipsis', 10]);
+});

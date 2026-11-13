@@ -164,3 +164,211 @@ export function compareDdcCodes(a: string, b: string): number {
 
   return codeA.localeCompare(codeB, undefined, { numeric: true });
 }
+
+export type BookReadStatus = 'unread' | 'in_progress' | 'completed';
+export type BookReadStatusFilter = 'all' | BookReadStatus;
+export type DiscoverSortOption =
+  | 'newest'
+  | 'title_asc'
+  | 'title_desc'
+  | 'year_desc'
+  | 'year_asc'
+  | 'ddc_asc';
+
+export interface ReadingProgressLike {
+  bookId?: string;
+  page: number;
+  totalPages?: number;
+  progressPercent: number;
+  isCompleted?: boolean;
+  updatedAt?: string;
+}
+
+/**
+ * Mengklasifikasikan status baca satu buku berdasarkan catatan progresnya.
+ * - completed: selesai 100% atau isCompleted === true
+ * - in_progress: sedang dibaca (progressPercent > 0 atau page > 1) dan belum selesai
+ * - unread: belum pernah dibaca atau progres di-reset
+ */
+export function classifyBookReadStatus(
+  progress?: ReadingProgressLike | null
+): BookReadStatus {
+  if (!progress) return 'unread';
+  if (progress.isCompleted || progress.progressPercent >= 100) {
+    return 'completed';
+  }
+  if (progress.progressPercent > 0 || progress.page > 1) {
+    return 'in_progress';
+  }
+  return 'unread';
+}
+
+export function filterBooksByReadStatus<T extends { id: string }>(
+  books: T[],
+  progressMap: Record<string, ReadingProgressLike | undefined>,
+  filter: BookReadStatusFilter
+): T[] {
+  if (filter === 'all') return books;
+  return books.filter((book) => classifyBookReadStatus(progressMap[book.id]) === filter);
+}
+
+export function countBooksByReadStatus<T extends { id: string }>(
+  books: T[],
+  progressMap: Record<string, ReadingProgressLike | undefined>
+): Record<BookReadStatusFilter, number> {
+  const counts: Record<BookReadStatusFilter, number> = {
+    all: books.length,
+    unread: 0,
+    in_progress: 0,
+    completed: 0
+  };
+  for (const book of books) {
+    const status = classifyBookReadStatus(progressMap[book.id]);
+    counts[status] += 1;
+  }
+  return counts;
+}
+
+/**
+ * Mengambil ID buku yang berstatus sedang dibaca atau selesai dari peta progres pengguna
+ * untuk kebutuhan filter Status Baca server-side di Discover.
+ */
+export function getBookIdsByReadStatus(
+  progressMap: Record<string, ReadingProgressLike | undefined>,
+  status: BookReadStatus
+): { includeBookIds?: string[]; excludeBookIds?: string[] } {
+  const entries = Object.entries(progressMap);
+  if (status === 'in_progress') {
+    return {
+      includeBookIds: entries
+        .filter(([, p]) => classifyBookReadStatus(p) === 'in_progress')
+        .map(([id]) => id)
+    };
+  }
+  if (status === 'completed') {
+    return {
+      includeBookIds: entries
+        .filter(([, p]) => classifyBookReadStatus(p) === 'completed')
+        .map(([id]) => id)
+    };
+  }
+  // unread: semua buku yang TIDAK sedang dibaca maupun selesai
+  const startedOrDoneIds = entries
+    .filter(([, p]) => classifyBookReadStatus(p) !== 'unread')
+    .map(([id]) => id);
+  return {
+    excludeBookIds: startedOrDoneIds
+  };
+}
+
+/**
+ * Menyusun daftar maksimal N buku "Lanjutkan Membaca" untuk strip puncak Discover,
+ * diurutkan dari waktu baca paling baru (updatedAt descending).
+ */
+export function getContinueReadingStripItems<
+  T extends { id: string },
+  P extends ReadingProgressLike = ReadingProgressLike
+>(
+  books: T[],
+  progressMap: Record<string, P | undefined>,
+  limit = 4
+): Array<{ book: T; progress: P }> {
+  const bookMap = new Map<string, T>();
+  for (const b of books) {
+    bookMap.set(b.id, b);
+  }
+
+  return Object.entries(progressMap)
+    .filter(([bookId, prog]) => Boolean(prog && bookMap.has(bookId) && classifyBookReadStatus(prog) === 'in_progress'))
+    .sort((a, b) => {
+      const timeA = a[1]?.updatedAt ? new Date(a[1].updatedAt).getTime() : 0;
+      const timeB = b[1]?.updatedAt ? new Date(b[1].updatedAt).getTime() : 0;
+      return timeB - timeA;
+    })
+    .slice(0, Math.max(1, limit))
+    .map(([bookId, prog]) => ({
+      book: bookMap.get(bookId)!,
+      progress: prog!
+    }));
+}
+
+export function hasActiveDiscoverFilters(state: {
+  searchQuery: string;
+  selectedCategory: string;
+  selectedLanguage: string;
+  selectedDdcClass: string;
+  selectedReadStatus: BookReadStatusFilter;
+  sortBy: DiscoverSortOption;
+}): boolean {
+  return Boolean(
+    state.searchQuery.trim() ||
+      state.selectedCategory !== 'all' ||
+      state.selectedLanguage !== 'all' ||
+      state.selectedDdcClass !== 'all' ||
+      state.selectedReadStatus !== 'all' ||
+      state.sortBy !== 'newest'
+  );
+}
+
+export function formatBookLanguageLabel(rawLanguage: string, isIndonesian: boolean): string {
+  const clean = (rawLanguage || '').trim();
+  const normalized = clean.toLowerCase();
+  if (normalized === 'id' || normalized === 'ind' || normalized === 'indonesia' || normalized === 'indonesian') {
+    return isIndonesian ? 'Bahasa Indonesia' : 'Indonesian';
+  }
+  if (normalized === 'ar' || normalized === 'ara' || normalized === 'arab' || normalized === 'arabic') {
+    return isIndonesian ? 'Bahasa Arab' : 'Arabic';
+  }
+  if (normalized === 'en' || normalized === 'eng' || normalized === 'english' || normalized === 'inggris') {
+    return isIndonesian ? 'Bahasa Inggris' : 'English';
+  }
+  if (normalized === 'ms' || normalized === 'may' || normalized === 'melayu' || normalized === 'malay') {
+    return isIndonesian ? 'Bahasa Melayu' : 'Malay';
+  }
+  return clean || (isIndonesian ? 'Lainnya' : 'Other');
+}
+
+export function extractDdcMainClassDigit(ddcCode?: string | null): string | null {
+  const trimmed = (ddcCode || '').trim();
+  if (!trimmed) return null;
+  const firstChar = trimmed.charAt(0);
+  if (firstChar >= '0' && firstChar <= '9') {
+    return firstChar;
+  }
+  return null;
+}
+
+/**
+ * Menghasilkan daftar nomor halaman + elipsis untuk pagination desktop agar ringkas dan mudah diklik.
+ */
+export function getVisiblePaginationPages(
+  currentPage: number,
+  totalPages: number
+): Array<number | 'ellipsis'> {
+  if (totalPages <= 1) return [1];
+  if (totalPages <= 7) {
+    return Array.from({ length: totalPages }, (_, idx) => idx + 1);
+  }
+
+  const safeCurrent = Math.min(Math.max(1, currentPage), totalPages);
+  const pages: Array<number | 'ellipsis'> = [1];
+
+  const windowStart = Math.max(2, safeCurrent - 1);
+  const windowEnd = Math.min(totalPages - 1, safeCurrent + 1);
+
+  if (windowStart > 2) {
+    pages.push('ellipsis');
+  }
+
+  for (let p = windowStart; p <= windowEnd; p += 1) {
+    pages.push(p);
+  }
+
+  if (windowEnd < totalPages - 1) {
+    pages.push('ellipsis');
+  }
+
+  pages.push(totalPages);
+  return pages;
+}
+

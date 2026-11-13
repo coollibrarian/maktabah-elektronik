@@ -23,6 +23,178 @@ export function calculateZoom(currentScale: number, delta: number, min: number =
   return Number(clamped.toFixed(2));
 }
 
+export interface PanOffset {
+  x: number;
+  y: number;
+}
+
+/**
+ * Membatasi pergeseran (pan) teks saat mode Zoom In aktif di dalam wadah buku berukuran tetap,
+ * sehingga konten terfokus jelas tanpa mengubah ukuran/bentuk luar buku atau keluar dari frame.
+ */
+export function clampPanOffset(
+  panX: number,
+  panY: number,
+  viewportWidth: number,
+  viewportHeight: number,
+  zoom: number
+): PanOffset {
+  if (zoom <= 1 || viewportWidth <= 0 || viewportHeight <= 0) {
+    return { x: 0, y: 0 };
+  }
+  const maxX = Math.max(0, (viewportWidth * (zoom - 1)) / 2);
+  const maxY = Math.max(0, (viewportHeight * (zoom - 1)) / 2);
+  return {
+    x: Math.max(-maxX, Math.min(maxX, panX)),
+    y: Math.max(-maxY, Math.min(maxY, panY)),
+  };
+}
+
+/**
+ * Menghitung level zoom fokus teks baru dari rasio jarak dua jari (Pinch-to-Zoom Mobile).
+ */
+export function calculatePinchZoom(
+  startZoom: number,
+  startDistance: number,
+  currentDistance: number,
+  min: number = 1.0,
+  max: number = 3.0
+): number {
+  if (startDistance <= 0 || currentDistance <= 0) {
+    return Math.max(min, Math.min(max, Number(startZoom.toFixed(2))));
+  }
+  const raw = startZoom * (currentDistance / startDistance);
+  const clamped = Math.max(min, Math.min(max, raw));
+  return Number(clamped.toFixed(3));
+}
+
+/**
+ * Menjaga titik fokus di bawah dua jari / ketukan ganda tetap berada di posisi yang sama
+ * saat skala fokus teks berubah di dalam wadah buku berukuran tetap.
+ */
+export function calculateFocalPanOffset(
+  oldPanX: number,
+  oldPanY: number,
+  oldZoom: number,
+  newZoom: number,
+  focalOffsetX: number,
+  focalOffsetY: number,
+  viewportWidth: number,
+  viewportHeight: number
+): PanOffset {
+  if (newZoom <= 1 || oldZoom <= 0) {
+    return { x: 0, y: 0 };
+  }
+  const ratio = newZoom / oldZoom;
+  const nextX = focalOffsetX * (1 - ratio) + oldPanX * ratio;
+  const nextY = focalOffsetY * (1 - ratio) + oldPanY * ratio;
+  return clampPanOffset(nextX, nextY, viewportWidth, viewportHeight, newZoom);
+}
+
+export interface PdfOutlineNode {
+  id: string;
+  title: string;
+  pageNumber: number | null;
+  level: number;
+}
+
+/**
+ * Menentukan ID item Daftar Isi yang sedang aktif berdasarkan nomor halaman saat ini.
+ */
+export function findActiveOutlineItemId(
+  items: PdfOutlineNode[],
+  currentPage: number
+): string | null {
+  let activeId: string | null = null;
+  for (const item of items) {
+    if (item.pageNumber !== null && item.pageNumber <= currentPage) {
+      activeId = item.id;
+    }
+  }
+  return activeId;
+}
+
+export interface InBookSearchMatch {
+  id: string;
+  pageNumber: number;
+  matchIndex: number;
+  before: string;
+  match: string;
+  after: string;
+}
+
+const ARABIC_DIACRITIC_REGEX = /[\u064B-\u065F\u0670\u0640]/;
+
+export function normalizeSearchText(text: string, ignoreArabicDiacritics: boolean = true): string {
+  const collapsed = text.replace(/\s+/g, ' ').trim().toLowerCase();
+  if (!ignoreArabicDiacritics) return collapsed;
+  return collapsed.replace(/[\u064B-\u065F\u0670\u0640]/g, '');
+}
+
+/**
+ * Mengekstrak cuplikan konteks kalimat untuk setiap kata kunci yang ditemukan pada suatu halaman PDF.
+ * Mendukung pencarian teks Latin maupun Arab (dengan toleransi harakat).
+ */
+export function extractSearchSnippets(
+  pageText: string,
+  query: string,
+  pageNumber: number,
+  maxMatchesPerPage: number = 5,
+  contextRadius: number = 38
+): InBookSearchMatch[] {
+  const cleanOriginal = pageText.replace(/\s+/g, ' ').trim();
+  const normalizedQuery = normalizeSearchText(query, true);
+  if (!cleanOriginal || normalizedQuery.length < 2) return [];
+
+  const normalizedChars: string[] = [];
+  const origIdxMap: number[] = [];
+
+  for (let i = 0; i < cleanOriginal.length; i++) {
+    const ch = cleanOriginal[i];
+    if (ARABIC_DIACRITIC_REGEX.test(ch)) {
+      continue;
+    }
+    normalizedChars.push(ch.toLowerCase());
+    origIdxMap.push(i);
+  }
+
+  const normalizedPage = normalizedChars.join('');
+  const results: InBookSearchMatch[] = [];
+  let cursor = 0;
+  let matchCount = 0;
+
+  while (cursor <= normalizedPage.length - normalizedQuery.length && matchCount < maxMatchesPerPage) {
+    const foundIdx = normalizedPage.indexOf(normalizedQuery, cursor);
+    if (foundIdx === -1) break;
+
+    const origStart = origIdxMap[foundIdx];
+    let origEnd = origIdxMap[foundIdx + normalizedQuery.length - 1] + 1;
+    while (origEnd < cleanOriginal.length && ARABIC_DIACRITIC_REGEX.test(cleanOriginal[origEnd])) {
+      origEnd++;
+    }
+
+    const sliceStart = Math.max(0, origStart - contextRadius);
+    const sliceEnd = Math.min(cleanOriginal.length, origEnd + contextRadius);
+
+    const beforePrefix = sliceStart > 0 ? '…' : '';
+    const afterSuffix = sliceEnd < cleanOriginal.length ? '…' : '';
+
+    results.push({
+      id: `p${pageNumber}-m${matchCount}-${foundIdx}`,
+      pageNumber,
+      matchIndex: matchCount,
+      before: `${beforePrefix}${cleanOriginal.slice(sliceStart, origStart)}`,
+      match: cleanOriginal.slice(origStart, origEnd),
+      after: `${cleanOriginal.slice(origEnd, sliceEnd)}${afterSuffix}`,
+    });
+
+    matchCount++;
+    cursor = foundIdx + normalizedQuery.length;
+  }
+
+  return results;
+}
+
 export function calculateReadingProgress(currentPage: number, totalPages: number): number {
   if (totalPages <= 0) return 0;
   const percent = Math.round((currentPage / totalPages) * 100);

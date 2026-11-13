@@ -15,6 +15,8 @@ import {
   Loader2,
   Filter,
   Check,
+  ArrowUpDown,
+  ChevronLeft,
   ChevronRight,
   Sun,
   Moon,
@@ -35,12 +37,26 @@ import { getSyncCachedCoverUrl, resolveBookCoverSignedUrl } from '../common/Book
 import { Category3DShelfStack } from '../librarian/Category3DShelfStack';
 import { CategoryOpenFolderModal } from '../librarian/CategoryOpenFolderModal';
 import { Member3DBookShelf } from './Member3DBookShelf';
+import { DiscoverContinueReadingStrip } from './DiscoverContinueReadingStrip';
 import { categoryColorService } from '../../services/categoryColorService';
 import { MemberDashboardView } from './MemberDashboardView';
 import { AppFooter } from '../common/AppFooter';
 import { catalogService } from '../../services/catalogService';
+import { DDC_MAIN_CLASSES } from '../../services/ddcReaderService';
 import { readingProgressService, BookReadingProgress } from '../../services/readingProgressService';
 import { Book, Category } from '../../types/database';
+import {
+  BookReadStatusFilter,
+  DiscoverSortOption,
+  classifyBookReadStatus,
+  countBooksByReadStatus,
+  filterBooksByReadStatus,
+  formatBookLanguageLabel,
+  getBookIdsByReadStatus,
+  getContinueReadingStripItems,
+  getVisiblePaginationPages,
+  hasActiveDiscoverFilters
+} from '../../lib/catalog-helpers';
 import { triggerMaktabahRefresh } from '../../lib/navigation-helpers';
 import { Sparkles } from 'lucide-react';
 import { MobileScreenScrollButtons } from '../common/MobileScreenScrollButtons';
@@ -56,17 +72,27 @@ export function MemberShell() {
   const [desktopSidebarOpen, setDesktopSidebarOpen] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
+  const [selectedLanguage, setSelectedLanguage] = useState<string>('all');
+  const [selectedDdcClass, setSelectedDdcClass] = useState<string>('all');
+  const [selectedReadStatus, setSelectedReadStatus] = useState<BookReadStatusFilter>('all');
+  const [sortBy, setSortBy] = useState<DiscoverSortOption>('newest');
+  const [libraryReadStatusFilter, setLibraryReadStatusFilter] = useState<BookReadStatusFilter>('all');
   const [discoverPage, setDiscoverPage] = useState(1);
+  const [totalDiscoverCount, setTotalDiscoverCount] = useState(0);
+  const [availableLanguages, setAvailableLanguages] = useState<string[]>([]);
+  const [continueReadingBooks, setContinueReadingBooks] = useState<Book[]>([]);
   const [categoriesPage, setCategoriesPage] = useState(1);
   const [libraryPage, setLibraryPage] = useState(1);
   const [favouritesPage, setFavouritesPage] = useState(1);
-  const [isTabletViewport, setIsTabletViewport] = useState(false);
+  const [isDesktopViewport, setIsDesktopViewport] = useState(() =>
+    typeof window !== 'undefined' ? window.innerWidth >= 1024 : true
+  );
   const [openedMemberFolder, setOpenedMemberFolder] = useState<(Category & { book_count?: number }) | null>(null);
   const mainScrollRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     const checkViewport = () => {
-      setIsTabletViewport(window.innerWidth >= 640 && window.innerWidth < 1024);
+      setIsDesktopViewport(window.innerWidth >= 1024);
     };
     checkViewport();
     window.addEventListener('resize', checkViewport);
@@ -75,7 +101,7 @@ export function MemberShell() {
 
   useEffect(() => {
     setDiscoverPage(1);
-  }, [searchQuery, selectedCategory]);
+  }, [searchQuery, selectedCategory, selectedLanguage, selectedDdcClass, selectedReadStatus, sortBy, isDesktopViewport]);
 
   const cycleTheme = () => {
     if (theme === 'light') setTheme('brown');
@@ -110,13 +136,8 @@ export function MemberShell() {
   useEffect(() => {
     setReadingProgressMap(readingProgressService.getAllProgress(user?.id));
 
-    const handleProgressUpdated = (e: any) => {
-      if (e.detail?.bookId) {
-        setReadingProgressMap(prev => ({
-          ...prev,
-          [e.detail.bookId]: e.detail
-        }));
-      }
+    const handleProgressUpdated = () => {
+      setReadingProgressMap(readingProgressService.getAllProgress(user?.id));
     };
 
     window.addEventListener('maktabah:reading_progress_updated', handleProgressUpdated);
@@ -170,17 +191,68 @@ export function MemberShell() {
     }
   };
 
-  // Muat data buku dan kategori
+  const discoverPageSize = isDesktopViewport ? 12 : 4;
+
+  // Muat daftar bahasa katalog terbit secara terpisah agar dropdown bahasa selalu lengkap lintas halaman
+  useEffect(() => {
+    let isMounted = true;
+    catalogService.getPublishedLanguages().then((langs) => {
+      if (isMounted) setAvailableLanguages(langs);
+    });
+    return () => {
+      isMounted = false;
+    };
+  }, [user?.id]);
+
+  // Muat buku yang sedang dibaca untuk strip "Lanjutkan Membaca" di puncak Discover (maks 4 buku aktif)
+  useEffect(() => {
+    let isMounted = true;
+    const inProgressIds = Object.entries(readingProgressMap)
+      .filter(([, prog]) => classifyBookReadStatus(prog) === 'in_progress')
+      .sort((a, b) => {
+        const tA = a[1]?.updatedAt ? new Date(a[1].updatedAt).getTime() : 0;
+        const tB = b[1]?.updatedAt ? new Date(b[1].updatedAt).getTime() : 0;
+        return tB - tA;
+      })
+      .slice(0, 8)
+      .map(([id]) => id);
+
+    if (inProgressIds.length === 0) {
+      setContinueReadingBooks([]);
+      return;
+    }
+
+    catalogService.getBooksByIds(inProgressIds).then((fetched) => {
+      if (!isMounted) return;
+      setContinueReadingBooks(fetched);
+    });
+
+    return () => {
+      isMounted = false;
+    };
+  }, [readingProgressMap]);
+
+  // Muat data buku terpaginasi dan kategori
   const loadData = async () => {
     setLoadingCatalog(true);
     setCatalogError(null);
     try {
+      const readStatusIdFilter =
+        selectedReadStatus !== 'all'
+          ? getBookIdsByReadStatus(readingProgressMap, selectedReadStatus)
+          : {};
+
       const [bookRes, catRes] = await Promise.all([
         catalogService.getBooks({
           categoryId: selectedCategory,
           searchQuery,
+          language: selectedLanguage,
+          ddcMainClass: selectedDdcClass,
+          sortBy,
+          ...readStatusIdFilter,
           status: 'published', // Pemustaka HANYA bisa membaca status published
-          pageSize: 50
+          page: discoverPage,
+          pageSize: discoverPageSize
         }),
         catalogService.getCategoriesWithBookCounts('published')
       ]);
@@ -189,6 +261,7 @@ export function MemberShell() {
         setCatalogError(bookRes.error);
       } else {
         setBooks(bookRes.books);
+        setTotalDiscoverCount(bookRes.count);
 
         // Ambil signed URLs untuk covers secara ter-batch (mencegah N+1 re-render saat scroll)
         const booksWithCover = bookRes.books.filter(b => Boolean(b.cover_path));
@@ -229,15 +302,53 @@ export function MemberShell() {
     }
   };
 
+  const progressFilterKey =
+    selectedReadStatus === 'all'
+      ? 'all'
+      : Object.entries(readingProgressMap)
+          .map(([id, p]) => `${id}:${classifyBookReadStatus(p)}`)
+          .sort()
+          .join('|');
+
   useEffect(() => {
     loadData();
-  }, [selectedCategory, searchQuery, user?.id]);
+  }, [
+    selectedCategory,
+    searchQuery,
+    selectedLanguage,
+    selectedDdcClass,
+    selectedReadStatus,
+    sortBy,
+    discoverPage,
+    discoverPageSize,
+    progressFilterKey,
+    user?.id
+  ]);
 
   useEffect(() => {
     if (user?.id && (activeMenu === 'library' || activeMenu === 'favourites')) {
       loadCollections(user.id);
     }
   }, [activeMenu, user?.id]);
+
+  const handleDiscoverPageChange = (nextPage: number) => {
+    const totalPages = Math.max(1, Math.ceil(totalDiscoverCount / discoverPageSize));
+    const bounded = Math.min(Math.max(1, nextPage), totalPages);
+    setDiscoverPage(bounded);
+    if (mainScrollRef.current) {
+      mainScrollRef.current.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  };
+
+  const resetAllDiscoverFilters = () => {
+    setSearchQuery('');
+    setSelectedCategory('all');
+    setSelectedLanguage('all');
+    setSelectedDdcClass('all');
+    setSelectedReadStatus('all');
+    setSortBy('newest');
+    setDiscoverPage(1);
+  };
 
   const showToast = (msg: string) => {
     setCollectionMsg(msg);
@@ -590,58 +701,140 @@ export function MemberShell() {
             <span>{collectionMsg}</span>
           </div>
         )}
-        {/* Header Pencarian (SEO) & Filter Kategori: Hanya tampil di menu Discover */}
-        {activeMenu === 'discover' && (
-          <div className="flex flex-row items-center justify-between gap-2 mb-2.5 lg:mb-6 shrink-0">
-            <div className="relative flex-1 sm:max-w-md">
-              <Search className="w-3.5 h-3.5 lg:w-4 lg:h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder={t('searchBookPlaceholder')}
-                className="w-full pl-8 lg:pl-10 pr-7 lg:pr-9 py-1.5 lg:py-2.5 rounded-xl lg:rounded-2xl bg-white border border-[#2EAF90]/20 text-[11px] lg:text-xs text-[#0D3222] focus:outline-none focus:border-[#166554] focus:ring-1 focus:ring-[#166554] shadow-xs placeholder:text-gray-400"
-              />
-              {searchQuery && (
-                <button
-                  onClick={() => setSearchQuery('')}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-full text-gray-400 hover:text-gray-700 hover:bg-gray-100"
-                  title={t('reset')}
-                >
-                  <X className="w-3 h-3 lg:w-3.5 lg:h-3.5" />
-                </button>
-              )}
-            </div>
+        {/* Header Pencarian, Filter Tambahan & Pengurutan: Hanya tampil di menu Discover */}
+        {activeMenu === 'discover' && (() => {
+          const isFilterActive = hasActiveDiscoverFilters({
+            searchQuery,
+            selectedCategory,
+            selectedLanguage,
+            selectedDdcClass,
+            selectedReadStatus,
+            sortBy
+          });
 
-            <div className="flex items-center space-x-1.5 lg:space-x-2 text-xs text-[#2E5244] shrink-0">
-              <span className="hidden sm:inline">{t('categoryFilterLabel')}</span>
-              <select
-                value={selectedCategory}
-                onChange={(e) => setSelectedCategory(e.target.value)}
-                className="py-1.5 lg:py-2 px-2.5 lg:px-3 rounded-xl bg-white border border-[#2EAF90]/20 text-[11px] lg:text-xs font-medium text-[#0D3222] focus:outline-none focus:border-[#166554] max-w-[130px] sm:max-w-none"
-              >
-                <option value="all">{t('allCategories')}</option>
-                {categories.map((c) => (
-                  <option key={c.id} value={c.id}>{c.name}</option>
-                ))}
-              </select>
+          return (
+            <div className="space-y-2.5 mb-3 lg:mb-5 shrink-0">
+              {/* Baris Utama: Pencarian + Pengurutan + Reset */}
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div className="relative flex-1 sm:max-w-md min-w-0">
+                  <Search className="w-3.5 h-3.5 lg:w-4 lg:h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder={t('searchBookPlaceholder')}
+                    className="w-full min-h-[40px] pl-8 lg:pl-10 pr-8 lg:pr-9 py-1.5 lg:py-2 rounded-xl bg-white border border-[#2EAF90]/25 text-xs text-[#0D3222] focus:outline-none focus:border-[#166554] focus:ring-1 focus:ring-[#166554] shadow-2xs placeholder:text-gray-400"
+                  />
+                  {searchQuery && (
+                    <button
+                      type="button"
+                      onClick={() => setSearchQuery('')}
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-full text-gray-400 hover:text-gray-700 hover:bg-gray-100 cursor-pointer"
+                      title={t('reset')}
+                      aria-label={t('reset')}
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
 
-              {(searchQuery || selectedCategory !== 'all') && (
-                <button
-                  onClick={() => {
-                    setSearchQuery('');
-                    setSelectedCategory('all');
-                  }}
-                  className="py-1.5 lg:py-2 px-2.5 lg:px-3 rounded-xl bg-[#166554]/10 text-[#166554] hover:bg-[#166554]/20 text-[11px] lg:text-xs font-semibold flex items-center space-x-1 transition-all shrink-0"
-                  title={t('resetFilters')}
+                <div className="flex items-center justify-between sm:justify-end gap-2 shrink-0">
+                  <label className="flex items-center gap-1.5 text-xs text-[#2E5244] min-w-0">
+                    <ArrowUpDown className="w-3.5 h-3.5 text-[#166554] shrink-0" />
+                    <span className="hidden md:inline whitespace-nowrap">
+                      {isIndonesian ? 'Urutkan:' : 'Sort:'}
+                    </span>
+                    <select
+                      aria-label={isIndonesian ? 'Urutkan katalog buku' : 'Sort book catalog'}
+                      value={sortBy}
+                      onChange={(e) => setSortBy(e.target.value as DiscoverSortOption)}
+                      className="min-h-[40px] py-1.5 px-2.5 lg:px-3 rounded-xl bg-white border border-[#2EAF90]/25 text-xs font-medium text-[#0D3222] focus:outline-none focus:border-[#166554] cursor-pointer"
+                    >
+                      <option value="newest">{isIndonesian ? 'Terbaru' : 'Newest'}</option>
+                      <option value="title_asc">{isIndonesian ? 'Judul (A–Z)' : 'Title (A–Z)'}</option>
+                      <option value="title_desc">{isIndonesian ? 'Judul (Z–A)' : 'Title (Z–A)'}</option>
+                      <option value="year_desc">{isIndonesian ? 'Tahun Terbit Terbaru' : 'Year (Newest)'}</option>
+                      <option value="year_asc">{isIndonesian ? 'Tahun Terbit Terlama' : 'Year (Oldest)'}</option>
+                      <option value="ddc_asc">{isIndonesian ? 'Notasi DDC (000–999)' : 'DDC Notation (000–999)'}</option>
+                    </select>
+                  </label>
+
+                  {isFilterActive && (
+                    <button
+                      type="button"
+                      onClick={resetAllDiscoverFilters}
+                      className="min-h-[40px] py-1.5 px-3 rounded-xl bg-[#166554]/10 text-[#166554] hover:bg-[#166554] hover:text-white text-xs font-semibold flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                      title={t('resetFilters')}
+                    >
+                      <RotateCcw className="w-3.5 h-3.5 shrink-0" />
+                      <span>{t('resetFilters')}</span>
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {/* Baris Filter Sekunder: Kategori, Bahasa, Kelas DDC Utama, Status Baca */}
+              <div className="flex items-center gap-2 overflow-x-auto pb-1 sm:pb-0 sm:flex-wrap shelf-scrollbar">
+                <span className="hidden lg:inline-flex items-center gap-1 text-[11px] font-semibold text-[#2E5244] whitespace-nowrap shrink-0">
+                  <Filter className="w-3 h-3 text-[#166554]" />
+                  <span>{isIndonesian ? 'Filter:' : 'Filters:'}</span>
+                </span>
+
+                <select
+                  aria-label={t('categoryFilterLabel')}
+                  value={selectedCategory}
+                  onChange={(e) => setSelectedCategory(e.target.value)}
+                  className="min-h-[38px] py-1.5 px-2.5 rounded-xl bg-white border border-[#2EAF90]/25 text-xs font-medium text-[#0D3222] focus:outline-none focus:border-[#166554] shrink-0 cursor-pointer"
                 >
-                  <RotateCcw className="w-3 h-3 lg:w-3.5 lg:h-3.5 text-[#2EAF90]" />
-                  <span className="hidden sm:inline">{t('resetFilters')}</span>
-                </button>
-              )}
+                  <option value="all">{t('allCategories')}</option>
+                  {categories.map((c) => (
+                    <option key={c.id} value={c.id}>{c.name}</option>
+                  ))}
+                </select>
+
+                <select
+                  aria-label={isIndonesian ? 'Filter Bahasa Naskah' : 'Filter Language'}
+                  value={selectedLanguage}
+                  onChange={(e) => setSelectedLanguage(e.target.value)}
+                  className="min-h-[38px] py-1.5 px-2.5 rounded-xl bg-white border border-[#2EAF90]/25 text-xs font-medium text-[#0D3222] focus:outline-none focus:border-[#166554] shrink-0 cursor-pointer"
+                >
+                  <option value="all">{isIndonesian ? 'Semua Bahasa' : 'All Languages'}</option>
+                  {availableLanguages.map((lang) => (
+                    <option key={lang} value={lang}>
+                      {formatBookLanguageLabel(lang, isIndonesian)}
+                    </option>
+                  ))}
+                </select>
+
+                <select
+                  aria-label={isIndonesian ? 'Filter Kelas DDC Utama' : 'Filter DDC Main Class'}
+                  value={selectedDdcClass}
+                  onChange={(e) => setSelectedDdcClass(e.target.value)}
+                  className="min-h-[38px] py-1.5 px-2.5 rounded-xl bg-white border border-[#2EAF90]/25 text-xs font-medium text-[#0D3222] focus:outline-none focus:border-[#166554] shrink-0 cursor-pointer"
+                >
+                  <option value="all">{isIndonesian ? 'Semua Kelas DDC' : 'All DDC Classes'}</option>
+                  {DDC_MAIN_CLASSES.map((mc) => (
+                    <option key={mc.code} value={mc.code.charAt(0)}>
+                      {mc.code} · {isIndonesian ? mc.titleId : mc.titleEn}
+                    </option>
+                  ))}
+                </select>
+
+                <select
+                  aria-label={isIndonesian ? 'Filter Status Baca' : 'Filter Reading Status'}
+                  value={selectedReadStatus}
+                  onChange={(e) => setSelectedReadStatus(e.target.value as BookReadStatusFilter)}
+                  className="min-h-[38px] py-1.5 px-2.5 rounded-xl bg-white border border-[#2EAF90]/25 text-xs font-medium text-[#0D3222] focus:outline-none focus:border-[#166554] shrink-0 cursor-pointer"
+                >
+                  <option value="all">{isIndonesian ? 'Semua Status Baca' : 'All Reading Status'}</option>
+                  <option value="unread">{isIndonesian ? 'Belum Dibaca' : 'Unread'}</option>
+                  <option value="in_progress">{isIndonesian ? 'Sedang Dibaca' : 'In Progress'}</option>
+                  <option value="completed">{isIndonesian ? 'Selesai Dibaca' : 'Completed'}</option>
+                </select>
+              </div>
             </div>
-          </div>
-        )}
+          );
+        })()}
 
         {/* View Dashboard */}
         {activeMenu === 'dashboard' && (
@@ -656,37 +849,64 @@ export function MemberShell() {
 
         {/* View Discover */}
         {activeMenu === 'discover' && (() => {
-          const mobilePageSize = 4;
-          const totalMobilePages = Math.max(1, Math.ceil(books.length / mobilePageSize));
-          const safeDiscoverPage = Math.min(discoverPage, totalMobilePages);
-          const mobileBooks = books.slice((safeDiscoverPage - 1) * mobilePageSize, safeDiscoverPage * mobilePageSize);
+          const totalPages = Math.max(1, Math.ceil(totalDiscoverCount / discoverPageSize));
+          const safeDiscoverPage = Math.min(discoverPage, totalPages);
+          const rangeStart = totalDiscoverCount === 0 ? 0 : (safeDiscoverPage - 1) * discoverPageSize + 1;
+          const rangeEnd = Math.min(safeDiscoverPage * discoverPageSize, totalDiscoverCount);
+          const isFilterActive = hasActiveDiscoverFilters({
+            searchQuery,
+            selectedCategory,
+            selectedLanguage,
+            selectedDdcClass,
+            selectedReadStatus,
+            sortBy
+          });
+          const continueItems = isFilterActive
+            ? []
+            : getContinueReadingStripItems(continueReadingBooks, readingProgressMap, 4);
+          const visibleDesktopPages = getVisiblePaginationPages(safeDiscoverPage, totalPages);
 
           return (
-            <div className="w-full flex-1 flex flex-col justify-between gap-2.5 sm:gap-4 lg:gap-6 min-h-0">
-              <div className="flex items-center justify-between gap-2 mb-0.5 lg:mb-0 shrink-0">
+            <div className="w-full flex-1 flex flex-col justify-between gap-3 sm:gap-4 lg:gap-5 min-h-0">
+              {/* Strip Lanjutkan Membaca di Puncak Discover (Otomatis sembunyi saat pencarian/filter aktif) */}
+              {!isFilterActive && continueItems.length > 0 && (
+                <DiscoverContinueReadingStrip
+                  items={continueItems}
+                  onReadBook={handleReadBook}
+                  onSelectBook={setSelectedBookForDetail}
+                  isIndonesian={isIndonesian}
+                />
+              )}
+
+              <div className="flex items-center justify-between gap-2 shrink-0">
                 <div className="min-w-0">
-                  <h2 className="text-base sm:text-lg lg:text-2xl font-bold text-[#166554] tracking-tight truncate">{t('discoverTitle')}</h2>
-                  <p className="hidden sm:block text-[11px] lg:text-xs text-[#2E5244] mt-0.5 truncate">
+                  <h2 className="text-base sm:text-lg lg:text-2xl font-bold font-serif text-[#166554] tracking-tight truncate">
+                    {t('discoverTitle')}
+                  </h2>
+                  <p className="hidden sm:block text-xs text-[#2E5244] mt-0.5 truncate">
                     {t('discoverSubtitle')}
                   </p>
                 </div>
-                <span className="text-[10px] sm:text-xs font-semibold text-[#166554] bg-[#166554]/10 px-2.5 py-1 rounded-full border border-[#166554]/20 shrink-0">
-                  {books.length} {t('readyBooksBadge')}
+                <span className="text-xs font-mono tabular-nums font-semibold text-[#2E5244] whitespace-nowrap shrink-0">
+                  {totalDiscoverCount} {t('readyBooksBadge')}
                 </span>
               </div>
 
               {/* Banner Indikator Kategori Terpilih */}
               {selectedCategory !== 'all' && (
-                <div className="p-2 lg:p-3.5 px-3 lg:px-4 mb-2 lg:mb-0 rounded-xl lg:rounded-2xl bg-[#166554]/10 border border-[#166554]/20 flex items-center justify-between gap-2 text-[11px] lg:text-xs text-[#166554] shadow-2xs shrink-0">
+                <div className="p-2 lg:p-3 px-3 lg:px-4 rounded-xl bg-[#166554]/10 border border-[#166554]/20 flex items-center justify-between gap-2 text-xs text-[#166554] shrink-0">
                   <div className="flex items-center space-x-1.5 min-w-0">
                     <Tag className="w-3.5 h-3.5 text-[#2EAF90] shrink-0" />
                     <span className="truncate">
-                      {t('displayingCategory')} <strong>{categories.find(c => c.id === selectedCategory)?.name || selectedCategory}</strong> ({books.length})
+                      {t('displayingCategory')}{' '}
+                      <strong>{categories.find(c => c.id === selectedCategory)?.name || selectedCategory}</strong>{' '}
+                      <span className="font-mono tabular-nums">({totalDiscoverCount})</span>
                     </span>
                   </div>
                   <button
+                    type="button"
                     onClick={() => setSelectedCategory('all')}
-                    className="py-1 px-2.5 rounded-lg bg-white border border-[#166554]/30 hover:bg-[#166554] hover:text-white transition-all font-semibold text-[10px] flex items-center space-x-1 shrink-0 shadow-2xs"
+                    className="py-1 px-2.5 rounded-lg bg-white border border-[#166554]/30 hover:bg-[#166554] hover:text-white transition-colors font-semibold text-[11px] flex items-center space-x-1 shrink-0 cursor-pointer"
                   >
                     <RotateCcw className="w-3 h-3 text-[#2EAF90]" />
                     <span>{t('showAllCategories')}</span>
@@ -695,57 +915,89 @@ export function MemberShell() {
               )}
 
               {catalogError && (
-                <div className="p-3 lg:p-4 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 text-xs flex items-center space-x-2 shrink-0">
-                  <AlertCircle className="w-4 h-4 text-amber-700 shrink-0" />
-                  <span>{catalogError}</span>
+                <div className="p-3 lg:p-4 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 text-xs flex items-center justify-between gap-3 shrink-0">
+                  <div className="flex items-center space-x-2 min-w-0">
+                    <AlertCircle className="w-4 h-4 text-amber-700 shrink-0" />
+                    <span className="truncate">{catalogError}</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => loadData()}
+                    className="px-3 py-1.5 rounded-lg bg-amber-900 text-white text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer"
+                  >
+                    {isIndonesian ? 'Coba Lagi' : 'Retry'}
+                  </button>
+                </div>
+              )}
+
+              {/* Loading Skeleton State (menjaga stabilitas tata letak saat perpindahan halaman/filter) */}
+              {loadingCatalog && books.length === 0 && (
+                <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3.5 lg:gap-4 flex-1">
+                  {Array.from({ length: discoverPageSize }).map((_, idx) => (
+                    <div
+                      key={`discover-skeleton-${idx}`}
+                      className="rounded-2xl bg-white border border-[#2EAF90]/20 p-3 space-y-2.5 animate-pulse min-h-[220px] lg:min-h-[300px]"
+                    >
+                      <div className="h-4 w-20 bg-stone-200 rounded" />
+                      <div className="h-32 lg:h-48 w-full bg-stone-100 rounded-xl" />
+                      <div className="h-3.5 w-3/4 bg-stone-200 rounded" />
+                      <div className="h-3 w-1/2 bg-stone-100 rounded" />
+                    </div>
+                  ))}
                 </div>
               )}
 
               {/* Empty State Riil & Filtered Empty State */}
               {!loadingCatalog && books.length === 0 && (
-                <div className="flex-1 flex flex-col items-center justify-center p-6 lg:p-12 rounded-3xl bg-white border border-[#2EAF90]/20 text-center space-y-2.5 shadow-sm">
+                <div className="flex-1 flex flex-col items-center justify-center p-6 lg:p-12 rounded-2xl bg-white border border-[#2EAF90]/20 text-center space-y-3 shadow-2xs">
                   <div className="w-12 h-12 rounded-2xl bg-[#FAF7F0] flex items-center justify-center mx-auto text-[#166554]">
                     <BookOpen className="w-6 h-6 text-[#2EAF90]" />
                   </div>
-                  {searchQuery || selectedCategory !== 'all' ? (
+                  {isFilterActive ? (
                     <>
-                      <h3 className="text-sm lg:text-base font-bold text-[#0D3222]">Tidak Ada Buku yang Cocok</h3>
+                      <h3 className="text-sm lg:text-base font-bold font-serif text-[#0D3222]">
+                        {isIndonesian ? 'Tidak Ada Buku yang Cocok' : 'No Matching Books Found'}
+                      </h3>
                       <p className="text-xs text-[#2E5244] max-w-md mx-auto leading-relaxed">
-                        Tidak ditemukan koleksi naskah dengan kata kunci <code className="font-mono font-semibold bg-gray-100 px-1 py-0.5 rounded">{searchQuery || 'kategori terpilih'}</code>.
+                        {isIndonesian
+                          ? 'Tidak ditemukan koleksi naskah yang sesuai dengan kombinasi pencarian, filter, atau status baca saat ini.'
+                          : 'No manuscripts match your current search, filters, or reading status selection.'}
                       </p>
                       <button
-                        onClick={() => {
-                          setSearchQuery('');
-                          setSelectedCategory('all');
-                        }}
-                        className="py-1.5 px-3.5 rounded-xl bg-[#166554] text-white text-xs font-bold inline-flex items-center space-x-1.5 hover:bg-[#0D3222] transition-all"
+                        type="button"
+                        onClick={resetAllDiscoverFilters}
+                        className="py-2 px-4 rounded-xl bg-[#166554] text-white text-xs font-bold inline-flex items-center space-x-1.5 hover:bg-[#0D3222] transition-colors cursor-pointer"
                       >
                         <RotateCcw className="w-3.5 h-3.5 text-[#2EAF90]" />
-                        <span>Bersihkan Filter</span>
+                        <span>{isIndonesian ? 'Bersihkan Filter' : 'Clear Filters'}</span>
                       </button>
                     </>
                   ) : (
                     <>
-                      <h3 className="text-sm lg:text-base font-bold text-[#0D3222]">Belum Ada Buku Diterbitkan</h3>
+                      <h3 className="text-sm lg:text-base font-bold font-serif text-[#0D3222]">
+                        {isIndonesian ? 'Belum Ada Buku Diterbitkan' : 'No Published Books Yet'}
+                      </h3>
                       <p className="text-xs text-[#2E5244] max-w-md mx-auto leading-relaxed">
-                        Buku yang berstatus <code className="font-mono font-semibold bg-gray-100 px-1 py-0.5 rounded">published</code> akan tampil di sini.
+                        {isIndonesian
+                          ? 'Buku yang berstatus published akan tampil di katalog ini.'
+                          : 'Books with published status will appear in this catalog.'}
                       </p>
                     </>
                   )}
                 </div>
               )}
 
-              {/* Grid Kartu Buku 3D: Mobile/Tablet Paginated (4 Buku 2x2 Tanpa Ruang Kosong), Desktop 4 Kolom */}
+              {/* Grid Kartu Buku 3D: Mobile/Tablet 4 Buku (2x2), Desktop 12 Buku (3 baris x 4 kolom) + Pagination */}
               {books.length > 0 && (
-                <>
-                  {/* Mobile & Tablet (< 1024px) 2x2 Full-Height Grid (4 Buku per Tampilan) */}
+                <div className="flex-1 flex flex-col justify-between gap-3 lg:gap-5 min-h-0">
+                  {/* Mobile & Tablet (< 1024px): 4 Buku per halaman dari server-side query */}
                   <div
-                    key={`discover-page-${safeDiscoverPage}`}
+                    key={`discover-mobile-page-${safeDiscoverPage}`}
                     className={`lg:hidden flex-1 min-h-0 overflow-hidden grid grid-cols-2 ${
-                      mobileBooks.length <= 2 ? 'grid-rows-1' : 'grid-rows-2'
-                    } gap-2.5 sm:gap-3.5 animate-slide-smooth`}
+                      books.length <= 2 ? 'grid-rows-1' : 'grid-rows-2'
+                    } gap-2.5 sm:gap-3.5 animate-slide-smooth ${loadingCatalog ? 'opacity-60 transition-opacity' : ''}`}
                   >
-                    {mobileBooks.map((b) => (
+                    {books.map((b) => (
                       <Book3DCard
                         key={b.id}
                         book={b}
@@ -762,32 +1014,37 @@ export function MemberShell() {
                   </div>
 
                   {/* Mobile & Tablet Pagination Bar */}
-                  {totalMobilePages > 1 && (
-                    <div className="lg:hidden relative z-20 flex items-center justify-between px-3 py-1.5 bg-white rounded-xl border border-[#2EAF90]/30 shadow-2xs shrink-0 mt-2">
+                  {totalPages > 1 && (
+                    <div className="lg:hidden relative z-20 flex items-center justify-between px-3 py-2 bg-white rounded-xl border border-[#2EAF90]/30 shadow-2xs shrink-0">
                       <button
                         type="button"
-                        onClick={() => setDiscoverPage(p => Math.max(1, p - 1))}
-                        disabled={safeDiscoverPage <= 1}
-                        className="px-3 py-1 rounded-lg bg-[#FAF7F0] text-[#166554] font-bold text-xs disabled:opacity-40 cursor-pointer"
+                        onClick={() => handleDiscoverPageChange(safeDiscoverPage - 1)}
+                        disabled={safeDiscoverPage <= 1 || loadingCatalog}
+                        className="px-3 py-1.5 rounded-lg bg-[#FAF7F0] text-[#166554] font-bold text-xs disabled:opacity-40 cursor-pointer whitespace-nowrap"
                       >
                         ← {isIndonesian ? 'Sebelumnya' : 'Prev'}
                       </button>
-                      <span className="text-[11px] font-mono font-bold text-[#2E5244]">
-                        {isIndonesian ? 'Hal' : 'Page'} {safeDiscoverPage} / {totalMobilePages}
+                      <span className="text-xs font-mono tabular-nums font-bold text-[#2E5244]">
+                        {isIndonesian ? 'Hal' : 'Page'} {safeDiscoverPage} / {totalPages}
                       </span>
                       <button
                         type="button"
-                        onClick={() => setDiscoverPage(p => Math.min(totalMobilePages, p + 1))}
-                        disabled={safeDiscoverPage >= totalMobilePages}
-                        className="px-3 py-1 rounded-lg bg-[#166554] text-[#2EAF90] font-bold text-xs disabled:opacity-40 cursor-pointer"
+                        onClick={() => handleDiscoverPageChange(safeDiscoverPage + 1)}
+                        disabled={safeDiscoverPage >= totalPages || loadingCatalog}
+                        className="px-3 py-1.5 rounded-lg bg-[#166554] text-[#2EAF90] font-bold text-xs disabled:opacity-40 cursor-pointer whitespace-nowrap"
                       >
                         {isIndonesian ? 'Selanjutnya' : 'Next'} →
                       </button>
                     </div>
                   )}
 
-                  {/* Desktop (>= 1024px) 4-Column Grid */}
-                  <div className="hidden lg:grid lg:grid-cols-4 gap-4">
+                  {/* Desktop (>= 1024px): 12 Buku per halaman (3 baris x 4 kolom) */}
+                  <div
+                    key={`discover-desktop-page-${safeDiscoverPage}`}
+                    className={`hidden lg:grid lg:grid-cols-4 gap-4 animate-slide-smooth ${
+                      loadingCatalog ? 'opacity-60 transition-opacity' : ''
+                    }`}
+                  >
                     {books.map((b) => (
                       <Book3DCard
                         key={b.id}
@@ -803,7 +1060,70 @@ export function MemberShell() {
                       />
                     ))}
                   </div>
-                </>
+
+                  {/* Desktop Pagination Bar */}
+                  <div className="hidden lg:flex items-center justify-between gap-4 px-4 py-3 bg-white rounded-2xl border border-[#2EAF90]/25 shadow-2xs shrink-0">
+                    <p className="text-xs text-[#2E5244] font-mono tabular-nums">
+                      {isIndonesian
+                        ? `Menampilkan ${rangeStart}–${rangeEnd} dari ${totalDiscoverCount} buku`
+                        : `Showing ${rangeStart}–${rangeEnd} of ${totalDiscoverCount} books`}
+                    </p>
+
+                    {totalPages > 1 && (
+                      <nav
+                        aria-label={isIndonesian ? 'Navigasi halaman katalog' : 'Catalog pagination'}
+                        className="flex items-center gap-1.5"
+                      >
+                        <button
+                          type="button"
+                          onClick={() => handleDiscoverPageChange(safeDiscoverPage - 1)}
+                          disabled={safeDiscoverPage <= 1 || loadingCatalog}
+                          className="min-h-[36px] px-3 py-1.5 rounded-xl bg-[#FAF7F0] hover:bg-[#166554]/10 border border-[#2EAF90]/25 text-xs font-semibold text-[#166554] disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap"
+                        >
+                          <ChevronLeft className="w-3.5 h-3.5" />
+                          <span>{isIndonesian ? 'Sebelumnya' : 'Previous'}</span>
+                        </button>
+
+                        {visibleDesktopPages.map((item, idx) =>
+                          item === 'ellipsis' ? (
+                            <span
+                              key={`ellipsis-${idx}`}
+                              className="px-2 text-xs font-mono text-[#2E5244]"
+                              aria-hidden="true"
+                            >
+                              …
+                            </span>
+                          ) : (
+                            <button
+                              key={`page-${item}`}
+                              type="button"
+                              onClick={() => handleDiscoverPageChange(item)}
+                              disabled={loadingCatalog}
+                              aria-current={item === safeDiscoverPage ? 'page' : undefined}
+                              className={`min-w-[36px] min-h-[36px] px-2.5 py-1.5 rounded-xl text-xs font-mono tabular-nums font-bold transition-colors cursor-pointer ${
+                                item === safeDiscoverPage
+                                  ? 'bg-[#166554] text-[#2EAF90] shadow-xs'
+                                  : 'bg-[#FAF7F0] text-[#0D3222] hover:bg-[#166554]/10 border border-[#2EAF90]/20'
+                              }`}
+                            >
+                              {item}
+                            </button>
+                          )
+                        )}
+
+                        <button
+                          type="button"
+                          onClick={() => handleDiscoverPageChange(safeDiscoverPage + 1)}
+                          disabled={safeDiscoverPage >= totalPages || loadingCatalog}
+                          className="min-h-[36px] px-3 py-1.5 rounded-xl bg-[#166554] hover:bg-[#0D3222] text-xs font-semibold text-[#2EAF90] disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap"
+                        >
+                          <span>{isIndonesian ? 'Selanjutnya' : 'Next'}</span>
+                          <ChevronRight className="w-3.5 h-3.5" />
+                        </button>
+                      </nav>
+                    )}
+                  </div>
+                </div>
               )}
             </div>
           );
@@ -899,38 +1219,126 @@ export function MemberShell() {
           );
         })()}
 
-        {/* View My Library (Menggunakan Rak Perpustakaan 3D Serupa dengan Categories) */}
+        {/* View My Library (Menggunakan Rak Perpustakaan 3D + Filter Status Baca) */}
         {activeMenu === 'library' && (() => {
-          const displayedLib = libraryBooks.length > 0 
-            ? libraryBooks 
+          const displayedLib = libraryBooks.length > 0
+            ? libraryBooks
             : books.filter(b => libraryBookIds.includes(b.id));
+          const libraryStatusCounts = countBooksByReadStatus(displayedLib, readingProgressMap);
+          const filteredLib = filterBooksByReadStatus(
+            displayedLib,
+            readingProgressMap,
+            libraryReadStatusFilter
+          );
+
+          const statusTabs: Array<{ key: BookReadStatusFilter; label: string; count: number }> = [
+            {
+              key: 'all',
+              label: isIndonesian ? 'Semua' : 'All',
+              count: libraryStatusCounts.all
+            },
+            {
+              key: 'unread',
+              label: isIndonesian ? 'Belum Dibaca' : 'Unread',
+              count: libraryStatusCounts.unread
+            },
+            {
+              key: 'in_progress',
+              label: isIndonesian ? 'Sedang Dibaca' : 'In Progress',
+              count: libraryStatusCounts.in_progress
+            },
+            {
+              key: 'completed',
+              label: isIndonesian ? 'Selesai' : 'Completed',
+              count: libraryStatusCounts.completed
+            }
+          ];
 
           return (
-            <div className="w-full flex-1 flex flex-col justify-between gap-3 sm:gap-4 lg:gap-6 min-h-0">
-              <div className="flex items-center justify-between gap-2 mb-0.5 lg:mb-0 shrink-0">
+            <div className="w-full flex-1 flex flex-col justify-between gap-3 sm:gap-4 lg:gap-5 min-h-0">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 mb-0.5 lg:mb-0 shrink-0">
                 <div>
-                  <h2 className="text-base sm:text-xl lg:text-2xl font-bold text-[#166554] tracking-tight">{t('navMyLibrary')}</h2>
+                  <h2 className="text-base sm:text-xl lg:text-2xl font-bold font-serif text-[#166554] tracking-tight">
+                    {t('navMyLibrary')}
+                  </h2>
                   <p className="hidden sm:block text-xs text-[#2E5244] mt-0.5">
                     {t('myLibrarySubtitle')}
                   </p>
                 </div>
-                <span className="text-[10px] sm:text-xs font-semibold text-[#166554] bg-[#166554]/10 px-2.5 py-1 rounded-full border border-[#166554]/20 shrink-0">
-                  {displayedLib.length} {isIndonesian ? 'Buku Tersimpan' : 'Saved Books'}
+                <span className="text-xs font-mono tabular-nums font-semibold text-[#2E5244] whitespace-nowrap shrink-0">
+                  {filteredLib.length} / {displayedLib.length} {isIndonesian ? 'buku tersimpan' : 'saved books'}
                 </span>
               </div>
 
+              {displayedLib.length > 0 && (
+                <div
+                  role="tablist"
+                  aria-label={isIndonesian ? 'Filter status baca My Library' : 'My Library reading status filter'}
+                  className="flex items-center gap-1.5 p-1 rounded-xl bg-white border border-[#2EAF90]/25 overflow-x-auto shelf-scrollbar shrink-0 w-full sm:w-fit"
+                >
+                  {statusTabs.map((tab) => {
+                    const isActive = libraryReadStatusFilter === tab.key;
+                    return (
+                      <button
+                        key={tab.key}
+                        type="button"
+                        role="tab"
+                        aria-selected={isActive}
+                        onClick={() => setLibraryReadStatusFilter(tab.key)}
+                        className={`min-h-[38px] px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 flex items-center gap-1.5 cursor-pointer ${
+                          isActive
+                            ? 'bg-[#166554] text-[#2EAF90] shadow-xs'
+                            : 'text-[#2E5244] hover:bg-[#FAF7F0] hover:text-[#0D3222]'
+                        }`}
+                      >
+                        <span>{tab.label}</span>
+                        <span
+                          className={`font-mono tabular-nums text-[11px] ${
+                            isActive ? 'text-white/90' : 'text-[#2E5244]/75'
+                          }`}
+                        >
+                          {tab.count}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
               {displayedLib.length === 0 ? (
-                <div className="flex-1 flex flex-col items-center justify-center p-6 lg:p-12 rounded-3xl bg-white border border-[#2EAF90]/20 text-center space-y-3 shadow-sm">
+                <div className="flex-1 flex flex-col items-center justify-center p-6 lg:p-12 rounded-2xl bg-white border border-[#2EAF90]/20 text-center space-y-3 shadow-2xs">
                   <Bookmark className="w-10 h-10 text-[#2EAF90] mx-auto" />
-                  <h3 className="text-base font-bold text-[#0D3222]">{t('myLibraryEmptyTitle')}</h3>
+                  <h3 className="text-base font-bold font-serif text-[#0D3222]">{t('myLibraryEmptyTitle')}</h3>
                   <p className="text-xs text-[#2E5244] max-w-md mx-auto leading-relaxed">
                     {t('myLibraryEmptyDesc')}
                   </p>
                 </div>
+              ) : filteredLib.length === 0 ? (
+                <div className="flex-1 flex flex-col items-center justify-center p-6 lg:p-12 rounded-2xl bg-white border border-[#2EAF90]/20 text-center space-y-3 shadow-2xs">
+                  <BookmarkCheck className="w-10 h-10 text-[#2EAF90] mx-auto" />
+                  <h3 className="text-base font-bold font-serif text-[#0D3222]">
+                    {isIndonesian
+                      ? `Belum Ada Buku Berstatus "${statusTabs.find(tb => tb.key === libraryReadStatusFilter)?.label}"`
+                      : `No "${statusTabs.find(tb => tb.key === libraryReadStatusFilter)?.label}" Books Yet`}
+                  </h3>
+                  <p className="text-xs text-[#2E5244] max-w-md mx-auto leading-relaxed">
+                    {isIndonesian
+                      ? 'Ubah tab status baca di atas atau lanjutkan membaca koleksi Anda untuk memperbarui progres.'
+                      : 'Switch the reading status tab above or keep reading your saved books to update progress.'}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setLibraryReadStatusFilter('all')}
+                    className="py-2 px-4 rounded-xl bg-[#166554] text-white text-xs font-bold inline-flex items-center gap-1.5 hover:bg-[#0D3222] transition-colors cursor-pointer"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5 text-[#2EAF90]" />
+                    <span>{isIndonesian ? 'Tampilkan Semua Koleksi' : 'Show All Saved Books'}</span>
+                  </button>
+                </div>
               ) : (
                 <Member3DBookShelf
                   mode="library"
-                  books={displayedLib}
+                  books={filteredLib}
                   libraryBookIds={libraryBookIds}
                   favouriteBookIds={favouriteBookIds}
                   readingProgressMap={readingProgressMap}
