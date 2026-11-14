@@ -1,10 +1,16 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { ShieldCheck, Sparkles, ArrowRight } from 'lucide-react';
+import { ShieldCheck, Sparkles, ArrowRight, Loader2 } from 'lucide-react';
 import { useLanguage } from '../../contexts/LanguageContext';
 import { MaktabahLogo } from './MaktabahLogo';
+import {
+  LOGIN_ANIMATION_WEBM_NOBG_URL,
+  LOGIN_ANIMATION_MP4_CLEAN_URL,
+  CachedLoginVideo,
+  getCachedLoginVideo,
+  preloadLoginTransitionVideo,
+} from '../../lib/loginTransitionPreload';
 
-export const LOGIN_ANIMATION_WEBM_NOBG_URL = '/assets/aistudio/login_animation_3d_nobg.webm';
-export const LOGIN_ANIMATION_MP4_CLEAN_URL = '/assets/aistudio/Gemini_video_Loading_Login_Page_No_Background_6532fdf1.mp4';
+export { LOGIN_ANIMATION_WEBM_NOBG_URL, LOGIN_ANIMATION_MP4_CLEAN_URL };
 
 interface BookOpeningTransitionProps {
   role?: 'member' | 'librarian' | null;
@@ -22,6 +28,8 @@ export function BookOpeningTransition({
   const [isFadingOut, setIsFadingOut] = useState(false);
   const [videoReady, setVideoReady] = useState(false);
   const [useCanvasKeyer, setUseCanvasKeyer] = useState(false);
+  const [preloadedVideo, setPreloadedVideo] = useState<CachedLoginVideo | null>(() => getCachedLoginVideo());
+  const [streamFallback, setStreamFallback] = useState(false);
 
   const startTimeRef = useRef<number | null>(null);
   const animFrameRef = useRef<number | null>(null);
@@ -57,8 +65,35 @@ export function BookOpeningTransition({
   }, [durationMs]);
 
   useEffect(() => {
+    if (preloadedVideo || streamFallback) return;
+    let active = true;
+    let timedOut = false;
+    const timeoutId = window.setTimeout(() => {
+      if (active) {
+        timedOut = true;
+        setStreamFallback(true);
+      }
+    }, 1800);
+
+    preloadLoginTransitionVideo().then((res) => {
+      if (!active) return;
+      window.clearTimeout(timeoutId);
+      if (res && !timedOut) {
+        setPreloadedVideo(res);
+      } else if (!timedOut) {
+        setStreamFallback(true);
+      }
+    });
+
+    return () => {
+      active = false;
+      window.clearTimeout(timeoutId);
+    };
+  }, [preloadedVideo, streamFallback]);
+
+  useEffect(() => {
     const video = videoRef.current;
-    if (!video) return;
+    if (!video || (!preloadedVideo && !streamFallback)) return;
 
     video.muted = true;
     video.playsInline = true;
@@ -66,11 +101,12 @@ export function BookOpeningTransition({
 
     // Deteksi apakah browser memakai fallback MP4 (mis. Safari/iOS yang belum mendukung WebM VP9 alpha)
     const detectModeAndPlay = () => {
-      const src = video.currentSrc || '';
+      const src = video.currentSrc || video.src || '';
       const isSafariUa =
         typeof navigator !== 'undefined' &&
         /^((?!chrome|chromium|android|crios|fxios).)*safari/i.test(navigator.userAgent);
-      const needsCanvasKey = src.endsWith('.mp4') || isSafariUa;
+      const needsCanvasKey =
+        preloadedVideo?.format === 'mp4' || src.endsWith('.mp4') || isSafariUa;
       setUseCanvasKeyer(needsCanvasKey);
       setVideoReady(true);
 
@@ -86,6 +122,7 @@ export function BookOpeningTransition({
       detectModeAndPlay();
     }
     video.addEventListener('loadeddata', detectModeAndPlay);
+    video.addEventListener('canplay', detectModeAndPlay);
     const p = video.play();
     if (p && typeof p.catch === 'function') {
       p.catch(() => {});
@@ -93,8 +130,9 @@ export function BookOpeningTransition({
 
     return () => {
       video.removeEventListener('loadeddata', detectModeAndPlay);
+      video.removeEventListener('canplay', detectModeAndPlay);
     };
-  }, []);
+  }, [preloadedVideo, streamFallback]);
 
   // Real-time black-background keyer khusus saat fallback MP4 (Safari/iOS) aktif
   useEffect(() => {
@@ -273,34 +311,50 @@ export function BookOpeningTransition({
         />
 
         <div className="relative w-full h-full max-w-[360px] sm:max-w-[520px] md:max-w-[620px] lg:max-w-[680px] max-h-full flex items-center justify-center">
+          {/* Indikator singkat bila buffer video belum selesai pada koneksi sangat lambat */}
+          {!videoReady && (
+            <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-0">
+              <div className="w-12 h-12 rounded-full border border-[#2EAF90]/35 bg-[#0D3222]/60 flex items-center justify-center">
+                <Loader2 className="w-5 h-5 animate-spin text-[#2EAF90]" />
+              </div>
+            </div>
+          )}
+
           {/* Elemen Video 3D Transparan (WebM VP9 yuva420p Native Alpha + MP4 Fallback) */}
-          <video
-            ref={videoRef}
-            autoPlay
-            muted
-            playsInline
-            preload="auto"
-            onPlaying={() => setVideoReady(true)}
-            className={`w-full h-full object-contain pointer-events-none select-none transition-opacity duration-300 ${
-              useCanvasKeyer
-                ? 'opacity-0 absolute inset-0 m-auto'
-                : videoReady
-                ? 'opacity-100 relative z-10'
-                : 'opacity-0 relative z-10'
-            }`}
-            style={{
-              filter: 'drop-shadow(0 12px 24px rgba(6, 28, 19, 0.32))',
-            }}
-          >
-            <source src={LOGIN_ANIMATION_WEBM_NOBG_URL} type="video/webm" />
-            <source src={LOGIN_ANIMATION_MP4_CLEAN_URL} type="video/mp4" />
-          </video>
+          {(preloadedVideo || streamFallback) && (
+            <video
+              ref={videoRef}
+              src={preloadedVideo ? preloadedVideo.blobUrl : undefined}
+              autoPlay
+              muted
+              playsInline
+              preload="auto"
+              onPlaying={() => setVideoReady(true)}
+              className={`w-full h-full object-contain pointer-events-none select-none transition-opacity duration-150 ${
+                useCanvasKeyer
+                  ? 'opacity-0 absolute inset-0 m-auto'
+                  : videoReady
+                  ? 'opacity-100 relative z-10'
+                  : 'opacity-0 relative z-10'
+              }`}
+              style={{
+                filter: 'drop-shadow(0 12px 24px rgba(6, 28, 19, 0.32))',
+              }}
+            >
+              {!preloadedVideo && (
+                <>
+                  <source src={LOGIN_ANIMATION_WEBM_NOBG_URL} type="video/webm" />
+                  <source src={LOGIN_ANIMATION_MP4_CLEAN_URL} type="video/mp4" />
+                </>
+              )}
+            </video>
+          )}
 
           {/* Canvas Keyer Khusus Safari/iOS Fallback */}
           {useCanvasKeyer && (
             <canvas
               ref={canvasRef}
-              className={`w-full h-full object-contain pointer-events-none select-none relative z-10 transition-opacity duration-300 ${
+              className={`w-full h-full object-contain pointer-events-none select-none relative z-10 transition-opacity duration-150 ${
                 videoReady ? 'opacity-100' : 'opacity-0'
               }`}
               style={{

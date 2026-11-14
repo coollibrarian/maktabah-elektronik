@@ -1,7 +1,8 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { Layers, ShieldCheck } from 'lucide-react';
 import { useLanguage } from '../../contexts/LanguageContext';
 import { MaktabahLogo } from '../common/MaktabahLogo';
+import { scheduleLoginTransitionPreload } from '../../lib/loginTransitionPreload';
 
 interface AuthCardLayoutProps {
   children: React.ReactNode;
@@ -19,6 +20,10 @@ export function AuthCardLayout({
   customRightPanel
 }: AuthCardLayoutProps) {
   const { isIndonesian } = useLanguage();
+
+  useEffect(() => {
+    scheduleLoginTransitionPreload();
+  }, []);
 
   const badge = rightBadgeText || (isIndonesian ? 'Pusat Naskah & E-Book Terkurasi' : 'Curated Manuscript & E-Book Center');
   const title = rightTitle || (isIndonesian ? 'Selamat Datang di Maktabah Elektronik' : 'Welcome to Maktabah Elektronik');

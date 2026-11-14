@@ -14,6 +14,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { useLanguage } from '../../contexts/LanguageContext';
 import { LanguageSwitcher } from '../common/LanguageSwitcher';
 import { validateEmail, validatePassword } from '../../lib/auth-validation';
+import { preloadLoginTransitionVideo } from '../../lib/loginTransitionPreload';
 
 interface LoginFormProps {
   onNavigateToRegister: () => void;
@@ -68,10 +69,11 @@ export function LoginForm({
 
     setIsSubmitting(true);
     try {
-      // Pasang bendera transisi SEBELUM memanggil signIn agar siap saat auth listener memicu render ulang
+      // Pasang bendera transisi & pastikan preload video berjalan paralel saat kredensial diverifikasi
       try {
         sessionStorage.setItem('maktabah_login_transition', 'true');
       } catch {}
+      void preloadLoginTransitionVideo();
 
       const res = await signIn(email, password);
       if (!res.success) {
