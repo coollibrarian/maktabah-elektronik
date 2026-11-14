@@ -13,8 +13,7 @@ import {
   RefreshCw,
   CheckCircle2,
   Tag,
-  Printer,
-  Download
+  Printer
 } from 'lucide-react';
 import { catalogService } from '../../services/catalogService';
 import { BookActivity } from '../../types/database';
@@ -132,7 +131,7 @@ export function ActivityManagement() {
     }
     return {
       label: action,
-      color: 'text-stone-700 bg-stone-100 border-stone-200'
+      color: 'text-gray-700 bg-gray-100 border-gray-200'
     };
   };
 
@@ -150,7 +149,7 @@ export function ActivityManagement() {
         <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
           <button
             onClick={() => setShowReportModal(true)}
-            className="p-1.5 sm:px-3 sm:py-1.5 rounded-xl border border-[#2EAF90]/30 bg-white text-[#166554] text-[11px] sm:text-xs font-semibold hover:bg-gray-50 flex items-center space-x-1.5 transition-colors shadow-xs cursor-pointer"
+            className="p-1.5 sm:px-3 sm:py-1.5 rounded-xl border border-[#2EAF90]/25 bg-white text-[#166554] text-[11px] sm:text-xs font-semibold hover:bg-gray-50 flex items-center space-x-1.5 transition-colors cursor-pointer"
             title={language === 'en' ? 'Print or download catalog activity log journal' : 'Cetak atau unduh jurnal log aktivitas katalog'}
           >
             <Printer className="w-3.5 h-3.5 text-[#2EAF90]" />
@@ -160,14 +159,14 @@ export function ActivityManagement() {
           <button
             onClick={handleManualSync}
             disabled={syncing || loading}
-            className="p-1.5 sm:px-3 sm:py-1.5 rounded-xl border border-[#2EAF90]/30 bg-white text-[#166554] text-[11px] sm:text-xs font-semibold hover:bg-[#FAF7F0] flex items-center space-x-1.5 disabled:opacity-50 transition-colors shadow-xs cursor-pointer"
+            className="p-1.5 sm:px-3 sm:py-1.5 rounded-xl border border-[#2EAF90]/25 bg-white text-[#166554] text-[11px] sm:text-xs font-semibold hover:bg-[#FAF7F0] flex items-center space-x-1.5 disabled:opacity-50 transition-colors cursor-pointer"
             title={language === 'en' ? 'Reload and synchronize history' : 'Muat ulang dan sinkronkan riwayat'}
           >
             <RefreshCw className={`w-3.5 h-3.5 ${syncing || loading ? 'animate-spin' : ''}`} />
             <span className="hidden sm:inline">{t('syncBtn')}</span>
           </button>
 
-          <div className="flex items-center space-x-1.5 bg-white border border-[#2EAF90]/30 p-1 sm:p-1.5 rounded-xl text-[11px] sm:text-xs font-semibold shadow-xs">
+          <div className="flex items-center space-x-1.5 bg-white border border-[#2EAF90]/25 p-1 sm:p-1.5 rounded-xl text-[11px] sm:text-xs font-semibold">
             <Filter className="w-3.5 h-3.5 text-gray-400 ml-1" />
             <select
               value={actionFilter}
@@ -197,13 +196,13 @@ export function ActivityManagement() {
         </div>
       )}
 
-      <div className="bg-white rounded-2xl lg:rounded-3xl border border-[#2EAF90]/20 shadow-sm overflow-hidden p-3 sm:p-5 lg:p-6 space-y-4">
-        <div className="flex items-center justify-between pb-2 lg:pb-3 border-b border-gray-100 shrink-0">
-          <span className="text-xs font-bold text-[#166554] flex items-center space-x-2">
+      <div className="bg-white rounded-2xl border border-[#2EAF90]/20 overflow-hidden p-3 sm:p-5 lg:p-6 space-y-4">
+        <div className="flex items-center justify-between pb-2.5 lg:pb-3 border-b border-gray-100 shrink-0">
+          <span className="text-xs font-bold text-[#166554] flex items-center space-x-2 tabular-nums">
             <Activity className="w-4 h-4 text-[#2EAF90]" />
             <span>{t('eventLogsTitle')} ({totalCount} {t('eventRecords')})</span>
           </span>
-          <span className="text-[11px] sm:text-xs text-gray-500 font-mono">
+          <span className="text-[11px] sm:text-xs text-gray-500 font-mono tabular-nums">
             {t('pageOf')} {page} {t('ofPage')} {totalPages}
           </span>
         </div>
@@ -233,12 +232,12 @@ export function ActivityManagement() {
               return (
                 <div 
                   key={a.id} 
-                  className="p-3 sm:p-4 rounded-2xl bg-[#FAF7F0]/30 border border-[#2EAF90]/20 flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-3 hover:bg-[#FAF7F0]/60 transition-all"
+                  className="p-3 sm:p-4 rounded-xl bg-[#FAF7F0]/40 border border-[#2EAF90]/20 flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-3 hover:bg-[#FAF7F0]/70 transition-colors"
                 >
                   <div className="flex items-start space-x-3.5">
                     {/* Thumbnail Buku atau Icon */}
                     {a.book?.cover_path ? (
-                      <div className="w-10 h-14 shrink-0 shadow-sm rounded-md overflow-hidden border border-[#2EAF90]/30">
+                      <div className="w-10 h-14 shrink-0 rounded-md overflow-hidden border border-[#2EAF90]/25">
                         <BookCoverImage
                           coverPath={a.book.cover_path}
                           alt={a.book.title || 'Cover'}
@@ -247,14 +246,14 @@ export function ActivityManagement() {
                         />
                       </div>
                     ) : (
-                      <div className="w-9 h-9 rounded-xl bg-[#166554] text-[#2EAF90] flex items-center justify-center shrink-0 mt-0.5 shadow-sm">
+                      <div className="w-9 h-9 rounded-xl bg-[#166554] text-[#2EAF90] flex items-center justify-center shrink-0 mt-0.5">
                         <Activity className="w-4 h-4" />
                       </div>
                     )}
 
                     <div className="space-y-1">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase border tracking-wide ${badge.color}`}>
+                        <span className={`px-2 py-0.5 rounded-md text-[10px] font-bold uppercase border tracking-wide ${badge.color}`}>
                           {badge.label}
                         </span>
                         <span className="text-xs font-bold text-[#0D3222]">
@@ -282,7 +281,7 @@ export function ActivityManagement() {
                     </div>
                   </div>
 
-                  <div className="flex items-center space-x-1.5 text-[11px] text-[#2E5244] shrink-0 font-medium self-end sm:self-center bg-white/60 px-2.5 py-1 rounded-lg border border-gray-100">
+                  <div className="flex items-center space-x-1.5 text-[11px] text-[#2E5244] shrink-0 font-medium tabular-nums self-end sm:self-center bg-white px-2.5 py-1 rounded-lg border border-gray-100">
                     <Calendar className="w-3.5 h-3.5 text-gray-400" />
                     <span>
                       {new Date(a.created_at).toLocaleString(language === 'en' ? 'en-US' : 'id-ID', { 

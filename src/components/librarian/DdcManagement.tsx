@@ -746,7 +746,7 @@ export function DdcManagement() {
         <div className="flex items-center space-x-2 shrink-0">
           <button
             onClick={() => setShowReportModal(true)}
-            className="inline-flex items-center space-x-1.5 py-1.5 sm:py-2 px-2.5 sm:px-3.5 rounded-xl bg-white border border-[#2EAF90]/30 text-[11px] sm:text-xs font-semibold text-[#166554] hover:bg-gray-50 shadow-2xs transition-all cursor-pointer"
+            className="inline-flex items-center space-x-1.5 py-1.5 sm:py-2 px-2.5 sm:px-3.5 rounded-xl bg-white border border-[#2EAF90]/25 text-[11px] sm:text-xs font-semibold text-[#166554] hover:bg-gray-50 transition-colors cursor-pointer"
             title={isIndonesian ? 'Cetak atau unduh laporan audit klasifikasi DDC' : 'Print or download DDC classification audit report'}
           >
             <Printer className="w-3.5 h-3.5 text-[#2EAF90]" />
@@ -756,13 +756,13 @@ export function DdcManagement() {
       </div>
 
       {/* Primary Navigation Tabs */}
-      <div className="grid grid-cols-3 sm:flex sm:flex-wrap items-center gap-1 sm:gap-2 p-1 sm:p-1.5 bg-white border border-[#2EAF90]/20 rounded-2xl shadow-2xs text-[11px] sm:text-xs font-semibold shrink-0">
+      <div className="grid grid-cols-3 sm:flex sm:flex-wrap items-center gap-1 sm:gap-2 p-1 sm:p-1.5 bg-white border border-[#2EAF90]/20 rounded-2xl text-[11px] sm:text-xs font-semibold shrink-0">
         <button
           onClick={() => setMainNavTab('buku')}
-          className={`py-1.5 sm:py-2 px-2 sm:px-4 rounded-xl flex items-center justify-center space-x-1.5 transition-all cursor-pointer ${
+          className={`py-1.5 sm:py-2 px-2 sm:px-4 rounded-xl flex items-center justify-center space-x-1.5 transition-colors cursor-pointer ${
             mainNavTab === 'buku'
-              ? 'bg-[#166554] text-white shadow-xs font-bold'
-              : 'text-[#2E5244] hover:text-[#166554] hover:bg-stone-50'
+              ? 'bg-[#166554] text-white font-bold'
+              : 'text-[#2E5244] hover:text-[#166554] hover:bg-gray-50'
           }`}
         >
           <FileCheck className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
@@ -771,10 +771,10 @@ export function DdcManagement() {
 
         <button
           onClick={() => setMainNavTab('master_ref')}
-          className={`py-1.5 sm:py-2 px-2 sm:px-4 rounded-xl flex items-center justify-center space-x-1.5 transition-all cursor-pointer ${
+          className={`py-1.5 sm:py-2 px-2 sm:px-4 rounded-xl flex items-center justify-center space-x-1.5 transition-colors cursor-pointer ${
             mainNavTab === 'master_ref'
-              ? 'bg-[#166554] text-white shadow-xs font-bold'
-              : 'text-[#2E5244] hover:text-[#166554] hover:bg-stone-50'
+              ? 'bg-[#166554] text-white font-bold'
+              : 'text-[#2E5244] hover:text-[#166554] hover:bg-gray-50'
           }`}
         >
           <Binary className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#2EAF90] shrink-0" />
@@ -783,10 +783,10 @@ export function DdcManagement() {
 
         <button
           onClick={() => setMainNavTab('sources')}
-          className={`py-1.5 sm:py-2 px-2 sm:px-4 rounded-xl flex items-center justify-center space-x-1.5 transition-all cursor-pointer ${
+          className={`py-1.5 sm:py-2 px-2 sm:px-4 rounded-xl flex items-center justify-center space-x-1.5 transition-colors cursor-pointer ${
             mainNavTab === 'sources'
-              ? 'bg-[#166554] text-white shadow-xs font-bold'
-              : 'text-[#2E5244] hover:text-[#166554] hover:bg-stone-50'
+              ? 'bg-[#166554] text-white font-bold'
+              : 'text-[#2E5244] hover:text-[#166554] hover:bg-gray-50'
           }`}
         >
           <Globe className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
@@ -816,45 +816,45 @@ export function DdcManagement() {
       {/* ======================================================================= */}
       {mainNavTab === 'buku' && (
         <div className="flex flex-col gap-2.5 lg:block lg:space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-white p-2.5 sm:p-3.5 rounded-2xl border border-[#2EAF90]/20 shadow-2xs shrink-0">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-white p-2.5 sm:p-3.5 rounded-2xl border border-[#2EAF90]/20 shrink-0">
             {/* Filter Tab Status Buku */}
             <div className="flex flex-wrap gap-1 text-[11px] sm:text-xs font-semibold">
               <button
                 onClick={() => setStatusTab('unverified')}
-                className={`py-1 sm:py-1.5 px-2.5 rounded-lg transition-all ${
-                  statusTab === 'unverified' ? 'bg-[#166554] text-white shadow-2xs' : 'text-[#2E5244] hover:text-[#166554]'
+                className={`py-1 sm:py-1.5 px-2.5 rounded-lg transition-colors cursor-pointer ${
+                  statusTab === 'unverified' ? 'bg-[#166554] text-white' : 'text-[#2E5244] hover:text-[#166554]'
                 }`}
               >
                 {isIndonesian ? 'Antrean' : 'Queue'}
               </button>
               <button
                 onClick={() => setStatusTab('verified')}
-                className={`py-1 sm:py-1.5 px-2.5 rounded-lg transition-all ${
-                  statusTab === 'verified' ? 'bg-[#166554] text-white shadow-2xs' : 'text-[#2E5244] hover:text-[#166554]'
+                className={`py-1 sm:py-1.5 px-2.5 rounded-lg transition-colors cursor-pointer ${
+                  statusTab === 'verified' ? 'bg-[#166554] text-white' : 'text-[#2E5244] hover:text-[#166554]'
                 }`}
               >
                 {isIndonesian ? 'Terverifikasi' : 'Verified'}
               </button>
               <button
                 onClick={() => setStatusTab('rejected')}
-                className={`py-1 sm:py-1.5 px-2.5 rounded-lg transition-all ${
-                  statusTab === 'rejected' ? 'bg-[#166554] text-white shadow-2xs' : 'text-[#2E5244] hover:text-[#166554]'
+                className={`py-1 sm:py-1.5 px-2.5 rounded-lg transition-colors cursor-pointer ${
+                  statusTab === 'rejected' ? 'bg-[#166554] text-white' : 'text-[#2E5244] hover:text-[#166554]'
                 }`}
               >
                 {isIndonesian ? 'Ditolak' : 'Rejected'}
               </button>
               <button
                 onClick={() => setStatusTab('all')}
-                className={`py-1 sm:py-1.5 px-2.5 rounded-lg transition-all ${
-                  statusTab === 'all' ? 'bg-[#166554] text-white shadow-2xs' : 'text-[#2E5244] hover:text-[#166554]'
+                className={`py-1 sm:py-1.5 px-2.5 rounded-lg transition-colors cursor-pointer ${
+                  statusTab === 'all' ? 'bg-[#166554] text-white' : 'text-[#2E5244] hover:text-[#166554]'
                 }`}
               >
                 {isIndonesian ? 'Semua' : 'All'}
               </button>
               <button
                 onClick={() => setStatusTab('audit_log')}
-                className={`py-1 sm:py-1.5 px-2.5 rounded-lg flex items-center space-x-1 transition-all ${
-                  statusTab === 'audit_log' ? 'bg-[#2EAF90] text-[#166554] shadow-2xs font-bold' : 'text-[#2E5244] hover:text-[#166554]'
+                className={`py-1 sm:py-1.5 px-2.5 rounded-lg flex items-center space-x-1 transition-colors cursor-pointer ${
+                  statusTab === 'audit_log' ? 'bg-[#2EAF90] text-[#166554] font-bold' : 'text-[#2E5244] hover:text-[#166554]'
                 }`}
               >
                 <History className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
@@ -879,7 +879,7 @@ export function DdcManagement() {
 
           {statusTab !== 'audit_log' ? (
             /* Tabel / Card Buku */
-            <div className="flex flex-col bg-white rounded-2xl lg:rounded-3xl border border-[#2EAF90]/20 shadow-sm overflow-hidden">
+            <div className="flex flex-col bg-white rounded-2xl border border-[#2EAF90]/20 overflow-hidden">
               {/* Responsive Cards for Mobile & Tablet */}
               <div className="xl:hidden p-2.5 sm:p-3.5">
                 {loadingBooks ? (
@@ -897,14 +897,14 @@ export function DdcManagement() {
                 ) : (
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                     {filteredBooks.map((b) => (
-                      <div key={b.id} className="p-4 rounded-2xl bg-[#FAF7F0]/60 border border-[#2EAF90]/20 space-y-2.5 hover:bg-white hover:border-[#166554]/30 transition-all flex flex-col justify-between">
+                      <div key={b.id} className="p-4 rounded-xl bg-[#FAF7F0]/50 border border-[#2EAF90]/20 space-y-2.5 hover:bg-white hover:border-[#166554]/35 transition-colors flex flex-col justify-between">
                         <div>
                           <div className="flex items-start justify-between gap-2">
                             <div className="min-w-0">
                               <h4 className="font-bold text-xs text-[#0D3222] line-clamp-1">{b.title}</h4>
                               <p className="text-[11px] text-[#2E5244] truncate">{isIndonesian ? 'Oleh:' : 'By:'} {b.author}</p>
                             </div>
-                            <span className={`text-[10px] px-2 py-0.5 rounded-full font-semibold capitalize shrink-0 ${
+                            <span className={`text-[10px] px-2 py-0.5 rounded-md font-semibold capitalize shrink-0 ${
                               b.ddc_status === 'verified'
                                 ? 'bg-emerald-100 text-emerald-800'
                                 : b.ddc_status === 'rejected'
@@ -918,7 +918,7 @@ export function DdcManagement() {
                           <div className="mt-2.5 p-2 rounded-xl bg-white border border-gray-100 space-y-1 text-xs">
                             <div className="flex items-center justify-between">
                               <span className="text-[11px] text-gray-400">{isIndonesian ? 'Nomor DDC:' : 'DDC Number:'}</span>
-                              <span className="font-mono font-bold text-[#166554]">{b.ddc_number || (isIndonesian ? 'Belum ada' : 'Not set')}</span>
+                              <span className="font-mono tabular-nums font-bold text-[#166554]">{b.ddc_number || (isIndonesian ? 'Belum ada' : 'Not set')}</span>
                             </div>
                             <div className="flex items-center justify-between">
                               <span className="text-[11px] text-gray-400">{isIndonesian ? 'Subjek:' : 'Subject:'}</span>
@@ -1043,7 +1043,7 @@ export function DdcManagement() {
             </div>
           ) : (
             /* Global Audit History Tab */
-            <div className="bg-white rounded-2xl lg:rounded-3xl border border-[#2EAF90]/20 shadow-sm p-4 sm:p-6 space-y-3 lg:space-y-4">
+            <div className="bg-white rounded-2xl border border-[#2EAF90]/20 p-4 sm:p-6 space-y-3 lg:space-y-4">
               <div className="flex items-center justify-between pb-3 border-b border-gray-100">
                 <div className="flex items-center space-x-2">
                   <ShieldCheck className="w-5 h-5 text-[#166554]" />
@@ -1051,7 +1051,7 @@ export function DdcManagement() {
                     {isIndonesian ? 'Log Audit Perubahan DDC (Append-Only)' : 'DDC Change Audit Log (Append-Only)'}
                   </h3>
                 </div>
-                <span className="text-[11px] text-gray-500 font-mono">
+                <span className="text-[11px] text-gray-500 font-mono tabular-nums">
                   {isIndonesian ? `Total ${globalHistory.length} Catatan` : `Total ${globalHistory.length} Records`}
                 </span>
               </div>
@@ -1158,7 +1158,7 @@ export function DdcManagement() {
       {/* SEKSI TAB 3: PENGELOLAAN SUMBER OTORITAS (ddc_sources)                   */}
       {/* ======================================================================= */}
       {mainNavTab === 'sources' && (
-        <div className="bg-white rounded-2xl lg:rounded-3xl border border-[#2EAF90]/20 shadow-sm p-4 sm:p-6 space-y-3 lg:space-y-4">
+        <div className="bg-white rounded-2xl border border-[#2EAF90]/20 p-4 sm:p-6 space-y-3 lg:space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-gray-100">
             <div>
               <h3 className="font-bold text-sm text-[#166554] flex items-center space-x-2">
@@ -1175,7 +1175,7 @@ export function DdcManagement() {
             {isLibrarian && (
               <button
                 onClick={handleOpenAddSource}
-                className="py-2 px-3.5 rounded-xl bg-[#166554] hover:bg-[#0D3222] text-white text-xs font-semibold flex items-center space-x-1.5 shadow-2xs self-start sm:self-auto"
+                className="py-2 px-3.5 rounded-xl bg-[#166554] hover:bg-[#0D3222] text-white text-xs font-semibold flex items-center space-x-1.5 self-start sm:self-auto transition-colors cursor-pointer"
               >
                 <Plus className="w-4 h-4 text-[#2EAF90]" />
                 <span>{isIndonesian ? 'Tambah Sumber DDC' : 'Add DDC Source'}</span>
@@ -1198,14 +1198,14 @@ export function DdcManagement() {
           ) : (
             <div className="space-y-3">
               {sources.map((src) => (
-                <div key={src.id} className="p-4 rounded-2xl bg-[#FAF7F0] border border-[#2EAF90]/20 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div key={src.id} className="p-4 rounded-xl bg-[#FAF7F0] border border-[#2EAF90]/20 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div className="space-y-1">
                     <div className="flex items-center space-x-2">
-                      <span className="font-mono font-bold text-xs text-[#166554] px-2 py-0.5 rounded-md bg-[#FAF7F0]">
+                      <span className="font-mono font-bold text-xs text-[#166554] px-2 py-0.5 rounded-md bg-white border border-[#2EAF90]/20">
                         {src.source_code}
                       </span>
                       <h4 className="font-bold text-xs text-[#0D3222]">{src.source_name}</h4>
-                      <span className={`text-[10px] px-2 py-0.5 rounded font-semibold ${
+                      <span className={`text-[10px] px-2 py-0.5 rounded-md font-semibold ${
                         src.is_verified ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'
                       }`}>
                         {src.is_verified
@@ -1233,7 +1233,7 @@ export function DdcManagement() {
                   {isLibrarian && (
                     <button
                       onClick={() => handleOpenEditSource(src)}
-                      className="py-1.5 px-3 rounded-xl border border-gray-200 bg-white hover:bg-stone-50 text-xs font-semibold text-[#166554] self-end sm:self-center"
+                      className="py-1.5 px-3 rounded-xl border border-gray-200 bg-white hover:bg-gray-50 text-xs font-semibold text-[#166554] self-end sm:self-center cursor-pointer"
                     >
                       {isIndonesian ? 'Edit Sumber' : 'Edit Source'}
                     </button>
@@ -1249,8 +1249,8 @@ export function DdcManagement() {
       {/* MODAL VERIFIKASI DDC BUKU (Dengan Tombol Cari Master DDC)               */}
       {/* ======================================================================= */}
       {selectedBook && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-xs z-50 flex items-center justify-center p-3 sm:p-4 overscroll-contain">
-          <div className="bg-white rounded-3xl max-w-lg w-full max-h-[calc(100dvh-1.5rem)] sm:max-h-[90dvh] overflow-y-auto overscroll-contain p-5 sm:p-6 shadow-2xl border border-[#2EAF90]/20 space-y-4">
+        <div className="fixed inset-0 bg-black/55 z-50 flex items-center justify-center p-3 sm:p-4 overscroll-contain">
+          <div className="bg-white rounded-2xl max-w-lg w-full max-h-[calc(100dvh-1.5rem)] sm:max-h-[90dvh] overflow-y-auto overscroll-contain p-5 sm:p-6 shadow-xl border border-[#2EAF90]/20 space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-gray-100">
               <div className="flex items-center space-x-2">
                 <FileCheck className="w-5 h-5 text-[#166554]" />
@@ -1374,8 +1374,8 @@ export function DdcManagement() {
 
       {/* Modal Detail Referensi Master */}
       {detailRef && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-xs z-50 flex items-center justify-center p-3 sm:p-4 overscroll-contain">
-          <div className="bg-white rounded-3xl max-w-lg w-full max-h-[calc(100dvh-1.5rem)] sm:max-h-[90dvh] overflow-y-auto overscroll-contain p-5 sm:p-6 shadow-2xl border border-[#2EAF90]/20 space-y-4">
+        <div className="fixed inset-0 bg-black/55 z-50 flex items-center justify-center p-3 sm:p-4 overscroll-contain">
+          <div className="bg-white rounded-2xl max-w-lg w-full max-h-[calc(100dvh-1.5rem)] sm:max-h-[90dvh] overflow-y-auto overscroll-contain p-5 sm:p-6 shadow-xl border border-[#2EAF90]/20 space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-gray-100">
               <div className="flex items-center space-x-2">
                 <Binary className="w-5 h-5 text-[#166554]" />
@@ -1390,8 +1390,8 @@ export function DdcManagement() {
 
             <div className="p-4 rounded-2xl bg-[#FAF7F0] border border-[#2EAF90]/20 space-y-2 text-xs">
               <div className="flex items-center justify-between">
-                <span className="font-mono font-bold text-base text-[#166554]">{detailRef.ddc_code}</span>
-                <span className="capitalize px-2 py-0.5 rounded font-semibold bg-emerald-100 text-emerald-800">
+                <span className="font-mono font-bold text-base text-[#166554] tabular-nums">{detailRef.ddc_code}</span>
+                <span className="capitalize px-2 py-0.5 rounded-md font-semibold bg-emerald-100 text-emerald-800">
                   {detailRef.reference_status}
                 </span>
               </div>
@@ -1399,15 +1399,15 @@ export function DdcManagement() {
               {detailRef.canonical_heading_en && (
                 <p className="text-gray-500 italic">{detailRef.canonical_heading_en}</p>
               )}
-              <hr className="my-2 border-stone-200" />
-              <div className="grid grid-cols-2 gap-2 text-stone-600">
+              <hr className="my-2 border-gray-200" />
+              <div className="grid grid-cols-2 gap-2 text-gray-600">
                 <div>Scope: <strong className="capitalize">{detailRef.authority_scope}</strong></div>
                 <div>{isIndonesian ? 'Edisi:' : 'Edition:'} <strong>{detailRef.edition_version}</strong></div>
-                <div>{isIndonesian ? 'Level Notasi:' : 'Notation Level:'} <strong>{detailRef.notation_level}</strong></div>
+                <div>{isIndonesian ? 'Level Notasi:' : 'Notation Level:'} <strong className="tabular-nums">{detailRef.notation_level}</strong></div>
                 <div>{isIndonesian ? 'Aktif:' : 'Active:'} <strong>{detailRef.is_active ? (isIndonesian ? 'Ya' : 'Yes') : (isIndonesian ? 'Arsip' : 'Archived')}</strong></div>
               </div>
               {detailRef.notes && (
-                <div className="pt-2 text-stone-700 italic border-t border-stone-200">
+                <div className="pt-2 text-gray-700 italic border-t border-gray-200">
                   {isIndonesian ? 'Catatan:' : 'Notes:'} {detailRef.notes}
                 </div>
               )}
@@ -1427,8 +1427,8 @@ export function DdcManagement() {
 
       {/* Modal Tambah / Edit Master Referensi DDC */}
       {showRefModal && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-xs z-50 flex items-center justify-center p-3 sm:p-4 overscroll-contain">
-          <div className="bg-white rounded-3xl max-w-lg w-full max-h-[calc(100dvh-1.5rem)] sm:max-h-[90dvh] overflow-y-auto overscroll-contain p-5 sm:p-6 shadow-2xl border border-[#2EAF90]/20 space-y-4">
+        <div className="fixed inset-0 bg-black/55 z-50 flex items-center justify-center p-3 sm:p-4 overscroll-contain">
+          <div className="bg-white rounded-2xl max-w-lg w-full max-h-[calc(100dvh-1.5rem)] sm:max-h-[90dvh] overflow-y-auto overscroll-contain p-5 sm:p-6 shadow-xl border border-[#2EAF90]/20 space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-gray-100">
               <div className="flex items-center space-x-2">
                 <Binary className="w-5 h-5 text-[#166554]" />
@@ -1586,8 +1586,8 @@ export function DdcManagement() {
 
       {/* Modal Tambah / Edit Sumber Otoritas */}
       {showSourceModal && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-xs z-50 flex items-center justify-center p-3 sm:p-4 overscroll-contain">
-          <div className="bg-white rounded-3xl max-w-lg w-full max-h-[calc(100dvh-1.5rem)] sm:max-h-[90dvh] overflow-y-auto overscroll-contain p-5 sm:p-6 shadow-2xl border border-[#2EAF90]/20 space-y-4">
+        <div className="fixed inset-0 bg-black/55 z-50 flex items-center justify-center p-3 sm:p-4 overscroll-contain">
+          <div className="bg-white rounded-2xl max-w-lg w-full max-h-[calc(100dvh-1.5rem)] sm:max-h-[90dvh] overflow-y-auto overscroll-contain p-5 sm:p-6 shadow-xl border border-[#2EAF90]/20 space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-gray-100">
               <div className="flex items-center space-x-2">
                 <Globe className="w-5 h-5 text-[#166554]" />

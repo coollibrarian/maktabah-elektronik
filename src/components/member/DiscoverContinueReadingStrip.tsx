@@ -27,7 +27,7 @@ export function DiscoverContinueReadingStrip({
   return (
     <section
       aria-label={isIndonesian ? 'Lanjutkan Membaca' : 'Continue Reading'}
-      className="bg-white rounded-2xl border border-[#2EAF90]/25 p-3 sm:p-4 shadow-2xs space-y-2.5 shrink-0"
+      className="bg-white rounded-2xl border border-[#2EAF90]/20 p-3 sm:p-4 space-y-2.5 shrink-0"
     >
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0">
@@ -67,7 +67,7 @@ export function DiscoverContinueReadingStrip({
                     onReadBook(book, currentPage);
                   }
                 }}
-                className="group w-[236px] sm:w-auto shrink-0 rounded-xl bg-[#FAF7F0] hover:bg-[#F3EDE0] border border-[#2EAF90]/25 hover:border-[#166554]/50 p-2.5 transition-colors duration-150 cursor-pointer flex items-center gap-2.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#166554]"
+                className="group w-[236px] sm:w-auto shrink-0 rounded-xl bg-[#FAF7F0] hover:border-[#166554]/50 border border-[#2EAF90]/20 p-2.5 transition-colors duration-150 cursor-pointer flex items-center gap-2.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#166554]"
                 title={
                   isIndonesian
                     ? `Lanjutkan membaca "${book.title}" dari halaman ${currentPage}`
@@ -77,7 +77,7 @@ export function DiscoverContinueReadingStrip({
                 <BookCoverImage
                   coverPath={book.cover_path}
                   alt={book.title}
-                  containerClassName="w-11 h-16 rounded-lg overflow-hidden bg-[#0D3222] border border-[#2EAF90]/30 shrink-0 flex items-center justify-center"
+                  containerClassName="w-11 h-16 rounded-lg overflow-hidden bg-[#0D3222] border border-[#2EAF90]/25 shrink-0 flex items-center justify-center"
                   className="w-full h-full object-cover"
                   fallbackIconClassName="w-4 h-4 text-[#2EAF90]"
                 />
@@ -93,7 +93,7 @@ export function DiscoverContinueReadingStrip({
                         e.stopPropagation();
                         onSelectBook(book);
                       }}
-                      className="p-1 -m-0.5 rounded-md text-[#2E5244] hover:text-[#166554] hover:bg-white/80 shrink-0 cursor-pointer"
+                      className="p-1 -m-0.5 rounded-md text-[#2E5244] hover:text-[#166554] hover:bg-white shrink-0 cursor-pointer"
                       title={isIndonesian ? 'Lihat detail buku' : 'View book details'}
                       aria-label={isIndonesian ? `Detail ${book.title}` : `Details for ${book.title}`}
                     >
@@ -112,9 +112,9 @@ export function DiscoverContinueReadingStrip({
                     <span>{percent}%</span>
                   </div>
 
-                  <div className="w-full h-1.5 rounded-full bg-stone-200/80 overflow-hidden">
+                  <div className="w-full h-1 rounded-full bg-gray-200 overflow-hidden">
                     <div
-                      className="h-full rounded-full bg-[#166554] transition-all duration-300"
+                      className="h-full rounded-full bg-[#166554] transition-all duration-200"
                       style={{ width: `${percent}%` }}
                     />
                   </div>

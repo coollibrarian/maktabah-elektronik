@@ -4,11 +4,7 @@ import {
   BookOpen, 
   Bookmark, 
   Heart, 
-  Calendar, 
-  Globe, 
-  FileText, 
   Binary, 
-  Building2, 
   Loader2,
   Check,
   BookmarkCheck,
@@ -66,11 +62,9 @@ export function BookDetailModal({
   // State interaksi 3D untuk cover modal
   const modalScrollRef = useRef<HTMLDivElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
-  const [mouseOffset, setMouseOffset] = useState({ x: 0, y: 0 });
   const [isHovered, setIsHovered] = useState(false);
   const [isRotateActive, setIsRotateActive] = useState(false);
   const [customYAngle, setCustomYAngle] = useState(0);
-  const [imageError, setImageError] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
   const [dragStartX, setDragStartX] = useState(0);
 
@@ -157,23 +151,12 @@ export function BookDetailModal({
 
   const [touchStartY3D, setTouchStartY3D] = useState(0);
 
-  // Handler interaksi 3D
-  const handleMouseMove3D = (e: React.MouseEvent<HTMLDivElement>) => {
-    if (isDragging) return;
-    if (!containerRef.current) return;
-    const rect = containerRef.current.getBoundingClientRect();
-    const x = (e.clientX - rect.left) / rect.width - 0.5;
-    const y = (e.clientY - rect.top) / rect.height - 0.5;
-    setMouseOffset({ x, y });
-  };
-
   const handleMouseEnter3D = () => {
     setIsHovered(true);
   };
 
   const handleMouseLeave3D = () => {
     setIsHovered(false);
-    setMouseOffset({ x: 0, y: 0 });
     setIsDragging(false);
   };
 
@@ -184,12 +167,6 @@ export function BookDetailModal({
       const touch = e.touches[0];
       setDragStartX(touch.clientX);
       setTouchStartY3D(touch.clientY);
-      if (containerRef.current) {
-        const rect = containerRef.current.getBoundingClientRect();
-        const x = (touch.clientX - rect.left) / rect.width - 0.5;
-        const y = (touch.clientY - rect.top) / rect.height - 0.5;
-        setMouseOffset({ x, y });
-      }
       if (isRotateActive) {
         setIsDragging(true);
       }
@@ -205,11 +182,6 @@ export function BookDetailModal({
       if (isRotateActive && isDragging && Math.abs(deltaX) > Math.abs(deltaY)) {
         setCustomYAngle(prev => (prev + deltaX * 0.8) % 360);
         setDragStartX(touch.clientX);
-      } else if (!isRotateActive && containerRef.current) {
-        const rect = containerRef.current.getBoundingClientRect();
-        const x = (touch.clientX - rect.left) / rect.width - 0.5;
-        const y = (touch.clientY - rect.top) / rect.height - 0.5;
-        setMouseOffset({ x, y });
       }
     }
   };
@@ -218,7 +190,6 @@ export function BookDetailModal({
     setIsDragging(false);
     setTimeout(() => {
       setIsHovered(false);
-      setMouseOffset({ x: 0, y: 0 });
     }, 200);
   };
 
@@ -242,7 +213,6 @@ export function BookDetailModal({
     e.stopPropagation();
     setIsRotateActive(false);
     setCustomYAngle(0);
-    setMouseOffset({ x: 0, y: 0 });
   };
 
   const handleMouseDown3D = (e: React.MouseEvent) => {
@@ -262,56 +232,46 @@ export function BookDetailModal({
     setIsDragging(false);
   };
 
-  const baseRotateY = -20 + customYAngle;
-  const baseRotateX = 6;
-  const hoverY = isHovered && !isDragging ? mouseOffset.x * 18 : 0;
-  const hoverX = isHovered && !isDragging ? -mouseOffset.y * 14 : 0;
-
-  const currentRotateY = baseRotateY + hoverY;
-  const currentRotateX = baseRotateX + hoverX;
-  const currentTranslateY = isHovered ? -6 : 0;
-
-  const pubYear = book.publication_year || 2026;
-  const ddcCode = book.ddc_number || '297';
-
   return (
-    <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-2.5 sm:p-5 overscroll-contain">
+    <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-2.5 sm:p-5 overscroll-contain">
       <div
         ref={modalScrollRef}
-        className="bg-white rounded-3xl max-w-2xl w-full max-h-[calc(100dvh-1.25rem)] sm:max-h-[90dvh] overflow-y-auto overscroll-contain shadow-2xl border border-[#2EAF90]/20 flex flex-col justify-between"
+        className="bg-white rounded-2xl sm:rounded-3xl max-w-2xl w-full max-h-[calc(100dvh-1.25rem)] sm:max-h-[90dvh] overflow-y-auto overscroll-contain shadow-xl border border-[#2EAF90]/25 flex flex-col justify-between"
       >
-        <div className="p-6 md:p-8 space-y-6">
+        <div className="p-5 sm:p-7 space-y-6">
           {/* Header Modal */}
-          <div className="flex items-start justify-between gap-3">
+          <div className="flex items-start justify-between gap-3 pb-4 border-b border-[#2EAF90]/15">
             <div className="min-w-0">
-              <span className="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-[#166554]/10 text-[#166554] border border-[#166554]/20 mb-2">
+              <span className="inline-block text-[10px] font-semibold uppercase tracking-widest text-[#166554] mb-1.5">
                 {book.category?.name || t('catalogGeneral')}
               </span>
-              <h2 className="text-xl md:text-2xl font-bold text-[#166554] leading-snug break-words">
+              <h2 className="text-xl md:text-2xl font-bold font-serif text-[#0D3222] leading-snug break-words">
                 {book.title}
               </h2>
               {book.subtitle && book.subtitle.trim() && (
                 <p
                   data-testid="detail-book-subtitle"
-                  className="text-xs sm:text-sm font-serif italic text-[#2E5244] mt-0.5 leading-snug break-words"
+                  className="text-xs sm:text-sm font-serif italic text-[#2E5244] mt-1 leading-snug break-words"
                 >
                   {book.subtitle}
                 </p>
               )}
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#2E5244] mt-1.5 font-medium">
+              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-[#2E5244] mt-2 font-medium">
                 <span>
                   {t('authorPrefix')} <span className="font-semibold text-[#0D3222]">{book.author}</span>
                 </span>
                 {book.translator && book.translator.trim() && (
                   <span className="text-[#2E5244]">
-                    • {t('translatorLabel')}: <span className="font-semibold text-[#0D3222]">{book.translator}</span>
+                    · {t('translatorLabel')}: <span className="font-semibold text-[#0D3222]">{book.translator}</span>
                   </span>
                 )}
               </div>
             </div>
             <button
+              type="button"
               onClick={onClose}
-              className="p-2 rounded-xl text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition-all cursor-pointer touch-manipulation shrink-0"
+              className="p-2 rounded-xl text-gray-400 hover:text-[#0D3222] hover:bg-[#FAF7F0] transition-colors cursor-pointer touch-manipulation shrink-0"
+              aria-label={isIndonesian ? 'Tutup' : 'Close'}
             >
               <X className="w-5 h-5" />
             </button>
@@ -324,23 +284,22 @@ export function BookDetailModal({
               ref={containerRef}
               onMouseEnter={handleMouseEnter3D}
               onMouseLeave={handleMouseLeave3D}
-              onMouseMove={handleMouseMove3D}
               onTouchStart={handleTouchStart3D}
               onTouchMove={handleTouchMove3D}
               onTouchEnd={handleTouchEnd3D}
-              className="w-full sm:w-52 aspect-[3/4] min-h-[240px] sm:min-h-[270px] rounded-2xl bg-gradient-to-b from-[#FAF7F0] via-[#FAF7F0]/60 to-[#FAF7F0] border border-[#2EAF90]/30 p-3 flex flex-col justify-between overflow-hidden perspective-1000 shadow-sm shrink-0 relative select-none touch-pan-y touch-manipulation"
+              className="w-full sm:w-52 aspect-[3/4] min-h-[240px] sm:min-h-[270px] rounded-2xl bg-[#FAF7F0] border border-[#2EAF90]/20 p-3 flex flex-col justify-between overflow-hidden perspective-1000 shrink-0 relative select-none touch-pan-y touch-manipulation"
             >
               {/* Header Canvas 3D: Tombol Putar 3D & Reset */}
               <div className="flex items-center justify-between gap-1 z-30">
-                <span className="text-[10px] font-bold text-[#166554] bg-[#166554]/10 px-2 py-0.5 rounded-md border border-[#166554]/20 uppercase tracking-wider">
-                  3D BOOK
+                <span className="text-[10px] font-semibold text-[#166554] uppercase tracking-wider">
+                  3D Preview
                 </span>
                 <div className="flex items-center space-x-1">
                   {isRotateActive && (
                     <button
                       type="button"
                       onClick={handleReset3D}
-                      className="p-1 rounded-md text-stone-500 hover:text-[#166554] hover:bg-stone-100 transition-colors text-[10px] font-semibold flex items-center cursor-pointer"
+                      className="p-1 rounded-md text-[#2E5244] hover:text-[#166554] hover:bg-white transition-colors text-[10px] font-semibold flex items-center cursor-pointer"
                       title={t('reset3D')}
                     >
                       <RotateCcw className="w-3 h-3 text-[#2EAF90]" />
@@ -349,20 +308,20 @@ export function BookDetailModal({
                   <button
                     type="button"
                     onClick={handleToggleRotate3D}
-                    className={`px-2 py-0.5 rounded-md text-[10px] font-bold flex items-center space-x-1 transition-all shadow-2xs border cursor-pointer ${
+                    className={`px-2 py-0.5 rounded-md text-[10px] font-semibold flex items-center space-x-1 transition-colors border cursor-pointer ${
                       isRotateActive
-                        ? 'bg-[#166554] text-[#2EAF90] border-[#2EAF90]/50 ring-1 ring-[#2EAF90]/40'
-                        : 'bg-white text-[#2E5244] hover:text-[#166554] hover:bg-[#166554]/10 border-stone-200'
+                        ? 'bg-[#166554] text-[#2EAF90] border-[#166554]'
+                        : 'bg-white text-[#2E5244] hover:text-[#166554] border-[#2EAF90]/25'
                     }`}
                     title={isRotateActive ? `${t('mode3DActive')} (${Math.round(customYAngle)}°)` : t('rotate3D')}
                   >
-                    <Rotate3D className={`w-3 h-3 ${isRotateActive ? 'animate-spin-slow text-[#2EAF90]' : 'text-[#166554]'}`} />
-                    <span>{isRotateActive ? `${Math.round(customYAngle)}°` : t('rotate3D')}</span>
+                    <Rotate3D className={`w-3 h-3 ${isRotateActive ? 'text-[#2EAF90]' : 'text-[#166554]'}`} />
+                    <span className="tabular-nums">{isRotateActive ? `${Math.round(customYAngle)}°` : t('rotate3D')}</span>
                   </button>
                 </div>
               </div>
 
-              {/* Area 3D Viewer (Konsep Referensi 3D Book CSS: Perspective 500px, Rotate -26deg -> 0deg Hover, Thickness 50px) */}
+              {/* Area 3D Viewer */}
               <div 
                 className="relative flex-1 flex items-center justify-center w-full h-full cursor-grab active:cursor-grabbing my-2"
                 onMouseDown={handleMouseDown3D}
@@ -384,7 +343,7 @@ export function BookDetailModal({
               </div>
 
               {/* Sub-caption Bawah Canvas 3D */}
-              <div className="text-center pt-1 border-t border-[#2EAF90]/20 z-30">
+              <div className="text-center pt-1.5 border-t border-[#2EAF90]/15 z-30">
                 <span className="text-[10px] font-medium text-[#2E5244]">
                   {isRotateActive
                     ? `${t('mode3DActive')} (${Math.round(customYAngle)}°)`
@@ -396,61 +355,61 @@ export function BookDetailModal({
             </div>
 
             {/* Spesifikasi Buku */}
-            <div className="flex-1 space-y-3 text-xs">
-              <div className="grid grid-cols-2 gap-2.5 p-3.5 rounded-2xl bg-[#FAF7F0]/50 border border-[#2EAF90]/20">
+            <div className="flex-1 space-y-3.5 text-xs min-w-0">
+              <dl className="grid grid-cols-2 gap-x-4 gap-y-2.5 p-3.5 rounded-2xl bg-[#FAF7F0] border border-[#2EAF90]/20">
                 <div>
-                  <span className="text-[10px] text-gray-400 block">{t('publisherLabel')}</span>
-                  <span className="font-semibold text-[#0D3222] break-words">{book.publisher || '-'}</span>
+                  <dt className="text-[10px] text-[#2E5244]">{t('publisherLabel')}</dt>
+                  <dd className="font-semibold text-[#0D3222] break-words mt-0.5">{book.publisher || '-'}</dd>
                 </div>
                 <div>
-                  <span className="text-[10px] text-gray-400 block">{t('publicationYearLabel')}</span>
-                  <span className="font-semibold text-[#0D3222]">{book.publication_year || '-'}</span>
+                  <dt className="text-[10px] text-[#2E5244]">{t('publicationYearLabel')}</dt>
+                  <dd className="font-semibold font-mono tabular-nums text-[#0D3222] mt-0.5">{book.publication_year || '-'}</dd>
                 </div>
                 <div>
-                  <span className="text-[10px] text-gray-400 block">{t('isbnLabel')}</span>
-                  <span className="font-semibold font-mono text-[#0D3222] break-all">{book.isbn || '-'}</span>
+                  <dt className="text-[10px] text-[#2E5244]">{t('isbnLabel')}</dt>
+                  <dd className="font-semibold font-mono tabular-nums text-[#0D3222] break-all mt-0.5">{book.isbn || '-'}</dd>
                 </div>
                 <div>
-                  <span className="text-[10px] text-gray-400 block">{t('pagesLabel')}</span>
-                  <span className="font-semibold text-[#0D3222]">{book.page_count ? `${book.page_count} ${t('pageProgress')}` : '-'}</span>
+                  <dt className="text-[10px] text-[#2E5244]">{t('pagesLabel')}</dt>
+                  <dd className="font-semibold tabular-nums text-[#0D3222] mt-0.5">{book.page_count ? `${book.page_count} ${t('pageProgress')}` : '-'}</dd>
                 </div>
                 <div>
-                  <span className="text-[10px] text-gray-400 block">{t('languageLabel')}</span>
-                  <span data-testid="detail-book-language" className="font-semibold text-[#0D3222]">
+                  <dt className="text-[10px] text-[#2E5244]">{t('languageLabel')}</dt>
+                  <dd data-testid="detail-book-language" className="font-semibold text-[#0D3222] mt-0.5">
                     {formatBookLanguageLabel(book.language, isIndonesian)}
-                  </span>
+                  </dd>
                 </div>
                 <div>
-                  <span className="text-[10px] text-gray-400 block">{t('translatorLabel')}</span>
-                  <span data-testid="detail-book-translator" className="font-semibold text-[#0D3222] break-words">
+                  <dt className="text-[10px] text-[#2E5244]">{t('translatorLabel')}</dt>
+                  <dd data-testid="detail-book-translator" className="font-semibold text-[#0D3222] break-words mt-0.5">
                     {book.translator?.trim() || '-'}
-                  </span>
+                  </dd>
                 </div>
-                <div className="col-span-2 pt-1.5 border-t border-[#2EAF90]/15">
-                  <span className="text-[10px] text-gray-400 block">
+                <div className="col-span-2 pt-2 border-t border-[#2EAF90]/15">
+                  <dt className="text-[10px] text-[#2E5244]">
                     {isIndonesian ? 'Judul Asli (Apabila Terjemahan)' : 'Original Title (If Translated)'}
-                  </span>
-                  <span data-testid="detail-book-original-title" className="font-semibold text-[#0D3222] break-words">
+                  </dt>
+                  <dd data-testid="detail-book-original-title" className="font-semibold text-[#0D3222] break-words mt-0.5">
                     {book.original_title?.trim() || '-'}
-                  </span>
+                  </dd>
                 </div>
-              </div>
+              </dl>
 
               {/* Info DDC */}
               {book.ddc_number && (
-                <div className="p-3 rounded-2xl bg-white border border-[#2EAF90]/20 flex items-center justify-between">
-                  <div className="flex items-center space-x-2">
-                    <Binary className="w-4 h-4 text-[#166554]" />
-                    <div>
-                      <span className="text-[10px] text-gray-400 block">{t('ddcClassificationLabel')}</span>
-                      <span className="font-mono font-bold text-[#166554]">{book.ddc_number}</span>
+                <div className="p-3 rounded-xl bg-white border border-[#2EAF90]/20 flex items-center justify-between gap-2">
+                  <div className="flex items-center space-x-2 min-w-0">
+                    <Binary className="w-4 h-4 text-[#166554] shrink-0" />
+                    <div className="min-w-0">
+                      <span className="text-[10px] text-[#2E5244] block">{t('ddcClassificationLabel')}</span>
+                      <span className="font-mono tabular-nums font-bold text-[#166554]">{book.ddc_number}</span>
                       {book.ddc_subject_label && (
-                        <span className="text-gray-500 text-[11px] ml-2 font-normal">({book.ddc_subject_label})</span>
+                        <span className="text-[#2E5244] text-[11px] ml-2 font-normal">({book.ddc_subject_label})</span>
                       )}
                     </div>
                   </div>
                   {book.ddc_status === 'verified' && (
-                    <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
+                    <span className="text-[10px] font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200 shrink-0">
                       {t('ddcStatusVerified')}
                     </span>
                   )}
@@ -461,20 +420,20 @@ export function BookDetailModal({
               {readingProgress && readingProgress.page > 1 && (
                 <div 
                   data-testid="detail-reading-progress"
-                  className="p-3 rounded-2xl bg-gradient-to-r from-[#166554]/10 via-[#2EAF90]/10 to-[#FAF7F0] border border-[#166554]/25 space-y-1.5"
+                  className="p-3 rounded-xl bg-[#FAF7F0] border border-[#166554]/25 space-y-1.5"
                 >
                   <div className="flex items-center justify-between text-xs">
-                    <span className="font-bold text-[#166554] flex items-center gap-1.5">
-                      <BookmarkCheck className="w-4 h-4 text-[#2EAF90]" />
+                    <span className="font-semibold text-[#166554] flex items-center gap-1.5">
+                      <BookmarkCheck className="w-4 h-4 text-[#166554]" />
                       <span>{t('lastReadMemory')}</span>
                     </span>
-                    <span className="font-mono font-bold text-[#166554]">
+                    <span className="font-mono tabular-nums font-bold text-[#166554]">
                       {t('pageProgress')} {readingProgress.page} {t('ofPage')} {readingProgress.totalPages || book.page_count || '-'} ({readingProgress.progressPercent}%)
                     </span>
                   </div>
-                  <div className="w-full bg-stone-200/80 h-1.5 rounded-full overflow-hidden">
+                  <div className="w-full bg-gray-200 h-1.5 rounded-full overflow-hidden">
                     <div 
-                      className="bg-gradient-to-r from-[#166554] to-[#2EAF90] h-1.5 rounded-full transition-all duration-300"
+                      className="bg-[#166554] h-1.5 rounded-full transition-all duration-200"
                       style={{ width: `${readingProgress.progressPercent}%` }} 
                     />
                   </div>
@@ -483,8 +442,8 @@ export function BookDetailModal({
 
               {/* Deskripsi / Sinopsis */}
               <div>
-                <h4 className="font-bold text-[#166554] mb-1">{t('synopsisLabel')}</h4>
-                <p className="text-[#2E5244] leading-relaxed text-[11px] max-h-36 overflow-y-auto whitespace-pre-wrap">
+                <h4 className="font-bold text-[#0D3222] mb-1">{t('synopsisLabel')}</h4>
+                <p className="text-[#2E5244] leading-relaxed text-xs max-h-36 overflow-y-auto whitespace-pre-wrap">
                   {book.description || '-'}
                 </p>
               </div>
@@ -495,15 +454,13 @@ export function BookDetailModal({
           {(loadingRelated || relatedMatches.length > 0) && (
             <div
               data-testid="related-manuscripts-section"
-              className="pt-4 border-t border-[#2EAF90]/20 space-y-3"
+              className="pt-4 border-t border-[#2EAF90]/15 space-y-3"
             >
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2 min-w-0">
-                  <div className="p-1.5 rounded-xl bg-[#166554]/10 text-[#166554] border border-[#166554]/20 shrink-0">
-                    <Compass className="w-4 h-4 text-[#2EAF90]" />
-                  </div>
+                  <Compass className="w-4 h-4 text-[#166554] shrink-0" />
                   <div className="min-w-0">
-                    <h4 className="text-xs sm:text-sm font-bold font-serif text-[#166554] tracking-tight truncate">
+                    <h4 className="text-xs sm:text-sm font-bold font-serif text-[#0D3222] tracking-tight truncate">
                       {isIndonesian ? 'Naskah Serumpun (Rekomendasi Terkait)' : 'Related Manuscripts'}
                     </h4>
                     <p className="text-[10px] text-[#2E5244] truncate">
@@ -514,7 +471,7 @@ export function BookDetailModal({
                   </div>
                 </div>
                 {relatedMatches.length > 0 && (
-                  <span className="text-[10px] font-mono font-bold text-[#166554] bg-[#FAF7F0] border border-[#2EAF90]/30 px-2 py-0.5 rounded-full shrink-0">
+                  <span className="text-[11px] font-mono tabular-nums font-semibold text-[#2E5244] shrink-0">
                     {relatedMatches.length} {isIndonesian ? 'Buku' : 'Books'}
                   </span>
                 )}
@@ -525,12 +482,12 @@ export function BookDetailModal({
                   {Array.from({ length: 2 }).map((_, idx) => (
                     <div
                       key={idx}
-                      className="p-2.5 rounded-2xl bg-[#FAF7F0]/70 border border-[#2EAF90]/20 flex items-center gap-3 animate-pulse"
+                      className="p-2.5 rounded-xl bg-[#FAF7F0] border border-[#2EAF90]/20 flex items-center gap-3 animate-pulse"
                     >
-                      <div className="w-11 h-14 rounded-md bg-stone-200 shrink-0" />
+                      <div className="w-11 h-14 rounded-md bg-gray-200 shrink-0" />
                       <div className="flex-1 space-y-1.5">
-                        <div className="h-3 w-3/4 bg-stone-200 rounded" />
-                        <div className="h-2.5 w-1/2 bg-stone-100 rounded" />
+                        <div className="h-3 w-3/4 bg-gray-200 rounded" />
+                        <div className="h-2.5 w-1/2 bg-gray-100 rounded" />
                       </div>
                     </div>
                   ))}
@@ -566,53 +523,36 @@ export function BookDetailModal({
                             }
                           }
                         }}
-                        className="group p-2.5 rounded-2xl bg-[#FAF7F0]/85 hover:bg-[#FAF7F0] border border-[#2EAF90]/30 hover:border-[#166554]/60 shadow-2xs hover:shadow-sm transition-all flex items-center gap-3 cursor-pointer"
+                        className="group p-2.5 rounded-xl bg-[#FAF7F0] border border-[#2EAF90]/20 hover:border-[#166554]/50 transition-colors duration-150 flex items-center gap-3 cursor-pointer"
                       >
-                        {/* Mini 3D Book Cover */}
-                        <div className="relative w-11 h-[60px] shrink-0 select-none group-hover:-translate-y-0.5 transition-transform">
-                          <div
-                            className="absolute top-[2px] -right-[3px] bottom-[2px] w-[3.5px] rounded-r-[2px] pointer-events-none"
-                            style={{
-                              background:
-                                'repeating-linear-gradient(90deg, #FAF7F0 0px, #E6DFD1 1px, #FFFFFF 2px, #D6CFC0 3px)',
-                              boxShadow: '2px 2px 4px rgba(13, 50, 34, 0.22)'
-                            }}
-                          />
-                          <div className="relative w-full h-full overflow-hidden rounded-[2px_4px_4px_2px] bg-[#0D3222] border border-[#0D3222]/30 shadow-xs">
-                            {relCover ? (
-                              <img
-                                src={relCover}
-                                alt={relBook.title}
-                                loading="lazy"
-                                className="w-full h-full object-cover"
-                              />
-                            ) : (
-                              <div
-                                className="w-full h-full p-1 flex flex-col justify-between text-white text-center"
-                                style={{
-                                  background: 'linear-gradient(135deg, #2B2118 0%, #166554 55%, #0D3222 100%)'
-                                }}
-                              >
-                                <span className="text-[5px] font-mono text-amber-300 truncate">
-                                  {relBook.ddc_number || 'KITAB'}
-                                </span>
-                                <span className="text-[6px] font-serif font-bold text-[#FAF7F0] line-clamp-2 leading-tight">
-                                  {relBook.title}
-                                </span>
-                                <span className="text-[4px] font-mono text-[#2EAF90]">MAKTABAH</span>
-                              </div>
-                            )}
-                          </div>
+                        <div className="w-11 h-14 shrink-0 overflow-hidden rounded-lg bg-[#0D3222] border border-[#2EAF90]/20">
+                          {relCover ? (
+                            <img
+                              src={relCover}
+                              alt={relBook.title}
+                              loading="lazy"
+                              className="w-full h-full object-cover"
+                            />
+                          ) : (
+                            <div className="w-full h-full p-1 flex flex-col justify-between text-white text-center bg-[#0D3222]">
+                              <span className="text-[6px] font-mono text-[#2EAF90] truncate">
+                                {relBook.ddc_number || 'KITAB'}
+                              </span>
+                              <span className="text-[7px] font-serif font-bold text-[#FAF7F0] line-clamp-2 leading-tight">
+                                {relBook.title}
+                              </span>
+                            </div>
+                          )}
                         </div>
 
-                        {/* Metadata & Match Badge */}
+                        {/* Metadata & Match Reason */}
                         <div className="min-w-0 flex-1 space-y-1">
                           <div className="flex items-center justify-between gap-1.5">
-                            <span className="inline-block px-1.5 py-0.5 rounded-md bg-[#166554]/10 text-[#166554] border border-[#166554]/20 text-[9px] font-mono font-bold truncate">
+                            <span className="text-[9.5px] font-mono font-semibold text-[#166554] truncate">
                               {isIndonesian ? match.matchReasonId : match.matchReasonEn}
                             </span>
                             {relProg && relProg.page > 1 && (
-                              <span className="text-[9px] font-mono font-bold text-amber-800 bg-amber-100/80 px-1.5 py-0.5 rounded shrink-0">
+                              <span className="text-[9.5px] font-mono tabular-nums font-semibold text-[#2E5244] shrink-0">
                                 {relProg.progressPercent}%
                               </span>
                             )}
@@ -623,10 +563,10 @@ export function BookDetailModal({
                           </h5>
 
                           <div className="flex items-center justify-between gap-1 text-[10px] text-[#2E5244]">
-                            <span className="truncate italic">{relBook.author}</span>
-                            <span className="inline-flex items-center gap-0.5 text-[10px] font-bold text-[#166554] shrink-0">
+                            <span className="truncate">{relBook.author}</span>
+                            <span className="inline-flex items-center gap-0.5 text-[10px] font-semibold text-[#166554] shrink-0">
                               <span>{isIndonesian ? 'Detail' : 'Inspect'}</span>
-                              <ChevronRight className="w-3 h-3 text-[#2EAF90] group-hover:translate-x-0.5 transition-transform" />
+                              <ChevronRight className="w-3 h-3 text-[#2EAF90]" />
                             </span>
                           </div>
                         </div>
@@ -640,15 +580,16 @@ export function BookDetailModal({
         </div>
 
         {/* Footer Tombol Aksi - Touch Friendly untuk Mobile & Tablet */}
-        <div className="p-4 sm:p-5 border-t border-gray-100 bg-gray-50/70 rounded-b-3xl flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+        <div className="p-4 sm:p-5 border-t border-[#2EAF90]/15 bg-[#FAF7F0] rounded-b-2xl sm:rounded-b-3xl flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
           <div className="flex items-center space-x-2 w-full sm:w-auto">
             <button
+              type="button"
               onClick={handleToggleLib}
               disabled={loadingLibrary}
-              className={`flex-1 sm:flex-initial py-2.5 px-4 rounded-xl text-xs font-bold flex items-center justify-center space-x-2 transition-all shadow-xs border ${
+              className={`flex-1 sm:flex-initial py-2.5 px-3.5 rounded-xl text-xs font-semibold flex items-center justify-center space-x-2 transition-colors border cursor-pointer ${
                 isSavedInLibrary
-                  ? 'bg-[#166554] text-[#2EAF90] border-[#166554] hover:bg-[#0D3222]'
-                  : 'bg-white text-[#2E5244] border-gray-200 hover:border-[#166554] hover:text-[#166554] active:bg-gray-100'
+                  ? 'bg-[#166554] text-white border-[#166554] hover:bg-[#0D3222]'
+                  : 'bg-white text-[#2E5244] border-[#2EAF90]/25 hover:border-[#166554] hover:text-[#166554]'
               } ${loadingLibrary ? 'opacity-70 cursor-wait' : ''}`}
             >
               {loadingLibrary ? (
@@ -662,12 +603,13 @@ export function BookDetailModal({
             </button>
 
             <button
+              type="button"
               onClick={handleToggleFav}
               disabled={loadingFavourite}
-              className={`flex-1 sm:flex-initial py-2.5 px-4 rounded-xl text-xs font-bold flex items-center justify-center space-x-2 transition-all shadow-xs border ${
+              className={`flex-1 sm:flex-initial py-2.5 px-3.5 rounded-xl text-xs font-semibold flex items-center justify-center space-x-2 transition-colors border cursor-pointer ${
                 isFavourite
                   ? 'bg-rose-600 text-white border-rose-600 hover:bg-rose-700'
-                  : 'bg-white text-[#2E5244] border-gray-200 hover:border-rose-400 hover:text-rose-600 active:bg-gray-100'
+                  : 'bg-white text-[#2E5244] border-[#2EAF90]/25 hover:border-rose-400 hover:text-rose-600'
               } ${loadingFavourite ? 'opacity-70 cursor-wait' : ''}`}
             >
               {loadingFavourite ? (
@@ -679,12 +621,13 @@ export function BookDetailModal({
             </button>
 
             <button
+              type="button"
               onClick={() => setShowCitationModal(true)}
               data-testid="detail-citation-btn"
-              className="flex-1 sm:flex-initial py-2.5 px-3.5 rounded-xl text-xs font-bold flex items-center justify-center space-x-1.5 transition-all shadow-xs border bg-white text-[#2E5244] border-gray-200 hover:border-[#166554] hover:text-[#166554] active:bg-gray-100 cursor-pointer"
+              className="flex-1 sm:flex-initial py-2.5 px-3.5 rounded-xl text-xs font-semibold flex items-center justify-center space-x-1.5 transition-colors border bg-white text-[#2E5244] border-[#2EAF90]/25 hover:border-[#166554] hover:text-[#166554] cursor-pointer"
               title={t('academicCitation')}
             >
-              <Quote className="w-4 h-4 text-[#2EAF90]" />
+              <Quote className="w-4 h-4 text-[#166554]" />
               <span>{t('citeBook')}</span>
             </button>
           </div>
@@ -693,20 +636,22 @@ export function BookDetailModal({
           {readingProgress && readingProgress.page > 1 ? (
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full sm:w-auto">
               <button
+                type="button"
                 onClick={() => onReadBook(book, readingProgress.page)}
                 disabled={!book.pdf_path}
                 data-testid="detail-resume-btn"
-                className={`py-2.5 px-5 rounded-xl text-xs font-bold flex items-center justify-center space-x-2 shadow-sm transition-all ${
+                className={`py-2.5 px-5 rounded-xl text-xs font-semibold flex items-center justify-center space-x-2 transition-colors ${
                   book.pdf_path
-                    ? 'bg-[#166554] hover:bg-[#0D3222] active:bg-[#0d2a1e] text-[#2EAF90] border border-[#2EAF90]/40 cursor-pointer'
-                    : 'bg-stone-200 text-stone-400 border border-stone-300 cursor-not-allowed'
+                    ? 'bg-[#166554] hover:bg-[#0D3222] text-white cursor-pointer'
+                    : 'bg-gray-200 text-gray-400 border border-gray-300 cursor-not-allowed'
                 }`}
               >
-                <BookmarkCheck className={`w-4 h-4 ${book.pdf_path ? 'text-[#2EAF90]' : 'text-stone-400'}`} />
-                <span>{t('resumeReading')} {readingProgress.page}</span>
+                <BookmarkCheck className={`w-4 h-4 ${book.pdf_path ? 'text-[#2EAF90]' : 'text-gray-400'}`} />
+                <span className="tabular-nums">{t('resumeReading')} {readingProgress.page}</span>
               </button>
               {book.pdf_path && (
                 <button
+                  type="button"
                   onClick={() => onReadBook(book, 1)}
                   data-testid="detail-read-start-btn"
                   className="text-[11px] text-[#2E5244] hover:text-[#166554] hover:underline font-medium text-center px-2 py-1 cursor-pointer"
@@ -717,16 +662,17 @@ export function BookDetailModal({
             </div>
           ) : (
             <button
+              type="button"
               onClick={() => onReadBook(book, 1)}
               disabled={!book.pdf_path}
               data-testid="detail-read-start-btn"
-              className={`w-full sm:w-auto py-2.5 px-6 rounded-xl text-xs font-bold flex items-center justify-center space-x-2 shadow-sm transition-all ${
+              className={`w-full sm:w-auto py-2.5 px-6 rounded-xl text-xs font-semibold flex items-center justify-center space-x-2 transition-colors ${
                 book.pdf_path
-                  ? 'bg-[#166554] hover:bg-[#0D3222] active:bg-[#0d2a1e] text-white cursor-pointer'
-                  : 'bg-stone-200 text-stone-400 border border-stone-300 cursor-not-allowed'
+                  ? 'bg-[#166554] hover:bg-[#0D3222] text-white cursor-pointer'
+                  : 'bg-gray-200 text-gray-400 border border-gray-300 cursor-not-allowed'
               }`}
             >
-              <BookOpen className={`w-4 h-4 ${book.pdf_path ? 'text-[#2EAF90]' : 'text-stone-400'}`} />
+              <BookOpen className={`w-4 h-4 ${book.pdf_path ? 'text-[#2EAF90]' : 'text-gray-400'}`} />
               <span>{book.pdf_path ? t('readNowBtn') : t('noPdf')}</span>
             </button>
           )}

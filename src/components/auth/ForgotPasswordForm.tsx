@@ -58,15 +58,15 @@ export function ForgotPasswordForm({
   const activeError = localError || authContextError;
 
   return (
-    <div className="space-y-4 animate-in fade-in-50 duration-500">
+    <div className="space-y-4">
       {/* Bar Atas: Tombol Kembali & Toggle Bahasa */}
-      <div className="flex items-center justify-between pb-2 border-b border-[#FAF7F0]">
+      <div className="flex items-center justify-between pb-3 border-b border-[#2EAF90]/15">
         <button
           type="button"
           onClick={onNavigateToLogin}
-          className="inline-flex items-center space-x-1.5 text-xs font-semibold text-[#2E5244] hover:text-[#166554] transition-colors group cursor-pointer"
+          className="inline-flex items-center space-x-1.5 text-xs font-semibold text-[#2E5244] hover:text-[#166554] transition-colors duration-150 cursor-pointer"
         >
-          <ArrowLeft className="w-3.5 h-3.5 transition-transform group-hover:-translate-x-1" />
+          <ArrowLeft className="w-3.5 h-3.5" />
           <span>{isIndonesian ? 'Ke Halaman Masuk' : 'Back to Sign In'}</span>
         </button>
 
@@ -75,12 +75,9 @@ export function ForgotPasswordForm({
 
       {/* Header Form */}
       <div>
-        <div className="flex items-center space-x-2">
-          <h2 className="text-2xl font-bold text-[#166554] tracking-tight">
-            {isIndonesian ? 'Pemulihan Kata Sandi' : 'Password Recovery'}
-          </h2>
-          <span className="w-2 h-2 rounded-full bg-[#2EAF90] animate-pulse" />
-        </div>
+        <h2 className="text-2xl font-bold text-[#0D3222] tracking-tight">
+          {isIndonesian ? 'Pemulihan Kata Sandi' : 'Password Recovery'}
+        </h2>
         <p className="text-xs text-[#2E5244] mt-1 leading-relaxed">
           {isIndonesian
             ? 'Masukkan alamat email Anda untuk menerima instruksi pemulihan kata sandi yang aman.'
@@ -90,7 +87,7 @@ export function ForgotPasswordForm({
 
       {/* Alert Error */}
       {activeError && (
-        <div className="p-3.5 rounded-2xl bg-amber-50/90 border border-amber-200 text-amber-900 text-xs flex items-start space-x-2.5 shadow-xs">
+        <div className="p-3.5 rounded-xl bg-amber-50/90 border border-amber-200 text-amber-900 text-xs flex items-start space-x-2.5">
           <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-amber-600" />
           <div className="space-y-0.5">
             <p className="font-bold">{isIndonesian ? 'Gagal Mengirim' : 'Delivery Failed'}</p>
@@ -101,7 +98,7 @@ export function ForgotPasswordForm({
 
       {/* State Sukses */}
       {success ? (
-        <div className="p-4 rounded-2xl bg-emerald-50/90 border border-emerald-200 text-emerald-900 text-xs space-y-3.5 shadow-xs">
+        <div className="p-4 rounded-xl bg-emerald-50/90 border border-emerald-200 text-emerald-900 text-xs space-y-3.5">
           <div className="flex items-start space-x-2.5">
             <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
             <div className="space-y-1">
@@ -126,14 +123,14 @@ export function ForgotPasswordForm({
             <button
               type="button"
               onClick={onNavigateToLogin}
-              className="flex-1 py-2.5 px-3 rounded-xl bg-[#166554] hover:bg-[#0D3222] text-white font-semibold text-xs transition-all shadow-md text-center cursor-pointer"
+              className="flex-1 py-2.5 px-3 rounded-xl bg-[#166554] hover:bg-[#0D3222] text-white font-semibold text-xs transition-colors duration-150 text-center cursor-pointer"
             >
               {isIndonesian ? 'Kembali ke Halaman Masuk' : 'Return to Sign In'}
             </button>
             <button
               type="button"
               onClick={() => setSuccess(false)}
-              className="py-2.5 px-3 rounded-xl border border-emerald-300 text-emerald-800 hover:bg-emerald-100 font-semibold text-xs transition-all text-center flex items-center justify-center space-x-1 cursor-pointer"
+              className="py-2.5 px-3 rounded-xl border border-emerald-300 text-emerald-800 hover:bg-emerald-100 font-semibold text-xs transition-colors duration-150 text-center flex items-center justify-center space-x-1 cursor-pointer"
             >
               <RefreshCw className="w-3.5 h-3.5" />
               <span>{isIndonesian ? 'Kirim Ulang' : 'Resend'}</span>
@@ -148,7 +145,7 @@ export function ForgotPasswordForm({
               {isIndonesian ? 'Alamat Email Terdaftar' : 'Registered Email Address'}
             </label>
             <div className="relative group">
-              <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-stone-400 group-focus-within:text-[#166554] transition-colors">
+              <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-gray-400 group-focus-within:text-[#166554] transition-colors duration-150">
                 <Mail className="w-4 h-4" />
               </div>
               <input
@@ -158,7 +155,7 @@ export function ForgotPasswordForm({
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="nama@email.com"
-                className="w-full pl-10 pr-3.5 py-2.5 rounded-xl border border-stone-200 text-xs text-[#0D3222] bg-[#FAF7F0] hover:border-stone-300 focus:bg-white focus:outline-none focus:border-[#166554] focus:ring-2 focus:ring-[#166554]/15 transition-all placeholder:text-stone-400 shadow-xs"
+                className="w-full pl-10 pr-3.5 py-2.5 rounded-xl border border-gray-200 text-xs text-[#0D3222] bg-[#FAF7F0] hover:border-[#2EAF90]/50 focus:bg-white focus:outline-none focus:border-[#166554] focus:ring-1 focus:ring-[#166554]/30 transition-colors duration-150 placeholder:text-gray-400"
               />
             </div>
             <p className="text-[11px] text-[#2E5244]/80 mt-1.5 leading-relaxed">
@@ -172,11 +169,8 @@ export function ForgotPasswordForm({
           <button
             type="submit"
             disabled={isSubmitting}
-            className="relative w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-[#166554] to-[#0D3222] hover:from-[#0D3222] hover:to-[#0D3222] text-white text-xs font-semibold flex items-center justify-center space-x-2 transition-all duration-200 shadow-md hover:shadow-lg active:scale-[0.98] disabled:opacity-50 border border-[#2EAF90]/30 overflow-hidden group cursor-pointer"
+            className="w-full py-2.5 px-4 rounded-xl bg-[#166554] hover:bg-[#0D3222] text-white text-xs font-semibold flex items-center justify-center space-x-2 transition-colors duration-150 disabled:opacity-50 cursor-pointer"
           >
-            {/* Shimmer sweep effect */}
-            <div className="absolute inset-0 w-1/3 h-full bg-gradient-to-r from-transparent via-white/20 to-transparent -skew-x-12 -translate-x-full group-hover:animate-shimmer pointer-events-none" />
-
             {isSubmitting ? (
               <>
                 <Loader2 className="w-4 h-4 animate-spin text-[#2EAF90]" />
@@ -184,7 +178,7 @@ export function ForgotPasswordForm({
               </>
             ) : (
               <>
-                <Send className="w-4 h-4 text-[#2EAF90] group-hover:translate-x-0.5 transition-transform" />
+                <Send className="w-4 h-4 text-[#2EAF90]" />
                 <span>{isIndonesian ? 'Kirim Tautan Pemulihan' : 'Send Recovery Link'}</span>
               </>
             )}
@@ -193,13 +187,13 @@ export function ForgotPasswordForm({
       )}
 
       {/* Footer Navigasi */}
-      <div className="text-center pt-2 border-t border-[#FAF7F0]">
+      <div className="text-center pt-3 border-t border-[#2EAF90]/15">
         <p className="text-xs text-[#2E5244]">
           {isIndonesian ? 'Ingat kata sandi Anda?' : 'Remember your password?'}{' '}
           <button
             type="button"
             onClick={onNavigateToLogin}
-            className="font-bold text-[#166554] hover:text-[#0D3222] hover:underline transition-colors cursor-pointer"
+            className="font-semibold text-[#166554] hover:text-[#0D3222] hover:underline transition-colors cursor-pointer"
           >
             {isIndonesian ? 'Masuk ke Akun' : 'Sign In'}
           </button>
