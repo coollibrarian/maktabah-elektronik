@@ -1,6 +1,6 @@
 {
-  "summary":  "Rencana implementasi perbaikan halaman PDF kosong/tidak terbaca pada Flipbook Reader, deteksi & pembersihan otomatis cache halaman putih di IndexedDB, dukungan decoder WASM (JBIG2/JPEG2000) untuk e-book hasil scan, tombol Segarkan/Reset Cache Buku, serta opsi Mode PDF Standar.",
-  "updatedAt":  "2026-11-13T10:54:51.184365844Z",
+  "summary":  "Rencana pembaruan antarmuka (UI Refresh) Maktabah Elektronik berkonsep Minimalist Modern Digital Library pada seluruh area aplikasi tanpa mengubah logo asli, palet warna, fungsi, database, maupun autentikasi.",
+  "updatedAt":  "2026-11-14T06:27:39.588577592Z",
   "requestFeedback":  true,
   "userFacing":  true
 }

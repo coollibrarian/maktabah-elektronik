@@ -8,7 +8,6 @@ import {
   History, 
   Settings, 
   LogOut, 
-  BookOpen, 
   Menu,
   X,
   Sun,
@@ -69,14 +68,14 @@ export function LibrarianShell() {
       {/* Mobile Drawer Backdrop */}
       {mobileMenuOpen && (
         <div 
-          className="fixed inset-0 bg-black/60 z-40 md:hidden backdrop-blur-2xs transition-opacity"
+          className="fixed inset-0 bg-black/55 z-40 md:hidden transition-opacity"
           onClick={() => setMobileMenuOpen(false)}
           aria-hidden="true"
         />
       )}
 
       {/* Header Mobile Sticky */}
-      <header className="md:hidden sticky top-0 z-30 flex items-center justify-between px-3 py-1.5 h-16 bg-[#0D3222]/95 backdrop-blur-sm text-white border-b border-[#2EAF90]/25 shrink-0">
+      <header className="md:hidden sticky top-0 z-30 flex items-center justify-between px-3 py-1.5 h-16 bg-[#0D3222] text-white border-b border-[#2EAF90]/20 shrink-0">
         <MaktabahLogo
           size="sm"
           imageClassName="h-13 sm:h-14 w-auto"
@@ -105,12 +104,12 @@ export function LibrarianShell() {
       {/* Sidebar Deep Forest Green (#0D3222) */}
       <aside className={`
         ${mobileMenuOpen 
-          ? 'fixed inset-y-0 left-0 z-50 w-72 max-w-[85vw] h-[100dvh] shadow-2xl flex' 
+          ? 'fixed inset-y-0 left-0 z-50 w-72 max-w-[85vw] h-[100dvh] shadow-xl flex' 
           : desktopSidebarOpen 
           ? 'hidden md:flex md:w-64 md:sticky md:top-0 md:h-[100dvh]' 
           : 'hidden'
         }
-        bg-[#0D3222] text-white p-4 flex-col justify-between shrink-0 overflow-y-auto overscroll-contain border-r border-[#2EAF90]/20 transition-all duration-300
+        bg-[#0D3222] text-white p-4 flex-col justify-between shrink-0 overflow-y-auto overscroll-contain border-r border-[#2EAF90]/20 transition-colors duration-200
       `}>
         <div className="space-y-4">
           {/* Logo 3D Transparan Resmi (Tanpa Bungkus Kotak, Lebih Besar) & Tombol Hamburger */}
@@ -143,10 +142,10 @@ export function LibrarianShell() {
           <nav className="space-y-1">
             <button
               onClick={() => { setActiveMenu('dashboard'); setMobileMenuOpen(false); }}
-              className={`w-full flex items-center space-x-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
+              className={`w-full flex items-center space-x-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
                 activeMenu === 'dashboard'
-                  ? 'bg-[#166554] text-white shadow-sm border border-[#2EAF90]/45'
-                  : 'text-gray-200 hover:bg-[#166554]/35 hover:text-white'
+                  ? 'bg-[#166554] text-white border border-[#2EAF90]/35'
+                  : 'text-gray-200 border border-transparent hover:bg-[#166554]/35 hover:text-white'
               }`}
             >
               <LayoutDashboard className="w-4 h-4 text-[#2EAF90]" />
@@ -155,10 +154,10 @@ export function LibrarianShell() {
 
             <button
               onClick={() => { setActiveMenu('books'); setMobileMenuOpen(false); }}
-              className={`w-full flex items-center space-x-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
+              className={`w-full flex items-center space-x-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
                 activeMenu === 'books'
-                  ? 'bg-[#166554] text-white shadow-sm border border-[#2EAF90]/45'
-                  : 'text-gray-200 hover:bg-[#166554]/35 hover:text-white'
+                  ? 'bg-[#166554] text-white border border-[#2EAF90]/35'
+                  : 'text-gray-200 border border-transparent hover:bg-[#166554]/35 hover:text-white'
               }`}
             >
               <BookMarked className="w-4 h-4 text-[#2EAF90]" />
@@ -167,10 +166,10 @@ export function LibrarianShell() {
 
             <button
               onClick={() => { setActiveMenu('categories'); setMobileMenuOpen(false); }}
-              className={`w-full flex items-center space-x-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
+              className={`w-full flex items-center space-x-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
                 activeMenu === 'categories'
-                  ? 'bg-[#166554] text-white shadow-sm border border-[#2EAF90]/45'
-                  : 'text-gray-200 hover:bg-[#166554]/35 hover:text-white'
+                  ? 'bg-[#166554] text-white border border-[#2EAF90]/35'
+                  : 'text-gray-200 border border-transparent hover:bg-[#166554]/35 hover:text-white'
               }`}
             >
               <FolderTree className="w-4 h-4 text-[#2EAF90]" />
@@ -179,10 +178,10 @@ export function LibrarianShell() {
 
             <button
               onClick={() => { setActiveMenu('members'); setMobileMenuOpen(false); }}
-              className={`w-full flex items-center space-x-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
+              className={`w-full flex items-center space-x-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
                 activeMenu === 'members'
-                  ? 'bg-[#166554] text-white shadow-sm border border-[#2EAF90]/45'
-                  : 'text-gray-200 hover:bg-[#166554]/35 hover:text-white'
+                  ? 'bg-[#166554] text-white border border-[#2EAF90]/35'
+                  : 'text-gray-200 border border-transparent hover:bg-[#166554]/35 hover:text-white'
               }`}
             >
               <Users className="w-4 h-4 text-[#2EAF90]" />
@@ -191,10 +190,10 @@ export function LibrarianShell() {
 
             <button
               onClick={() => { setActiveMenu('ddc'); setMobileMenuOpen(false); }}
-              className={`w-full flex items-center space-x-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
+              className={`w-full flex items-center space-x-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
                 activeMenu === 'ddc'
-                  ? 'bg-[#166554] text-white shadow-sm border border-[#2EAF90]/45'
-                  : 'text-gray-200 hover:bg-[#166554]/35 hover:text-white'
+                  ? 'bg-[#166554] text-white border border-[#2EAF90]/35'
+                  : 'text-gray-200 border border-transparent hover:bg-[#166554]/35 hover:text-white'
               }`}
             >
               <Binary className="w-4 h-4 text-[#2EAF90]" />
@@ -203,10 +202,10 @@ export function LibrarianShell() {
 
             <button
               onClick={() => { setActiveMenu('activity'); setMobileMenuOpen(false); }}
-              className={`w-full flex items-center space-x-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
+              className={`w-full flex items-center space-x-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
                 activeMenu === 'activity'
-                  ? 'bg-[#166554] text-white shadow-sm border border-[#2EAF90]/45'
-                  : 'text-gray-200 hover:bg-[#166554]/35 hover:text-white'
+                  ? 'bg-[#166554] text-white border border-[#2EAF90]/35'
+                  : 'text-gray-200 border border-transparent hover:bg-[#166554]/35 hover:text-white'
               }`}
             >
               <History className="w-4 h-4 text-[#2EAF90]" />
@@ -216,10 +215,10 @@ export function LibrarianShell() {
             <div className="pt-4 border-t border-white/10">
               <button
                 onClick={() => { setActiveMenu('settings'); setMobileMenuOpen(false); }}
-                className={`w-full flex items-center space-x-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
+                className={`w-full flex items-center space-x-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
                   activeMenu === 'settings'
-                    ? 'bg-[#166554] text-white shadow-sm border border-[#2EAF90]/45'
-                    : 'text-gray-200 hover:bg-[#166554]/35 hover:text-white'
+                    ? 'bg-[#166554] text-white border border-[#2EAF90]/35'
+                    : 'text-gray-200 border border-transparent hover:bg-[#166554]/35 hover:text-white'
                 }`}
               >
                 <Settings className="w-4 h-4 text-[#2EAF90]" />
@@ -237,15 +236,15 @@ export function LibrarianShell() {
           </nav>
         </div>
 
-        {/* Profil Singkat & Theme Switcher di Bawah Sidebar */}
+          {/* Profil & Theme Switcher di Bawah Sidebar */}
         <div className="p-3 rounded-2xl bg-white/5 border border-[#2EAF90]/20 space-y-2.5 mt-4">
           {/* Quick Theme Switcher */}
-          <div className="flex items-center justify-between p-1 rounded-xl bg-black/35 border border-white/10 shadow-2xs">
+          <div className="flex items-center justify-between p-1 rounded-xl bg-black/30 border border-white/10">
             <button
               onClick={() => setTheme('light')}
-              className={`flex-1 py-1 rounded-lg text-[10px] font-semibold flex items-center justify-center space-x-1 transition-all ${
+              className={`flex-1 py-1 rounded-lg text-[10px] font-semibold flex items-center justify-center space-x-1 transition-colors cursor-pointer ${
                 theme === 'light'
-                  ? 'bg-[#166554] text-white shadow-xs font-bold border border-[#2EAF90]/40'
+                  ? 'bg-[#166554] text-white font-bold border border-[#2EAF90]/35'
                   : 'text-gray-300 hover:text-white'
               }`}
               title={t('themeLight')}
@@ -255,9 +254,9 @@ export function LibrarianShell() {
             </button>
             <button
               onClick={() => setTheme('brown')}
-              className={`flex-1 py-1 rounded-lg text-[10px] font-semibold flex items-center justify-center space-x-1 transition-all ${
+              className={`flex-1 py-1 rounded-lg text-[10px] font-semibold flex items-center justify-center space-x-1 transition-colors cursor-pointer ${
                 theme === 'brown'
-                  ? 'bg-[#166554] text-white shadow-xs font-bold border border-[#2EAF90]/40'
+                  ? 'bg-[#166554] text-white font-bold border border-[#2EAF90]/35'
                   : 'text-gray-300 hover:text-white'
               }`}
               title={t('themeBrown')}
@@ -267,9 +266,9 @@ export function LibrarianShell() {
             </button>
             <button
               onClick={() => setTheme('dark')}
-              className={`flex-1 py-1 rounded-lg text-[10px] font-semibold flex items-center justify-center space-x-1 transition-all ${
+              className={`flex-1 py-1 rounded-lg text-[10px] font-semibold flex items-center justify-center space-x-1 transition-colors cursor-pointer ${
                 theme === 'dark'
-                  ? 'bg-[#166554] text-white shadow-xs font-bold border border-[#2EAF90]/40'
+                  ? 'bg-[#166554] text-white font-bold border border-[#2EAF90]/35'
                   : 'text-gray-300 hover:text-white'
               }`}
               title={t('themeDark')}
@@ -286,28 +285,25 @@ export function LibrarianShell() {
               setActiveMenu('settings');
               setMobileMenuOpen(false);
             }}
-            className="w-full flex items-center space-x-3 p-2 rounded-xl bg-white/5 hover:bg-[#166554]/40 border border-transparent hover:border-[#2EAF90]/40 transition-all cursor-pointer group text-left shadow-2xs"
+            className="w-full flex items-center space-x-3 p-2 rounded-xl bg-white/5 hover:bg-[#166554]/35 border border-transparent hover:border-[#2EAF90]/35 transition-colors cursor-pointer group text-left"
             title={isIndonesian ? "Klik untuk menuju Pengaturan Profil" : "Click to go to Profile Settings"}
           >
-            <div className="relative shrink-0 group-hover:scale-105 transition-transform">
+            <div className="shrink-0">
               <UserAvatar
                 avatarPath={profile?.avatar_path}
                 name={profile?.display_name || user?.email}
                 size="md"
-                borderClassName="border-[#2EAF90]/50 group-hover:border-[#2EAF90]"
+                borderClassName="border-[#2EAF90]/45 group-hover:border-[#2EAF90]"
                 fallbackClassName="text-[#2EAF90]"
                 className="bg-[#166554]"
               />
-              <div className="absolute -bottom-1 -right-1 w-4 h-4 rounded-full bg-[#166554] text-[#2EAF90] border border-[#0D3222] flex items-center justify-center opacity-85 group-hover:opacity-100 transition-opacity shadow-2xs">
-                <Settings className="w-2.5 h-2.5 text-[#2EAF90]" />
-              </div>
             </div>
             <div className="overflow-hidden flex-1 min-w-0">
               <div className="flex items-center justify-between">
                 <p className="text-xs font-bold text-white group-hover:text-[#2EAF90] transition-colors truncate">
                   {profile?.display_name || t('librarianRole')}
                 </p>
-                <ChevronRight className="w-3.5 h-3.5 text-[#2EAF90] group-hover:translate-x-0.5 transition-transform shrink-0 ml-1" />
+                <ChevronRight className="w-3.5 h-3.5 text-[#2EAF90] shrink-0 ml-1" />
               </div>
               <p className="text-[10px] text-gray-300 truncate font-mono">{user?.email}</p>
             </div>
@@ -320,7 +316,7 @@ export function LibrarianShell() {
       {/* Konten Utama Area Pustakawan (Single Document Scroll — Bebas Double Scrollbar di Semua Layar) */}
       <main
         ref={mainScrollRef}
-        className="flex-1 min-w-0 min-h-[calc(100dvh-4rem)] md:min-h-[100dvh] flex flex-col justify-between overflow-x-clip p-2.5 sm:p-3.5 md:p-4 lg:p-6 pb-4 sm:pb-5 lg:pb-6"
+        className="flex-1 min-w-0 min-h-[calc(100dvh-4rem)] md:min-h-[100dvh] flex flex-col justify-between overflow-x-clip p-3 sm:p-4 md:p-5 lg:p-6 pb-4 sm:pb-5 lg:pb-6"
       >
         <div className="w-full flex-1 flex flex-col min-h-0">
           {/* Tombol Hamburger Buka Sidebar di Desktop (Hanya muncul saat sidebar ditutup) */}
@@ -328,11 +324,11 @@ export function LibrarianShell() {
             <div className="hidden md:flex items-center mb-3">
               <button
                 onClick={() => setDesktopSidebarOpen(true)}
-                className="p-2.5 rounded-xl bg-[#0D3222] border border-[#2EAF90]/40 text-[#2EAF90] hover:bg-[#166554] shadow-xs transition-all cursor-pointer hover:border-[#2EAF90] group"
+                className="p-2.5 rounded-xl bg-[#0D3222] border border-[#2EAF90]/35 text-[#2EAF90] hover:bg-[#166554] transition-colors cursor-pointer hover:border-[#2EAF90]"
                 title={isIndonesian ? "Buka Menu Sidebar" : "Open Sidebar Menu"}
                 aria-label={isIndonesian ? "Buka Menu Sidebar" : "Open Sidebar Menu"}
               >
-                <Menu className="w-5 h-5 text-[#2EAF90] group-hover:scale-110 transition-transform" />
+                <Menu className="w-5 h-5 text-[#2EAF90]" />
               </button>
             </div>
           )}

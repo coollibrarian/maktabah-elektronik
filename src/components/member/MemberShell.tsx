@@ -38,7 +38,6 @@ import { Book3DCard } from '../common/Book3DCard';
 import { getSyncCachedCoverUrl, resolveBookCoverSignedUrl } from '../common/BookCoverImage';
 import { Category3DShelfStack } from '../librarian/Category3DShelfStack';
 import { CategoryOpenFolderModal } from '../librarian/CategoryOpenFolderModal';
-import { Member3DBookShelf } from './Member3DBookShelf';
 import { DiscoverContinueReadingStrip } from './DiscoverContinueReadingStrip';
 import { categoryColorService } from '../../services/categoryColorService';
 import { MemberDashboardView } from './MemberDashboardView';
@@ -62,7 +61,6 @@ import {
   recentSearchService
 } from '../../lib/catalog-helpers';
 import { triggerMaktabahRefresh } from '../../lib/navigation-helpers';
-import { Sparkles } from 'lucide-react';
 import { MobileScreenScrollButtons } from '../common/MobileScreenScrollButtons';
 import { MaktabahLogo } from '../common/MaktabahLogo';
 
@@ -489,14 +487,14 @@ export function MemberShell() {
       {/* Mobile Drawer Backdrop */}
       {mobileMenuOpen && (
         <div 
-          className="fixed inset-0 bg-black/60 z-40 md:hidden backdrop-blur-2xs transition-opacity"
+          className="fixed inset-0 bg-black/50 z-40 md:hidden transition-opacity"
           onClick={() => setMobileMenuOpen(false)}
           aria-hidden="true"
         />
       )}
 
       {/* Mobile Header (Compact Sticky Top Bar) */}
-      <header className="md:hidden sticky top-0 z-30 flex items-center justify-between px-3 py-1.5 h-16 bg-white/95 backdrop-blur-sm border-b border-[#2EAF90]/25 shrink-0">
+      <header className="md:hidden sticky top-0 z-30 flex items-center justify-between px-3 py-1.5 h-16 bg-white border-b border-[#2EAF90]/20 shrink-0">
         <MaktabahLogo
           size="sm"
           imageClassName="h-13 sm:h-14 w-auto"
@@ -505,14 +503,16 @@ export function MemberShell() {
         />
         <div className="flex items-center space-x-1.5">
           <button
+            type="button"
             onClick={cycleTheme}
-            className="p-1.5 rounded-lg bg-[#FAF7F0] text-[#166554] border border-[#2EAF90]/35 flex items-center space-x-1 text-xs font-semibold cursor-pointer"
+            className="p-1.5 rounded-lg bg-[#FAF7F0] text-[#166554] border border-[#2EAF90]/25 flex items-center space-x-1 text-xs font-semibold cursor-pointer"
             title={`Mode saat ini: ${theme}. Klik untuk mengganti tema.`}
           >
             {theme === 'light' ? <Sun className="w-3.5 h-3.5 text-[#166554]" /> : theme === 'brown' ? <Palette className="w-3.5 h-3.5 text-[#166554]" /> : <Moon className="w-3.5 h-3.5 text-[#2EAF90]" />}
             <span className="capitalize text-[10px] hidden sm:inline">{theme}</span>
           </button>
           <button
+            type="button"
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
             className="p-1.5 rounded-lg text-[#0D3222] hover:bg-[#FAF7F0] cursor-pointer"
             aria-label="Buka Menu"
@@ -522,19 +522,19 @@ export function MemberShell() {
         </div>
       </header>
 
-      {/* Sidebar Desktop & Mobile Drawer (Fixed/Sticky Menetap Tidak Ikut Scroll) */}
+      {/* Sidebar Desktop & Mobile Drawer */}
       <aside className={`
         ${mobileMenuOpen 
-          ? 'fixed inset-y-0 left-0 z-50 w-72 max-w-[85vw] h-[100dvh] shadow-2xl flex' 
+          ? 'fixed inset-y-0 left-0 z-50 w-72 max-w-[85vw] h-[100dvh] shadow-xl flex' 
           : desktopSidebarOpen 
           ? 'hidden md:flex md:w-64 md:sticky md:top-0 md:h-[100dvh]' 
           : 'hidden'
         }
-        bg-white border-r border-[#2EAF90]/25 p-4 flex-col justify-between shrink-0 overflow-y-auto overscroll-contain transition-all duration-300
+        bg-white border-r border-[#2EAF90]/20 p-4 flex-col justify-between shrink-0 overflow-y-auto overscroll-contain transition-all duration-200
       `}>
         <div className="space-y-4">
-          {/* Logo 3D Transparan Resmi (Tanpa Bungkus Kotak, Lebih Besar) & Tombol Hamburger */}
-          <div className="flex items-center justify-between px-1 pt-0.5 gap-2">
+          {/* Logo & Collapse Button */}
+          <div className="flex items-center justify-between px-1 pt-0.5 gap-2 pb-3 border-b border-[#2EAF90]/15">
             <MaktabahLogo
               size="md"
               imageClassName="h-16 sm:h-20 w-auto"
@@ -542,8 +542,8 @@ export function MemberShell() {
               title="Klik untuk memuat ulang halaman (Refresh)"
             />
 
-            {/* Tombol Hamburger di Header Sidebar */}
             <button
+              type="button"
               onClick={() => {
                 if (window.innerWidth < 768) {
                   setMobileMenuOpen(false);
@@ -551,7 +551,7 @@ export function MemberShell() {
                   setDesktopSidebarOpen(false);
                 }
               }}
-              className="p-1.5 rounded-xl text-[#166554] hover:bg-[#FAF7F0] transition-all cursor-pointer border border-[#2EAF90]/30 hover:border-[#166554] shrink-0"
+              className="p-1.5 rounded-lg text-[#166554] hover:bg-[#FAF7F0] transition-colors cursor-pointer border border-[#2EAF90]/25 hover:border-[#166554] shrink-0"
               title={isIndonesian ? "Tutup Sidebar Menu" : "Collapse Sidebar Menu"}
               aria-label="Tutup Sidebar Menu"
             >
@@ -562,10 +562,11 @@ export function MemberShell() {
           {/* Navigasi Utama Member */}
           <nav className="space-y-1">
             <button
+              type="button"
               onClick={() => { setActiveMenu('dashboard'); setMobileMenuOpen(false); }}
-              className={`w-full flex items-center space-x-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all ${
+              className={`w-full flex items-center space-x-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
                 activeMenu === 'dashboard'
-                  ? 'bg-[#166554] text-white shadow-sm'
+                  ? 'bg-[#166554] text-white'
                   : 'text-[#2E5244] hover:bg-[#FAF7F0] hover:text-[#166554]'
               }`}
             >
@@ -574,10 +575,11 @@ export function MemberShell() {
             </button>
 
             <button
+              type="button"
               onClick={() => { setActiveMenu('discover'); setMobileMenuOpen(false); }}
-              className={`w-full flex items-center space-x-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all ${
+              className={`w-full flex items-center space-x-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
                 activeMenu === 'discover'
-                  ? 'bg-[#166554] text-white shadow-sm'
+                  ? 'bg-[#166554] text-white'
                   : 'text-[#2E5244] hover:bg-[#FAF7F0] hover:text-[#166554]'
               }`}
             >
@@ -586,10 +588,11 @@ export function MemberShell() {
             </button>
 
             <button
+              type="button"
               onClick={() => { setActiveMenu('categories'); setMobileMenuOpen(false); }}
-              className={`w-full flex items-center space-x-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all ${
+              className={`w-full flex items-center space-x-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
                 activeMenu === 'categories'
-                  ? 'bg-[#166554] text-white shadow-sm'
+                  ? 'bg-[#166554] text-white'
                   : 'text-[#2E5244] hover:bg-[#FAF7F0] hover:text-[#166554]'
               }`}
             >
@@ -598,10 +601,11 @@ export function MemberShell() {
             </button>
 
             <button
+              type="button"
               onClick={() => { setActiveMenu('library'); setMobileMenuOpen(false); }}
-              className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all ${
+              className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
                 activeMenu === 'library'
-                  ? 'bg-[#166554] text-white shadow-sm'
+                  ? 'bg-[#166554] text-white'
                   : 'text-[#2E5244] hover:bg-[#FAF7F0] hover:text-[#166554]'
               }`}
             >
@@ -610,8 +614,8 @@ export function MemberShell() {
                 <span>{t('navMyLibrary')}</span>
               </div>
               {libraryBookIds.length > 0 && (
-                <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-bold ${
-                  activeMenu === 'library' ? 'bg-[#2EAF90] text-[#166554]' : 'bg-[#166554]/10 text-[#166554]'
+                <span className={`text-[10px] font-mono tabular-nums px-1.5 py-0.5 rounded-md font-bold ${
+                  activeMenu === 'library' ? 'bg-white/15 text-[#2EAF90]' : 'bg-[#166554]/10 text-[#166554]'
                 }`}>
                   {libraryBookIds.length}
                 </span>
@@ -619,10 +623,11 @@ export function MemberShell() {
             </button>
 
             <button
+              type="button"
               onClick={() => { setActiveMenu('favourites'); setMobileMenuOpen(false); }}
-              className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all ${
+              className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
                 activeMenu === 'favourites'
-                  ? 'bg-[#166554] text-white shadow-sm'
+                  ? 'bg-[#166554] text-white'
                   : 'text-[#2E5244] hover:bg-[#FAF7F0] hover:text-[#166554]'
               }`}
             >
@@ -631,20 +636,21 @@ export function MemberShell() {
                 <span>{t('navFavourites')}</span>
               </div>
               {favouriteBookIds.length > 0 && (
-                <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-bold ${
-                  activeMenu === 'favourites' ? 'bg-[#2EAF90] text-[#166554]' : 'bg-rose-100 text-rose-700'
+                <span className={`text-[10px] font-mono tabular-nums px-1.5 py-0.5 rounded-md font-bold ${
+                  activeMenu === 'favourites' ? 'bg-white/15 text-[#2EAF90]' : 'bg-rose-100 text-rose-700'
                 }`}>
                   {favouriteBookIds.length}
                 </span>
               )}
             </button>
 
-            <div className="pt-4 border-t border-gray-100">
+            <div className="pt-3 mt-2 border-t border-[#2EAF90]/15">
               <button
+                type="button"
                 onClick={() => { setActiveMenu('settings'); setMobileMenuOpen(false); }}
-                className={`w-full flex items-center space-x-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all ${
+                className={`w-full flex items-center space-x-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
                   activeMenu === 'settings'
-                    ? 'bg-[#166554] text-white shadow-sm'
+                    ? 'bg-[#166554] text-white'
                     : 'text-[#2E5244] hover:bg-[#FAF7F0] hover:text-[#166554]'
                 }`}
               >
@@ -653,8 +659,9 @@ export function MemberShell() {
               </button>
 
               <button
+                type="button"
                 onClick={() => signOut()}
-                className="w-full flex items-center space-x-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold text-red-600 hover:bg-red-50 transition-all mt-1"
+                className="w-full flex items-center space-x-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold text-red-600 hover:bg-red-50 transition-colors mt-1 cursor-pointer"
               >
                 <LogOut className="w-4 h-4" />
                 <span>{t('navLogout')}</span>
@@ -664,14 +671,15 @@ export function MemberShell() {
         </div>
 
         {/* Profil Singkat & Theme Switcher di Bawah Sidebar */}
-        <div className="p-3 rounded-2xl bg-[#FAF7F0]/50 border border-[#2EAF90]/20 mt-4 space-y-2.5">
+        <div className="p-3 rounded-2xl bg-[#FAF7F0] border border-[#2EAF90]/20 mt-4 space-y-2.5">
           {/* Quick Theme Switcher */}
-          <div className="flex items-center justify-between p-1 rounded-xl bg-white/70 border border-[#2EAF90]/30 shadow-2xs">
+          <div className="flex items-center justify-between p-1 rounded-xl bg-white border border-[#2EAF90]/20">
             <button
+              type="button"
               onClick={() => setTheme('light')}
-              className={`flex-1 py-1 rounded-lg text-[10px] font-semibold flex items-center justify-center space-x-1 transition-all ${
+              className={`flex-1 py-1 rounded-lg text-[10px] font-semibold flex items-center justify-center space-x-1 transition-colors cursor-pointer ${
                 theme === 'light'
-                  ? 'bg-[#166554] text-[#2EAF90] shadow-xs font-bold'
+                  ? 'bg-[#166554] text-white'
                   : 'text-[#2E5244] hover:text-[#166554]'
               }`}
               title={t('themeLight')}
@@ -680,10 +688,11 @@ export function MemberShell() {
               <span>{t('themeLight')}</span>
             </button>
             <button
+              type="button"
               onClick={() => setTheme('brown')}
-              className={`flex-1 py-1 rounded-lg text-[10px] font-semibold flex items-center justify-center space-x-1 transition-all ${
+              className={`flex-1 py-1 rounded-lg text-[10px] font-semibold flex items-center justify-center space-x-1 transition-colors cursor-pointer ${
                 theme === 'brown'
-                  ? 'bg-[#2E5244] text-white shadow-xs font-bold'
+                  ? 'bg-[#2E5244] text-white'
                   : 'text-[#2E5244] hover:text-[#166554]'
               }`}
               title={t('themeBrown')}
@@ -692,10 +701,11 @@ export function MemberShell() {
               <span>{t('themeBrown')}</span>
             </button>
             <button
+              type="button"
               onClick={() => setTheme('dark')}
-              className={`flex-1 py-1 rounded-lg text-[10px] font-semibold flex items-center justify-center space-x-1 transition-all ${
+              className={`flex-1 py-1 rounded-lg text-[10px] font-semibold flex items-center justify-center space-x-1 transition-colors cursor-pointer ${
                 theme === 'dark'
-                  ? 'bg-[#0D3222] text-[#2EAF90] shadow-xs font-bold'
+                  ? 'bg-[#0D3222] text-[#2EAF90]'
                   : 'text-[#2E5244] hover:text-[#166554]'
               }`}
               title={t('themeDark')}
@@ -705,17 +715,17 @@ export function MemberShell() {
             </button>
           </div>
 
-          {/* Gambar & Nama Profil Interaktif -> Mengarahkan ke Settings saat dipencet */}
+          {/* Gambar & Nama Profil Interaktif */}
           <button
             type="button"
             onClick={() => {
               setActiveMenu('settings');
               setMobileMenuOpen(false);
             }}
-            className="w-full flex items-center space-x-3 p-2 rounded-xl bg-white/70 hover:bg-white border border-[#2EAF90]/30 hover:border-[#166554]/50 hover:shadow-xs transition-all cursor-pointer group text-left"
+            className="w-full flex items-center space-x-3 p-2 rounded-xl bg-white border border-[#2EAF90]/20 hover:border-[#166554]/50 transition-colors cursor-pointer group text-left"
             title={isIndonesian ? "Klik untuk menuju Pengaturan Profil" : "Click to go to Profile Settings"}
           >
-            <div className="relative shrink-0 group-hover:scale-105 transition-transform">
+            <div className="relative shrink-0">
               <UserAvatar
                 avatarPath={profile?.avatar_path}
                 name={profile?.display_name || user?.email}
@@ -724,27 +734,25 @@ export function MemberShell() {
                 fallbackClassName="text-[#2EAF90]"
                 className="bg-[#166554]"
               />
-              <div className="absolute -bottom-1 -right-1 w-4 h-4 rounded-full bg-[#166554] text-[#2EAF90] border border-white flex items-center justify-center opacity-85 group-hover:opacity-100 transition-opacity shadow-2xs">
-                <Settings className="w-2.5 h-2.5 text-[#2EAF90]" />
-              </div>
             </div>
             <div className="overflow-hidden flex-1 min-w-0">
               <div className="flex items-center justify-between">
                 <p className="text-xs font-bold text-[#0D3222] group-hover:text-[#166554] transition-colors truncate">
                   {profile?.display_name || t('memberRole')}
                 </p>
-                <ChevronRight className="w-3.5 h-3.5 text-[#2EAF90] group-hover:translate-x-0.5 transition-transform shrink-0 ml-1" />
+                <ChevronRight className="w-3.5 h-3.5 text-[#2EAF90] shrink-0 ml-1" />
               </div>
               <p className="text-[10px] text-[#2E5244] truncate font-mono">{user?.email}</p>
             </div>
           </button>
 
           <button
+            type="button"
             onClick={() => refreshProfile()}
-            className="w-full py-1.5 px-2 rounded-lg bg-white hover:bg-[#FAF7F0] text-[10px] font-semibold text-[#166554] border border-[#2EAF90]/30 flex items-center justify-center space-x-1.5 transition-all shadow-2xs cursor-pointer"
+            className="w-full py-1.5 px-2 rounded-lg bg-white hover:bg-[#FAF7F0] text-[10px] font-semibold text-[#166554] border border-[#2EAF90]/20 flex items-center justify-center space-x-1.5 transition-colors cursor-pointer"
             title="Klik untuk memuat ulang status role dari database"
           >
-            <RefreshCw className="w-3 h-3 text-[#2EAF90]" />
+            <RefreshCw className="w-3 h-3 text-[#166554]" />
             <span>{t('checkRoleUpdateBtn')}</span>
           </button>
 
@@ -752,28 +760,29 @@ export function MemberShell() {
         </div>
       </aside>
 
-      {/* Konten Utama Area Pemustaka (Single Document Scroll — Bebas Double Scrollbar di Semua Layar) */}
+      {/* Konten Utama Area Pemustaka */}
       <main
         ref={mainScrollRef}
-        className="flex-1 min-w-0 min-h-[calc(100dvh-4rem)] md:min-h-[100dvh] flex flex-col justify-between overflow-x-clip p-2.5 sm:p-3.5 md:p-4 lg:p-6 pb-4 sm:pb-5 lg:pb-6"
+        className="flex-1 min-w-0 min-h-[calc(100dvh-4rem)] md:min-h-[100dvh] flex flex-col justify-between overflow-x-clip p-3 sm:p-4 md:p-5 lg:p-6 pb-4 sm:pb-5 lg:pb-6"
       >
         <div className="w-full flex-1 flex flex-col min-h-0">
           {/* Tombol Hamburger Buka Sidebar di Desktop (Hanya muncul saat sidebar ditutup) */}
         {!desktopSidebarOpen && (
-          <div className="hidden md:flex items-center mb-2 lg:mb-3 shrink-0">
+          <div className="hidden md:flex items-center mb-3 shrink-0">
             <button
+              type="button"
               onClick={() => setDesktopSidebarOpen(true)}
-              className="p-2 rounded-xl bg-white border border-[#2EAF90]/35 text-[#166554] hover:bg-[#FAF7F0] shadow-xs transition-all cursor-pointer hover:border-[#166554]/50 group"
+              className="p-2 rounded-xl bg-white border border-[#2EAF90]/25 text-[#166554] hover:border-[#166554]/50 transition-colors cursor-pointer"
               title={isIndonesian ? "Buka Menu Sidebar" : "Open Sidebar Menu"}
               aria-label={isIndonesian ? "Buka Menu Sidebar" : "Open Sidebar Menu"}
             >
-              <Menu className="w-4 h-4 lg:w-5 lg:h-5 text-[#166554] group-hover:scale-110 transition-transform" />
+              <Menu className="w-4 h-4 lg:w-5 lg:h-5 text-[#166554]" />
             </button>
           </div>
         )}
         {/* Banner Toast Notifikasi Koleksi */}
         {collectionMsg && (
-          <div className="fixed bottom-6 right-6 z-50 p-3.5 px-4 rounded-2xl bg-[#166554] text-[#2EAF90] border border-[#2EAF90]/40 shadow-xl text-xs font-bold flex items-center space-x-2 animate-bounce">
+          <div className="fixed bottom-6 right-6 z-50 p-3 px-4 rounded-xl bg-[#0D3222] text-white border border-[#2EAF90]/40 shadow-lg text-xs font-semibold flex items-center space-x-2">
             <Check className="w-4 h-4 text-[#2EAF90]" />
             <span>{collectionMsg}</span>
           </div>
@@ -862,7 +871,7 @@ export function MemberShell() {
                   className="flex items-center gap-1.5 overflow-x-auto pb-0.5 shelf-scrollbar"
                 >
                   <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#2E5244] whitespace-nowrap shrink-0 pr-0.5">
-                    <History className="w-3 h-3 text-[#2EAF90]" />
+                    <History className="w-3 h-3 text-[#166554]" />
                     <span>{isIndonesian ? 'Pencarian Terakhir:' : 'Recent:'}</span>
                   </span>
 
@@ -871,10 +880,10 @@ export function MemberShell() {
                     return (
                       <div
                         key={term}
-                        className={`inline-flex items-center rounded-full border text-[11px] font-medium transition-all shrink-0 ${
+                        className={`inline-flex items-center rounded-lg border text-[11px] font-medium transition-colors shrink-0 ${
                           isCurrentSearch
-                            ? 'bg-[#166554] text-[#2EAF90] border-[#166554] shadow-2xs'
-                            : 'bg-white text-[#0D3222] border-[#2EAF90]/30 hover:border-[#166554]/50 hover:bg-[#FAF7F0]'
+                            ? 'bg-[#166554] text-white border-[#166554]'
+                            : 'bg-white text-[#0D3222] border-[#2EAF90]/25 hover:border-[#166554]/50 hover:bg-[#FAF7F0]'
                         }`}
                       >
                         <button
@@ -891,10 +900,10 @@ export function MemberShell() {
                         <button
                           type="button"
                           onClick={(e) => handleRemoveRecentSearch(term, e)}
-                          className={`pr-2 pl-0.5 py-0.5 rounded-r-full transition-colors cursor-pointer ${
+                          className={`pr-2 pl-0.5 py-0.5 rounded-r-lg transition-colors cursor-pointer ${
                             isCurrentSearch
-                              ? 'text-[#2EAF90]/80 hover:text-white'
-                              : 'text-stone-400 hover:text-rose-600'
+                              ? 'text-white/80 hover:text-white'
+                              : 'text-gray-400 hover:text-rose-600'
                           }`}
                           title={isIndonesian ? `Hapus "${term}" dari riwayat` : `Remove "${term}"`}
                           aria-label={isIndonesian ? `Hapus ${term}` : `Remove ${term}`}
@@ -908,7 +917,7 @@ export function MemberShell() {
                   <button
                     type="button"
                     onClick={handleClearAllRecentSearches}
-                    className="ml-1 px-2 py-0.5 rounded-full text-[10px] font-semibold text-stone-500 hover:text-rose-700 hover:bg-rose-50 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                    className="ml-1 px-2 py-0.5 rounded-lg text-[10px] font-semibold text-gray-500 hover:text-rose-700 hover:bg-rose-50 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                     title={isIndonesian ? 'Bersihkan seluruh riwayat pencarian' : 'Clear all recent searches'}
                   >
                     {isIndonesian ? 'Hapus Riwayat' : 'Clear All'}
@@ -1073,18 +1082,17 @@ export function MemberShell() {
                 </div>
               )}
 
-              {/* Loading Skeleton State (menjaga stabilitas tata letak saat perpindahan halaman/filter) */}
+              {/* Loading Skeleton State */}
               {loadingCatalog && books.length === 0 && (
-                <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3.5 lg:gap-4 flex-1">
+                <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 flex-1">
                   {Array.from({ length: discoverPageSize }).map((_, idx) => (
                     <div
                       key={`discover-skeleton-${idx}`}
                       className="rounded-2xl bg-white border border-[#2EAF90]/20 p-3 space-y-2.5 animate-pulse min-h-[220px] lg:min-h-[300px]"
                     >
-                      <div className="h-4 w-20 bg-stone-200 rounded" />
-                      <div className="h-32 lg:h-48 w-full bg-stone-100 rounded-xl" />
-                      <div className="h-3.5 w-3/4 bg-stone-200 rounded" />
-                      <div className="h-3 w-1/2 bg-stone-100 rounded" />
+                      <div className="aspect-[3/4] w-full bg-gray-100 rounded-xl" />
+                      <div className="h-3.5 w-3/4 bg-gray-200 rounded" />
+                      <div className="h-3 w-1/2 bg-gray-100 rounded" />
                     </div>
                   ))}
                 </div>
@@ -1092,9 +1100,9 @@ export function MemberShell() {
 
               {/* Empty State Riil & Filtered Empty State */}
               {!loadingCatalog && books.length === 0 && (
-                <div className="flex-1 flex flex-col items-center justify-center p-6 lg:p-12 rounded-2xl bg-white border border-[#2EAF90]/20 text-center space-y-3 shadow-2xs">
+                <div className="flex-1 flex flex-col items-center justify-center p-6 lg:p-12 rounded-2xl bg-white border border-[#2EAF90]/20 text-center space-y-3">
                   <div className="w-12 h-12 rounded-2xl bg-[#FAF7F0] flex items-center justify-center mx-auto text-[#166554]">
-                    <BookOpen className="w-6 h-6 text-[#2EAF90]" />
+                    <BookOpen className="w-6 h-6 text-[#166554]" />
                   </div>
                   {isFilterActive ? (
                     <>
@@ -1284,34 +1292,34 @@ export function MemberShell() {
             <div className="w-full flex-1 flex flex-col justify-between gap-3 sm:gap-4 lg:gap-6 min-h-0">
               <div className="flex items-center justify-between gap-2 mb-0.5 lg:mb-0 shrink-0">
                 <div>
-                  <h2 className="text-base sm:text-xl lg:text-2xl font-bold text-[#166554] tracking-tight">{t('categoriesTitle')}</h2>
+                  <h2 className="text-base sm:text-xl lg:text-2xl font-bold font-serif text-[#0D3222] tracking-tight">{t('categoriesTitle')}</h2>
                   <p className="hidden sm:block text-xs text-[#2E5244] mt-0.5">
                     {t('categoriesSubtitle')}
                   </p>
                 </div>
-                <span className="text-[10px] sm:text-xs font-semibold text-[#166554] bg-[#166554]/10 px-2.5 py-1 rounded-full border border-[#166554]/20 shrink-0">
+                <span className="text-xs font-mono tabular-nums font-semibold text-[#2E5244] shrink-0">
                   {categories.length} {t('fieldsOfStudyBadge')}
                 </span>
               </div>
 
-              {/* Rak Arsip Dokumen & Folder Keilmuan 3D Bertingkat (Maks 6 Folder per Tingkat Rak) */}
-              <div className="flex-1 flex flex-col justify-between rounded-2xl sm:rounded-3xl bg-[#19120D] border border-[#2EAF90]/30 p-3.5 sm:p-6 lg:p-7 shadow-xl space-y-3.5 sm:space-y-5">
+              {/* Rak Arsip Dokumen & Folder Keilmuan 3D Bertingkat */}
+              <div className="flex-1 flex flex-col justify-between rounded-2xl bg-[#19120D] border border-[#2EAF90]/25 p-4 sm:p-6 space-y-4 sm:space-y-5">
                 <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-4 border-b border-white/10">
                   <div className="flex items-start sm:items-center space-x-3.5">
-                    <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-2xl bg-[#166554] border border-[#2EAF90]/50 flex items-center justify-center text-[#2EAF90] shrink-0 shadow-md">
-                      <span className="font-mono font-extrabold text-sm sm:text-base tracking-tighter">
+                    <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-[#166554] border border-[#2EAF90]/40 flex items-center justify-center text-[#2EAF90] shrink-0">
+                      <span className="font-mono font-bold text-sm tracking-tighter">
                         |||\
                       </span>
                     </div>
-                    <div className="space-y-1">
+                    <div className="space-y-0.5">
                       <div className="flex items-center flex-wrap gap-2">
-                        <h3 className="font-serif font-bold text-base sm:text-xl text-white tracking-tight">
+                        <h3 className="font-serif font-bold text-base sm:text-lg text-white tracking-tight">
                           {isIndonesian
                             ? 'Rak Arsip Dokumen & Folder Keilmuan 3D'
                             : '3D Document Archive & Knowledge Folder Shelf'}
                         </h3>
-                        <span className="px-2.5 py-0.5 rounded-md bg-[#2E2213] border border-[#2EAF90]/60 text-[#2EAF90] font-mono font-bold text-[9px] sm:text-[10px] tracking-widest uppercase">
-                          {isIndonesian ? 'INTERAKTIF' : 'INTERACTIVE'}
+                        <span className="text-[10px] font-mono font-semibold text-[#2EAF90] uppercase tracking-wider">
+                          · {isIndonesian ? 'Interaktif' : 'Interactive'}
                         </span>
                       </div>
                       <p className="text-[11px] sm:text-xs text-stone-300/85 leading-relaxed">
@@ -1322,8 +1330,8 @@ export function MemberShell() {
                     </div>
                   </div>
 
-                  <div className="flex items-center space-x-2 text-[#2EAF90] font-mono text-[11px] sm:text-xs shrink-0 self-end lg:self-center">
-                    <Sparkles className="w-3.5 h-3.5 text-[#2EAF90]" />
+                  <div className="flex items-center space-x-1.5 text-[#2EAF90] font-mono text-[11px] shrink-0 self-end lg:self-center">
+                    <BookOpen className="w-3.5 h-3.5 text-[#2EAF90]" />
                     <span>
                       {isIndonesian ? 'Pilih Folder untuk Membuka' : 'Select a Folder to Open'}
                     </span>
@@ -1481,23 +1489,28 @@ export function MemberShell() {
                   </button>
                 </div>
               ) : (
-                <Member3DBookShelf
-                  mode="library"
-                  books={filteredLib}
-                  libraryBookIds={libraryBookIds}
-                  favouriteBookIds={favouriteBookIds}
-                  readingProgressMap={readingProgressMap}
-                  onSelectBook={setSelectedBookForDetail}
-                  onReadBook={handleReadBook}
-                  onToggleLibrary={handleToggleLibrary}
-                  onToggleFavourite={handleToggleFavourite}
-                />
+                <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+                  {filteredLib.map((b) => (
+                    <Book3DCard
+                      key={b.id}
+                      book={b}
+                      coverUrl={coverUrls[b.id]}
+                      isLib={libraryBookIds.includes(b.id)}
+                      isFav={favouriteBookIds.includes(b.id)}
+                      progress={readingProgressMap[b.id]}
+                      onSelectBook={setSelectedBookForDetail}
+                      onReadBook={handleReadBook}
+                      onToggleLibrary={handleToggleLibrary}
+                      onToggleFavourite={handleToggleFavourite}
+                    />
+                  ))}
+                </div>
               )}
             </div>
           );
         })()}
 
-        {/* View Favourites (Menggunakan Rak Perpustakaan 3D Serupa dengan Categories) */}
+        {/* View Favourites (Grid Kartu Editorial Datar) */}
         {activeMenu === 'favourites' && (() => {
           const favIdSet = new Set(favouriteBookIds);
           const displayedFav = [
@@ -1506,39 +1519,44 @@ export function MemberShell() {
           ];
 
           return (
-            <div className="w-full flex-1 flex flex-col justify-between gap-3 sm:gap-4 lg:gap-6 min-h-0">
+            <div className="w-full flex-1 flex flex-col justify-between gap-3 sm:gap-4 lg:gap-5 min-h-0">
               <div className="flex items-center justify-between gap-2 mb-0.5 lg:mb-0 shrink-0">
                 <div>
-                  <h2 className="text-base sm:text-xl lg:text-2xl font-bold text-[#166554] tracking-tight">{t('navFavourites')}</h2>
+                  <h2 className="text-base sm:text-xl lg:text-2xl font-bold font-serif text-[#0D3222] tracking-tight">{t('navFavourites')}</h2>
                   <p className="hidden sm:block text-xs text-[#2E5244] mt-0.5">
                     {t('myFavouritesSubtitle')}
                   </p>
                 </div>
-                <span className="text-[10px] sm:text-xs font-semibold text-[#166554] bg-[#166554]/10 px-2.5 py-1 rounded-full border border-[#166554]/20 shrink-0">
+                <span className="text-xs font-mono tabular-nums font-semibold text-[#2E5244] shrink-0">
                   {displayedFav.length} {isIndonesian ? 'Buku Favorit' : 'Favourite Books'}
                 </span>
               </div>
 
               {displayedFav.length === 0 ? (
-                <div className="flex-1 flex flex-col items-center justify-center p-6 lg:p-12 rounded-3xl bg-white border border-[#2EAF90]/20 text-center space-y-3 shadow-sm">
-                  <Heart className="w-10 h-10 text-[#2EAF90] mx-auto" />
-                  <h3 className="text-base font-bold text-[#0D3222]">{t('myFavouritesEmptyTitle')}</h3>
+                <div className="flex-1 flex flex-col items-center justify-center p-6 lg:p-12 rounded-2xl bg-white border border-[#2EAF90]/20 text-center space-y-3">
+                  <Heart className="w-10 h-10 text-[#166554] mx-auto" />
+                  <h3 className="text-base font-bold font-serif text-[#0D3222]">{t('myFavouritesEmptyTitle')}</h3>
                   <p className="text-xs text-[#2E5244] max-w-md mx-auto leading-relaxed">
                     {t('myFavouritesEmptyDesc')}
                   </p>
                 </div>
               ) : (
-                <Member3DBookShelf
-                  mode="favourites"
-                  books={displayedFav}
-                  libraryBookIds={libraryBookIds}
-                  favouriteBookIds={favouriteBookIds}
-                  readingProgressMap={readingProgressMap}
-                  onSelectBook={setSelectedBookForDetail}
-                  onReadBook={handleReadBook}
-                  onToggleLibrary={handleToggleLibrary}
-                  onToggleFavourite={handleToggleFavourite}
-                />
+                <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+                  {displayedFav.map((b) => (
+                    <Book3DCard
+                      key={b.id}
+                      book={b}
+                      coverUrl={coverUrls[b.id]}
+                      isLib={libraryBookIds.includes(b.id)}
+                      isFav={favouriteBookIds.includes(b.id)}
+                      progress={readingProgressMap[b.id]}
+                      onSelectBook={setSelectedBookForDetail}
+                      onReadBook={handleReadBook}
+                      onToggleLibrary={handleToggleLibrary}
+                      onToggleFavourite={handleToggleFavourite}
+                    />
+                  ))}
+                </div>
               )}
             </div>
           );

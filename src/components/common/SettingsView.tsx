@@ -206,33 +206,33 @@ export function SettingsView() {
   const [mobileSettingsTab, setMobileSettingsTab] = useState<'profile' | 'appearance' | 'security'>('profile');
 
   return (
-    <div className="max-w-4xl w-full mx-auto space-y-4 lg:space-y-6">
+    <div className="max-w-4xl w-full mx-auto space-y-5 lg:space-y-6">
       {/* Toast Notifikasi Pergantian Bahasa */}
       {langToast && (
-        <div className="fixed top-6 right-6 z-50 p-3.5 px-4 rounded-2xl bg-[#166554] text-[#2EAF90] border border-[#2EAF90]/40 shadow-xl text-xs font-bold flex items-center space-x-2 animate-bounce">
-          <Check className="w-4 h-4 text-[#2EAF90]" />
+        <div className="fixed top-6 right-6 z-50 py-2.5 px-4 rounded-xl bg-[#0D3222] text-[#FAF7F0] border border-[#2EAF90]/40 shadow-md text-xs font-semibold flex items-center space-x-2">
+          <Check className="w-4 h-4 text-[#2EAF90] shrink-0" />
           <span>{langToast}</span>
         </div>
       )}
 
       {/* Header Ringkas */}
-      <div className="flex items-center justify-between gap-2 bg-white lg:bg-transparent p-2.5 sm:p-3 lg:p-0 rounded-2xl border border-[#2EAF90]/20 lg:border-0 shadow-2xs lg:shadow-none shrink-0">
+      <div className="flex items-center justify-between gap-3 pb-3 border-b border-[#2EAF90]/20 shrink-0">
         <div>
-          <h2 className="text-base sm:text-xl lg:text-2xl font-bold text-[#166554] tracking-tight">{t('settingsTitle')}</h2>
-          <p className="text-[10px] sm:text-xs text-[#2E5244] mt-0.5 line-clamp-1">
+          <h2 className="text-lg sm:text-xl lg:text-2xl font-bold text-[#0D3222] tracking-tight">{t('settingsTitle')}</h2>
+          <p className="text-xs text-[#2E5244] mt-0.5 line-clamp-1">
             {t('settingsSubtitle')}
           </p>
         </div>
       </div>
 
       {/* Segmented Tab Switcher khusus Mobile & Tablet (< 1024px) */}
-      <div className="lg:hidden grid grid-cols-3 gap-1.5 p-1 rounded-2xl bg-white border border-[#2EAF90]/30 shadow-2xs shrink-0">
+      <div className="lg:hidden grid grid-cols-3 gap-1 p-1 rounded-xl bg-white border border-[#2EAF90]/20 shrink-0">
         <button
           type="button"
           onClick={() => setMobileSettingsTab('profile')}
-          className={`py-1.5 px-2 rounded-xl text-[11px] sm:text-xs font-bold flex items-center justify-center space-x-1.5 transition-all cursor-pointer ${
+          className={`py-2 px-2 rounded-lg text-[11px] sm:text-xs font-semibold flex items-center justify-center space-x-1.5 transition-colors duration-150 cursor-pointer ${
             mobileSettingsTab === 'profile'
-              ? 'bg-[#166554] text-[#2EAF90] shadow-xs'
+              ? 'bg-[#166554] text-white'
               : 'text-[#2E5244] hover:bg-[#FAF7F0]'
           }`}
         >
@@ -242,9 +242,9 @@ export function SettingsView() {
         <button
           type="button"
           onClick={() => setMobileSettingsTab('appearance')}
-          className={`py-1.5 px-2 rounded-xl text-[11px] sm:text-xs font-bold flex items-center justify-center space-x-1.5 transition-all cursor-pointer ${
+          className={`py-2 px-2 rounded-lg text-[11px] sm:text-xs font-semibold flex items-center justify-center space-x-1.5 transition-colors duration-150 cursor-pointer ${
             mobileSettingsTab === 'appearance'
-              ? 'bg-[#166554] text-[#2EAF90] shadow-xs'
+              ? 'bg-[#166554] text-white'
               : 'text-[#2E5244] hover:bg-[#FAF7F0]'
           }`}
         >
@@ -254,9 +254,9 @@ export function SettingsView() {
         <button
           type="button"
           onClick={() => setMobileSettingsTab('security')}
-          className={`py-1.5 px-2 rounded-xl text-[11px] sm:text-xs font-bold flex items-center justify-center space-x-1.5 transition-all cursor-pointer ${
+          className={`py-2 px-2 rounded-lg text-[11px] sm:text-xs font-semibold flex items-center justify-center space-x-1.5 transition-colors duration-150 cursor-pointer ${
             mobileSettingsTab === 'security'
-              ? 'bg-[#166554] text-[#2EAF90] shadow-xs'
+              ? 'bg-[#166554] text-white'
               : 'text-[#2E5244] hover:bg-[#FAF7F0]'
           }`}
         >
@@ -265,10 +265,10 @@ export function SettingsView() {
         </button>
       </div>
 
-      <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-3 gap-3 lg:gap-6 items-start">
+      <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-3 gap-4 lg:gap-6 items-start">
         {/* Kolom Kiri: Kartu Identitas Profil & Avatar */}
-        <div className={`${mobileSettingsTab === 'profile' ? 'flex' : 'hidden lg:flex'} p-3.5 sm:p-4 lg:p-6 rounded-2xl sm:rounded-3xl bg-white border border-[#2EAF90]/20 shadow-sm flex-col sm:flex-row lg:flex-col items-center justify-between lg:justify-start text-center sm:text-left lg:text-center gap-3 lg:space-y-4`}>
-          <div className="flex flex-col sm:flex-row lg:flex-col items-center gap-3">
+        <div className={`${mobileSettingsTab === 'profile' ? 'flex' : 'hidden lg:flex'} p-4 sm:p-5 lg:p-6 rounded-2xl bg-white border border-[#2EAF90]/20 flex-col sm:flex-row lg:flex-col items-center justify-between lg:justify-start text-center sm:text-left lg:text-center gap-4 lg:space-y-4`}>
+          <div className="flex flex-col sm:flex-row lg:flex-col items-center gap-3.5">
             <div className="relative group shrink-0">
               <div className="relative">
                 <UserAvatar
@@ -277,7 +277,7 @@ export function SettingsView() {
                   name={profile?.display_name || user?.email}
                   size="xl"
                   showBorder={true}
-                  borderClassName="border-[#2EAF90] shadow-inner"
+                  borderClassName="border-[#2EAF90]/60"
                 />
                 {isUploadingAvatar && (
                   <div className="absolute inset-0 rounded-full bg-black/40 flex items-center justify-center">
@@ -288,10 +288,10 @@ export function SettingsView() {
 
               <label
                 htmlFor="avatar-input"
-                className="absolute bottom-0 right-0 p-1.5 sm:p-2 rounded-full bg-[#166554] text-[#2EAF90] shadow-md hover:bg-[#0D3222] cursor-pointer transition-all border border-white"
+                className="absolute bottom-0 right-0 p-1.5 sm:p-2 rounded-full bg-[#166554] text-white hover:bg-[#0D3222] cursor-pointer transition-colors duration-150 border-2 border-white"
                 title={t('changeAvatarTitle')}
               >
-                <Camera className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                <Camera className="w-3.5 h-3.5" />
               </label>
               <input
                 id="avatar-input"
@@ -307,9 +307,9 @@ export function SettingsView() {
               <h3 className="font-bold text-sm sm:text-base text-[#0D3222]">
                 {profile?.display_name || user?.email?.split('@')[0] || 'User'}
               </h3>
-              <p className="text-[11px] sm:text-xs text-[#2E5244] font-mono">{user?.email}</p>
-              <div className="inline-flex items-center space-x-1.5 px-2.5 py-0.5 rounded-full text-[10px] sm:text-xs font-semibold bg-[#166554]/10 text-[#166554] border border-[#166554]/20">
-                <ShieldCheck className="w-3 h-3 text-[#2EAF90]" />
+              <p className="text-xs text-[#2E5244] font-mono break-all">{user?.email}</p>
+              <div className="inline-flex items-center space-x-1.5 text-[11px] font-semibold text-[#166554] pt-0.5">
+                <ShieldCheck className="w-3.5 h-3.5 text-[#2EAF90]" />
                 <span>
                   {role === 'librarian' ? t('librarianRoleFull') : t('memberRoleFull')}
                 </span>
@@ -318,12 +318,12 @@ export function SettingsView() {
           </div>
 
           {/* Nomor Anggota Resmi & Tombol Cetak Kartu Digital */}
-          <div className="w-full sm:w-auto lg:w-full pt-2 sm:pt-0 lg:pt-2 border-t sm:border-t-0 lg:border-t border-gray-100 flex flex-col items-center sm:items-end lg:items-center space-y-2">
+          <div className="w-full sm:w-auto lg:w-full pt-3 sm:pt-0 lg:pt-4 border-t sm:border-t-0 lg:border-t border-[#2EAF90]/15 flex flex-col items-center sm:items-end lg:items-center space-y-2.5">
             <div className="text-center sm:text-right lg:text-center">
-              <span className="text-[9px] sm:text-[10px] uppercase font-bold text-[#2E5244] tracking-wider block mb-0.5">
+              <span className="text-[10px] uppercase font-semibold text-[#2E5244] tracking-wider block mb-1">
                 {t('officialMemberNumber')}
               </span>
-              <span className="font-mono font-bold text-[11px] sm:text-xs text-[#166554] bg-[#166554]/10 py-0.5 px-2.5 rounded-xl border border-[#166554]/20 inline-block">
+              <span className="font-mono tabular-nums font-bold text-xs text-[#0D3222] bg-[#FAF7F0] py-1 px-3 rounded-lg border border-[#2EAF90]/25 inline-block">
                 {formatMemberNumber({
                   role: profile?.role,
                   createdAt: profile?.created_at,
@@ -335,16 +335,16 @@ export function SettingsView() {
             <button
               type="button"
               onClick={() => setShowCardModal(true)}
-              className="w-full sm:w-auto lg:w-full py-2 px-3.5 rounded-xl bg-gradient-to-r from-[#166554] to-[#0D3222] hover:from-[#0D3222] hover:to-[#0a271a] text-white text-xs font-bold flex items-center justify-center space-x-2 transition-all shadow-md border border-[#2EAF90]/40 group cursor-pointer"
+              className="w-full sm:w-auto lg:w-full py-2.5 px-4 rounded-xl bg-[#166554] hover:bg-[#0D3222] text-white text-xs font-semibold flex items-center justify-center space-x-2 transition-colors duration-150 cursor-pointer"
             >
-              <CreditCard className="w-3.5 h-3.5 text-[#2EAF90] group-hover:scale-110 transition-transform" />
+              <CreditCard className="w-3.5 h-3.5 text-[#2EAF90]" />
               <span>{t('printMemberCardBtn')}</span>
             </button>
           </div>
 
           {avatarMsg && (
-            <div className={`p-2 rounded-xl text-[11px] flex items-center space-x-1.5 ${
-              avatarMsg.error ? 'bg-red-50 text-red-700' : 'bg-emerald-50 text-emerald-800'
+            <div className={`w-full p-2.5 rounded-xl text-xs flex items-center space-x-2 ${
+              avatarMsg.error ? 'bg-red-50 border border-red-200 text-red-700' : 'bg-emerald-50 border border-emerald-200 text-emerald-800'
             }`}>
               {avatarMsg.error ? <AlertCircle className="w-3.5 h-3.5 shrink-0" /> : <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />}
               <span>{avatarMsg.text}</span>
@@ -352,7 +352,7 @@ export function SettingsView() {
           )}
 
           {isUploadingAvatar && (
-            <div className="flex items-center space-x-1 text-xs text-[#166554]">
+            <div className="flex items-center space-x-1.5 text-xs text-[#166554]">
               <Loader2 className="w-3.5 h-3.5 animate-spin" />
               <span>{t('avatarUploading')}</span>
             </div>
@@ -367,24 +367,23 @@ export function SettingsView() {
         />
 
         {/* Kolom Kanan: Pengaturan Bahasa, Mode Tampilan, Form Profil & Kata Sandi */}
-        <div className="lg:col-span-2 space-y-3 lg:space-y-6">
+        <div className="lg:col-span-2 space-y-4 lg:space-y-5">
           {/* Card Pengaturan Bahasa */}
-          <div className={`${mobileSettingsTab === 'appearance' ? 'block' : 'hidden lg:block'} p-3.5 sm:p-4 lg:p-5 rounded-2xl bg-white border border-[#2EAF90]/20 shadow-xs space-y-2.5`}>
-            <div className="flex items-center justify-between pb-1.5 border-b border-gray-100">
+          <div className={`${mobileSettingsTab === 'appearance' ? 'block' : 'hidden lg:block'} p-4 sm:p-5 rounded-2xl bg-white border border-[#2EAF90]/20 space-y-3`}>
+            <div className="flex items-center justify-between pb-2.5 border-b border-[#2EAF90]/15">
               <div className="flex items-center space-x-2">
                 <Languages className="w-4 h-4 text-[#166554]" />
                 <h3 className="text-xs sm:text-sm font-bold text-[#0D3222]">{t('languageTitle')}</h3>
               </div>
-              <div className="flex items-center space-x-1.5 text-[10px] text-[#2E5244]">
+              <div className="flex items-center space-x-1.5 text-[11px] text-[#2E5244]">
                 <span className="hidden sm:inline">{t('languageActive')}:</span>
-                <span className="font-semibold text-[#166554] bg-[#166554]/10 px-2 py-0.5 rounded-md border border-[#166554]/20 flex items-center space-x-1">
-                  <span>{currentOption.flag}</span>
-                  <span>{currentOption.label}</span>
+                <span className="font-semibold text-[#166554]">
+                  {currentOption.flag} {currentOption.label}
                 </span>
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-2 gap-2.5">
               {LANGUAGE_OPTIONS.map((opt) => {
                 const isSelected = language === opt.code;
                 return (
@@ -392,14 +391,14 @@ export function SettingsView() {
                     key={opt.code}
                     type="button"
                     onClick={() => handleSelectLanguage(opt.code)}
-                    className={`p-2 sm:p-2.5 rounded-xl border text-left transition-all flex items-center justify-between cursor-pointer ${
+                    className={`p-2.5 sm:p-3 rounded-xl border text-left transition-colors duration-150 flex items-center justify-between cursor-pointer ${
                       isSelected
-                        ? 'bg-[#FAF7F0] border-[#166554] ring-1.5 ring-[#166554]/25 shadow-xs'
-                        : 'bg-white border-gray-200 hover:border-[#2EAF90] hover:bg-gray-50/60'
+                        ? 'bg-[#FAF7F0] border-[#166554]'
+                        : 'bg-white border-gray-200 hover:border-[#2EAF90]'
                     }`}
                   >
-                    <div className="flex items-center space-x-2 min-w-0">
-                      <div className="w-6 h-4 sm:w-7 sm:h-5 rounded shadow-xs overflow-hidden shrink-0 border border-black/10 flex items-center justify-center bg-gray-100">
+                    <div className="flex items-center space-x-2.5 min-w-0">
+                      <div className="w-6 h-4 sm:w-7 sm:h-5 rounded overflow-hidden shrink-0 border border-black/10 flex items-center justify-center bg-gray-100">
                         {opt.code === 'id' ? (
                           <svg className="w-full h-full" viewBox="0 0 3 2">
                             <rect width="3" height="1" fill="#E70011" />
@@ -428,18 +427,18 @@ export function SettingsView() {
                       </div>
 
                       <div className="min-w-0">
-                        <span className="text-[11px] sm:text-xs font-bold text-[#0D3222] truncate block">{opt.label}</span>
-                        <p className="text-[9px] sm:text-[10px] text-[#2E5244] truncate">{opt.sublabel}</p>
+                        <span className="text-xs font-bold text-[#0D3222] truncate block">{opt.label}</span>
+                        <p className="text-[10px] text-[#2E5244] truncate">{opt.sublabel}</p>
                       </div>
                     </div>
 
-                    <div className="ml-1.5 shrink-0">
+                    <div className="ml-2 shrink-0">
                       {isSelected ? (
-                        <span className="w-4 h-4 sm:w-5 sm:h-5 rounded-full bg-[#166554] text-white flex items-center justify-center shadow-2xs">
-                          <Check className="w-2.5 h-2.5 sm:w-3 sm:h-3" />
+                        <span className="w-5 h-5 rounded-full bg-[#166554] text-white flex items-center justify-center">
+                          <Check className="w-3 h-3" />
                         </span>
                       ) : (
-                        <span className="text-[9px] sm:text-[10px] text-gray-400 font-semibold uppercase px-1.5 py-0.5 rounded bg-gray-100">
+                        <span className="text-[10px] text-[#2E5244] font-semibold uppercase">
                           {opt.code}
                         </span>
                       )}
@@ -451,41 +450,41 @@ export function SettingsView() {
           </div>
 
           {/* Card Mode Tampilan / Theme Selector */}
-          <div className={`${mobileSettingsTab === 'appearance' ? 'block' : 'hidden lg:block'} p-3.5 sm:p-4 lg:p-6 rounded-2xl sm:rounded-3xl bg-white border border-[#2EAF90]/20 shadow-sm space-y-2.5 lg:space-y-4`}>
-            <div className="flex items-center justify-between pb-1.5 border-b border-gray-100">
+          <div className={`${mobileSettingsTab === 'appearance' ? 'block' : 'hidden lg:block'} p-4 sm:p-5 rounded-2xl bg-white border border-[#2EAF90]/20 space-y-3`}>
+            <div className="flex items-center justify-between pb-2.5 border-b border-[#2EAF90]/15">
               <div className="flex items-center space-x-2">
                 <Palette className="w-4 h-4 text-[#166554]" />
                 <h3 className="text-xs sm:text-sm font-bold text-[#0D3222]">{t('themeTitle')}</h3>
               </div>
-              <span className="text-[10px] sm:text-[11px] font-medium text-[#2E5244]">
+              <span className="text-[11px] font-medium text-[#2E5244]">
                 {t('themeActive')}: <strong className="capitalize font-semibold text-[#166554]">{theme === 'light' ? t('themeLight') : theme === 'brown' ? t('themeBrown') : t('themeDark')}</strong>
               </span>
             </div>
 
-            <div className="grid grid-cols-3 gap-2 sm:gap-3 pt-0.5">
+            <div className="grid grid-cols-3 gap-2.5 pt-0.5">
               {/* Option 1: Terang */}
               <button
                 type="button"
                 onClick={() => setTheme('light')}
-                className={`p-2.5 sm:p-3.5 lg:p-4 rounded-2xl border text-left transition-all flex flex-col justify-between relative group cursor-pointer ${
+                className={`p-3 sm:p-3.5 rounded-xl border text-left transition-colors duration-150 flex flex-col justify-between cursor-pointer ${
                   theme === 'light'
-                    ? 'bg-[#FAF7F0] border-[#166554] ring-2 ring-[#166554]/20 shadow-sm'
+                    ? 'bg-[#FAF7F0] border-[#166554]'
                     : 'bg-white border-gray-200 hover:border-[#2EAF90]'
                 }`}
               >
-                <div className="flex items-center justify-between mb-1.5 sm:mb-2.5">
-                  <div className="w-6 h-6 sm:w-8 sm:h-8 rounded-xl bg-[#166554] text-[#2EAF90] flex items-center justify-center">
-                    <Sun className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                <div className="flex items-center justify-between mb-2">
+                  <div className="w-7 h-7 rounded-lg bg-[#166554] text-[#2EAF90] flex items-center justify-center">
+                    <Sun className="w-3.5 h-3.5" />
                   </div>
                   {theme === 'light' && (
-                    <span className="p-0.5 sm:p-1 rounded-full bg-[#166554] text-white shadow-xs">
-                      <Check className="w-2.5 h-2.5 sm:w-3 sm:h-3" />
+                    <span className="p-0.5 rounded-full bg-[#166554] text-white">
+                      <Check className="w-3 h-3" />
                     </span>
                   )}
                 </div>
                 <div>
-                  <h4 className="text-[11px] sm:text-xs font-bold text-[#0D3222] truncate">{t('themeLight')}</h4>
-                  <p className="text-[9px] sm:text-[11px] text-[#2E5244] mt-0.5 line-clamp-1">{t('themeLightDesc')}</p>
+                  <h4 className="text-xs font-bold text-[#0D3222] truncate">{t('themeLight')}</h4>
+                  <p className="text-[10px] text-[#2E5244] mt-0.5 line-clamp-1">{t('themeLightDesc')}</p>
                 </div>
               </button>
 
@@ -493,25 +492,25 @@ export function SettingsView() {
               <button
                 type="button"
                 onClick={() => setTheme('brown')}
-                className={`p-2.5 sm:p-3.5 lg:p-4 rounded-2xl border text-left transition-all flex flex-col justify-between relative group cursor-pointer ${
+                className={`p-3 sm:p-3.5 rounded-xl border text-left transition-colors duration-150 flex flex-col justify-between cursor-pointer ${
                   theme === 'brown'
-                    ? 'bg-[#EFE6D5] border-[#2E5244] ring-2 ring-[#2E5244]/20 shadow-sm'
+                    ? 'bg-[#EFE6D5] border-[#2E5244]'
                     : 'bg-white border-gray-200 hover:border-[#2EAF90]'
                 }`}
               >
-                <div className="flex items-center justify-between mb-1.5 sm:mb-2.5">
-                  <div className="w-6 h-6 sm:w-8 sm:h-8 rounded-xl bg-[#2E5244] text-[#2EAF90] flex items-center justify-center">
-                    <Palette className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                <div className="flex items-center justify-between mb-2">
+                  <div className="w-7 h-7 rounded-lg bg-[#2E5244] text-[#2EAF90] flex items-center justify-center">
+                    <Palette className="w-3.5 h-3.5" />
                   </div>
                   {theme === 'brown' && (
-                    <span className="p-0.5 sm:p-1 rounded-full bg-[#2E5244] text-white shadow-xs">
-                      <Check className="w-2.5 h-2.5 sm:w-3 sm:h-3" />
+                    <span className="p-0.5 rounded-full bg-[#2E5244] text-white">
+                      <Check className="w-3 h-3" />
                     </span>
                   )}
                 </div>
                 <div>
-                  <h4 className="text-[11px] sm:text-xs font-bold text-[#3D2E1E] truncate">{t('themeBrown')}</h4>
-                  <p className="text-[9px] sm:text-[11px] text-[#6B5644] mt-0.5 line-clamp-1">{t('themeBrownDesc')}</p>
+                  <h4 className="text-xs font-bold text-[#3D2E1E] truncate">{t('themeBrown')}</h4>
+                  <p className="text-[10px] text-[#6B5644] mt-0.5 line-clamp-1">{t('themeBrownDesc')}</p>
                 </div>
               </button>
 
@@ -519,39 +518,39 @@ export function SettingsView() {
               <button
                 type="button"
                 onClick={() => setTheme('dark')}
-                className={`p-2.5 sm:p-3.5 lg:p-4 rounded-2xl border text-left transition-all flex flex-col justify-between relative group cursor-pointer ${
+                className={`p-3 sm:p-3.5 rounded-xl border text-left transition-colors duration-150 flex flex-col justify-between cursor-pointer ${
                   theme === 'dark'
-                    ? 'bg-[#121315] border-[#2EAF90] ring-2 ring-[#2EAF90]/30 shadow-sm text-white'
+                    ? 'bg-[#071B12] border-[#2EAF90] text-white'
                     : 'bg-white border-gray-200 hover:border-[#2EAF90]'
                 }`}
               >
-                <div className="flex items-center justify-between mb-1.5 sm:mb-2.5">
-                  <div className="w-6 h-6 sm:w-8 sm:h-8 rounded-xl bg-[#1C1E24] text-[#2EAF90] flex items-center justify-center border border-gray-700">
-                    <Moon className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                <div className="flex items-center justify-between mb-2">
+                  <div className="w-7 h-7 rounded-lg bg-[#0D3222] text-[#2EAF90] flex items-center justify-center border border-[#2EAF90]/30">
+                    <Moon className="w-3.5 h-3.5" />
                   </div>
                   {theme === 'dark' && (
-                    <span className="p-0.5 sm:p-1 rounded-full bg-[#2EAF90] text-[#121315] shadow-xs font-bold">
-                      <Check className="w-2.5 h-2.5 sm:w-3 sm:h-3" />
+                    <span className="p-0.5 rounded-full bg-[#2EAF90] text-[#0D3222] font-bold">
+                      <Check className="w-3 h-3" />
                     </span>
                   )}
                 </div>
                 <div>
-                  <h4 className={`text-[11px] sm:text-xs font-bold truncate ${theme === 'dark' ? 'text-white' : 'text-[#0D3222]'}`}>{t('themeDark')}</h4>
-                  <p className={`text-[9px] sm:text-[11px] mt-0.5 line-clamp-1 ${theme === 'dark' ? 'text-gray-400' : 'text-[#2E5244]'}`}>{t('themeDarkDesc')}</p>
+                  <h4 className={`text-xs font-bold truncate ${theme === 'dark' ? 'text-white' : 'text-[#0D3222]'}`}>{t('themeDark')}</h4>
+                  <p className={`text-[10px] mt-0.5 line-clamp-1 ${theme === 'dark' ? 'text-[#9CD5C4]' : 'text-[#2E5244]'}`}>{t('themeDarkDesc')}</p>
                 </div>
               </button>
             </div>
           </div>
 
           {/* Card Form Profil */}
-          <div className={`${mobileSettingsTab === 'profile' ? 'block' : 'hidden lg:block'} p-3.5 sm:p-4 lg:p-6 rounded-2xl sm:rounded-3xl bg-white border border-[#2EAF90]/20 shadow-sm space-y-3 lg:space-y-4`}>
-            <div className="flex items-center space-x-2 pb-1.5 border-b border-gray-100">
+          <div className={`${mobileSettingsTab === 'profile' ? 'block' : 'hidden lg:block'} p-4 sm:p-5 rounded-2xl bg-white border border-[#2EAF90]/20 space-y-3.5`}>
+            <div className="flex items-center space-x-2 pb-2.5 border-b border-[#2EAF90]/15">
               <User className="w-4 h-4 text-[#166554]" />
               <h3 className="text-xs sm:text-sm font-bold text-[#0D3222]">{t('profileInfo')}</h3>
             </div>
 
             {profileMsg && (
-              <div className={`p-2.5 rounded-xl text-xs flex items-center space-x-2 ${
+              <div className={`p-3 rounded-xl text-xs flex items-center space-x-2 ${
                 profileMsg.error ? 'bg-red-50 border border-red-200 text-red-700' : 'bg-emerald-50 border border-emerald-200 text-emerald-800'
               }`}>
                 {profileMsg.error ? <AlertCircle className="w-4 h-4 shrink-0" /> : <CheckCircle2 className="w-4 h-4 shrink-0" />}
@@ -559,10 +558,10 @@ export function SettingsView() {
               </div>
             )}
 
-            <form onSubmit={handleProfileSubmit} className="space-y-3">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <form onSubmit={handleProfileSubmit} className="space-y-3.5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 <div>
-                  <label className="block text-[11px] sm:text-xs font-semibold text-[#0D3222] mb-1" htmlFor="settings-name">
+                  <label className="block text-xs font-semibold text-[#0D3222] mb-1.5" htmlFor="settings-name">
                     {t('displayNameLabel')}
                   </label>
                   <input
@@ -571,19 +570,19 @@ export function SettingsView() {
                     required
                     value={displayName}
                     onChange={(e) => setDisplayName(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs text-[#0D3222] focus:outline-none focus:border-[#166554] focus:ring-1 focus:ring-[#166554]"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-xs text-[#0D3222] focus:outline-none focus:border-[#166554] focus:ring-1 focus:ring-[#166554]/40 transition-colors duration-150"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-[11px] sm:text-xs font-semibold text-[#0D3222] mb-1">
+                  <label className="block text-xs font-semibold text-[#0D3222] mb-1.5">
                     {t('emailLockedLabel')}
                   </label>
                   <input
                     type="email"
                     disabled
                     value={user?.email || ''}
-                    className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs text-gray-500 bg-gray-50 font-mono cursor-not-allowed"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-xs text-gray-500 bg-gray-50 font-mono cursor-not-allowed"
                   />
                 </div>
               </div>
@@ -592,7 +591,7 @@ export function SettingsView() {
                 <button
                   type="submit"
                   disabled={isUpdatingProfile}
-                  className="py-2 px-4 rounded-xl bg-[#166554] hover:bg-[#0D3222] text-white text-xs font-semibold flex items-center space-x-2 transition-all disabled:opacity-50 cursor-pointer"
+                  className="py-2.5 px-5 rounded-xl bg-[#166554] hover:bg-[#0D3222] text-white text-xs font-semibold flex items-center space-x-2 transition-colors duration-150 disabled:opacity-50 cursor-pointer"
                 >
                   {isUpdatingProfile ? <Loader2 className="w-4 h-4 animate-spin" /> : null}
                   <span>{t('saveProfileBtn')}</span>
@@ -602,14 +601,14 @@ export function SettingsView() {
           </div>
 
           {/* Card Form Ganti Password */}
-          <div className={`${mobileSettingsTab === 'security' ? 'block' : 'hidden lg:block'} p-3.5 sm:p-4 lg:p-6 rounded-2xl sm:rounded-3xl bg-white border border-[#2EAF90]/20 shadow-sm space-y-3 lg:space-y-4`}>
-            <div className="flex items-center space-x-2 pb-1.5 border-b border-gray-100">
+          <div className={`${mobileSettingsTab === 'security' ? 'block' : 'hidden lg:block'} p-4 sm:p-5 rounded-2xl bg-white border border-[#2EAF90]/20 space-y-3.5`}>
+            <div className="flex items-center space-x-2 pb-2.5 border-b border-[#2EAF90]/15">
               <KeyRound className="w-4 h-4 text-[#166554]" />
               <h3 className="text-xs sm:text-sm font-bold text-[#0D3222]">{t('changePasswordTitle')}</h3>
             </div>
 
             {passwordMsg && (
-              <div className={`p-2.5 rounded-xl text-xs flex items-center space-x-2 ${
+              <div className={`p-3 rounded-xl text-xs flex items-center space-x-2 ${
                 passwordMsg.error ? 'bg-red-50 border border-red-200 text-red-700' : 'bg-emerald-50 border border-emerald-200 text-emerald-800'
               }`}>
                 {passwordMsg.error ? <AlertCircle className="w-4 h-4 shrink-0" /> : <CheckCircle2 className="w-4 h-4 shrink-0" />}
@@ -617,10 +616,10 @@ export function SettingsView() {
               </div>
             )}
 
-            <form onSubmit={handlePasswordSubmit} className="space-y-3">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <form onSubmit={handlePasswordSubmit} className="space-y-3.5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 <div>
-                  <label className="block text-[11px] sm:text-xs font-semibold text-[#0D3222] mb-1" htmlFor="settings-password">
+                  <label className="block text-xs font-semibold text-[#0D3222] mb-1.5" htmlFor="settings-password">
                     {t('newPasswordLabel')}
                   </label>
                   <input
@@ -630,12 +629,12 @@ export function SettingsView() {
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
                     placeholder={t('newPasswordPlaceholder')}
-                    className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs text-[#0D3222] focus:outline-none focus:border-[#166554] focus:ring-1 focus:ring-[#166554]"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-xs text-[#0D3222] focus:outline-none focus:border-[#166554] focus:ring-1 focus:ring-[#166554]/40 transition-colors duration-150"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-[11px] sm:text-xs font-semibold text-[#0D3222] mb-1" htmlFor="settings-confirm-password">
+                  <label className="block text-xs font-semibold text-[#0D3222] mb-1.5" htmlFor="settings-confirm-password">
                     {t('confirmPasswordLabel')}
                   </label>
                   <input
@@ -645,7 +644,7 @@ export function SettingsView() {
                     value={confirmPassword}
                     onChange={(e) => setConfirmPassword(e.target.value)}
                     placeholder={t('confirmPasswordPlaceholder')}
-                    className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs text-[#0D3222] focus:outline-none focus:border-[#166554] focus:ring-1 focus:ring-[#166554]"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-xs text-[#0D3222] focus:outline-none focus:border-[#166554] focus:ring-1 focus:ring-[#166554]/40 transition-colors duration-150"
                   />
                 </div>
               </div>
@@ -654,7 +653,7 @@ export function SettingsView() {
                 <button
                   type="submit"
                   disabled={isUpdatingPassword}
-                  className="py-2 px-4 rounded-xl bg-[#166554] hover:bg-[#0D3222] text-white text-xs font-semibold flex items-center space-x-2 transition-all disabled:opacity-50 cursor-pointer"
+                  className="py-2.5 px-5 rounded-xl bg-[#166554] hover:bg-[#0D3222] text-white text-xs font-semibold flex items-center space-x-2 transition-colors duration-150 disabled:opacity-50 cursor-pointer"
                 >
                   {isUpdatingPassword ? <Loader2 className="w-4 h-4 animate-spin" /> : null}
                   <span>{t('savePasswordBtn')}</span>

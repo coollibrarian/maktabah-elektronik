@@ -87,16 +87,16 @@ export const AppFooter: React.FC<AppFooterProps> = ({
 
   return (
     <footer
-      className={`flex items-center gap-2 sm:gap-3 text-[10px] sm:text-xs text-[#2E5244] border-t border-[#2EAF90]/30 pt-2 sm:pt-3 pb-1 sm:pb-3 mt-2.5 sm:mt-5 w-full shrink-0 select-none transition-colors px-1 ${className}`}
+      className={`flex items-center gap-2.5 sm:gap-3.5 text-xs text-[#2E5244] border-t border-[#2EAF90]/20 pt-3 sm:pt-4 pb-2 sm:pb-3 mt-4 sm:mt-6 w-full shrink-0 select-none transition-colors duration-200 px-1 ${className}`}
       aria-label="Footer Maktabah Elektronik"
     >
       <MaktabahLogo
         size="sm"
-        imageClassName="h-9 sm:h-14 w-auto shrink-0"
+        imageClassName="h-8 sm:h-11 w-auto shrink-0"
         interactive={true}
       />
-      <span className="text-[#2EAF90] font-normal select-none shrink-0">&mdash;</span>
-      <span className="text-[10px] sm:text-[13px] text-[#0D3222]/85 font-medium tracking-normal line-clamp-1 sm:truncate min-w-0 flex-1">
+      <span className="text-[#2EAF90]/70 font-normal select-none shrink-0" aria-hidden="true">|</span>
+      <span className="text-[11px] sm:text-xs text-[#2E5244] font-medium tracking-normal line-clamp-1 sm:truncate min-w-0 flex-1">
         {getFooterDescription()}
       </span>
     </footer>

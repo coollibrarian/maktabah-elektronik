@@ -19,7 +19,6 @@ import {
   Eye,
   Trash2,
   Printer,
-  Download,
   ChevronLeft,
   ChevronRight,
   LayoutDashboard
@@ -537,7 +536,7 @@ export function BookManagement({ initialCategoryFilter, onClearCategoryFilter }:
         <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
           <button
             onClick={() => setShowReportModal(true)}
-            className="inline-flex items-center justify-center space-x-1.5 py-1.5 sm:py-2.5 px-2.5 sm:px-3.5 rounded-xl bg-white border border-[#2EAF90]/30 text-[11px] sm:text-xs font-semibold text-[#166554] hover:bg-gray-50 shadow-2xs transition-all cursor-pointer"
+            className="inline-flex items-center justify-center space-x-1.5 py-1.5 sm:py-2.5 px-2.5 sm:px-3.5 rounded-xl bg-white border border-[#2EAF90]/25 text-[11px] sm:text-xs font-semibold text-[#166554] hover:bg-gray-50 transition-colors cursor-pointer"
             title="Cetak atau unduh laporan inventaris katalog buku"
           >
             <Printer className="w-3.5 h-3.5 text-[#2EAF90]" />
@@ -546,7 +545,7 @@ export function BookManagement({ initialCategoryFilter, onClearCategoryFilter }:
 
           <button
             onClick={handleOpenAdd}
-            className="py-1.5 sm:py-2.5 px-3 sm:px-4 rounded-xl bg-[#166554] hover:bg-[#0D3222] active:bg-[#0e271c] text-white text-[11px] sm:text-xs font-semibold flex items-center justify-center space-x-1.5 sm:space-x-2 transition-all shadow-sm cursor-pointer"
+            className="py-1.5 sm:py-2.5 px-3 sm:px-4 rounded-xl bg-[#166554] hover:bg-[#0D3222] active:bg-[#0e271c] text-white text-[11px] sm:text-xs font-semibold flex items-center justify-center space-x-1.5 sm:space-x-2 transition-colors cursor-pointer"
           >
             <Plus className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#2EAF90]" />
             <span>{t('addNewBook')}</span>
@@ -575,7 +574,7 @@ export function BookManagement({ initialCategoryFilter, onClearCategoryFilter }:
       )}
 
       {/* Filter & Pencarian Ringkas */}
-      <div className="p-2.5 sm:p-3.5 lg:p-4 rounded-2xl bg-white border border-[#2EAF90]/20 shadow-xs space-y-2 lg:space-y-3 shrink-0">
+      <div className="p-3 lg:p-4 rounded-2xl bg-white border border-[#2EAF90]/20 space-y-2.5 lg:space-y-3 shrink-0">
         <div className="flex flex-wrap items-center gap-1.5 pb-1.5 border-b border-gray-100">
           <span className="hidden sm:inline text-xs font-bold text-[#166554] mr-1">{t('statusCatalogLabel')}</span>
           <button
@@ -691,7 +690,7 @@ export function BookManagement({ initialCategoryFilter, onClearCategoryFilter }:
       )}
 
       {/* Tampilan Koleksi Buku: Mobile & Tablet Cards (xl:hidden) & Desktop Table (hidden xl:block) */}
-      <div className="bg-white rounded-2xl lg:rounded-3xl border border-[#2EAF90]/20 shadow-sm overflow-hidden">
+      <div className="bg-white rounded-2xl border border-[#2EAF90]/20 overflow-hidden">
         {/* ======================================================== */}
         {/* 1. MOBILE & TABLET CARDS VIEW (xl:hidden)                */}
         {/* ======================================================== */}
@@ -713,7 +712,7 @@ export function BookManagement({ initialCategoryFilter, onClearCategoryFilter }:
                 const isFeatured = featuredBookIds.includes(b.id);
                 const rankIndex = featuredBookIds.indexOf(b.id);
                 return (
-                  <div key={b.id} className="p-4 rounded-2xl bg-[#FAF7F0]/60 border border-[#2EAF90]/25 space-y-3 hover:bg-white hover:border-[#166554]/30 hover:shadow-sm transition-all flex flex-col justify-between">
+                  <div key={b.id} className="p-4 rounded-xl bg-[#FAF7F0]/50 border border-[#2EAF90]/20 space-y-3 hover:bg-white hover:border-[#166554]/35 transition-colors flex flex-col justify-between">
                     {/* Header Card: Elemen 3D Book & Identitas Buku */}
                     <div className="flex items-center space-x-3.5">
                       <Librarian3DBook
@@ -732,7 +731,7 @@ export function BookManagement({ initialCategoryFilter, onClearCategoryFilter }:
 
                       <div className="min-w-0 flex-1 space-y-1">
                         <div className="flex items-center justify-between gap-1.5 flex-wrap">
-                          <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold capitalize ${
+                          <span className={`px-2 py-0.5 rounded-md text-[10px] font-semibold capitalize ${
                             b.status === 'published'
                               ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
                               : b.status === 'draft'
@@ -741,7 +740,7 @@ export function BookManagement({ initialCategoryFilter, onClearCategoryFilter }:
                           }`}>
                             {b.status}
                           </span>
-                          <span className="px-2 py-0.5 rounded-md bg-[#EFECE4] text-[#0D3222] font-mono font-bold text-[10px] uppercase truncate max-w-[140px]">
+                          <span className="px-2 py-0.5 rounded-md bg-gray-100 text-[#0D3222] font-mono font-bold text-[10px] uppercase truncate max-w-[140px]">
                             {b.category?.name || (isIndonesian ? 'Tanpa Kategori' : 'Uncategorized')}
                           </span>
                         </div>
@@ -995,7 +994,7 @@ export function BookManagement({ initialCategoryFilter, onClearCategoryFilter }:
                               </div>
                             )}
                             {b.original_title && b.original_title.trim() && (
-                              <div className="text-[10px] text-stone-500 mt-0.5 truncate" title={b.original_title}>
+                              <div className="text-[10px] text-gray-500 mt-0.5 truncate" title={b.original_title}>
                                 {isIndonesian ? 'Judul Asli:' : 'Original Title:'} {b.original_title}
                               </div>
                             )}
@@ -1003,12 +1002,12 @@ export function BookManagement({ initialCategoryFilter, onClearCategoryFilter }:
                               {formatBookLanguageLabel(b.language, isIndonesian)}
                             </div>
                             {b.publisher && (
-                              <div className="text-[11px] text-gray-400 mt-0.5 leading-tight">
+                              <div className="text-[11px] text-gray-400 mt-0.5 leading-tight tabular-nums">
                                 {b.publisher} ({b.publication_year || '-'})
                               </div>
                             )}
                             {b.isbn && (
-                              <div className="text-[11px] text-gray-400 font-mono mt-0.5">
+                              <div className="text-[11px] text-gray-400 font-mono tabular-nums mt-0.5">
                                 ISBN: {b.isbn}
                               </div>
                             )}
@@ -1016,14 +1015,14 @@ export function BookManagement({ initialCategoryFilter, onClearCategoryFilter }:
                         </div>
                       </td>
                       <td className="py-4 px-4">
-                        <span className="inline-block px-3 py-1.5 rounded-xl bg-[#EFECE4] text-[#0D3222] font-mono font-bold text-[11px] uppercase tracking-wide max-w-[150px] leading-snug">
+                        <span className="inline-block px-2.5 py-1 rounded-lg bg-gray-100 text-[#0D3222] font-mono font-bold text-[11px] uppercase tracking-wide max-w-[150px] leading-snug">
                           {b.category?.name || (isIndonesian ? 'Tanpa Kategori' : 'Uncategorized')}
                         </span>
                       </td>
                       <td className="py-4 px-4">
                         {b.ddc_number ? (
                           <div className="flex items-center space-x-2">
-                            <span className="font-mono font-bold text-[#0D3222] text-xs">{b.ddc_number}</span>
+                            <span className="font-mono tabular-nums font-bold text-[#0D3222] text-xs">{b.ddc_number}</span>
                             <span className={`text-[10px] font-mono font-semibold px-2 py-0.5 rounded-md ${
                               b.ddc_status === 'verified' 
                                 ? 'bg-emerald-100/80 text-emerald-800' 
@@ -1041,7 +1040,7 @@ export function BookManagement({ initialCategoryFilter, onClearCategoryFilter }:
                         )}
                       </td>
                       <td className="py-4 px-4">
-                        <span className={`px-3 py-1 rounded-full text-[11px] font-semibold capitalize ${
+                        <span className={`px-2.5 py-1 rounded-md text-[11px] font-semibold capitalize ${
                           b.status === 'published'
                             ? 'bg-emerald-50 text-emerald-800 border border-emerald-200/80'
                             : b.status === 'draft'
@@ -1181,7 +1180,7 @@ export function BookManagement({ initialCategoryFilter, onClearCategoryFilter }:
         </div>
 
         {/* Pagination Footer Responsif */}
-        <div className="p-4 border-t border-gray-100 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-[#2E5244]">
+        <div className="p-4 border-t border-gray-100 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-[#2E5244] tabular-nums">
           <span className="text-center sm:text-left">
             {t('showingRecords')} {books.length} {t('ofRecords')} {totalCount} {t('bookCollections')}
           </span>
@@ -1209,8 +1208,8 @@ export function BookManagement({ initialCategoryFilter, onClearCategoryFilter }:
 
       {/* Modal Tambah / Edit Buku */}
       {showModal && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-3 sm:p-4 overscroll-contain">
-          <div className="bg-white rounded-3xl max-w-3xl w-full max-h-[calc(100dvh-1.5rem)] sm:max-h-[90dvh] overflow-y-auto overscroll-contain p-5 md:p-8 shadow-2xl border border-[#2EAF90]/20 space-y-6">
+        <div className="fixed inset-0 bg-black/55 z-50 flex items-center justify-center p-3 sm:p-4 overscroll-contain">
+          <div className="bg-white rounded-2xl max-w-3xl w-full max-h-[calc(100dvh-1.5rem)] sm:max-h-[90dvh] overflow-y-auto overscroll-contain p-5 md:p-8 shadow-xl border border-[#2EAF90]/20 space-y-6">
             <div className="flex items-center justify-between pb-3 border-b border-gray-100">
               <div className="flex items-center space-x-2.5">
                 <div className="w-9 h-9 rounded-xl bg-[#166554] flex items-center justify-center text-[#2EAF90]">
@@ -1786,8 +1785,8 @@ export function BookManagement({ initialCategoryFilter, onClearCategoryFilter }:
 
       {/* Modal Konfirmasi Arsip Buku (Bypasses Browser Native window.confirm) */}
       {archiveTargetBook && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-3 sm:p-4 overscroll-contain">
-          <div className="bg-white rounded-3xl max-w-md w-full max-h-[calc(100dvh-1.5rem)] sm:max-h-[90dvh] overflow-y-auto overscroll-contain p-5 sm:p-6 shadow-2xl border border-[#2EAF90]/20 space-y-5">
+        <div className="fixed inset-0 bg-black/55 z-50 flex items-center justify-center p-3 sm:p-4 overscroll-contain">
+          <div className="bg-white rounded-2xl max-w-md w-full max-h-[calc(100dvh-1.5rem)] sm:max-h-[90dvh] overflow-y-auto overscroll-contain p-5 sm:p-6 shadow-xl border border-[#2EAF90]/20 space-y-5">
             <div className="flex items-center space-x-3 text-amber-600">
               <div className="w-10 h-10 rounded-2xl bg-amber-50 border border-amber-200 flex items-center justify-center shrink-0">
                 <Archive className="w-5 h-5 text-amber-600" />
@@ -1845,8 +1844,8 @@ export function BookManagement({ initialCategoryFilter, onClearCategoryFilter }:
 
       {/* Modal Konfirmasi Hapus Permanen Buku Beserta Berkas dari Database */}
       {deleteTargetBook && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-3 sm:p-4 overscroll-contain">
-          <div className="bg-white rounded-3xl max-w-md w-full max-h-[calc(100dvh-1.5rem)] sm:max-h-[90dvh] overflow-y-auto overscroll-contain p-5 sm:p-6 shadow-2xl border border-red-200 space-y-5">
+        <div className="fixed inset-0 bg-black/55 z-50 flex items-center justify-center p-3 sm:p-4 overscroll-contain">
+          <div className="bg-white rounded-2xl max-w-md w-full max-h-[calc(100dvh-1.5rem)] sm:max-h-[90dvh] overflow-y-auto overscroll-contain p-5 sm:p-6 shadow-xl border border-red-200 space-y-5">
             <div className="flex items-center space-x-3 text-red-600">
               <div className="w-10 h-10 rounded-2xl bg-red-50 border border-red-200 flex items-center justify-center shrink-0">
                 <Trash2 className="w-5 h-5 text-red-600" />
@@ -1865,7 +1864,7 @@ export function BookManagement({ initialCategoryFilter, onClearCategoryFilter }:
 
             <div className="p-4 rounded-2xl bg-red-50/60 border border-red-200 text-xs text-[#2E5244] space-y-2.5">
               <p className="font-bold text-red-950 text-sm">"{deleteTargetBook.title}"</p>
-              <p className="text-xs text-stone-600">
+              <p className="text-xs text-gray-600">
                 {isIndonesian ? 'Penulis:' : 'Author:'} {deleteTargetBook.author}{' '}
                 {deleteTargetBook.isbn ? `• ISBN: ${deleteTargetBook.isbn}` : ''}
               </p>

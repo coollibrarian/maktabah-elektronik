@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { BookOpen, ShieldCheck, AlertTriangle, CheckCircle, FileText, HelpCircle, ChevronDown, ChevronUp } from 'lucide-react';
+import { BookOpen, ShieldCheck, AlertTriangle, CheckCircle, ChevronDown, ChevronUp } from 'lucide-react';
 import { useLanguage } from '../../contexts/LanguageContext';
 
 interface DashboardGuideProps {
@@ -11,14 +11,11 @@ export function DashboardGuide({ defaultOpen = false }: DashboardGuideProps = {}
   const [isOpen, setIsOpen] = useState(defaultOpen);
 
   return (
-    <div className="bg-gradient-to-br from-[#166554] via-[#0D3222] to-[#0A281A] rounded-2xl p-3 sm:p-4 lg:p-5 text-white border border-[#2EAF90]/40 shadow-lg relative overflow-hidden space-y-2.5 sm:space-y-3">
-      {/* Ambient background glow */}
-      <div className="absolute top-0 right-0 w-48 h-48 bg-[#2EAF90]/10 rounded-full blur-3xl pointer-events-none" />
-
+    <div className="bg-[#0D3222] rounded-2xl p-3 sm:p-4 lg:p-5 text-white border border-[#2EAF90]/25 shadow-xs space-y-2.5 sm:space-y-3">
       {/* Header Guide */}
-      <div className="flex items-center justify-between relative z-10 cursor-pointer" onClick={() => setIsOpen(!isOpen)}>
+      <div className="flex items-center justify-between cursor-pointer" onClick={() => setIsOpen(!isOpen)}>
         <div className="flex items-center space-x-3">
-          <div className="w-9 h-9 rounded-xl bg-[#2EAF90]/20 border border-[#2EAF90]/40 flex items-center justify-center text-[#2EAF90] shrink-0 shadow-sm">
+          <div className="w-9 h-9 rounded-xl bg-[#166554]/60 border border-[#2EAF90]/35 flex items-center justify-center text-[#2EAF90] shrink-0">
             <ShieldCheck className="w-5 h-5" />
           </div>
           <div>
@@ -55,10 +52,10 @@ export function DashboardGuide({ defaultOpen = false }: DashboardGuideProps = {}
 
       {/* Konten Panduan (Collapsible) */}
       {isOpen && (
-        <div className="pt-3 border-t border-white/15 space-y-3 text-xs text-stone-200 relative z-10 animate-fade-in">
+        <div className="pt-3 border-t border-white/15 space-y-3 text-xs text-white/85">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             {/* Kolom 1: Pengelolaan Katalog Buku */}
-            <div className="p-3 rounded-xl bg-black/35 border border-[#2EAF90]/25 space-y-2">
+            <div className="p-3 rounded-xl bg-black/25 border border-[#2EAF90]/20 space-y-2">
               <div className="flex items-center space-x-2 text-[#2EAF90] font-bold">
                 <BookOpen className="w-4 h-4 shrink-0" />
                 <span>
@@ -66,14 +63,14 @@ export function DashboardGuide({ defaultOpen = false }: DashboardGuideProps = {}
                 </span>
               </div>
               {isIndonesian ? (
-                <ul className="space-y-1.5 text-[11px] text-stone-300 list-disc list-inside leading-relaxed">
+                <ul className="space-y-1.5 text-[11px] text-white/80 list-disc list-inside leading-relaxed">
                   <li><strong className="text-white">Status Draft:</strong> Gunakan saat menambah naskah baru yang berkas PDF atau cover-nya belum lengkap. Buku draft tidak dapat dibaca oleh member.</li>
                   <li><strong className="text-white">Status Published:</strong> Pastikan metadata wajib, kategori, dan file PDF privat terunggah dengan sukses sebelum mempublikasikan buku ke katalog pemustaka.</li>
                   <li><strong className="text-white">Soft Delete / Arsip:</strong> Alih-alih menghapus langsung, arsipkan buku terlebih dahulu untuk memulihkannya sewaktu-waktu.</li>
                   <li><strong className="text-white">Hapus Permanen:</strong> Tindakan destruktif yang menghapus metadata, file storage, dan membersihkan relasi pemustaka. Gunakan dengan penuh kehati-hatian.</li>
                 </ul>
               ) : (
-                <ul className="space-y-1.5 text-[11px] text-stone-300 list-disc list-inside leading-relaxed">
+                <ul className="space-y-1.5 text-[11px] text-white/80 list-disc list-inside leading-relaxed">
                   <li><strong className="text-white">Draft Status:</strong> Use when adding new manuscripts whose PDF or cover files are not yet complete. Draft books are hidden from members.</li>
                   <li><strong className="text-white">Published Status:</strong> Ensure required metadata, category, and private PDF files are uploaded successfully before publishing to the member catalog.</li>
                   <li><strong className="text-white">Soft Delete / Archive:</strong> Archive books instead of deleting directly so they can be restored anytime.</li>
@@ -83,7 +80,7 @@ export function DashboardGuide({ defaultOpen = false }: DashboardGuideProps = {}
             </div>
 
             {/* Kolom 2: Verifikasi Klasifikasi DDC */}
-            <div className="p-3 rounded-xl bg-black/35 border border-[#2EAF90]/25 space-y-2">
+            <div className="p-3 rounded-xl bg-black/25 border border-[#2EAF90]/20 space-y-2">
               <div className="flex items-center space-x-2 text-emerald-400 font-bold">
                 <CheckCircle className="w-4 h-4 shrink-0" />
                 <span>
@@ -91,13 +88,13 @@ export function DashboardGuide({ defaultOpen = false }: DashboardGuideProps = {}
                 </span>
               </div>
               {isIndonesian ? (
-                <ul className="space-y-1.5 text-[11px] text-stone-300 list-disc list-inside leading-relaxed">
+                <ul className="space-y-1.5 text-[11px] text-white/80 list-disc list-inside leading-relaxed">
                   <li><strong className="text-white">Standar Otoritatif:</strong> Selalu verifikasi notasi DDC (000 - 900) dengan mencocokkannya pada modul DDC Management atau sumber standar internasional.</li>
                   <li><strong className="text-white">Status Terverifikasi:</strong> Tandai buku sebagai <span className="text-emerald-300 font-semibold">Verified</span> hanya jika notasi dan subjek telah dipastikan valid.</li>
                   <li><strong className="text-white">Audit Log Append-Only:</strong> Tabel riwayat perubahan DDC dilindungi oleh sistem audit berstandar ketat untuk menjaga integritas sejarah katalog perpustakaan.</li>
                 </ul>
               ) : (
-                <ul className="space-y-1.5 text-[11px] text-stone-300 list-disc list-inside leading-relaxed">
+                <ul className="space-y-1.5 text-[11px] text-white/80 list-disc list-inside leading-relaxed">
                   <li><strong className="text-white">Authoritative Standard:</strong> Always verify DDC notations (000 - 900) against the DDC Management module or international reference standards.</li>
                   <li><strong className="text-white">Verified Status:</strong> Mark a book as <span className="text-emerald-300 font-semibold">Verified</span> only after confirming the notation and subject heading are valid.</li>
                   <li><strong className="text-white">Append-Only Audit Log:</strong> DDC change history records are append-only in client workflows to preserve catalog classification integrity.</li>

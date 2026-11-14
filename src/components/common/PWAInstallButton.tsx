@@ -43,12 +43,12 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
 
   const buttonBaseClass =
     variant === 'sidebar-dark'
-      ? 'w-full py-1.5 px-2.5 rounded-lg bg-[#166554]/60 hover:bg-[#166554] text-[10px] font-semibold text-white border border-[#2EAF90]/40 flex items-center justify-center space-x-1.5 transition-all shadow-2xs cursor-pointer'
+      ? 'w-full py-2 px-3 rounded-xl bg-white/5 hover:bg-white/10 text-[11px] font-medium text-[#FAF7F0] border border-white/10 flex items-center justify-center space-x-1.5 transition-colors duration-150 cursor-pointer'
       : variant === 'card'
-      ? 'py-2 px-4 rounded-xl bg-[#166554] hover:bg-[#0D3222] text-white text-xs font-semibold flex items-center space-x-2 transition-all shadow-xs cursor-pointer border border-[#2EAF90]/40'
+      ? 'py-2 px-4 rounded-xl bg-[#166554] hover:bg-[#0D3222] text-white text-xs font-semibold flex items-center space-x-2 transition-colors duration-150 cursor-pointer border border-[#2EAF90]/25'
       : variant === 'compact'
-      ? 'py-1 px-2.5 rounded-full bg-[#166554]/10 hover:bg-[#166554] text-[#166554] hover:text-white text-[10px] font-semibold border border-[#166554]/25 flex items-center space-x-1 transition-all cursor-pointer'
-      : 'w-full py-1.5 px-2 rounded-lg bg-[#166554] hover:bg-[#0D3222] text-[10px] font-semibold text-white border border-[#2EAF90]/40 flex items-center justify-center space-x-1.5 transition-all shadow-2xs cursor-pointer';
+      ? 'py-1 px-2.5 rounded-lg bg-[#166554]/8 hover:bg-[#166554] text-[#166554] hover:text-white text-[11px] font-medium border border-[#166554]/20 flex items-center space-x-1.5 transition-colors duration-150 cursor-pointer'
+      : 'w-full py-2 px-3 rounded-xl bg-[#FAF7F0] hover:bg-[#166554] text-[#166554] hover:text-white text-[11px] font-semibold border border-[#2EAF90]/25 flex items-center justify-center space-x-1.5 transition-colors duration-150 cursor-pointer';
 
   return (
     <>
@@ -62,7 +62,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
             : 'Install Maktabah Elektronik app to home screen / desktop'
         }
       >
-        <Download className="w-3 h-3 text-[#2EAF90] shrink-0" />
+        <Download className="w-3.5 h-3.5 text-[#2EAF90] shrink-0" />
         <span>
           {isIOS
             ? isIndonesian
@@ -76,17 +76,17 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
 
       {showGuideModal && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-2xs p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
           onClick={() => setShowGuideModal(false)}
         >
           <div
-            className="w-full max-w-md rounded-3xl bg-[#FAF7F0] border border-[#2EAF90]/40 p-5 sm:p-6 shadow-2xl text-[#0D3222] space-y-4"
+            className="w-full max-w-md rounded-2xl bg-[#FAF7F0] border border-[#2EAF90]/30 p-5 sm:p-6 shadow-lg text-[#0D3222] space-y-4"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-3">
-              <div className="flex items-center space-x-2.5">
-                <div className="w-9 h-9 rounded-2xl bg-[#166554] text-[#2EAF90] flex items-center justify-center shrink-0">
-                  <Smartphone className="w-5 h-5" />
+              <div className="flex items-center space-x-3">
+                <div className="w-9 h-9 rounded-xl bg-[#166554] text-[#2EAF90] flex items-center justify-center shrink-0">
+                  <Smartphone className="w-4 h-4" />
                 </div>
                 <div>
                   <h3 className="text-sm sm:text-base font-bold text-[#0D3222]">
@@ -94,7 +94,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
                       ? 'Instal Maktabah Elektronik (PWA)'
                       : 'Install Maktabah Elektronik (PWA)'}
                   </h3>
-                  <p className="text-[11px] text-[#2E5244]">
+                  <p className="text-xs text-[#2E5244]">
                     {isIndonesian
                       ? 'Akses cepat dari layar utama ponsel atau desktop Anda'
                       : 'Quick access from your mobile home screen or desktop'}
@@ -104,7 +104,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
               <button
                 type="button"
                 onClick={() => setShowGuideModal(false)}
-                className="p-1.5 rounded-xl bg-white hover:bg-gray-100 text-[#2E5244] border border-gray-200 cursor-pointer"
+                className="p-1.5 rounded-lg bg-white hover:bg-gray-100 text-[#2E5244] border border-gray-200 transition-colors cursor-pointer"
                 aria-label="Tutup"
               >
                 <X className="w-4 h-4" />
@@ -112,8 +112,8 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
             </div>
 
             {isIOS ? (
-              <div className="p-3.5 rounded-2xl bg-white border border-[#2EAF90]/30 space-y-2.5 text-xs text-[#2E5244]">
-                <p className="font-bold text-[#0D3222]">
+              <div className="p-4 rounded-xl bg-white border border-[#2EAF90]/20 space-y-2.5 text-xs text-[#2E5244]">
+                <p className="font-semibold text-[#0D3222]">
                   {isIndonesian ? 'Panduan Instalasi di Safari (iPhone / iPad):' : 'Installation Guide for Safari (iPhone / iPad):'}
                 </p>
                 <div className="flex items-center space-x-2.5">
@@ -138,8 +138,8 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
                 </div>
               </div>
             ) : (
-              <div className="p-3.5 rounded-2xl bg-white border border-[#2EAF90]/30 space-y-2 text-xs text-[#2E5244]">
-                <p className="font-bold text-[#0D3222]">
+              <div className="p-4 rounded-xl bg-white border border-[#2EAF90]/20 space-y-2 text-xs text-[#2E5244]">
+                <p className="font-semibold text-[#0D3222]">
                   {isIndonesian
                     ? 'Panduan Instalasi di Browser Desktop / Android:'
                     : 'Installation Guide for Desktop / Android Browser:'}
@@ -160,7 +160,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
             <button
               type="button"
               onClick={() => setShowGuideModal(false)}
-              className="w-full py-2.5 rounded-xl bg-[#166554] hover:bg-[#0D3222] text-white text-xs font-semibold transition-all cursor-pointer"
+              className="w-full py-2.5 rounded-xl bg-[#166554] hover:bg-[#0D3222] text-white text-xs font-semibold transition-colors duration-150 cursor-pointer"
             >
               {isIndonesian ? 'Mengerti' : 'Got It'}
             </button>

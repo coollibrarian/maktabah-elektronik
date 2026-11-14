@@ -503,7 +503,7 @@ export function MemberDashboardView({
     <div className="w-full flex-1 flex flex-col justify-between gap-2 sm:gap-3.5 lg:gap-5 min-h-0 select-none">
       {/* Toast Notification */}
       {toastMessage && (
-        <div className="fixed top-5 right-5 z-50 bg-[#166554] text-[#2EAF90] border border-[#2EAF90]/50 px-4 py-3 rounded-2xl shadow-2xl font-bold text-xs flex items-center space-x-2 animate-bounce">
+        <div className="fixed top-5 right-5 z-50 bg-[#0D3222] text-white border border-[#2EAF90]/40 px-4 py-3 rounded-xl shadow-lg font-semibold text-xs flex items-center space-x-2">
           <Sparkles className="w-4 h-4 text-[#2EAF90]" />
           <span>{toastMessage}</span>
         </div>
@@ -518,15 +518,15 @@ export function MemberDashboardView({
         isIndonesian={isIndonesian}
       />
 
-      {/* 1. TOP BAR: COMPACT UNIFIED HEADER (Tampil Lengkap di Mobile & Desktop) */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-white p-2.5 sm:p-3.5 lg:p-4 rounded-2xl lg:rounded-3xl border border-[#2EAF90]/30 shadow-xs shrink-0">
+      {/* 1. TOP BAR: COMPACT UNIFIED HEADER */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-white p-3 sm:p-4 rounded-2xl border border-[#2EAF90]/20 shrink-0">
         <div className="flex items-center justify-between sm:justify-start gap-2 min-w-0">
           <div className="min-w-0">
-            <div className="flex items-center gap-1.5 sm:gap-2">
-              <h1 className="text-xs sm:text-base lg:text-lg font-bold text-[#166554] font-serif tracking-tight leading-snug truncate">
-                {t('dashboardWelcomeBack')}, <span className="text-[#0D3222]">{displayName}</span>
+            <div className="flex items-center gap-2">
+              <h1 className="text-sm sm:text-base lg:text-lg font-bold text-[#0D3222] font-serif tracking-tight leading-snug truncate">
+                {t('dashboardWelcomeBack')}, <span className="text-[#166554]">{displayName}</span>
               </h1>
-              <span className="inline-block font-mono text-[9px] sm:text-[10px] text-[#2EAF90] bg-[#166554] px-1.5 sm:px-2 py-0.5 rounded-md font-bold shrink-0">
+              <span className="inline-block font-mono tabular-nums text-[10px] text-[#2EAF90] bg-[#0D3222] px-2 py-0.5 rounded-md font-semibold shrink-0">
                 {memberId}
               </span>
             </div>
@@ -536,44 +536,46 @@ export function MemberDashboardView({
           </div>
         </div>
 
-        {/* Action Bar Right: Cetak Kartu Digital & Target Prompt */}
-        <div className="w-full sm:w-auto flex items-center justify-between sm:justify-end gap-1.5 sm:gap-2 shrink-0">
+        {/* Action Bar Right */}
+        <div className="w-full sm:w-auto flex items-center justify-between sm:justify-end gap-2 shrink-0">
           {remainingSeconds > 0 ? (
             <button
+              type="button"
               onClick={onNavigateDiscover}
-              className="flex-1 sm:flex-initial justify-center py-1 sm:py-1.5 px-2.5 sm:px-3 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/60 text-amber-950 font-bold text-[10px] sm:text-xs transition-all flex items-center space-x-1 cursor-pointer shadow-2xs"
+              className="flex-1 sm:flex-initial justify-center py-1.5 px-3 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-300 text-amber-950 font-semibold text-[11px] sm:text-xs transition-colors flex items-center space-x-1.5 cursor-pointer tabular-nums"
               title={isIndonesian ? `Kurang ${timeStr} untuk mengunci streak hari ini` : `Need ${timeStr} more for daily streak`}
             >
-              <Clock className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-amber-600 animate-pulse shrink-0" />
+              <Clock className="w-3.5 h-3.5 text-amber-700 shrink-0" />
               <span className="hidden sm:inline">{isIndonesian ? `Target: Kurang ${timeStr}` : `Target: ${timeStr} left`}</span>
               <span className="sm:hidden">{isIndonesian ? `Target: ${remMins > 0 ? `${remMins}m` : `${remSecs}s`}` : `${remMins > 0 ? `${remMins}m` : `${remSecs}s`} left`}</span>
             </button>
           ) : (
-            <span className="flex-1 sm:flex-initial justify-center py-1 sm:py-1.5 px-2.5 sm:px-2.5 rounded-xl bg-emerald-50 text-emerald-800 border border-emerald-300 font-bold text-[10px] sm:text-[11px] font-mono flex items-center space-x-1">
-              <CheckCircle2 className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-emerald-600 shrink-0" />
+            <span className="flex-1 sm:flex-initial justify-center py-1.5 px-2.5 rounded-xl bg-emerald-50 text-emerald-800 border border-emerald-200 font-semibold text-[11px] font-mono flex items-center space-x-1">
+              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
               <span className="hidden sm:inline">{isIndonesian ? 'Streak Hari Ini Terkunci' : 'Daily Streak Locked'}</span>
               <span className="sm:hidden">Streak OK</span>
             </span>
           )}
 
           <button
+            type="button"
             onClick={() => setIsCardModalOpen(true)}
-            className="flex-1 sm:flex-initial justify-center py-1 sm:py-1.5 px-2.5 sm:px-3 rounded-xl bg-gradient-to-r from-[#166554] to-[#0D3222] hover:from-[#0D3222] hover:to-[#0a281a] active:scale-[0.98] text-white font-bold text-[10px] sm:text-xs shadow-2xs transition-all flex items-center space-x-1 sm:space-x-1.5 border border-[#2EAF90]/50 cursor-pointer"
+            className="flex-1 sm:flex-initial justify-center py-1.5 px-3 rounded-xl bg-[#166554] hover:bg-[#0D3222] text-white font-semibold text-[11px] sm:text-xs transition-colors flex items-center space-x-1.5 cursor-pointer"
           >
-            <CreditCard className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-[#2EAF90] shrink-0" />
+            <CreditCard className="w-3.5 h-3.5 text-[#2EAF90] shrink-0" />
             <span>{t('dashboardPrintCard')}</span>
           </button>
         </div>
       </div>
 
-      {/* 2. MOBILE & TABLET SEGMENTED TAB BAR (< 1024px) - ZERO VERTICAL SCROLL */}
-      <div className="lg:hidden grid grid-cols-3 gap-1.5 p-1 bg-white rounded-2xl border border-[#2EAF90]/30 shadow-2xs shrink-0">
+      {/* 2. MOBILE & TABLET SEGMENTED TAB BAR (< 1024px) */}
+      <div className="lg:hidden grid grid-cols-3 gap-1.5 p-1 bg-white rounded-xl border border-[#2EAF90]/20 shrink-0">
         <button
           type="button"
           onClick={() => setMobileDashTab('streak')}
-          className={`py-1.5 px-2 rounded-xl text-[11px] font-bold flex items-center justify-center space-x-1.5 transition-all cursor-pointer ${
+          className={`py-1.5 px-2 rounded-lg text-[11px] font-semibold flex items-center justify-center space-x-1.5 transition-colors cursor-pointer ${
             mobileDashTab === 'streak'
-              ? 'bg-[#166554] text-[#2EAF90] shadow-xs'
+              ? 'bg-[#166554] text-white'
               : 'text-[#2E5244] hover:bg-[#FAF7F0]'
           }`}
         >
@@ -583,9 +585,9 @@ export function MemberDashboardView({
         <button
           type="button"
           onClick={() => setMobileDashTab('honors')}
-          className={`py-1.5 px-2 rounded-xl text-[11px] font-bold flex items-center justify-center space-x-1.5 transition-all cursor-pointer ${
+          className={`py-1.5 px-2 rounded-lg text-[11px] font-semibold flex items-center justify-center space-x-1.5 transition-colors cursor-pointer ${
             mobileDashTab === 'honors'
-              ? 'bg-[#166554] text-[#2EAF90] shadow-xs'
+              ? 'bg-[#166554] text-white'
               : 'text-[#2E5244] hover:bg-[#FAF7F0]'
           }`}
         >
@@ -595,9 +597,9 @@ export function MemberDashboardView({
         <button
           type="button"
           onClick={() => setMobileDashTab('bookshelf')}
-          className={`py-1.5 px-2 rounded-xl text-[11px] font-bold flex items-center justify-center space-x-1.5 transition-all cursor-pointer ${
+          className={`py-1.5 px-2 rounded-lg text-[11px] font-semibold flex items-center justify-center space-x-1.5 transition-colors cursor-pointer ${
             mobileDashTab === 'bookshelf'
-              ? 'bg-[#166554] text-[#2EAF90] shadow-xs'
+              ? 'bg-[#166554] text-white'
               : 'text-[#2E5244] hover:bg-[#FAF7F0]'
           }`}
         >
@@ -607,33 +609,30 @@ export function MemberDashboardView({
       </div>
 
       {/* 3. SECTION GRID: READING STREAK (3D FLAME) & MARATIB AL-QURRA' (3D RANK) */}
-      <div className={`${mobileDashTab === 'bookshelf' ? 'hidden lg:grid' : 'flex-1 min-h-0 flex flex-col lg:grid'} lg:grid-cols-12 gap-2.5 sm:gap-3 lg:gap-4 items-stretch`}>
+      <div className={`${mobileDashTab === 'bookshelf' ? 'hidden lg:grid' : 'flex-1 min-h-0 flex flex-col lg:grid'} lg:grid-cols-12 gap-3 lg:gap-4 items-stretch`}>
         {/* KOLOM KIRI (6 COLS): 3D READING STREAK & ETERNAL FLAME */}
-        <div className={`${mobileDashTab === 'streak' ? 'flex-1 min-h-0 flex' : 'hidden lg:flex'} lg:col-span-6 bg-gradient-to-br from-[#0E2E20] via-[#14422F] to-[#0A2217] rounded-2xl lg:rounded-3xl p-3 sm:p-4 lg:p-5 text-white border border-[#2EAF90]/35 shadow-xl relative overflow-hidden space-y-2 sm:space-y-3 lg:space-y-3.5 flex-col justify-between`}>
-          {/* Ambient Background Glow */}
-          <div className="absolute top-0 right-0 w-64 h-64 bg-amber-500/10 rounded-full blur-3xl pointer-events-none" />
-
+        <div className={`${mobileDashTab === 'streak' ? 'flex-1 min-h-0 flex' : 'hidden lg:flex'} lg:col-span-6 bg-[#0D3222] rounded-2xl p-4 sm:p-5 text-white border border-[#2EAF90]/25 relative overflow-hidden space-y-3 flex-col justify-between`}>
           {/* Header Badge Atas Card */}
           <div className="flex items-center justify-between gap-2 relative z-10 text-[11px]">
             <div className="flex items-center space-x-1.5">
               {flameState === 'active' ? (
-                <span className="px-2.5 py-0.5 rounded-lg font-bold bg-[#2EAF90]/20 text-[#2EAF90] border border-[#2EAF90]/40 flex items-center space-x-1">
-                  <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse" />
+                <span className="px-2 py-0.5 rounded-md font-semibold bg-[#2EAF90]/15 text-[#2EAF90] border border-[#2EAF90]/35 flex items-center space-x-1.5">
+                  <span className="w-1.5 h-1.5 rounded-full bg-amber-400" />
                   <span>{t('dashboardFlameActiveBadge')}</span>
                 </span>
               ) : flameState === 'in_progress' ? (
-                <span className="px-2.5 py-0.5 rounded-lg font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40 flex items-center space-x-1">
-                  <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-ping" />
+                <span className="px-2 py-0.5 rounded-md font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/35 flex items-center space-x-1.5">
+                  <span className="w-1.5 h-1.5 rounded-full bg-amber-400" />
                   <span>{t('dashboardFlameWarmingBadge')}</span>
                 </span>
               ) : (
-                <span className="px-2.5 py-0.5 rounded-lg font-bold bg-stone-800/80 text-stone-400 border border-stone-700/60 flex items-center space-x-1">
-                  <span className="w-1.5 h-1.5 rounded-full bg-stone-500" />
+                <span className="px-2 py-0.5 rounded-md font-semibold bg-white/5 text-stone-300 border border-white/15 flex items-center space-x-1.5">
+                  <span className="w-1.5 h-1.5 rounded-full bg-stone-400" />
                   <span>{t('dashboardFlameInactiveBadge')}</span>
                 </span>
               )}
 
-              <span className="px-2 py-0.5 rounded-lg font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 flex items-center space-x-1 font-mono text-[10px]">
+              <span className="px-2 py-0.5 rounded-md font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/35 flex items-center space-x-1 font-mono tabular-nums text-[10px]">
                 <ShieldCheck className="w-3 h-3 text-emerald-400" />
                 <span>{streakProfile.streakFreezeCount} Freeze</span>
               </span>
@@ -759,20 +758,20 @@ export function MemberDashboardView({
                       }
                     }}
                     disabled={!isClickable}
-                    className={`p-1 rounded-xl border text-center transition-all flex flex-col items-center justify-between min-h-[58px] ${
-                      item.isToday ? 'ring-2 ring-amber-400 shadow-md' : ''
+                    className={`p-1 rounded-xl border text-center transition-colors flex flex-col items-center justify-between min-h-[58px] ${
+                      item.isToday ? 'ring-1 ring-amber-400' : ''
                     } ${
                       item.status === 'future'
                         ? 'bg-black/10 border-white/5 text-stone-600 cursor-default opacity-50'
                         : item.status === 'qualified'
-                        ? 'bg-emerald-950/60 border-emerald-500/50 text-emerald-200 hover:scale-105 hover:border-emerald-400 cursor-pointer shadow-2xs'
+                        ? 'bg-emerald-950/60 border-emerald-500/50 text-emerald-200 hover:border-emerald-400 cursor-pointer'
                         : item.status === 'in_progress'
-                        ? 'bg-amber-950/40 border-amber-500/50 text-amber-200 hover:scale-105 hover:border-amber-400 cursor-pointer'
+                        ? 'bg-amber-950/40 border-amber-500/50 text-amber-200 hover:border-amber-400 cursor-pointer'
                         : 'bg-black/30 border-white/10 text-stone-400 hover:bg-black/50 cursor-pointer'
                     }`}
                   >
                     <span className="text-[8px] font-mono font-bold uppercase">{isIndonesian ? item.dayName : item.dayNameEn}</span>
-                    <span className="text-[8px] text-stone-400 font-mono -mt-1">{item.dayNumber}</span>
+                    <span className="text-[8px] text-stone-400 font-mono tabular-nums -mt-1">{item.dayNumber}</span>
                     <div className="my-0.5 flex items-center justify-center">
                       {item.status === 'qualified' ? (
                         <StreakFlameMiniIcon state="active" size={22} />
@@ -784,7 +783,7 @@ export function MemberDashboardView({
                         <StreakFlameMiniIcon state="inactive" size={18} />
                       )}
                     </div>
-                    <span className="text-[8px] font-mono font-semibold">
+                    <span className="text-[8px] font-mono tabular-nums font-semibold">
                       {item.status === 'future' ? '-' : `${item.minutes}m`}
                     </span>
                   </button>
@@ -795,22 +794,19 @@ export function MemberDashboardView({
         </div>
 
         {/* KOLOM KANAN (6 COLS): 3D MARATIB AL-QURRA' RANK & MAKTABAH HONORS */}
-        <div className={`${mobileDashTab === 'honors' ? 'flex-1 min-h-0 flex' : 'hidden lg:flex'} lg:col-span-6 bg-gradient-to-br from-[#166554] via-[#13402D] to-[#0D2E20] rounded-2xl lg:rounded-3xl p-3 sm:p-4 lg:p-5 border border-[#2EAF90]/40 text-white shadow-xl relative overflow-hidden flex-col justify-between gap-2.5 sm:gap-3`}>
-          <div className="absolute top-0 right-0 w-44 h-44 bg-[#2EAF90]/10 rounded-full blur-3xl pointer-events-none" />
-
+        <div className={`${mobileDashTab === 'honors' ? 'flex-1 min-h-0 flex' : 'hidden lg:flex'} lg:col-span-6 bg-[#133D2B] rounded-2xl p-4 sm:p-5 border border-[#2EAF90]/25 text-white relative overflow-hidden flex-col justify-between gap-3`}>
           {/* 1. Header Maqam & Emblem Gelar Literasi */}
           <div className="relative z-10 space-y-2.5">
             <div className="flex items-start justify-between gap-2.5">
               <div className="flex items-center gap-3 min-w-0">
                 {/* Emblem Logo Pangkat Maratib Al-Qurra' */}
                 <div className="relative w-14 h-14 sm:w-16 sm:h-16 flex items-center justify-center shrink-0">
-                  <div className="absolute inset-0 bg-[#2EAF90]/20 rounded-full blur-md pointer-events-none" />
                   <img
                     src={currentTier.logoUrl}
                     alt={`Level ${currentTier.level} - ${currentTier.title}`}
-                    className="w-full h-full object-contain drop-shadow-[0_4px_10px_rgba(0,0,0,0.5)] relative z-10"
+                    className="w-full h-full object-contain relative z-10"
                   />
-                  <span className="absolute -bottom-1 px-1.5 py-0.2 rounded-full bg-[#091F16]/95 border border-[#2EAF90]/60 text-[8px] font-mono font-bold text-[#2EAF90] shadow-xs z-20">
+                  <span className="absolute -bottom-1 px-1.5 py-0.2 rounded-full bg-[#0D3222] border border-[#2EAF90]/50 text-[8px] font-mono font-bold text-[#2EAF90] z-20 tabular-nums">
                     LV.{currentTier.level}
                   </span>
                 </div>
@@ -957,10 +953,10 @@ export function MemberDashboardView({
                 <div
                   key={badge.id}
                   onClick={() => setSelectedHonorBadge(badge)}
-                  className={`p-1.5 sm:p-2 rounded-2xl border transition-all duration-300 cursor-pointer flex flex-col items-center text-center space-y-0.5 sm:space-y-1 ${
+                  className={`p-2 rounded-xl border transition-colors duration-150 cursor-pointer flex flex-col items-center text-center space-y-1 ${
                     badge.unlocked
-                      ? 'bg-gradient-to-b from-[#1c5c42] to-[#0D3222] border-[#2EAF90] shadow-lg hover:scale-[1.03]'
-                      : 'bg-black/30 border-white/10 opacity-70 hover:opacity-90'
+                      ? 'bg-[#0D3222] border-[#2EAF90]/50 hover:border-[#2EAF90]'
+                      : 'bg-black/25 border-white/10 opacity-70 hover:opacity-90'
                   }`}
                 >
                   <Medallion3DCanvas 
@@ -985,14 +981,14 @@ export function MemberDashboardView({
       </div>
 
       {/* 4. SECTION: LITERACY STATISTICS WITH 3D DATA OBJECTS */}
-      <div className={`${mobileDashTab === 'streak' ? 'block' : 'hidden lg:block'} bg-white rounded-2xl lg:rounded-3xl p-2.5 sm:p-3.5 lg:p-5 border border-[#2EAF90]/30 shadow-xs space-y-2 lg:space-y-3 shrink-0`}>
-        <div className="flex items-center justify-between">
-          <div className="flex items-center space-x-2">
-            <div className="p-1.5 lg:p-2 rounded-xl bg-[#166554] text-[#2EAF90] shadow-xs">
-              <TrendingUp className="w-3.5 h-3.5 lg:w-4 lg:h-4" />
+      <div className={`${mobileDashTab === 'streak' ? 'block' : 'hidden lg:block'} bg-white rounded-2xl p-3.5 sm:p-4 lg:p-5 border border-[#2EAF90]/20 space-y-3 shrink-0`}>
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center space-x-2.5">
+            <div className="p-2 rounded-xl bg-[#166554] text-[#2EAF90]">
+              <TrendingUp className="w-4 h-4" />
             </div>
             <div>
-              <h3 className="text-xs sm:text-sm font-bold font-serif text-[#166554] uppercase tracking-wider">
+              <h3 className="text-xs sm:text-sm font-bold font-serif text-[#0D3222] uppercase tracking-wider">
                 {isIndonesian ? 'Statistik Literasi' : 'Literacy Statistics'}
               </h3>
               <p className="hidden sm:block text-[10px] lg:text-[11px] text-[#2E5244]">
@@ -1004,7 +1000,7 @@ export function MemberDashboardView({
           <select
             value={statsFilter}
             onChange={(e) => setStatsFilter(e.target.value as '1d' | '1w' | '1m' | 'all')}
-            className="py-1 sm:py-1.5 px-2.5 sm:px-3 rounded-xl bg-[#FAF7F0] border border-[#2EAF90]/40 text-[11px] sm:text-xs font-bold text-[#166554] focus:outline-none cursor-pointer shadow-2xs"
+            className="py-1.5 px-3 rounded-xl bg-[#FAF7F0] border border-[#2EAF90]/25 text-[11px] sm:text-xs font-semibold text-[#0D3222] focus:outline-none focus:border-[#166554] cursor-pointer"
           >
             <option value="1d">{t('dashboardFilterToday')}</option>
             <option value="1w">{t('dashboardFilterThisWeek')}</option>
@@ -1100,26 +1096,26 @@ export function MemberDashboardView({
 
         return (
           <div
-            className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/65 backdrop-blur-xs animate-fade-in overscroll-contain"
+            className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/60 overscroll-contain"
             onClick={() => setSelectedStatsCard(null)}
             role="dialog"
             aria-modal="true"
             aria-label={headerTitle}
           >
             <div
-              className="bg-white rounded-3xl max-w-xl w-full p-4 sm:p-6 shadow-2xl border border-[#2EAF90]/40 space-y-4 relative animate-scale-up max-h-[calc(100dvh-1.5rem)] sm:max-h-[90dvh] overflow-y-auto overscroll-contain flex flex-col"
+              className="bg-white rounded-2xl sm:rounded-3xl max-w-xl w-full p-4 sm:p-6 shadow-xl border border-[#2EAF90]/25 space-y-4 relative max-h-[calc(100dvh-1.5rem)] sm:max-h-[90dvh] overflow-y-auto overscroll-contain flex flex-col"
               onClick={(e) => e.stopPropagation()}
             >
               {/* Header Modal + Filter Rentang Waktu */}
-              <div className="flex items-start justify-between gap-3 pb-3 border-b border-stone-200 shrink-0">
+              <div className="flex items-start justify-between gap-3 pb-3 border-b border-gray-200 shrink-0">
                 <div className="flex items-start space-x-2.5 min-w-0">
                   <div
-                    className={`p-2.5 rounded-2xl text-white shadow-xs shrink-0 bg-gradient-to-br ${
+                    className={`p-2.5 rounded-xl text-white shrink-0 ${
                       selectedStatsCard === 'completed'
-                        ? 'from-[#166554] to-[#0D3222]'
+                        ? 'bg-[#166554]'
                         : selectedStatsCard === 'pages'
-                        ? 'from-amber-700 to-amber-900'
-                        : 'from-sky-700 to-sky-900'
+                        ? 'bg-amber-800'
+                        : 'bg-sky-800'
                     }`}
                   >
                     {selectedStatsCard === 'completed' && <BookmarkCheck className="w-4 h-4 sm:w-5 sm:h-5" />}
@@ -1139,7 +1135,7 @@ export function MemberDashboardView({
                 <button
                   type="button"
                   onClick={() => setSelectedStatsCard(null)}
-                  className="w-7 h-7 rounded-full bg-stone-100 hover:bg-stone-200 flex items-center justify-center text-stone-500 hover:text-stone-800 text-xs font-bold transition-all cursor-pointer shrink-0"
+                  className="w-7 h-7 rounded-full bg-gray-100 hover:bg-gray-200 flex items-center justify-center text-gray-500 hover:text-gray-800 text-xs font-bold transition-colors cursor-pointer shrink-0"
                   aria-label={isIndonesian ? 'Tutup' : 'Close'}
                 >
                   ✕
@@ -1477,22 +1473,22 @@ export function MemberDashboardView({
       {/* Modal Detail Aktivitas Kalender (Re-designed Reading Activity Details) */}
       {selectedCalendarDay && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/65 backdrop-blur-xs animate-fade-in overscroll-contain"
+          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/60 overscroll-contain"
           onClick={() => setSelectedCalendarDay(null)}
         >
           <div
-            className="bg-white rounded-3xl max-w-md w-full p-4 sm:p-6 shadow-2xl border border-[#2EAF90]/40 space-y-4 relative animate-scale-up max-h-[calc(100dvh-1.5rem)] sm:max-h-[90dvh] overflow-y-auto overscroll-contain flex flex-col"
+            className="bg-white rounded-2xl sm:rounded-3xl max-w-md w-full p-4 sm:p-6 shadow-xl border border-[#2EAF90]/25 space-y-4 relative max-h-[calc(100dvh-1.5rem)] sm:max-h-[90dvh] overflow-y-auto overscroll-contain flex flex-col"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Header Modal */}
-            <div className="flex items-center justify-between pb-3 border-b border-stone-200 shrink-0">
+            <div className="flex items-center justify-between pb-3 border-b border-gray-200 shrink-0">
               <div className="flex items-center space-x-2.5">
                 <div className={`p-2.5 rounded-xl border ${
                   selectedCalendarDay.status === 'qualified' 
                     ? 'bg-emerald-50 text-[#166554] border-emerald-200' 
                     : selectedCalendarDay.status === 'in_progress'
                     ? 'bg-amber-50 text-amber-800 border-amber-200'
-                    : 'bg-stone-100 text-stone-600 border-stone-200'
+                    : 'bg-gray-100 text-gray-600 border-gray-200'
                 }`}>
                   <CalendarIcon className="w-4 h-4" />
                 </div>
@@ -1500,14 +1496,15 @@ export function MemberDashboardView({
                   <h3 className="text-sm sm:text-base font-bold text-[#0D3222] font-serif leading-tight">
                     {t('dashboardDayDetailTitle')}
                   </h3>
-                  <span className="text-[11px] text-[#2E5244] font-mono">
+                  <span className="text-[11px] text-[#2E5244] font-mono tabular-nums">
                     {selectedCalendarDay.dateStr}
                   </span>
                 </div>
               </div>
               <button
+                type="button"
                 onClick={() => setSelectedCalendarDay(null)}
-                className="w-7 h-7 rounded-full bg-stone-100 hover:bg-stone-200 flex items-center justify-center text-stone-500 hover:text-stone-800 text-xs font-bold transition-all cursor-pointer"
+                className="w-7 h-7 rounded-full bg-gray-100 hover:bg-gray-200 flex items-center justify-center text-gray-500 hover:text-gray-800 text-xs font-bold transition-colors cursor-pointer"
               >
                 ✕
               </button>
@@ -1746,18 +1743,17 @@ export function MemberDashboardView({
       {/* Modal Fullscreen Badge Showcase (Maktabah Honors Medallion) */}
       {selectedHonorBadge && (
         <div 
-          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/80 backdrop-blur-md animate-fade-in overscroll-contain"
+          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/75 overscroll-contain"
           onClick={() => setSelectedHonorBadge(null)}
         >
           <div 
-            className="relative w-full max-w-lg bg-gradient-to-b from-[#0E2E20] via-[#14422F] to-[#0A2217] rounded-3xl p-5 sm:p-8 text-white border-2 border-[#2EAF90]/60 shadow-[0_25px_60px_-15px_rgba(0,0,0,0.8)] animate-scale-up max-h-[calc(100dvh-1.5rem)] sm:max-h-[92dvh] overflow-y-auto overscroll-contain space-y-5"
+            className="relative w-full max-w-lg bg-[#0D3222] rounded-2xl sm:rounded-3xl p-5 sm:p-8 text-white border border-[#2EAF90]/40 shadow-xl max-h-[calc(100dvh-1.5rem)] sm:max-h-[92dvh] overflow-y-auto overscroll-contain space-y-5"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className={`absolute top-10 left-1/2 -translate-x-1/2 w-64 h-64 bg-gradient-to-tr ${selectedHonorBadge.accentGradient} opacity-30 rounded-full blur-3xl pointer-events-none animate-pulse`} />
-
             <button
+              type="button"
               onClick={() => setSelectedHonorBadge(null)}
-              className="absolute top-4 right-4 z-20 w-8 h-8 rounded-full bg-black/40 hover:bg-black/70 border border-white/20 flex items-center justify-center text-stone-300 hover:text-white transition-all cursor-pointer"
+              className="absolute top-4 right-4 z-20 w-8 h-8 rounded-full bg-black/40 hover:bg-black/70 border border-white/20 flex items-center justify-center text-stone-300 hover:text-white transition-colors cursor-pointer"
             >
               ✕
             </button>
@@ -1786,18 +1782,19 @@ export function MemberDashboardView({
               </div>
             </div>
 
-            <div className="p-4 rounded-2xl bg-black/40 border border-[#2EAF90]/30 space-y-2">
+            <div className="p-4 rounded-xl bg-black/30 border border-[#2EAF90]/25 space-y-2">
               <p className="text-xs text-stone-200 leading-relaxed">
                 {selectedHonorBadge.desc}
               </p>
               <p className="text-[11px] text-amber-300/90 font-mono">
-                📋 {selectedHonorBadge.requirementsText}
+                {selectedHonorBadge.requirementsText}
               </p>
             </div>
 
             <button
+              type="button"
               onClick={() => setSelectedHonorBadge(null)}
-              className="w-full py-3 rounded-2xl bg-gradient-to-r from-[#2EAF90] to-[#cbb061] text-[#166554] font-extrabold text-xs shadow-xl transition-all hover:brightness-110 cursor-pointer"
+              className="w-full py-2.5 rounded-xl bg-[#2EAF90] hover:bg-[#23967a] text-[#0D3222] font-bold text-xs transition-colors cursor-pointer"
             >
               {isIndonesian ? 'Tutup Showcase Lencana' : 'Close Badge Showcase'}
             </button>
@@ -1807,23 +1804,24 @@ export function MemberDashboardView({
 
       {/* Modal 6 Jenjang Maratib Al-Qurra' */}
       {showAllTiersModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-xs animate-fade-in overscroll-contain">
-          <div className="bg-white rounded-3xl max-w-lg w-full p-4 sm:p-6 shadow-2xl border border-[#2EAF90]/40 space-y-4 relative animate-scale-up max-h-[calc(100dvh-1.5rem)] sm:max-h-[90dvh] flex flex-col">
-            <div className="flex items-center justify-between pb-3 border-b border-stone-200 shrink-0">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/60 overscroll-contain">
+          <div className="bg-white rounded-2xl sm:rounded-3xl max-w-lg w-full p-4 sm:p-6 shadow-xl border border-[#2EAF90]/25 space-y-4 relative max-h-[calc(100dvh-1.5rem)] sm:max-h-[90dvh] flex flex-col">
+            <div className="flex items-center justify-between pb-3 border-b border-gray-200 shrink-0">
               <div className="flex items-center space-x-2">
                 <div className="p-2 rounded-xl bg-[#166554] text-[#2EAF90]">
                   <Award className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="text-base font-bold text-[#166554] font-serif">MARATIB AL-QURRA'</h3>
+                  <h3 className="text-base font-bold text-[#0D3222] font-serif">MARATIB AL-QURRA'</h3>
                   <span className="text-xs text-[#2E5244]">
                     {isIndonesian ? 'The Ranks of Readers (6 Tingkatan)' : 'The Ranks of Readers (6 Tiers)'}
                   </span>
                 </div>
               </div>
               <button
+                type="button"
                 onClick={() => setShowAllTiersModal(false)}
-                className="w-7 h-7 rounded-full bg-stone-100 hover:bg-stone-200 flex items-center justify-center text-stone-500 hover:text-stone-800 text-xs font-bold transition-all cursor-pointer"
+                className="w-7 h-7 rounded-full bg-gray-100 hover:bg-gray-200 flex items-center justify-center text-gray-500 hover:text-gray-800 text-xs font-bold transition-colors cursor-pointer"
               >
                 ✕
               </button>

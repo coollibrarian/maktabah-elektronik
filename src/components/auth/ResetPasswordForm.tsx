@@ -55,14 +55,14 @@ export function ResetPasswordForm({ onSuccess }: ResetPasswordFormProps) {
   const activeError = localError || authContextError;
 
   return (
-    <div className="space-y-4 animate-in fade-in-50 duration-500">
+    <div className="space-y-4">
       {/* Bar Atas: Toggle Bahasa */}
-      <div className="flex items-center justify-end pb-2 border-b border-[#FAF7F0]">
+      <div className="flex items-center justify-end pb-3 border-b border-[#2EAF90]/15">
         <LanguageSwitcher />
       </div>
 
       <div>
-        <h2 className="text-2xl font-bold text-[#166554] tracking-tight">
+        <h2 className="text-2xl font-bold text-[#0D3222] tracking-tight">
           {isIndonesian ? 'Atur Kata Sandi Baru' : 'Set New Password'}
         </h2>
         <p className="text-xs text-[#2E5244] mt-1 leading-relaxed">
@@ -73,14 +73,14 @@ export function ResetPasswordForm({ onSuccess }: ResetPasswordFormProps) {
       </div>
 
       {activeError && (
-        <div className="p-3.5 rounded-2xl bg-amber-50/90 border border-amber-200 text-amber-900 text-xs flex items-start space-x-2.5 shadow-xs">
+        <div className="p-3.5 rounded-xl bg-amber-50/90 border border-amber-200 text-amber-900 text-xs flex items-start space-x-2.5">
           <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-amber-600" />
           <span className="leading-snug">{activeError}</span>
         </div>
       )}
 
       {success ? (
-        <div className="p-4 rounded-2xl bg-emerald-50/90 border border-emerald-200 text-emerald-900 text-xs space-y-2 shadow-xs">
+        <div className="p-4 rounded-xl bg-emerald-50/90 border border-emerald-200 text-emerald-900 text-xs space-y-2">
           <div className="flex items-center space-x-2">
             <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
             <p className="font-semibold text-sm text-[#166554]">
@@ -105,12 +105,12 @@ export function ResetPasswordForm({ onSuccess }: ResetPasswordFormProps) {
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
                 placeholder="••••••••"
-                className="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 text-xs text-[#0D3222] bg-[#FAF7F0] hover:border-stone-300 focus:bg-white focus:outline-none focus:border-[#166554] focus:ring-2 focus:ring-[#166554]/15 transition-all pr-10 shadow-xs"
+                className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-xs text-[#0D3222] bg-[#FAF7F0] hover:border-[#2EAF90]/50 focus:bg-white focus:outline-none focus:border-[#166554] focus:ring-1 focus:ring-[#166554]/30 transition-colors duration-150 pr-10"
               />
               <button
                 type="button"
                 onClick={() => setShowPassword(!showPassword)}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-stone-400 hover:text-[#166554] focus:outline-none p-1 rounded-md transition-colors"
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-[#166554] focus:outline-none p-1 rounded-md transition-colors cursor-pointer"
                 aria-label={showPassword ? 'Sembunyikan password' : 'Tampilkan password'}
               >
                 {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -129,7 +129,7 @@ export function ResetPasswordForm({ onSuccess }: ResetPasswordFormProps) {
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
               placeholder="••••••••"
-              className="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 text-xs text-[#0D3222] bg-[#FAF7F0] hover:border-stone-300 focus:bg-white focus:outline-none focus:border-[#166554] focus:ring-2 focus:ring-[#166554]/15 transition-all shadow-xs"
+              className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-xs text-[#0D3222] bg-[#FAF7F0] hover:border-[#2EAF90]/50 focus:bg-white focus:outline-none focus:border-[#166554] focus:ring-1 focus:ring-[#166554]/30 transition-colors duration-150"
             />
           </div>
 
@@ -137,7 +137,7 @@ export function ResetPasswordForm({ onSuccess }: ResetPasswordFormProps) {
             <button
               type="submit"
               disabled={isSubmitting}
-              className="relative w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-[#166554] to-[#0D3222] hover:from-[#0D3222] hover:to-[#0D3222] text-white text-xs font-semibold flex items-center justify-center space-x-2 transition-all duration-200 shadow-md hover:shadow-lg active:scale-[0.98] disabled:opacity-50 border border-[#2EAF90]/30 overflow-hidden group cursor-pointer"
+              className="w-full py-2.5 px-4 rounded-xl bg-[#166554] hover:bg-[#0D3222] text-white text-xs font-semibold flex items-center justify-center space-x-2 transition-colors duration-150 disabled:opacity-50 cursor-pointer"
             >
               {isSubmitting ? (
                 <>

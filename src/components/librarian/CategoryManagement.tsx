@@ -485,7 +485,7 @@ export function CategoryManagement({ onSelectCategory }: CategoryManagementProps
               setColorSettingsSuccess(null);
               setShowColorSettingsModal(true);
             }}
-            className="py-1.5 sm:py-2.5 px-2.5 sm:px-3.5 rounded-xl bg-white border border-[#2EAF90]/40 hover:bg-[#FAF7F0] text-[#166554] text-[11px] sm:text-xs font-semibold flex items-center space-x-1.5 transition-all shadow-2xs cursor-pointer"
+            className="py-1.5 sm:py-2.5 px-2.5 sm:px-3.5 rounded-xl bg-white border border-[#2EAF90]/30 hover:bg-[#FAF7F0] text-[#166554] text-[11px] sm:text-xs font-semibold flex items-center space-x-1.5 transition-colors cursor-pointer"
             title={
               isIndonesian
                 ? 'Atur warna preset maupun warna custom unik untuk masing-masing folder kategori'
@@ -499,7 +499,7 @@ export function CategoryManagement({ onSelectCategory }: CategoryManagementProps
           <button
             type="button"
             onClick={handleOpenAdd}
-            className="py-1.5 sm:py-2.5 px-3 sm:px-4 rounded-xl bg-[#166554] hover:bg-[#0D3222] active:bg-[#0e271c] text-white text-[11px] sm:text-xs font-semibold flex items-center justify-center space-x-1.5 sm:space-x-2 transition-all shadow-sm cursor-pointer shrink-0"
+            className="py-1.5 sm:py-2.5 px-3 sm:px-4 rounded-xl bg-[#166554] hover:bg-[#0D3222] active:bg-[#0e271c] text-white text-[11px] sm:text-xs font-semibold flex items-center justify-center space-x-1.5 sm:space-x-2 transition-colors cursor-pointer shrink-0"
           >
             <Plus className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#2EAF90]" />
             <span>{t('addNewCategoryBtn')}</span>
@@ -509,7 +509,7 @@ export function CategoryManagement({ onSelectCategory }: CategoryManagementProps
 
       {/* Ringkasan Statistik Singkat (3 Kolom Sejajar) */}
       <div className="grid grid-cols-3 gap-2 sm:gap-3 shrink-0">
-        <div className="p-2.5 sm:p-4 rounded-2xl bg-white border border-[#2EAF90]/20 shadow-2xs flex items-center space-x-2 sm:space-x-3.5">
+        <div className="p-3 sm:p-4 rounded-2xl bg-white border border-[#2EAF90]/20 flex items-center space-x-2 sm:space-x-3.5">
           <div className="w-7 h-7 sm:w-10 sm:h-10 rounded-xl bg-[#166554]/10 flex items-center justify-center text-[#166554] shrink-0">
             <FolderTree className="w-3.5 h-3.5 sm:w-5 sm:h-5 text-[#166554]" />
           </div>
@@ -517,11 +517,11 @@ export function CategoryManagement({ onSelectCategory }: CategoryManagementProps
             <p className="text-[9px] sm:text-[11px] font-semibold text-[#2E5244] truncate">
               {t('totalCategoriesLabel')}
             </p>
-            <p className="text-sm sm:text-lg font-bold text-[#0D3222]">{stats.totalCategories}</p>
+            <p className="text-sm sm:text-lg font-bold tabular-nums text-[#0D3222]">{stats.totalCategories}</p>
           </div>
         </div>
 
-        <div className="p-2.5 sm:p-4 rounded-2xl bg-white border border-[#2EAF90]/20 shadow-2xs flex items-center space-x-2 sm:space-x-3.5">
+        <div className="p-3 sm:p-4 rounded-2xl bg-white border border-[#2EAF90]/20 flex items-center space-x-2 sm:space-x-3.5">
           <div className="w-7 h-7 sm:w-10 sm:h-10 rounded-xl bg-[#2EAF90]/20 flex items-center justify-center text-[#166554] shrink-0">
             <BookOpen className="w-3.5 h-3.5 sm:w-5 sm:h-5 text-[#166554]" />
           </div>
@@ -529,13 +529,13 @@ export function CategoryManagement({ onSelectCategory }: CategoryManagementProps
             <p className="text-[9px] sm:text-[11px] font-semibold text-[#2E5244] truncate">
               {t('categorizedBooksLabel')}
             </p>
-            <p className="text-sm sm:text-lg font-bold text-[#0D3222] truncate">
+            <p className="text-sm sm:text-lg font-bold tabular-nums text-[#0D3222] truncate">
               {stats.totalBooksAssigned}
             </p>
           </div>
         </div>
 
-        <div className="p-2.5 sm:p-4 rounded-2xl bg-white border border-[#2EAF90]/20 shadow-2xs flex items-center space-x-2 sm:space-x-3.5">
+        <div className="p-3 sm:p-4 rounded-2xl bg-white border border-[#2EAF90]/20 flex items-center space-x-2 sm:space-x-3.5">
           <div className="w-7 h-7 sm:w-10 sm:h-10 rounded-xl bg-amber-50 flex items-center justify-center text-amber-800 shrink-0">
             <Layers className="w-3.5 h-3.5 sm:w-5 sm:h-5 text-amber-700" />
           </div>
@@ -543,7 +543,7 @@ export function CategoryManagement({ onSelectCategory }: CategoryManagementProps
             <p className="text-[9px] sm:text-[11px] font-semibold text-[#2E5244] truncate">
               {t('hasDdcCodeLabel')}
             </p>
-            <p className="text-sm sm:text-lg font-bold text-[#0D3222] truncate">
+            <p className="text-sm sm:text-lg font-bold tabular-nums text-[#0D3222] truncate">
               {stats.withDdcCount}
             </p>
           </div>
@@ -577,7 +577,7 @@ export function CategoryManagement({ onSelectCategory }: CategoryManagementProps
       )}
 
       {/* Bar Pencarian Kategori */}
-      <div className="p-2.5 sm:p-3.5 rounded-2xl bg-white border border-[#2EAF90]/20 shadow-xs flex items-center justify-between gap-2 shrink-0">
+      <div className="p-2.5 sm:p-3.5 rounded-2xl bg-white border border-[#2EAF90]/20 flex items-center justify-between gap-2 shrink-0">
         <div className="relative flex-1 sm:max-w-md">
           <Search className="w-3.5 h-3.5 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
           <input
@@ -598,7 +598,7 @@ export function CategoryManagement({ onSelectCategory }: CategoryManagementProps
           )}
         </div>
 
-        <div className="hidden sm:flex text-xs text-[#2E5244] items-center gap-2 shrink-0">
+        <div className="hidden sm:flex text-xs text-[#2E5244] items-center gap-2 shrink-0 tabular-nums">
           <span>
             {t('showingRecords')} <strong>{filteredCategories.length}</strong> / {categories.length}
           </span>
@@ -608,12 +608,12 @@ export function CategoryManagement({ onSelectCategory }: CategoryManagementProps
       {/* ===================================================================== */}
       {/* RAK ARSIP DOKUMEN & FOLDER KEILMUAN 3D BERTINGKAT                     */}
       {/* ===================================================================== */}
-      <div className="rounded-3xl bg-[#19120D] border border-[#2EAF90]/30 p-4 sm:p-6 lg:p-7 shadow-xl space-y-4 sm:space-y-5 shrink-0">
+      <div className="rounded-2xl bg-[#19120D] border border-[#2EAF90]/25 p-4 sm:p-6 lg:p-7 shadow-sm space-y-4 sm:space-y-5 shrink-0">
         {/* Header Rak Arsip 3D */}
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-4 border-b border-white/10">
           <div className="flex items-start sm:items-center space-x-3.5">
             {/* Ikon Rak Buku Hijau Berbingkai Emas */}
-            <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-2xl bg-[#166554] border border-[#2EAF90]/50 flex items-center justify-center text-[#2EAF90] shrink-0 shadow-md">
+            <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-2xl bg-[#166554] border border-[#2EAF90]/40 flex items-center justify-center text-[#2EAF90] shrink-0">
               <span className="font-mono font-extrabold text-sm sm:text-base tracking-tighter">
                 |||\
               </span>
@@ -626,11 +626,11 @@ export function CategoryManagement({ onSelectCategory }: CategoryManagementProps
                     ? 'Rak Arsip Dokumen & Folder Keilmuan 3D'
                     : '3D Document Archive & Knowledge Folder Shelf'}
                 </h3>
-                <span className="px-2.5 py-0.5 rounded-md bg-[#2E2213] border border-[#2EAF90]/60 text-[#2EAF90] font-mono font-bold text-[9px] sm:text-[10px] tracking-widest uppercase">
+                <span className="px-2.5 py-0.5 rounded-md bg-[#2E2213] border border-[#2EAF90]/45 text-[#2EAF90] font-mono font-bold text-[9px] sm:text-[10px] tracking-widest uppercase">
                   {isIndonesian ? 'INTERAKTIF' : 'INTERACTIVE'}
                 </span>
               </div>
-              <p className="text-[11px] sm:text-xs text-stone-300/85 leading-relaxed">
+              <p className="text-[11px] sm:text-xs text-white/75 leading-relaxed">
                 {isIndonesian
                   ? 'Klik salah satu jilid folder di rak bawah untuk menarik dokumen keluar dari rak dan membukanya satu layar penuh.'
                   : 'Click any folder volume on the shelf below to pull the document out of the shelf and open it in full-page view.'}
@@ -657,7 +657,7 @@ export function CategoryManagement({ onSelectCategory }: CategoryManagementProps
             </span>
           </div>
         ) : filteredCategories.length === 0 ? (
-          <div className="py-14 px-4 text-center text-stone-300 bg-[#0F0B08] rounded-2xl border border-white/5 space-y-2">
+          <div className="py-14 px-4 text-center text-white/80 bg-[#0F0B08] rounded-2xl border border-white/5 space-y-2">
             <FolderTree className="w-10 h-10 text-[#2EAF90] mx-auto mb-1" />
             <p className="font-bold text-sm text-white">{t('noCategoriesFound')}</p>
             {searchQuery && (
@@ -708,8 +708,8 @@ export function CategoryManagement({ onSelectCategory }: CategoryManagementProps
       {/* MODAL PENGATURAN WARNA FOLDER UNIK (+ WARNA CUSTOM PUSTAKAWAN)        */}
       {/* ===================================================================== */}
       {showColorSettingsModal && (
-        <div className="fixed inset-0 bg-black/65 backdrop-blur-xs z-50 flex items-center justify-center p-3 sm:p-4 overscroll-contain">
-          <div className="bg-white rounded-3xl max-w-2xl w-full p-5 sm:p-6 shadow-2xl border border-[#2EAF90]/30 space-y-4 max-h-[calc(100dvh-1.5rem)] sm:max-h-[92dvh] overflow-y-auto overscroll-contain">
+        <div className="fixed inset-0 bg-black/55 z-50 flex items-center justify-center p-3 sm:p-4 overscroll-contain">
+          <div className="bg-white rounded-2xl max-w-2xl w-full p-5 sm:p-6 shadow-xl border border-[#2EAF90]/25 space-y-4 max-h-[calc(100dvh-1.5rem)] sm:max-h-[92dvh] overflow-y-auto overscroll-contain">
             <div className="flex items-center justify-between pb-3 border-b border-gray-100">
               <div className="flex items-center space-x-2.5">
                 <div className="w-8 h-8 rounded-xl bg-[#166554] flex items-center justify-center text-[#2EAF90]">
@@ -988,8 +988,8 @@ export function CategoryManagement({ onSelectCategory }: CategoryManagementProps
       {/* MODAL TAMBAH / EDIT KATEGORI (+ WARNA FOLDER & WARNA CUSTOM)          */}
       {/* ===================================================================== */}
       {showModal && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-xs z-50 flex items-center justify-center p-3 sm:p-4 overscroll-contain">
-          <div className="bg-white rounded-3xl max-w-lg w-full p-5 sm:p-6 shadow-2xl border border-[#2EAF90]/20 space-y-4 max-h-[calc(100dvh-1.5rem)] sm:max-h-[92dvh] overflow-y-auto overscroll-contain">
+        <div className="fixed inset-0 bg-black/55 z-50 flex items-center justify-center p-3 sm:p-4 overscroll-contain">
+          <div className="bg-white rounded-2xl max-w-lg w-full p-5 sm:p-6 shadow-xl border border-[#2EAF90]/20 space-y-4 max-h-[calc(100dvh-1.5rem)] sm:max-h-[92dvh] overflow-y-auto overscroll-contain">
             <div className="flex items-center justify-between pb-3 border-b border-gray-100">
               <div className="flex items-center space-x-2">
                 <div className="w-7 h-7 rounded-lg bg-[#166554] flex items-center justify-center text-[#2EAF90]">
@@ -1305,8 +1305,8 @@ export function CategoryManagement({ onSelectCategory }: CategoryManagementProps
       {/* MODAL KONFIRMASI HAPUS KATEGORI                                       */}
       {/* ===================================================================== */}
       {deleteTargetCategory && (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-xs z-50 flex items-center justify-center p-3 sm:p-4 overscroll-contain">
-          <div className="bg-white rounded-3xl max-w-md w-full max-h-[calc(100dvh-1.5rem)] sm:max-h-[90dvh] overflow-y-auto overscroll-contain p-5 sm:p-6 shadow-2xl border border-red-200 space-y-4">
+        <div className="fixed inset-0 bg-black/55 z-50 flex items-center justify-center p-3 sm:p-4 overscroll-contain">
+          <div className="bg-white rounded-2xl max-w-md w-full max-h-[calc(100dvh-1.5rem)] sm:max-h-[90dvh] overflow-y-auto overscroll-contain p-5 sm:p-6 shadow-xl border border-red-200 space-y-4">
             <div className="flex items-center space-x-3 pb-3 border-b border-gray-100">
               <div className="w-10 h-10 rounded-2xl bg-red-100 text-red-600 flex items-center justify-center shrink-0">
                 <Trash2 className="w-5 h-5" />

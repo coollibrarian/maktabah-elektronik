@@ -105,13 +105,15 @@
     color: #9CD5C4 !important;
   }
 
+  [data-theme="brown"] .border-\[\#2EAF90\]\/15,
   [data-theme="brown"] .border-\[\#2EAF90\]\/20,
   [data-theme="brown"] .border-\[\#2EAF90\]\/30 {
     border-color: rgba(46, 175, 144, 0.35) !important;
   }
+  [data-theme="dark"] .border-\[\#2EAF90\]\/15,
   [data-theme="dark"] .border-\[\#2EAF90\]\/20,
   [data-theme="dark"] .border-\[\#2EAF90\]\/30 {
-    border-color: rgba(46, 175, 144, 0.28) !important;
+    border-color: rgba(46, 175, 144, 0.25) !important;
   }
 
   [data-theme="dark"] .bg-gray-50 {

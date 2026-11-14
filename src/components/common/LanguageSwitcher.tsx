@@ -62,7 +62,7 @@ export function LanguageSwitcher({ className = '', size = 'sm' }: LanguageSwitch
 
   return (
     <div 
-      className={`inline-flex items-center bg-[#FAF7F0] p-1 rounded-full border border-[#2EAF90]/40 shadow-inner select-none ${className}`}
+      className={`inline-flex items-center bg-[#FAF7F0] p-0.5 rounded-xl border border-[#2EAF90]/25 select-none ${className}`}
       role="group"
       aria-label="Pilihan Bahasa / Language Selection"
     >
@@ -72,15 +72,15 @@ export function LanguageSwitcher({ className = '', size = 'sm' }: LanguageSwitch
         onClick={() => setLanguage('id')}
         aria-pressed={language === 'id'}
         aria-label="Bahasa Indonesia"
-        className={`flex items-center space-x-1.5 rounded-full transition-all duration-200 cursor-pointer font-bold ${
-          isSmall ? 'px-2.5 py-1 text-[11px]' : 'px-3.5 py-1.5 text-xs'
+        className={`flex items-center space-x-1.5 rounded-lg transition-colors duration-150 cursor-pointer font-semibold ${
+          isSmall ? 'px-2.5 py-1 text-[11px]' : 'px-3 py-1.5 text-xs'
         } ${
           language === 'id'
-            ? 'bg-[#166554] text-white shadow-md border border-[#2EAF90]/30 scale-[1.02]'
-            : 'text-[#2E5244] hover:text-[#166554] hover:bg-black/5'
+            ? 'bg-[#166554] text-white'
+            : 'text-[#2E5244] hover:text-[#0D3222] hover:bg-black/5'
         }`}
       >
-        <FlagIndonesia className={isSmall ? "w-4 h-2.5" : "w-4.5 h-3"} />
+        <FlagIndonesia className={isSmall ? "w-3.5 h-2.5" : "w-4 h-2.5"} />
         <span>ID</span>
       </button>
 
@@ -90,15 +90,15 @@ export function LanguageSwitcher({ className = '', size = 'sm' }: LanguageSwitch
         onClick={() => setLanguage('en')}
         aria-pressed={language === 'en'}
         aria-label="English (USA)"
-        className={`flex items-center space-x-1.5 rounded-full transition-all duration-200 cursor-pointer font-bold ${
-          isSmall ? 'px-2.5 py-1 text-[11px]' : 'px-3.5 py-1.5 text-xs'
+        className={`flex items-center space-x-1.5 rounded-lg transition-colors duration-150 cursor-pointer font-semibold ${
+          isSmall ? 'px-2.5 py-1 text-[11px]' : 'px-3 py-1.5 text-xs'
         } ${
           language === 'en'
-            ? 'bg-[#166554] text-white shadow-md border border-[#2EAF90]/30 scale-[1.02]'
-            : 'text-[#2E5244] hover:text-[#166554] hover:bg-black/5'
+            ? 'bg-[#166554] text-white'
+            : 'text-[#2E5244] hover:text-[#0D3222] hover:bg-black/5'
         }`}
       >
-        <FlagUSA className={isSmall ? "w-4 h-2.5" : "w-4.5 h-3"} />
+        <FlagUSA className={isSmall ? "w-3.5 h-2.5" : "w-4 h-2.5"} />
         <span>EN</span>
       </button>
     </div>

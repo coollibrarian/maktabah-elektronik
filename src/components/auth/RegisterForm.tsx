@@ -65,25 +65,25 @@ export function RegisterForm({ onNavigateToLogin, onNavigateToWelcome }: Registe
   const isPasswordMatch = password.length > 0 && confirmPassword.length > 0 && password === confirmPassword;
 
   return (
-    <div className="space-y-4 animate-in fade-in-50 duration-500">
+    <div className="space-y-4">
       {/* Bar Atas: Tombol Kembali & Toggle Bahasa */}
-      <div className="flex items-center justify-between pb-2 border-b border-[#FAF7F0]">
+      <div className="flex items-center justify-between pb-3 border-b border-[#2EAF90]/15">
         {onNavigateToWelcome ? (
           <button
             type="button"
             onClick={onNavigateToWelcome}
-            className="inline-flex items-center space-x-1.5 text-xs font-semibold text-[#2E5244] hover:text-[#166554] transition-colors group cursor-pointer"
+            className="inline-flex items-center space-x-1.5 text-xs font-semibold text-[#2E5244] hover:text-[#166554] transition-colors duration-150 cursor-pointer"
           >
-            <ArrowLeft className="w-3.5 h-3.5 transition-transform group-hover:-translate-x-1" />
+            <ArrowLeft className="w-3.5 h-3.5" />
             <span>{isIndonesian ? 'Beranda' : 'Home'}</span>
           </button>
         ) : (
           <button
             type="button"
             onClick={onNavigateToLogin}
-            className="inline-flex items-center space-x-1.5 text-xs font-semibold text-[#2E5244] hover:text-[#166554] transition-colors group cursor-pointer"
+            className="inline-flex items-center space-x-1.5 text-xs font-semibold text-[#2E5244] hover:text-[#166554] transition-colors duration-150 cursor-pointer"
           >
-            <ArrowLeft className="w-3.5 h-3.5 transition-transform group-hover:-translate-x-1" />
+            <ArrowLeft className="w-3.5 h-3.5" />
             <span>{isIndonesian ? 'Ke Login' : 'Back to Login'}</span>
           </button>
         )}
@@ -93,12 +93,9 @@ export function RegisterForm({ onNavigateToLogin, onNavigateToWelcome }: Registe
 
       {/* Header Form */}
       <div>
-        <div className="flex items-center space-x-2">
-          <h2 className="text-2xl font-bold text-[#166554] tracking-tight">
-            {isIndonesian ? 'Daftar Akun Pemustaka' : 'Register Member Account'}
-          </h2>
-          <span className="w-2 h-2 rounded-full bg-[#2EAF90] animate-pulse" />
-        </div>
+        <h2 className="text-2xl font-bold text-[#0D3222] tracking-tight">
+          {isIndonesian ? 'Daftar Akun Pemustaka' : 'Register Member Account'}
+        </h2>
         <p className="text-xs text-[#2E5244] mt-1 leading-relaxed">
           {isIndonesian 
             ? 'Daftarkan diri Anda untuk menjelajahi ribuan naskah klasik dan buku digital Maktabah.'
@@ -108,7 +105,7 @@ export function RegisterForm({ onNavigateToLogin, onNavigateToWelcome }: Registe
 
       {/* Error Alert */}
       {activeError && (
-        <div className="p-3.5 rounded-2xl bg-amber-50/90 border border-amber-200 text-amber-900 text-xs flex items-start space-x-2.5 shadow-xs">
+        <div className="p-3.5 rounded-xl bg-amber-50/90 border border-amber-200 text-amber-900 text-xs flex items-start space-x-2.5">
           <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-amber-600" />
           <div className="space-y-0.5">
             <p className="font-bold">{isIndonesian ? 'Pendaftaran Belum Berhasil' : 'Registration Incomplete'}</p>
@@ -119,7 +116,7 @@ export function RegisterForm({ onNavigateToLogin, onNavigateToWelcome }: Registe
 
       {/* Success Notification */}
       {successMessage && (
-        <div className="p-4 rounded-2xl bg-emerald-50/90 border border-emerald-200 text-emerald-900 text-xs space-y-3 shadow-xs">
+        <div className="p-4 rounded-xl bg-emerald-50/90 border border-emerald-200 text-emerald-900 text-xs space-y-3">
           <div className="flex items-start space-x-2.5">
             <CheckCircle2 className="w-5 h-5 shrink-0 mt-0.5 text-emerald-600" />
             <div className="space-y-1">
@@ -134,7 +131,7 @@ export function RegisterForm({ onNavigateToLogin, onNavigateToWelcome }: Registe
           <button
             type="button"
             onClick={onNavigateToLogin}
-            className="w-full py-2.5 px-4 rounded-xl bg-[#166554] hover:bg-[#0D3222] text-white text-xs font-semibold flex items-center justify-center space-x-1.5 shadow-md transition-all cursor-pointer"
+            className="w-full py-2.5 px-4 rounded-xl bg-[#166554] hover:bg-[#0D3222] text-white text-xs font-semibold flex items-center justify-center space-x-1.5 transition-colors duration-150 cursor-pointer"
           >
             <span>{isIndonesian ? 'Lanjutkan ke Halaman Masuk' : 'Proceed to Sign In'}</span>
             <span>&rarr;</span>
@@ -151,7 +148,7 @@ export function RegisterForm({ onNavigateToLogin, onNavigateToWelcome }: Registe
               {isIndonesian ? 'Nama Lengkap' : 'Full Name'}
             </label>
             <div className="relative group">
-              <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-stone-400 group-focus-within:text-[#166554] transition-colors">
+              <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-gray-400 group-focus-within:text-[#166554] transition-colors duration-150">
                 <User className="w-4 h-4" />
               </div>
               <input
@@ -161,7 +158,7 @@ export function RegisterForm({ onNavigateToLogin, onNavigateToWelcome }: Registe
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
                 placeholder={isIndonesian ? 'Contoh: Ahmad Al-Farisi' : 'e.g. Ahmad Al-Farisi'}
-                className="w-full pl-10 pr-3.5 py-2 rounded-xl border border-stone-200 text-xs text-[#0D3222] bg-[#FAF7F0] hover:border-stone-300 focus:bg-white focus:outline-none focus:border-[#166554] focus:ring-2 focus:ring-[#166554]/15 transition-all placeholder:text-stone-400 shadow-xs"
+                className="w-full pl-10 pr-3.5 py-2.5 rounded-xl border border-gray-200 text-xs text-[#0D3222] bg-[#FAF7F0] hover:border-[#2EAF90]/50 focus:bg-white focus:outline-none focus:border-[#166554] focus:ring-1 focus:ring-[#166554]/30 transition-colors duration-150 placeholder:text-gray-400"
               />
             </div>
           </div>
@@ -172,7 +169,7 @@ export function RegisterForm({ onNavigateToLogin, onNavigateToWelcome }: Registe
               {isIndonesian ? 'Alamat Email' : 'Email Address'}
             </label>
             <div className="relative group">
-              <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-stone-400 group-focus-within:text-[#166554] transition-colors">
+              <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-gray-400 group-focus-within:text-[#166554] transition-colors duration-150">
                 <Mail className="w-4 h-4" />
               </div>
               <input
@@ -182,7 +179,7 @@ export function RegisterForm({ onNavigateToLogin, onNavigateToWelcome }: Registe
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="nama@email.com"
-                className="w-full pl-10 pr-3.5 py-2 rounded-xl border border-stone-200 text-xs text-[#0D3222] bg-[#FAF7F0] hover:border-stone-300 focus:bg-white focus:outline-none focus:border-[#166554] focus:ring-2 focus:ring-[#166554]/15 transition-all placeholder:text-stone-400 shadow-xs"
+                className="w-full pl-10 pr-3.5 py-2.5 rounded-xl border border-gray-200 text-xs text-[#0D3222] bg-[#FAF7F0] hover:border-[#2EAF90]/50 focus:bg-white focus:outline-none focus:border-[#166554] focus:ring-1 focus:ring-[#166554]/30 transition-colors duration-150 placeholder:text-gray-400"
               />
             </div>
           </div>
@@ -193,7 +190,7 @@ export function RegisterForm({ onNavigateToLogin, onNavigateToWelcome }: Registe
               {isIndonesian ? 'Kata Sandi (Minimal 8 Karakter)' : 'Password (Min. 8 Characters)'}
             </label>
             <div className="relative group">
-              <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-stone-400 group-focus-within:text-[#166554] transition-colors">
+              <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-gray-400 group-focus-within:text-[#166554] transition-colors duration-150">
                 <Lock className="w-4 h-4" />
               </div>
               <input
@@ -203,12 +200,12 @@ export function RegisterForm({ onNavigateToLogin, onNavigateToWelcome }: Registe
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••••"
-                className="w-full pl-10 pr-10 py-2 rounded-xl border border-stone-200 text-xs text-[#0D3222] bg-[#FAF7F0] hover:border-stone-300 focus:bg-white focus:outline-none focus:border-[#166554] focus:ring-2 focus:ring-[#166554]/15 transition-all placeholder:text-stone-400 shadow-xs"
+                className="w-full pl-10 pr-10 py-2.5 rounded-xl border border-gray-200 text-xs text-[#0D3222] bg-[#FAF7F0] hover:border-[#2EAF90]/50 focus:bg-white focus:outline-none focus:border-[#166554] focus:ring-1 focus:ring-[#166554]/30 transition-colors duration-150 placeholder:text-gray-400"
               />
               <button
                 type="button"
                 onClick={() => setShowPassword(!showPassword)}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-stone-400 hover:text-[#166554] focus:outline-none p-1 rounded-md transition-colors"
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-[#166554] focus:outline-none p-1 rounded-md transition-colors cursor-pointer"
                 aria-label={showPassword ? 'Sembunyikan password' : 'Tampilkan password'}
               >
                 {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -230,7 +227,7 @@ export function RegisterForm({ onNavigateToLogin, onNavigateToWelcome }: Registe
               )}
             </div>
             <div className="relative group">
-              <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-stone-400 group-focus-within:text-[#166554] transition-colors">
+              <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-gray-400 group-focus-within:text-[#166554] transition-colors duration-150">
                 <ShieldCheck className="w-4 h-4" />
               </div>
               <input
@@ -240,25 +237,22 @@ export function RegisterForm({ onNavigateToLogin, onNavigateToWelcome }: Registe
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
                 placeholder="••••••••"
-                className={`w-full pl-10 pr-3.5 py-2 rounded-xl border text-xs text-[#0D3222] bg-[#FAF7F0] hover:border-stone-300 focus:bg-white focus:outline-none transition-all placeholder:text-stone-400 shadow-xs ${
+                className={`w-full pl-10 pr-3.5 py-2.5 rounded-xl border text-xs text-[#0D3222] bg-[#FAF7F0] hover:border-[#2EAF90]/50 focus:bg-white focus:outline-none focus:ring-1 transition-colors duration-150 placeholder:text-gray-400 ${
                   isPasswordMatch 
-                    ? 'border-emerald-300 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/15'
-                    : 'border-stone-200 focus:border-[#166554] focus:ring-2 focus:ring-[#166554]/15'
+                    ? 'border-emerald-400 focus:border-emerald-600 focus:ring-emerald-500/20'
+                    : 'border-gray-200 focus:border-[#166554] focus:ring-[#166554]/30'
                 }`}
               />
             </div>
           </div>
 
-          {/* Tombol Buat Akun dengan Shimmer & Tactile Feedback */}
+          {/* Tombol Buat Akun */}
           <div className="pt-2">
             <button
               type="submit"
               disabled={isSubmitting}
-              className="relative w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-[#166554] to-[#0D3222] hover:from-[#0D3222] hover:to-[#0D3222] text-white text-xs font-semibold flex items-center justify-center space-x-2 transition-all duration-200 shadow-md hover:shadow-lg active:scale-[0.98] disabled:opacity-50 border border-[#2EAF90]/30 overflow-hidden group cursor-pointer"
+              className="w-full py-2.5 px-4 rounded-xl bg-[#166554] hover:bg-[#0D3222] text-white text-xs font-semibold flex items-center justify-center space-x-2 transition-colors duration-150 disabled:opacity-50 cursor-pointer"
             >
-              {/* Shimmer effect */}
-              <div className="absolute inset-0 w-1/3 h-full bg-gradient-to-r from-transparent via-white/20 to-transparent -skew-x-12 -translate-x-full group-hover:animate-shimmer pointer-events-none" />
-
               {isSubmitting ? (
                 <>
                   <Loader2 className="w-4 h-4 animate-spin text-[#2EAF90]" />
@@ -266,7 +260,7 @@ export function RegisterForm({ onNavigateToLogin, onNavigateToWelcome }: Registe
                 </>
               ) : (
                 <>
-                  <UserPlus className="w-4 h-4 text-[#2EAF90] group-hover:scale-110 transition-transform" />
+                  <UserPlus className="w-4 h-4 text-[#2EAF90]" />
                   <span>{isIndonesian ? 'Buat Akun Pemustaka' : 'Create Member Account'}</span>
                 </>
               )}
@@ -276,13 +270,13 @@ export function RegisterForm({ onNavigateToLogin, onNavigateToWelcome }: Registe
       )}
 
       {/* Link Kembali ke Login */}
-      <div className="text-center pt-2 border-t border-[#FAF7F0]">
+      <div className="text-center pt-3 border-t border-[#2EAF90]/15">
         <p className="text-xs text-[#2E5244]">
           {isIndonesian ? 'Sudah memiliki akun?' : 'Already have an account?'}{' '}
           <button
             type="button"
             onClick={onNavigateToLogin}
-            className="font-bold text-[#166554] hover:text-[#0D3222] hover:underline transition-colors cursor-pointer"
+            className="font-semibold text-[#166554] hover:text-[#0D3222] hover:underline transition-colors cursor-pointer"
           >
             {isIndonesian ? 'Masuk ke Akun' : 'Sign In to Account'}
           </button>
