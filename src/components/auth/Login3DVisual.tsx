@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { ShieldCheck, Award, BookMarked } from 'lucide-react';
 import { useLanguage } from '../../contexts/LanguageContext';
 import { MaktabahLogo, OFFICIAL_LOGO_3D_URL } from '../common/MaktabahLogo';
@@ -24,6 +24,21 @@ export function Login3DVisual({
   customBadges
 }: Login3DVisualProps) {
   const { isIndonesian } = useLanguage();
+  const [tilt, setTilt] = useState({ rotateX: 0, rotateY: 0 });
+
+  const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    const x = (e.clientX - rect.left) / rect.width - 0.5;
+    const y = (e.clientY - rect.top) / rect.height - 0.5;
+    setTilt({
+      rotateX: Number((-y * 12).toFixed(2)),
+      rotateY: Number((x * 12).toFixed(2)),
+    });
+  };
+
+  const handleMouseLeave = () => {
+    setTilt({ rotateX: 0, rotateY: 0 });
+  };
 
   const badgeText = rightBadgeText || (isIndonesian ? 'Pusat Naskah & E-Book Terkurasi' : 'Curated Manuscript & E-Book Center');
   const titleText = rightTitle || (isIndonesian ? 'Akses Pustaka Terlindungi' : 'Protected Library Access');
@@ -87,15 +102,30 @@ export function Login3DVisual({
         </p>
       </div>
 
-      {/* Bagian Tengah: Emblem Resmi Statis (Desktop/Tablet) */}
-      <div className="hidden md:flex relative z-10 my-4 items-center justify-center py-4">
-        <img
-          src={OFFICIAL_LOGO_3D_URL}
-          alt="مَكْتَبَةٌ إِلِكْتُرُونِيَّةٌ"
-          decoding="async"
-          draggable={false}
-          className="w-52 lg:w-60 h-auto object-contain select-none opacity-95"
+      {/* Bagian Tengah: Emblem Resmi Beranimasi 3D (Desktop/Tablet) */}
+      <div
+        onMouseMove={handleMouseMove}
+        onMouseLeave={handleMouseLeave}
+        className="hidden md:flex relative z-10 my-4 items-center justify-center py-4 perspective-1200"
+      >
+        <div
+          aria-hidden="true"
+          className="absolute w-44 h-44 rounded-full bg-[#2EAF90]/20 blur-2xl pointer-events-none animate-pulse-glow"
         />
+        <div
+          className="transform-style-3d transition-transform duration-300 ease-out"
+          style={{
+            transform: `rotateX(${tilt.rotateX}deg) rotateY(${tilt.rotateY}deg)`,
+          }}
+        >
+          <img
+            src={OFFICIAL_LOGO_3D_URL}
+            alt="مَكْتَبَةٌ إِلِكْتُرُونِيَّةٌ"
+            decoding="async"
+            draggable={false}
+            className="w-52 lg:w-60 h-auto object-contain select-none opacity-95 animate-float-slow drop-shadow-[0_14px_28px_rgba(0,0,0,0.45)] transition-transform duration-300 hover:scale-105"
+          />
+        </div>
       </div>
 
       {/* Bagian Bawah: Ringkasan Fitur Minimalis Berbatas Garis */}
