@@ -259,6 +259,8 @@ export const translations = {
     detailsLabel: 'Rincian',
     joinedPrefix: 'Bergabung:',
     anonymousUser: 'Tanpa Nama',
+    memberPresenceStatusLabel: 'Status Kehadiran:',
+    lastSeenTimeLabel: 'Terakhir Aktif:',
 
     // Auth Screens
     loginTitle: 'Akses Pustaka Terlindungi',
@@ -328,6 +330,9 @@ export const translations = {
     dashboardAttendanceDay: 'Kehadiran: Hari ke-{day} Login',
     dashboardTorchIgnitedBonus: 'Obor Menyala: +1 Hari Streak Aktif Hari Ini!',
     dashboardTorchCountdownNote: 'Obor menyala dihitung +1 hari streak ({streak} Hari)',
+    dashboardStreakCompensationActive: 'Kompensasi 2 hari melindungi streak (sisa {remaining} Freeze) — nyalakan hari ini jadi {streak} Hari',
+    dashboardStreakCompensationLastDay: 'Hari terakhir kompensasi (0 Freeze tersisa) — penuhi 15 menit hari ini atau streak reset ke 0',
+    dashboardStreakResetNotice: 'Masa kompensasi 2 hari telah lewat — streak dimulai ulang dari 0 (nyalakan hari ini jadi 1 Hari)',
     dashboardDailyStreakRequirement: 'Syarat Streak Harian (Minimal 15 Menit)',
     dashboardRemainingTorchTime: 'Kurang {time} lagi untuk menyalakan Obor Api!',
     dashboardMissionAchievedTorchLit: 'Misi 15 menit tercapai! Obor api streak kamu menyala hari ini.',
@@ -661,6 +666,8 @@ export const translations = {
     detailsLabel: 'Details',
     joinedPrefix: 'Joined:',
     anonymousUser: 'Unnamed User',
+    memberPresenceStatusLabel: 'Presence Status:',
+    lastSeenTimeLabel: 'Last Active:',
 
     // Auth Screens
     loginTitle: 'Protected Library Access',
@@ -730,6 +737,9 @@ export const translations = {
     dashboardAttendanceDay: 'Attendance: Day {day} Login',
     dashboardTorchIgnitedBonus: 'Torch Lit: +1 Active Streak Day Secured Today!',
     dashboardTorchCountdownNote: 'Torch ignition will grant +1 streak day ({streak} Days)',
+    dashboardStreakCompensationActive: '2-day grace protection active ({remaining} Freeze left) — ignite today for {streak} Days',
+    dashboardStreakCompensationLastDay: 'Final grace day (0 Freeze left) — complete 15 mins today or streak resets to 0',
+    dashboardStreakResetNotice: '2-day compensation window ended — streak restarted from 0 (ignite today for 1 Day)',
     dashboardDailyStreakRequirement: 'Daily Streak Requirement (Min. 15 Minutes)',
     dashboardRemainingTorchTime: '{time} remaining to ignite the Reading Torch!',
     dashboardMissionAchievedTorchLit: '15-minute mission achieved! Your reading torch is blazing bright today.',

@@ -35,7 +35,6 @@ import {
   MARATIB_AL_QURRA_SYSTEM,
   DailyBookDetail
 } from '../../services/readingStreakService';
-import { formatMemberNumber } from '../../services/memberCardService';
 import { catalogService } from '../../services/catalogService';
 import { readingProgressService, BookReadingProgress } from '../../services/readingProgressService';
 import { Book } from '../../types/database';
@@ -251,11 +250,6 @@ export function MemberDashboardView({
   const [weekOffset, setWeekOffset] = useState<number>(0);
 
   const displayName = authProfile?.display_name || user?.email?.split('@')[0] || (isIndonesian ? 'Pemustaka' : 'Member');
-  const memberId = formatMemberNumber({
-    id: user?.id || 'demo_user',
-    role: 'member',
-    createdAt: authProfile?.created_at
-  });
 
   const weeklyCalendar = readingStreakService.getWeeklyCalendar(user?.id, weekOffset);
   const monthlyCalendar = readingStreakService.getMonthlyCalendarGrid(user?.id, selectedYear, selectedMonth);
@@ -455,7 +449,10 @@ export function MemberDashboardView({
 
   const deterministicStreak = readingStreakService.calculateDeterministicStreak(user?.id, allSummaries);
   const yesterdayStreak = deterministicStreak.yesterdayStreak;
-  const currentStreak = Math.max(streakProfile.currentStreak || 0, deterministicStreak.currentStreak);
+  const currentStreak = deterministicStreak.currentStreak;
+  const freezeRemaining = deterministicStreak.freezeRemaining;
+  const compensationDaysUsed = deterministicStreak.compensationDaysUsed;
+  const wasResetAfterGracePeriod = deterministicStreak.wasResetAfterGracePeriod;
   const currentTier = readingStreakService.getMasteryTier(currentStreak);
   const nextTier = readingStreakService.getNextMasteryTier(currentTier);
   const daysToNext = nextTier ? nextTier.minStreak - currentStreak : 0;
@@ -474,15 +471,16 @@ export function MemberDashboardView({
   // Perhitungan Statistik Literasi Dinamis terkurasi langsung dari akumulasi aktivitas naskah aktif
   const filteredStats = useMemo(() => {
     const labelMap: Record<'1d' | '1w' | '1m' | 'all', string> = {
-      '1d': isIndonesian ? 'Akumulasi aktivitas hari ini (buku aktif)' : 'Accumulated activity today (active books)',
-      '1w': isIndonesian ? 'Akumulasi 7 hari terakhir (buku aktif)' : 'Accumulated past 7 days (active books)',
-      '1m': isIndonesian ? 'Akumulasi 30 hari terakhir (buku aktif)' : 'Accumulated past 30 days (active books)',
+      '1d': isIndonesian ? 'Halaman baru & durasi hari ini (buku aktif)' : 'New pages & reading time today (active books)',
+      '1w': isIndonesian ? 'Halaman baru & durasi 7 hari terakhir (buku aktif)' : 'New pages & reading time past 7 days (active books)',
+      '1m': isIndonesian ? 'Halaman baru & durasi 30 hari terakhir (buku aktif)' : 'New pages & reading time past 30 days (active books)',
       all: isIndonesian ? 'Akumulasi seluruh aktivitas tersimpan (buku aktif)' : 'All saved reading history (active books)'
     };
 
     const completedBooks = statsBreakdown.completedBooks.length;
     const pageCount = statsBreakdown.pageProgressBooks.reduce(
-      (acc, item) => acc + (item.currentPage || 0),
+      (acc, item) =>
+        acc + (statsFilter !== 'all' ? (item.pagesReadInRange ?? item.currentPage ?? 0) : (item.currentPage || 0)),
       0
     );
     const totalSeconds = statsBreakdown.readingDurationBooks.reduce(
@@ -522,14 +520,9 @@ export function MemberDashboardView({
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-white p-3 sm:p-4 rounded-2xl border border-[#2EAF90]/20 shrink-0">
         <div className="flex items-center justify-between sm:justify-start gap-2 min-w-0">
           <div className="min-w-0">
-            <div className="flex items-center gap-2">
-              <h1 className="text-sm sm:text-base lg:text-lg font-bold text-[#0D3222] font-serif tracking-tight leading-snug truncate">
-                {t('dashboardWelcomeBack')}, <span className="text-[#166554]">{displayName}</span>
-              </h1>
-              <span className="inline-block font-mono tabular-nums text-[10px] text-[#2EAF90] bg-[#0D3222] px-2 py-0.5 rounded-md font-semibold shrink-0">
-                {memberId}
-              </span>
-            </div>
+            <h1 className="text-sm sm:text-base lg:text-lg font-bold text-[#0D3222] font-serif tracking-tight leading-snug truncate">
+              {t('dashboardWelcomeBack')}, <span className="text-[#166554]">{displayName}</span>
+            </h1>
             <p className="hidden sm:block text-[11px] text-[#2E5244] leading-tight mt-0.5 truncate">
               {t('dashboardWelcomeSubtitle')}
             </p>
@@ -632,9 +625,26 @@ export function MemberDashboardView({
                 </span>
               )}
 
-              <span className="px-2 py-0.5 rounded-md font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/35 flex items-center space-x-1 font-mono tabular-nums text-[10px]">
-                <ShieldCheck className="w-3 h-3 text-emerald-400" />
-                <span>{streakProfile.streakFreezeCount} Freeze</span>
+              <span
+                className={`px-2 py-0.5 rounded-md font-semibold border flex items-center space-x-1 font-mono tabular-nums text-[10px] ${
+                  compensationDaysUsed > 0 && currentStreak > 0 && flameState !== 'active'
+                    ? 'bg-amber-500/15 text-amber-300 border-amber-400/40'
+                    : 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35'
+                }`}
+                title={
+                  isIndonesian
+                    ? `Perlindungan kompensasi maksimal 2 hari (tersisa ${freezeRemaining} Freeze)`
+                    : `Up to 2 days streak compensation protection (${freezeRemaining} Freeze left)`
+                }
+              >
+                <ShieldCheck
+                  className={`w-3 h-3 ${
+                    compensationDaysUsed > 0 && currentStreak > 0 && flameState !== 'active'
+                      ? 'text-amber-300'
+                      : 'text-emerald-400'
+                  }`}
+                />
+                <span>{freezeRemaining} Freeze</span>
               </span>
             </div>
 
@@ -669,6 +679,19 @@ export function MemberDashboardView({
               {flameState === 'active' ? (
                 <span className="text-[10px] font-bold text-emerald-300 flex items-center gap-1">
                   🔥 {t('dashboardTorchIgnitedBonus')}
+                </span>
+              ) : compensationDaysUsed > 0 && currentStreak > 0 ? (
+                <span className="text-[10px] text-amber-300 flex items-center gap-1">
+                  🛡️{' '}
+                  {freezeRemaining > 0
+                    ? t('dashboardStreakCompensationActive')
+                        .replace('{remaining}', String(freezeRemaining))
+                        .replace('{streak}', String(yesterdayStreak + 1))
+                    : t('dashboardStreakCompensationLastDay')}
+                </span>
+              ) : wasResetAfterGracePeriod ? (
+                <span className="text-[10px] text-stone-300 flex items-center gap-1">
+                  ↺ {t('dashboardStreakResetNotice')}
                 </span>
               ) : (
                 <span className="text-[10px] text-amber-200/90 flex items-center gap-1">
@@ -1074,11 +1097,26 @@ export function MemberDashboardView({
           ...statsBreakdown.readingDurationBooks.map((item) => item.durationSeconds || 0)
         );
 
+        const periodTitleId =
+          statsFilter === '1d'
+            ? 'Hari Ini'
+            : statsFilter === '1w'
+            ? '7 Hari Terakhir'
+            : '30 Hari Terakhir';
+        const periodTitleEn =
+          statsFilter === '1d'
+            ? 'Today'
+            : statsFilter === '1w'
+            ? 'Past 7 Days'
+            : 'Past 30 Days';
+
         const headerTitle =
           selectedStatsCard === 'completed'
             ? (isIndonesian ? 'Inspeksi Naskah Selesai (100%)' : 'Completed Manuscripts Inspection')
             : selectedStatsCard === 'pages'
-            ? (isIndonesian ? 'Inspeksi Halaman Saat Ini per Buku' : 'Current Page Progress per Book')
+            ? statsFilter !== 'all'
+              ? (isIndonesian ? `Inspeksi Halaman Baru ${periodTitleId} per Buku` : `New Pages Read (${periodTitleEn}) per Book`)
+              : (isIndonesian ? 'Inspeksi Halaman Saat Ini per Buku' : 'Current Page Progress per Book')
             : (isIndonesian ? 'Inspeksi Durasi Membaca per Buku' : 'Reading Duration per Manuscript');
 
         const headerDesc =
@@ -1087,9 +1125,13 @@ export function MemberDashboardView({
                 ? 'Daftar buku yang telah Anda tuntaskan hingga halaman terakhir (100%). Klik buku untuk membuka kembali.'
                 : 'Books you have completed to the final page (100%). Click any book to open.')
             : selectedStatsCard === 'pages'
-            ? (isIndonesian
-                ? 'Menampilkan sampul buku beserta posisi halaman terakhir yang sedang Anda baca saat ini.'
-                : 'Displays book covers and your current active page position for each manuscript.')
+            ? statsFilter !== 'all'
+              ? (isIndonesian
+                  ? `Menghitung selisih halaman baru yang dibuka pada ${periodTitleId.toLowerCase()} dibanding halaman tertinggi sebelumnya (mundur atau baca ulang dari awal tidak dihitung).`
+                  : `Counts net new pages opened in the ${periodTitleEn.toLowerCase()} beyond your prior highest page (backtracking or re-reading from the start is excluded).`)
+              : (isIndonesian
+                  ? 'Menampilkan sampul buku beserta posisi halaman terakhir yang sedang Anda baca saat ini.'
+                  : 'Displays book covers and your current active page position for each manuscript.')
             : (isIndonesian
                 ? 'Menampilkan sampul buku beserta akumulasi waktu baca (jam & menit) pada setiap naskah.'
                 : 'Displays book covers and accumulated reading duration (hours & minutes) per manuscript.');
@@ -1210,7 +1252,15 @@ export function MemberDashboardView({
                     {selectedStatsCard === 'completed'
                       ? `${filteredStats.completedBooks} ${isIndonesian ? 'Buku Tamat' : 'Completed Books'}`
                       : selectedStatsCard === 'pages'
-                      ? `${filteredStats.pageCount} ${isIndonesian ? 'Halaman Tercatat' : 'Pages Recorded'}`
+                      ? `${filteredStats.pageCount} ${
+                          statsFilter === '1d'
+                            ? (isIndonesian ? 'Halaman Baru Hari Ini' : 'New Pages Today')
+                            : statsFilter === '1w'
+                            ? (isIndonesian ? 'Halaman Baru 7 Hari' : 'New Pages (7d)')
+                            : statsFilter === '1m'
+                            ? (isIndonesian ? 'Halaman Baru 30 Hari' : 'New Pages (30d)')
+                            : (isIndonesian ? 'Halaman Tercatat' : 'Pages Recorded')
+                        }`
                       : `${filteredStats.hoursRead} ${isIndonesian ? 'Jam Membaca' : 'Hours Read'}`}
                   </span>
                 </div>
@@ -1313,8 +1363,11 @@ export function MemberDashboardView({
                                     : 'bg-amber-100/80 text-amber-950 border-amber-300'
                                 }`}
                               >
-                                {isIndonesian ? `Hal. ${item.currentPage}` : `P. ${item.currentPage}`}
-                                {effectiveTotalPages > 0 ? ` / ${effectiveTotalPages}` : ''}
+                                {statsFilter !== 'all'
+                                  ? `+${item.pagesReadInRange ?? item.currentPage} ${isIndonesian ? 'Hal.' : 'P.'}`
+                                  : `${isIndonesian ? `Hal. ${item.currentPage}` : `P. ${item.currentPage}`}${
+                                      effectiveTotalPages > 0 ? ` / ${effectiveTotalPages}` : ''
+                                    }`}
                               </span>
                             )}
 
@@ -1356,13 +1409,35 @@ export function MemberDashboardView({
                             <div className="space-y-1">
                               <div className="flex items-center justify-between text-[10px] font-mono text-[#2E5244]">
                                 <span>
-                                  {isIndonesian ? 'Halaman saat ini:' : 'Current page:'}{' '}
-                                  <strong className="text-[#166554] font-extrabold">
-                                    {isIndonesian ? 'Hal.' : 'Page'} {item.currentPage}
-                                  </strong>{' '}
-                                  {effectiveTotalPages > 0
-                                    ? `${isIndonesian ? 'dari' : 'of'} ${effectiveTotalPages} (${item.progressPercent}%)`
-                                    : `(${item.progressPercent}%)`}
+                                  {statsFilter !== 'all' ? (
+                                    <>
+                                      {statsFilter === '1d'
+                                        ? (isIndonesian ? 'Hari ini:' : 'Today:')
+                                        : statsFilter === '1w'
+                                        ? (isIndonesian ? '7 hari:' : '7 days:')
+                                        : (isIndonesian ? '30 hari:' : '30 days:')}{' '}
+                                      <strong className="text-[#166554] font-extrabold">
+                                        +{item.pagesReadInRange ?? item.currentPage} {isIndonesian ? 'hal.' : 'p.'}
+                                      </strong>{' '}
+                                      {(item.previousLastReadPage || 0) > 0
+                                        ? `(${isIndonesian ? 'Hal.' : 'P.'} ${item.previousLastReadPage} → ${item.currentPage}${
+                                            effectiveTotalPages > 0 ? ` / ${effectiveTotalPages}` : ''
+                                          })`
+                                        : `(${isIndonesian ? 'Hal.' : 'P.'} ${item.currentPage}${
+                                            effectiveTotalPages > 0 ? ` / ${effectiveTotalPages}` : ''
+                                          })`}
+                                    </>
+                                  ) : (
+                                    <>
+                                      {isIndonesian ? 'Halaman saat ini:' : 'Current page:'}{' '}
+                                      <strong className="text-[#166554] font-extrabold">
+                                        {isIndonesian ? 'Hal.' : 'Page'} {item.currentPage}
+                                      </strong>{' '}
+                                      {effectiveTotalPages > 0
+                                        ? `${isIndonesian ? 'dari' : 'of'} ${effectiveTotalPages} (${item.progressPercent}%)`
+                                        : `(${item.progressPercent}%)`}
+                                    </>
+                                  )}
                                 </span>
                                 {matchedBook && (
                                   <span className="text-[10px] font-bold text-[#166554] flex items-center gap-0.5">

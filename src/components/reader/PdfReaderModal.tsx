@@ -443,19 +443,27 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
           getCachedPageImage(bookCacheKey, targetInitialPage + 1);
         }
 
+        const priorHighWaterPage = Math.max(
+          savedProgress?.highestPage || 0,
+          savedProgress?.page || 0,
+          readingStreakService.getBookHighestPage(book.id, userId)
+        );
         setTotalPages(cachedMeta.totalPages);
         if (initialPage && initialPage >= 1 && initialPage <= cachedMeta.totalPages) {
           hasUserInteractedRef.current = true;
+          lastRecordedPageRef.current = Math.max(initialPage, priorHighWaterPage);
           setCurrentPage(initialPage);
           setPageInput(String(initialPage));
         } else if (savedProgress && savedProgress.page > 1 && savedProgress.page <= cachedMeta.totalPages) {
           hasUserInteractedRef.current = false;
+          lastRecordedPageRef.current = Math.max(savedProgress.page, priorHighWaterPage);
           setResumePrompt({ page: savedProgress.page, progressPercent: savedProgress.progressPercent });
           setCurrentPage(1);
           setPageInput('1');
           getCachedPageImage(bookCacheKey, savedProgress.page);
         } else {
           hasUserInteractedRef.current = false;
+          lastRecordedPageRef.current = Math.max(1, priorHighWaterPage);
           setCurrentPage(1);
           setPageInput('1');
         }
@@ -503,20 +511,25 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
 
         autoFitBookScale();
 
+        const priorHighWaterPage = Math.max(
+          savedProgress?.highestPage || 0,
+          savedProgress?.page || 0,
+          readingStreakService.getBookHighestPage(book.id, userId)
+        );
         if (initialPage && initialPage >= 1 && initialPage <= doc.numPages) {
           hasUserInteractedRef.current = true;
-          lastRecordedPageRef.current = initialPage;
+          lastRecordedPageRef.current = Math.max(initialPage, priorHighWaterPage);
           setCurrentPage(initialPage);
           setPageInput(initialPage.toString());
         } else if (savedProgress && savedProgress.page > 1 && savedProgress.page <= doc.numPages) {
           hasUserInteractedRef.current = false;
-          lastRecordedPageRef.current = savedProgress.page;
+          lastRecordedPageRef.current = Math.max(savedProgress.page, priorHighWaterPage);
           setResumePrompt({ page: savedProgress.page, progressPercent: savedProgress.progressPercent });
           setCurrentPage(1);
           setPageInput('1');
         } else {
           hasUserInteractedRef.current = false;
-          lastRecordedPageRef.current = 1;
+          lastRecordedPageRef.current = Math.max(1, priorHighWaterPage);
           setCurrentPage(1);
           setPageInput('1');
         }
@@ -2329,7 +2342,21 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
             <button
               onClick={() => {
                 hasUserInteractedRef.current = true;
-                readingProgressService.saveProgress(book.id, 1, totalPages, userId);
+                lastRecordedPageRef.current = Math.max(
+                  lastRecordedPageRef.current,
+                  resumePrompt.page,
+                  readingStreakService.getBookHighestPage(book.id, userId)
+                );
+                readingProgressService.saveProgress(
+                  book.id,
+                  1,
+                  totalPages,
+                  userId,
+                  book.title,
+                  book.ddc_number || undefined,
+                  book.cover_path || null,
+                  book.author || null
+                );
                 setResumePrompt(null);
               }}
               data-testid="resume-reading-start-btn"

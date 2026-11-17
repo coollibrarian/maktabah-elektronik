@@ -7,6 +7,14 @@ import { clearAllFlipbookCache } from '../lib/flipbookPageCache';
 import { bookmarkService } from '../services/bookmarkService';
 import { clearCoverUrlCache } from '../components/common/BookCoverImage';
 import { clearLocalBookExtendedMetadataCache } from '../services/catalogService';
+import {
+  PRESENCE_HEARTBEAT_INTERVAL_MS,
+  refreshPresenceTrack,
+  startUserPresenceSession,
+  stopUserPresenceSession,
+  touchLastSeen,
+  untrackCurrentPresence
+} from '../services/memberPresenceService';
 
 function clearPrivateClientCaches(userId?: string | null): void {
   clearCoverUrlCache();
@@ -172,6 +180,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             }
           }
           localStorage.removeItem('maktabah_tab_hidden_at');
+          if (activeUserRef.current) {
+            void refreshPresenceTrack();
+            void touchLastSeen(supabase);
+          }
         } catch {}
       }
     };
@@ -186,6 +198,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           if (activeUserRef.current) {
             localStorage.setItem('maktabah_browser_closed', 'true');
             localStorage.setItem('maktabah_had_prior_login', 'true');
+            void untrackCurrentPresence();
+            void touchLastSeen(supabase, { force: true });
           }
         }
       } catch {}
@@ -514,6 +528,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     } catch {}
     if (!supabase) return;
     try {
+      await stopUserPresenceSession(supabase, { touchServer: true });
       await supabase.auth.signOut();
     } catch (err) {
       console.warn('Sign out warning:', err);
@@ -675,6 +690,39 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (metaRole === 'librarian') return 'librarian';
     return 'member';
   }, [user, profile]);
+
+  // Kelola saluran tunggal Supabase Realtime Presence + heartbeat last_seen_at untuk sesi aktif
+  useEffect(() => {
+    if (!supabase || isLoading) return;
+
+    if (!user?.id) {
+      void stopUserPresenceSession(supabase, { touchServer: false });
+      return;
+    }
+
+    startUserPresenceSession(supabase, {
+      userId: user.id,
+      role
+    });
+
+    const heartbeatTimer = setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        void touchLastSeen(supabase);
+        void refreshPresenceTrack();
+      }
+    }, PRESENCE_HEARTBEAT_INTERVAL_MS);
+
+    return () => {
+      clearInterval(heartbeatTimer);
+    };
+  }, [supabase, user?.id, role, isLoading]);
+
+  // Pastikan saluran Presence dibersihkan saat AuthProvider di-unmount
+  useEffect(() => {
+    return () => {
+      void stopUserPresenceSession(supabase, { touchServer: false });
+    };
+  }, [supabase]);
 
   const value = {
     user,

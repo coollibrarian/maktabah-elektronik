@@ -1,6 +1,6 @@
 {
-  "summary":  "Rencana pembaruan antarmuka (UI Refresh) Maktabah Elektronik berkonsep Minimalist Modern Digital Library pada seluruh area aplikasi tanpa mengubah logo asli, palet warna, fungsi, database, maupun autentikasi.",
-  "updatedAt":  "2026-11-14T06:27:39.588577592Z",
-  "requestFeedback":  true,
-  "userFacing":  true
+  "summary": "Rencana implementasi perubahan kolom & kartu Status pada Direktori Pemustaka dari statis \"Active\" menjadi real-time presence (\"Online\" saat sesi aktif) dan waktu terakhir aktif (\"Terakhir aktif ...\" / \"Last seen ...\") berbasis Supabase Realtime Presence dan kolom last_seen_at di PostgreSQL.",
+  "updatedAt": "2026-11-17T09:02:04.498689101Z",
+  "requestFeedback": true,
+  "userFacing": true
 }

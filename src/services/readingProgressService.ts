@@ -13,6 +13,10 @@ export interface BookReadingProgress {
   coverPath?: string | null;
   author?: string | null;
   page: number;
+  highestPage?: number;
+  previousDayHighestPage?: number;
+  previousDayRecordedDate?: string;
+  todayHighestPage?: number;
   totalPages: number;
   progressPercent: number;
   isCompleted?: boolean;
@@ -22,6 +26,24 @@ export interface BookReadingProgress {
 
 const STORAGE_PREFIX = 'maktabah_reading_progress';
 const ACTIVE_READINGS_KEY = 'maktabah_active_readings';
+
+function toWibDateStr(isoOrDate?: string | Date | null): string {
+  if (!isoOrDate) return '';
+  if (typeof isoOrDate === 'string') {
+    const trimmed = isoOrDate.trim();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return trimmed;
+  }
+  const parsedDate = isoOrDate instanceof Date ? isoOrDate : new Date(isoOrDate);
+  if (Number.isNaN(parsedDate.getTime())) {
+    return typeof isoOrDate === 'string' ? isoOrDate.split('T')[0] : '';
+  }
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Jakarta',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit'
+  }).format(parsedDate);
+}
 
 export const readingProgressService = {
   /**
@@ -59,6 +81,27 @@ export const readingProgressService = {
     const progressPercent = Math.min(100, Math.max(1, Math.round(ratio * 100)));
     const isCompleted = page >= safeTotal && safeTotal > 0 && progressPercent >= 100;
 
+    const todayWib = toWibDateStr(new Date());
+    const prevAllHighest = Math.max(existing?.highestPage || 0, existing?.page || 0);
+    const prevUpdatedWib = toWibDateStr(existing?.updatedAt || existing?.completedAt);
+
+    let previousDayHighestPage = 0;
+    let todayHighestPage = page;
+    if (existing) {
+      if (existing.previousDayRecordedDate === todayWib) {
+        previousDayHighestPage = existing.previousDayHighestPage || 0;
+        todayHighestPage = Math.max(existing.todayHighestPage || 0, existing.page || 0, page);
+      } else if (prevUpdatedWib === todayWib) {
+        previousDayHighestPage = 0;
+        todayHighestPage = Math.max(existing.todayHighestPage || 0, existing.page || 0, page);
+      } else {
+        previousDayHighestPage = prevAllHighest;
+        todayHighestPage = page;
+      }
+    }
+
+    const highestPage = Math.max(prevAllHighest, page);
+
     const progress: BookReadingProgress = {
       bookId,
       bookTitle: bookTitle || existing?.bookTitle,
@@ -66,6 +109,10 @@ export const readingProgressService = {
       coverPath: coverPath !== undefined ? coverPath : existing?.coverPath,
       author: author !== undefined ? author : existing?.author,
       page,
+      highestPage,
+      previousDayHighestPage,
+      previousDayRecordedDate: todayWib,
+      todayHighestPage,
       totalPages: safeTotal,
       progressPercent,
       isCompleted,
@@ -165,6 +212,8 @@ export const readingProgressService = {
     const remoteLibraryPages = new Map<string, number>();
     let hasChanges = false;
 
+    const todayWib = toWibDateStr(new Date());
+
     const mergeEntry = (
       bookId: string,
       candidatePage: number,
@@ -174,7 +223,8 @@ export const readingProgressService = {
       timestamp?: string,
       forceCompleted?: boolean,
       coverPath?: string | null,
-      author?: string | null
+      author?: string | null,
+      cloudMeta?: Partial<BookReadingProgress>
     ) => {
       if (!bookId) return;
       const existing = activeMap[bookId] || this.getProgress(bookId, safeUser);
@@ -207,6 +257,24 @@ export const readingProgressService = {
         ? (existing?.completedAt || timestamp || resolvedUpdatedAt)
         : null;
 
+      const mergedHighestPage = Math.max(
+        existing?.highestPage || 0,
+        cloudMeta?.highestPage || 0,
+        finalPage
+      );
+      const mergedPrevDayBaseline = Math.max(
+        existing?.previousDayRecordedDate === todayWib ? (existing.previousDayHighestPage || 0) : 0,
+        cloudMeta?.previousDayRecordedDate === todayWib ? (cloudMeta.previousDayHighestPage || 0) : 0
+      );
+      const resolvedPrevDayDate =
+        existing?.previousDayRecordedDate === todayWib || cloudMeta?.previousDayRecordedDate === todayWib
+          ? todayWib
+          : (existing?.previousDayRecordedDate || cloudMeta?.previousDayRecordedDate);
+      const mergedTodayHighest = Math.max(
+        existing?.previousDayRecordedDate === todayWib ? (existing.todayHighestPage || 0) : 0,
+        cloudMeta?.previousDayRecordedDate === todayWib ? (cloudMeta.todayHighestPage || 0) : 0
+      );
+
       const nextProg: BookReadingProgress = {
         bookId,
         bookTitle: bookTitle || existing?.bookTitle,
@@ -214,6 +282,10 @@ export const readingProgressService = {
         coverPath: coverPath || existing?.coverPath || null,
         author: author || existing?.author || null,
         page: finalPage,
+        highestPage: mergedHighestPage,
+        ...(mergedPrevDayBaseline > 0 ? { previousDayHighestPage: mergedPrevDayBaseline } : {}),
+        ...(resolvedPrevDayDate ? { previousDayRecordedDate: resolvedPrevDayDate } : {}),
+        ...(mergedTodayHighest > 0 ? { todayHighestPage: mergedTodayHighest } : {}),
         totalPages: safeTotal,
         progressPercent,
         isCompleted,
@@ -224,6 +296,9 @@ export const readingProgressService = {
       if (
         !existing ||
         existing.page !== nextProg.page ||
+        existing.highestPage !== nextProg.highestPage ||
+        existing.previousDayHighestPage !== nextProg.previousDayHighestPage ||
+        existing.todayHighestPage !== nextProg.todayHighestPage ||
         existing.totalPages !== nextProg.totalPages ||
         existing.progressPercent !== nextProg.progressPercent ||
         existing.isCompleted !== nextProg.isCompleted ||
@@ -256,7 +331,8 @@ export const readingProgressService = {
             cp.updatedAt || cp.completedAt || undefined,
             cp.isCompleted,
             cp.coverPath,
-            cp.author
+            cp.author,
+            cp
           );
         }
       });

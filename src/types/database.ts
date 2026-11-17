@@ -10,6 +10,7 @@ export interface Profile {
   display_name: string | null;
   avatar_path: string | null;
   role: UserRole;
+  last_seen_at?: string | null;
   created_at: string;
   updated_at: string;
 }

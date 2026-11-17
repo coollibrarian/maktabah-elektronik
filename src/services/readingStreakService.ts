@@ -158,6 +158,7 @@ export interface DailyBookDetail {
   bookId: string;
   bookTitle: string;
   lastReadPage: number;
+  previousLastReadPage?: number;
   totalPages?: number;
   coverPath?: string | null;
   author?: string | null;
@@ -173,6 +174,8 @@ export interface LiteracyBookStatItem {
   ddcCode: string | null;
   coverPath: string | null;
   currentPage: number;
+  previousLastReadPage?: number;
+  pagesReadInRange?: number;
   totalPages: number;
   progressPercent: number;
   isCompleted: boolean;
@@ -220,6 +223,7 @@ export const CURRENT_STREAK_TARGET_MINUTES = 15;
 export const CURRENT_STREAK_TARGET_SECONDS = 900;
 export const LEGACY_STREAK_TARGET_MINUTES = 5;
 export const LEGACY_STREAK_TARGET_SECONDS = 300;
+export const STREAK_COMPENSATION_MAX_DAYS = 2;
 
 class ReadingStreakService {
   /**
@@ -332,31 +336,29 @@ class ReadingStreakService {
         parsed.loginDates = Array.from(loginSet).sort();
         parsed.totalLoginDays = Math.max(1, parsed.loginDates.length);
 
-        // Sanitasi ketat: Jika pengguna belum memiliki hari kualifikasi (>= 5 menit) di database/summaries,
-        // maka currentStreak dan totalReadingDays WAJIB 0! Bersihkan angka 14 mock legacy apapun kondisinya.
+        // Sanitasi ketat: Jika pengguna belum memiliki hari kualifikasi di database/summaries,
+        // maka currentStreak dan totalReadingDays WAJIB 0!
+        const calculatedStreak = this.calculateDeterministicStreak(userId, summaries);
         if (qualifiedDays === 0) {
           parsed.currentStreak = 0;
           parsed.longestStreak = 0;
           parsed.totalReadingDays = 0;
           parsed.lastQualifiedDate = null;
-        } else {
-          // Sinkronkan streak secara deterministik dari seluruh hari di mana obor streak menyala (+1 per hari menyala)
-          const calculatedStreak = this.calculateDeterministicStreak(userId, summaries);
-          parsed.currentStreak = calculatedStreak.currentStreak;
-          parsed.longestStreak = Math.max(parsed.longestStreak || 0, calculatedStreak.currentStreak);
-          parsed.totalReadingDays = qualifiedDays;
-          const sortedIgnited = [...ignitedDates].sort();
-          parsed.lastQualifiedDate = sortedIgnited[sortedIgnited.length - 1] || parsed.lastQualifiedDate;
-        }
-
-        // Validasi apakah hari ini sudah berganti untuk status klaim & streak freeze
-        if (parsed.lastQualifiedDate && parsed.lastQualifiedDate !== today) {
-          const daysDiff = this.calculateDaysBetween(parsed.lastQualifiedDate, today);
-          if (daysDiff > 1 && parsed.streakFreezeCount > 0) {
-            parsed.streakFreezeCount = Math.max(0, parsed.streakFreezeCount - 1);
-            parsed.lastQualifiedDate = this.getPreviousDateStr(today, 1);
-          }
+          parsed.streakFreezeCount = STREAK_COMPENSATION_MAX_DAYS;
           parsed.isClaimedToday = false;
+        } else {
+          // Sinkronkan streak, kompensasi 2 hari (freeze), dan reset ke 0 secara deterministik
+          parsed.currentStreak = calculatedStreak.currentStreak;
+          parsed.longestStreak = Math.max(
+            parsed.longestStreak || 0,
+            calculatedStreak.longestChain,
+            calculatedStreak.currentStreak
+          );
+          parsed.totalReadingDays = qualifiedDays;
+          parsed.streakFreezeCount = calculatedStreak.freezeRemaining;
+          parsed.isClaimedToday = calculatedStreak.isTodayQualified;
+          const sortedIgnited = [...ignitedDates].sort();
+          parsed.lastQualifiedDate = sortedIgnited[sortedIgnited.length - 1] || null;
         }
 
         this.saveStreakProfile(parsed);
@@ -371,7 +373,7 @@ class ReadingStreakService {
     const initialProfile: UserStreakProfile = {
       userId,
       currentStreak: initialCalculated.currentStreak,
-      longestStreak: initialCalculated.currentStreak,
+      longestStreak: Math.max(initialCalculated.longestChain, initialCalculated.currentStreak),
       totalReadingDays: qualifiedDays,
       totalLoginDays: Math.max(1, qualifiedDays),
       consecutiveLoginDays: Math.max(1, qualifiedDays),
@@ -379,9 +381,9 @@ class ReadingStreakService {
       loginDates: Array.from(new Set([today, ...ignitedDates])).sort(),
       lastQualifiedDate: ignitedDates.length > 0 ? [...ignitedDates].sort()[ignitedDates.length - 1] : null,
       xpPoints: 0,
-      streakFreezeCount: 2,
+      streakFreezeCount: initialCalculated.freezeRemaining,
       dailyTargetMinutes: 15,
-      isClaimedToday: false,
+      isClaimedToday: initialCalculated.isTodayQualified,
       totalHoursRead: 0,
       totalCompletedBooks: 0,
       totalPageCount: 0
@@ -438,36 +440,105 @@ class ReadingStreakService {
   }
 
   /**
-   * Menghitung streak deterministik:
-   * - Setiap hari sebelum hari ini di mana obor streak pengguna menyala (qualified >= 5 menit / 300 detik)
-   *   terhitung +1 ke dalam yesterdayStreak.
-   * - Jika hari ini obor api sudah menyala (>= 5 menit / 300 detik), maka currentStreak bertambah +1 hari
-   *   (yesterdayStreak + 1), sesuai dengan jumlah hari streak yang dinyalakan pengguna.
-   * - Jika hari ini obor belum menyala, currentStreak mempertahankan jumlah hari streak yang telah dinyalakan sebelumnya.
+   * Menghitung streak deterministik dengan aturan perlindungan kompensasi 2 hari:
+   * - Apabila user tidak memenuhi syarat menyalakan api pada suatu hari, api hari itu tetap padam.
+   * - Opsi 1 (Perlindungan Kompensasi 2 Hari): Jeda maksimal 2 hari kalender penuh yang terlewat
+   *   masih melindungi rangkaian streak. Jika sebelum/selama batas 2 hari kompensasi user kembali
+   *   menjalankan syarat, streak berlanjut (+1 dari rangkaian sebelumnya).
+   * - Opsi 2 (Melebihi 2 Hari Kompensasi): Jika user tidak kembali setelah 2 hari kompensasi berakhir
+   *   (jeda > 2 hari penuh / >= 3 hari terlewat), streak otomatis di-reset mulai dari 0 (atau 1 bila hari ini menyala).
    */
   public calculateDeterministicStreak(
     userId: string = 'default_user', 
     customSummaries?: Record<string, ReadingDailySummary>
-  ): { currentStreak: number; yesterdayStreak: number; isTodayQualified: boolean } {
+  ): {
+    currentStreak: number;
+    yesterdayStreak: number;
+    isTodayQualified: boolean;
+    freezeRemaining: number;
+    compensationDaysUsed: number;
+    wasResetAfterGracePeriod: boolean;
+    longestChain: number;
+  } {
     const summaries = customSummaries || this.getDailySummaries(userId);
     const todayStr = this.getTodayDateStr();
 
     const todaySummary = summaries[todayStr];
-    const isTodayQualified = this.isDayStreakIgnited(todaySummary);
+    const isTodayQualified = this.isDayStreakIgnited(todaySummary, todayStr);
 
-    // Hitung seluruh hari sebelum hari ini di mana obor streak pengguna menyala (+1 setiap hari menyala)
-    const pastIgnitedDates = Object.keys(summaries).filter(
-      dateStr => dateStr < todayStr && this.isDayStreakIgnited(summaries[dateStr])
-    );
-    const yesterdayStreak = pastIgnitedDates.length;
+    // Ambil seluruh tanggal sebelum hari ini di mana obor streak pengguna menyala, urut kronologis
+    const pastIgnitedDates = Object.keys(summaries)
+      .filter(dateStr => dateStr < todayStr && this.isDayStreakIgnited(summaries[dateStr], todayStr))
+      .sort();
 
-    // Apabila streak hari ini menyala (>= 5 menit / 300 detik) maka angka tersebut +1!
+    if (pastIgnitedDates.length === 0) {
+      return {
+        currentStreak: isTodayQualified ? 1 : 0,
+        yesterdayStreak: 0,
+        isTodayQualified,
+        freezeRemaining: STREAK_COMPENSATION_MAX_DAYS,
+        compensationDaysUsed: 0,
+        wasResetAfterGracePeriod: false,
+        longestChain: isTodayQualified ? 1 : 0
+      };
+    }
+
+    // Evaluasi rantai kronologis antar hari aktif sebelumnya dengan toleransi kompensasi maks. 2 hari
+    let activeChain = 1;
+    let bestPastChain = 1;
+    for (let i = 1; i < pastIgnitedDates.length; i++) {
+      const prevDate = pastIgnitedDates[i - 1];
+      const currDate = pastIgnitedDates[i];
+      const missedDays = Math.max(0, this.calculateDaysBetween(prevDate, currDate) - 1);
+      if (missedDays <= STREAK_COMPENSATION_MAX_DAYS) {
+        activeChain += 1;
+      } else {
+        activeChain = 1;
+      }
+      if (activeChain > bestPastChain) {
+        bestPastChain = activeChain;
+      }
+    }
+
+    // Evaluasi jeda berjalan dari hari aktif terakhir menuju hari ini (jumlah hari penuh yang terlewat sebelum hari ini)
+    const lastPastDate = pastIgnitedDates[pastIgnitedDates.length - 1];
+    const trailingMissedDays = Math.max(0, this.calculateDaysBetween(lastPastDate, todayStr) - 1);
+
+    let yesterdayStreak = activeChain;
+    let compensationDaysUsed = 0;
+    let freezeRemaining = STREAK_COMPENSATION_MAX_DAYS;
+    let wasResetAfterGracePeriod = false;
+
+    if (trailingMissedDays <= STREAK_COMPENSATION_MAX_DAYS) {
+      // Opsi 1: Masih dalam perlindungan kompensasi 2 hari
+      yesterdayStreak = activeChain;
+      if (isTodayQualified) {
+        // Kembali memenuhi syarat tepat waktu -> streak berlanjut & kuota kompensasi pulih
+        compensationDaysUsed = 0;
+        freezeRemaining = STREAK_COMPENSATION_MAX_DAYS;
+      } else {
+        compensationDaysUsed = trailingMissedDays;
+        freezeRemaining = Math.max(0, STREAK_COMPENSATION_MAX_DAYS - trailingMissedDays);
+      }
+    } else {
+      // Opsi 2: Melewati batas 2 hari kompensasi -> streak dimulai dari 0
+      yesterdayStreak = 0;
+      compensationDaysUsed = 0;
+      freezeRemaining = STREAK_COMPENSATION_MAX_DAYS;
+      wasResetAfterGracePeriod = !isTodayQualified;
+    }
+
     const currentStreak = isTodayQualified ? yesterdayStreak + 1 : yesterdayStreak;
+    const longestChain = Math.max(bestPastChain, currentStreak);
 
     return {
       currentStreak,
       yesterdayStreak,
-      isTodayQualified
+      isTodayQualified,
+      freezeRemaining,
+      compensationDaysUsed,
+      wasResetAfterGracePeriod,
+      longestChain
     };
   }
 
@@ -479,18 +550,28 @@ class ReadingStreakService {
     const summaries = this.getDailySummaries(userId);
     const todayStr = this.getTodayDateStr();
 
-    const { currentStreak, isTodayQualified } = this.calculateDeterministicStreak(userId, summaries);
+    const calculated = this.calculateDeterministicStreak(userId, summaries);
+    const { currentStreak, isTodayQualified, freezeRemaining, longestChain } = calculated;
 
     profile.currentStreak = currentStreak;
-    profile.longestStreak = Math.max(profile.longestStreak || 0, currentStreak);
+    profile.longestStreak = Math.max(profile.longestStreak || 0, longestChain, currentStreak);
+    profile.streakFreezeCount = freezeRemaining;
+    profile.isClaimedToday = isTodayQualified;
+
+    const ignitedDates = Object.keys(summaries)
+      .filter(d => this.isDayStreakIgnited(summaries[d], todayStr))
+      .sort();
+
     if (isTodayQualified) {
       profile.lastQualifiedDate = todayStr;
       if (!profile.loginDates.includes(todayStr)) {
         profile.loginDates.push(todayStr);
       }
+    } else {
+      profile.lastQualifiedDate = ignitedDates.length > 0 ? ignitedDates[ignitedDates.length - 1] : null;
     }
 
-    const qualifiedDays = Object.keys(summaries).filter(d => this.isDayStreakIgnited(summaries[d])).length;
+    const qualifiedDays = ignitedDates.length;
     profile.totalReadingDays = qualifiedDays;
     profile.totalLoginDays = Math.max(profile.totalLoginDays || 1, profile.loginDates.length, qualifiedDays);
 
@@ -556,6 +637,40 @@ class ReadingStreakService {
   }
 
   /**
+   * Mengambil halaman tertinggi yang pernah dicapai pengguna untuk buku tertentu
+   * dari ringkasan harian (opsional hanya tanggal < beforeDateStr) dan progres lokal.
+   */
+  public getBookHighestPage(
+    bookId: string,
+    userId: string = 'default_user',
+    beforeDateStr?: string
+  ): number {
+    if (!bookId) return 0;
+    let highest = 0;
+    const summaries = this.getDailySummaries(userId);
+    Object.entries(summaries).forEach(([dStr, sum]) => {
+      if (beforeDateStr && dStr >= beforeDateStr) return;
+      const p = Number(sum?.bookDetails?.[bookId]?.lastReadPage) || 0;
+      if (p > highest) highest = p;
+    });
+
+    const prog = readingProgressService.getProgress(bookId, userId);
+    if (prog) {
+      if (!beforeDateStr) {
+        highest = Math.max(highest, prog.highestPage || 0, prog.page || 0);
+      } else if (prog.previousDayRecordedDate === beforeDateStr) {
+        highest = Math.max(highest, prog.previousDayHighestPage || 0);
+      } else {
+        const progDate = this.toWibDateStr(prog.updatedAt || prog.completedAt);
+        if (progDate && progDate < beforeDateStr) {
+          highest = Math.max(highest, prog.highestPage || 0, prog.page || 0);
+        }
+      }
+    }
+    return highest;
+  }
+
+  /**
    * Mencatat sesi membaca aktif yang tervalidasi dari Book / PDF Reader
    */
   public recordReadingSession(params: {
@@ -594,6 +709,8 @@ class ReadingStreakService {
     currentDaily.totalMinutes = Math.floor(newTotalSeconds / 60);
     currentDaily.totalPages += addedPages;
 
+    const currentProg = params.bookId ? readingProgressService.getProgress(params.bookId, userId) : null;
+
     if (params.bookId) {
       if (!currentDaily.booksRead.includes(params.bookId)) {
         currentDaily.booksRead.push(params.bookId);
@@ -601,10 +718,12 @@ class ReadingStreakService {
       if (!currentDaily.bookDetails) {
         currentDaily.bookDetails = {};
       }
+      const priorSummaryBaseline = this.getBookHighestPage(params.bookId, userId, today);
       const existingDetail = currentDaily.bookDetails[params.bookId] || {
         bookId: params.bookId,
         bookTitle: params.bookTitle || 'Naskah Digital',
         lastReadPage: 1,
+        previousLastReadPage: priorSummaryBaseline,
         totalPages: 0,
         coverPath: params.coverPath || null,
         author: params.author || null,
@@ -612,6 +731,10 @@ class ReadingStreakService {
         durationSeconds: 0,
         pagesRead: 0
       };
+      const resolvedPrevLastPage = Math.max(existingDetail.previousLastReadPage || 0, priorSummaryBaseline);
+      if (resolvedPrevLastPage > 0) {
+        existingDetail.previousLastReadPage = resolvedPrevLastPage;
+      }
       existingDetail.durationSeconds = (existingDetail.durationSeconds || 0) + addedSeconds;
       existingDetail.pagesRead = (existingDetail.pagesRead || 0) + addedPages;
       if (params.bookTitle) {
@@ -626,9 +749,15 @@ class ReadingStreakService {
       if (params.ddcCode) {
         existingDetail.ddcCode = params.ddcCode;
       }
-      const currentProg = readingProgressService.getProgress(params.bookId, userId);
       if (currentProg) {
-        existingDetail.lastReadPage = Math.max(existingDetail.lastReadPage, currentProg.page);
+        const progDate = this.toWibDateStr(currentProg.updatedAt || currentProg.completedAt);
+        const currentTodayPage =
+          currentProg.previousDayRecordedDate === today && typeof currentProg.todayHighestPage === 'number'
+            ? Math.max(currentProg.todayHighestPage, currentProg.page || 0)
+            : progDate === today || !progDate
+            ? currentProg.page
+            : currentProg.page;
+        existingDetail.lastReadPage = Math.max(existingDetail.lastReadPage, currentTodayPage);
         if (currentProg.totalPages) existingDetail.totalPages = currentProg.totalPages;
         if (!existingDetail.coverPath && currentProg.coverPath) existingDetail.coverPath = currentProg.coverPath;
         if (!existingDetail.author && currentProg.author) existingDetail.author = currentProg.author;
@@ -687,7 +816,7 @@ class ReadingStreakService {
             await supabase.from('my_library').upsert({
               user_id: userId,
               book_id: params.bookId,
-              last_read_page: params.pagesRead,
+              last_read_page: currentProg?.page || params.pagesRead,
               last_read_at: new Date().toISOString()
             }, { onConflict: 'user_id,book_id' });
           } catch (err) {
@@ -800,7 +929,7 @@ class ReadingStreakService {
     const totalHoursRead = Number((effectiveTotalSeconds / 3600).toFixed(1));
 
     const breakdownTodayPages = breakdownToday.pageProgressBooks.reduce(
-      (acc, item) => acc + (item.currentPage || 0),
+      (acc, item) => acc + (item.pagesReadInRange ?? item.currentPage ?? 0),
       0
     );
     const breakdownTodaySeconds = breakdownToday.readingDurationBooks.reduce(
@@ -809,10 +938,12 @@ class ReadingStreakService {
     );
 
     const todaySummary = summaries[todayStr];
-    const todayPages =
-      breakdownToday.pageProgressBooks.length > 0 || validBookIds
-        ? breakdownTodayPages
-        : (todaySummary?.totalPages || 0);
+    const hasTodayBookEvidence =
+      breakdownToday.pageProgressBooks.length > 0 ||
+      Boolean(validBookIds) ||
+      Boolean(todaySummary?.bookDetails && Object.keys(todaySummary.bookDetails).length > 0) ||
+      Object.keys(effectiveProgressMap).length > 0;
+    const todayPages = hasTodayBookEvidence ? breakdownTodayPages : (todaySummary?.totalPages || 0);
     const todayMinutes =
       breakdownToday.readingDurationBooks.length > 0 || validBookIds
         ? Math.floor(breakdownTodaySeconds / 60)
@@ -1032,7 +1163,39 @@ class ReadingStreakService {
           const mergedPages = Math.max(existing.totalPages || 0, cs.totalPages || 0);
           const mergedBooks = Array.from(new Set([...(existing.booksRead || []), ...filteredCsBooks]));
           const mergedDdc = Array.from(new Set([...(existing.ddcCodes || []), ...(cs.ddcCodes || [])]));
-          const mergedDetails = { ...(existing.bookDetails || {}), ...filteredCsDetails };
+          const mergedDetails: Record<string, DailyBookDetail> = { ...(existing.bookDetails || {}) };
+          let detailsChanged = false;
+          Object.entries(filteredCsDetails).forEach(([bId, csDet]) => {
+            const prevDet = mergedDetails[bId];
+            if (!prevDet) {
+              mergedDetails[bId] = { ...csDet };
+              detailsChanged = true;
+            } else {
+              const nextLast = Math.max(prevDet.lastReadPage || 1, csDet.lastReadPage || 1);
+              const nextPrevLast = Math.max(prevDet.previousLastReadPage || 0, csDet.previousLastReadPage || 0);
+              const nextDur = Math.max(prevDet.durationSeconds || 0, csDet.durationSeconds || 0);
+              const nextPages = Math.max(prevDet.pagesRead || 0, csDet.pagesRead || 0);
+              if (
+                nextLast !== (prevDet.lastReadPage || 1) ||
+                nextPrevLast !== (prevDet.previousLastReadPage || 0) ||
+                nextDur !== (prevDet.durationSeconds || 0)
+              ) {
+                detailsChanged = true;
+              }
+              mergedDetails[bId] = {
+                ...prevDet,
+                ...csDet,
+                lastReadPage: nextLast,
+                ...(nextPrevLast > 0 ? { previousLastReadPage: nextPrevLast } : {}),
+                totalPages: Math.max(prevDet.totalPages || 0, csDet.totalPages || 0),
+                durationSeconds: nextDur,
+                pagesRead: nextPages,
+                coverPath: csDet.coverPath || prevDet.coverPath || null,
+                author: csDet.author || prevDet.author || null,
+                ddcCode: csDet.ddcCode || prevDet.ddcCode || null
+              };
+            }
+          });
           const mergedQualified = Boolean(
             (isLegacyDay && (existing.isQualified || cs.isQualified)) ||
             mergedSecs >= minSeconds ||
@@ -1046,7 +1209,8 @@ class ReadingStreakService {
             mergedPages !== existing.totalPages ||
             mergedQualified !== existing.isQualified ||
             mergedBooks.length !== (existing.booksRead?.length || 0) ||
-            mergedDdc.length !== (existing.ddcCodes?.length || 0)
+            mergedDdc.length !== (existing.ddcCodes?.length || 0) ||
+            detailsChanged
           ) {
             summaries[dateStr] = {
               ...existing,
@@ -1197,17 +1361,30 @@ class ReadingStreakService {
         const mergedBooks = Array.from(new Set([...(existing.booksRead || []), ...Array.from(agg.booksRead)]));
         const mergedDdc = Array.from(new Set([...(existing.ddcCodes || []), ...Array.from(agg.ddcCodes)]));
         const mergedDetails: Record<string, DailyBookDetail> = { ...(existing.bookDetails || {}) };
+        let detailsChanged = false;
         Object.entries(agg.bookDetails).forEach(([bId, aggDet]) => {
           const prevDet = mergedDetails[bId];
           if (!prevDet) {
             mergedDetails[bId] = { ...aggDet };
+            detailsChanged = true;
           } else {
+            const nextLast = Math.max(prevDet.lastReadPage || 1, aggDet.lastReadPage || 1);
+            const nextPrevLast = Math.max(prevDet.previousLastReadPage || 0, aggDet.previousLastReadPage || 0);
+            const nextDur = Math.max(prevDet.durationSeconds || 0, aggDet.durationSeconds || 0);
+            if (
+              nextLast !== (prevDet.lastReadPage || 1) ||
+              nextPrevLast !== (prevDet.previousLastReadPage || 0) ||
+              nextDur !== (prevDet.durationSeconds || 0)
+            ) {
+              detailsChanged = true;
+            }
             mergedDetails[bId] = {
               ...prevDet,
               ...aggDet,
-              lastReadPage: Math.max(prevDet.lastReadPage || 1, aggDet.lastReadPage || 1),
+              lastReadPage: nextLast,
+              ...(nextPrevLast > 0 ? { previousLastReadPage: nextPrevLast } : {}),
               totalPages: Math.max(prevDet.totalPages || 0, aggDet.totalPages || 0),
-              durationSeconds: Math.max(prevDet.durationSeconds || 0, aggDet.durationSeconds || 0),
+              durationSeconds: nextDur,
               pagesRead: Math.max(prevDet.pagesRead || 0, aggDet.pagesRead || 0),
               coverPath: aggDet.coverPath || prevDet.coverPath || null,
               author: aggDet.author || prevDet.author || null,
@@ -1228,7 +1405,8 @@ class ReadingStreakService {
           mergedQualified !== existing.isQualified ||
           mergedPages !== existing.totalPages ||
           mergedBooks.length !== (existing.booksRead?.length || 0) ||
-          mergedDdc.length !== (existing.ddcCodes?.length || 0)
+          mergedDdc.length !== (existing.ddcCodes?.length || 0) ||
+          detailsChanged
         ) {
           summaries[dateStr] = {
             ...existing,
@@ -1571,6 +1749,8 @@ class ReadingStreakService {
   ): DailyBookDetail[] {
     const summaries = this.getDailySummaries(userId);
     const summary = summaries[dateStr];
+    const todayStr = this.getTodayDateStr();
+    const isCurrentOrFutureDate = dateStr >= todayStr;
     const isBookValid = (id: string) => !validBookIds || validBookIds.has(id);
 
     const detailsMap: Record<string, DailyBookDetail> = {};
@@ -1581,7 +1761,9 @@ class ReadingStreakService {
         const prog = readingProgressService.getProgress(detail.bookId, userId);
         detailsMap[detail.bookId] = {
           ...detail,
-          lastReadPage: Math.max(detail.lastReadPage || 1, prog?.page || 1),
+          lastReadPage: isCurrentOrFutureDate
+            ? Math.max(detail.lastReadPage || 1, prog?.page || 1)
+            : (detail.lastReadPage || prog?.page || 1),
           totalPages: detail.totalPages || prog?.totalPages || 0,
           coverPath: detail.coverPath || prog?.coverPath || null,
           author: detail.author || prog?.author || null,
@@ -1605,7 +1787,9 @@ class ReadingStreakService {
             ddcCode: prog?.ddcCode || null
           };
         } else if (prog && prog.page) {
-          detailsMap[bookId].lastReadPage = Math.max(detailsMap[bookId].lastReadPage, prog.page);
+          if (isCurrentOrFutureDate) {
+            detailsMap[bookId].lastReadPage = Math.max(detailsMap[bookId].lastReadPage, prog.page);
+          }
           if (prog.totalPages) detailsMap[bookId].totalPages = prog.totalPages;
           if (!detailsMap[bookId].coverPath && prog.coverPath) detailsMap[bookId].coverPath = prog.coverPath;
           if (!detailsMap[bookId].author && prog.author) detailsMap[bookId].author = prog.author;
@@ -1651,9 +1835,65 @@ class ReadingStreakService {
   }
 
   /**
+   * Menghitung jumlah halaman baru bersih (selisih terhadap rekor halaman tertinggi sebelum tanggal tersebut)
+   * secara kronologis untuk setiap tanggal pada dailySummaries.
+   */
+  public computeNetPagesMapByDate(
+    userId: string = 'default_user',
+    summariesInput?: Record<string, ReadingDailySummary>
+  ): Map<string, number> {
+    const summaries = summariesInput || this.getDailySummaries(userId);
+    const todayStr = this.getTodayDateStr();
+    const sortedDates = Object.keys(summaries).sort();
+    const runningMaxByBook = new Map<string, number>();
+    const result = new Map<string, number>();
+    const progressMap = readingProgressService.getAllProgress(userId);
+
+    for (const dateStr of sortedDates) {
+      const summary = summaries[dateStr];
+      if (!summary) continue;
+
+      const details = summary.bookDetails ? Object.values(summary.bookDetails) : [];
+      if (details.length === 0) {
+        result.set(dateStr, summary.totalPages || 0);
+        continue;
+      }
+
+      let dayNetPages = 0;
+      for (const det of details) {
+        if (!det?.bookId) continue;
+        const prevMax = Math.max(
+          runningMaxByBook.get(det.bookId) || 0,
+          det.previousLastReadPage || 0
+        );
+        let dayPage = Number(det.lastReadPage) || 0;
+        if (dateStr === todayStr) {
+          const prog = progressMap?.[det.bookId];
+          if (prog) {
+            const progDate = this.toWibDateStr(prog.updatedAt || prog.completedAt);
+            if (progDate === todayStr) {
+              const progToday =
+                prog.previousDayRecordedDate === todayStr && typeof prog.todayHighestPage === 'number'
+                  ? Math.max(prog.todayHighestPage, prog.page || 0)
+                  : (prog.page || 0);
+              dayPage = Math.max(dayPage, progToday);
+            }
+          }
+        }
+        dayNetPages += Math.max(0, dayPage - prevMax);
+        runningMaxByBook.set(det.bookId, Math.max(prevMax, dayPage));
+      }
+
+      result.set(dateStr, dayNetPages);
+    }
+
+    return result;
+  }
+
+  /**
    * Mengambil rincian buku untuk ketiga kartu "Statistik Literasi" sesuai filter waktu aktif ('1d' | '1w' | '1m' | 'all'):
    * 1. completedBooks: Daftar buku yang sudah selesai (100% tamat)
-   * 2. pageProgressBooks: Daftar buku beserta cover & informasi halaman saat ini (currentPage / totalPages)
+   * 2. pageProgressBooks: Daftar buku beserta cover & informasi halaman saat ini / halaman baru dalam rentang
    * 3. readingDurationBooks: Daftar buku beserta cover & durasi baca (jam/menit) per buku
    */
   public getLiteracyStatsBreakdown(
@@ -1811,6 +2051,43 @@ class ReadingStreakService {
       });
     }
 
+    const windowStartDateStr: string | null = (() => {
+      if (filter === '1d') return todayStr;
+      if (filter === '1w') return this.getPreviousDateStr(todayStr, 6);
+      if (filter === '1m') return this.getPreviousDateStr(todayStr, 29);
+      return null;
+    })();
+
+    // Precompute halaman terakhir dibaca tertinggi sebelum awal rentang waktu dan tanggal paling awal di dalam rentang
+    const priorSummaryMaxMap = new Map<string, number>();
+    const earliestDetailInWindowMap = new Map<string, { dateStr: string; previousLastReadPage: number }>();
+    if (windowStartDateStr) {
+      Object.entries(summaries).forEach(([dStr, sum]) => {
+        if (!sum || !sum.bookDetails) return;
+        if (dStr < windowStartDateStr) {
+          Object.entries(sum.bookDetails).forEach(([bId, det]) => {
+            if (!isBookValid(bId) || !det) return;
+            const p = Number(det.lastReadPage) || 0;
+            if (p > (priorSummaryMaxMap.get(bId) || 0)) {
+              priorSummaryMaxMap.set(bId, p);
+            }
+          });
+        } else if (targetDates?.has(dStr)) {
+          Object.entries(sum.bookDetails).forEach(([bId, det]) => {
+            if (!isBookValid(bId) || !det) return;
+            const existingEarliest = earliestDetailInWindowMap.get(bId);
+            if (!existingEarliest || dStr < existingEarliest.dateStr) {
+              earliestDetailInWindowMap.set(bId, {
+                dateStr: dStr,
+                previousLastReadPage: Number(det.previousLastReadPage) || 0
+              });
+            }
+          });
+        }
+      });
+    }
+
+    const todaySummaryObj = summaries[todayStr];
     const unifiedItems: LiteracyBookStatItem[] = [];
 
     allBookIds.forEach((bookId) => {
@@ -1818,7 +2095,63 @@ class ReadingStreakService {
       const prog = effectiveProgressMap?.[bookId];
       const meta = bookMetaFromSummaries.get(bookId);
 
-      const currentPage = Math.max(prog?.page || 0, meta?.lastReadPage || 0);
+      const updatedAt = prog?.updatedAt || prog?.completedAt || '';
+      const progDate = resolveWibDate(updatedAt);
+
+      let currentPage = Math.max(prog?.page || 0, meta?.lastReadPage || 0);
+      let previousLastReadPage: number | undefined = undefined;
+      let pagesReadInRange = currentPage;
+
+      if (windowStartDateStr) {
+        const todayDetail = todaySummaryObj?.bookDetails?.[bookId];
+        const earliestInWindow = earliestDetailInWindowMap.get(bookId);
+        const progUpdatedInsideWindow = Boolean(progDate && targetDates?.has(progDate));
+        const progUpdatedBeforeWindow = Boolean(progDate && progDate < windowStartDateStr);
+
+        let progPriorBaseline = 0;
+        if (progUpdatedBeforeWindow) {
+          progPriorBaseline = Math.max(prog?.highestPage || 0, prog?.page || 0);
+        } else if (
+          filter === '1d' &&
+          progDate === todayStr &&
+          prog?.previousDayRecordedDate === todayStr
+        ) {
+          progPriorBaseline = prog?.previousDayHighestPage || 0;
+        } else if (
+          progDate &&
+          prog?.previousDayRecordedDate === progDate &&
+          progDate >= windowStartDateStr &&
+          (!earliestInWindow || progDate <= earliestInWindow.dateStr)
+        ) {
+          progPriorBaseline = prog?.previousDayHighestPage || 0;
+        }
+
+        const priorBaseline = Math.max(
+          priorSummaryMaxMap.get(bookId) || 0,
+          earliestInWindow?.previousLastReadPage || 0,
+          filter === '1d' ? (todayDetail?.previousLastReadPage || 0) : 0,
+          progPriorBaseline
+        );
+
+        let progWindowPeak = 0;
+        if (progUpdatedInsideWindow) {
+          if (
+            progDate === todayStr &&
+            prog?.previousDayRecordedDate === todayStr &&
+            typeof prog?.todayHighestPage === 'number'
+          ) {
+            progWindowPeak = Math.max(prog.todayHighestPage, prog.page || 0);
+          } else {
+            progWindowPeak = prog?.page || 0;
+          }
+        }
+
+        const peakInWindow = Math.max(meta?.lastReadPage || 0, progWindowPeak);
+        pagesReadInRange = Math.max(0, peakInWindow - priorBaseline);
+        previousLastReadPage = priorBaseline;
+        currentPage = Math.max(peakInWindow, prog?.page || 0, meta?.lastReadPage || 0);
+      }
+
       const rawTotalPages = Math.max(prog?.totalPages || 0, meta?.totalPages || 0);
       const totalPages = rawTotalPages > 0 ? rawTotalPages : Math.max(1, currentPage);
       const ratio = totalPages > 0 ? currentPage / totalPages : 0;
@@ -1834,7 +2167,6 @@ class ReadingStreakService {
         (rawTotalPages > 0 && currentPage >= rawTotalPages)
       );
 
-      const updatedAt = prog?.updatedAt || prog?.completedAt || '';
       const completedAt = isCompleted ? (prog?.completedAt || prog?.updatedAt || null) : null;
       const durationSeconds = bookDurationMap.get(bookId) || 0;
 
@@ -1845,6 +2177,8 @@ class ReadingStreakService {
         ddcCode: prog?.ddcCode ? String(prog.ddcCode) : (meta?.ddcCode || null),
         coverPath: prog?.coverPath || meta?.coverPath || null,
         currentPage,
+        ...(previousLastReadPage !== undefined ? { previousLastReadPage } : {}),
+        pagesReadInRange,
         totalPages: rawTotalPages,
         progressPercent,
         isCompleted,
@@ -1875,11 +2209,20 @@ class ReadingStreakService {
       });
 
     const pageProgressBooks = unifiedItems
-      .filter((item) => item.currentPage >= 1 && isInDateWindow(item, false))
+      .filter((item) => {
+        if (!isInDateWindow(item, false)) return false;
+        if (filter !== 'all') {
+          return (item.pagesReadInRange || 0) >= 1;
+        }
+        return item.currentPage >= 1;
+      })
       .sort((a, b) => {
         const tA = a.updatedAt ? new Date(a.updatedAt).getTime() : 0;
         const tB = b.updatedAt ? new Date(b.updatedAt).getTime() : 0;
         if (tB !== tA) return tB - tA;
+        if (filter !== 'all') {
+          return (b.pagesReadInRange || 0) - (a.pagesReadInRange || 0);
+        }
         return b.currentPage - a.currentPage;
       });
 
@@ -1916,6 +2259,7 @@ class ReadingStreakService {
   }[] {
     const todayStr = this.getTodayDateStr();
     const summaries = this.getDailySummaries(userId);
+    const netPagesByDate = this.computeNetPagesMapByDate(userId, summaries);
     const daysInMonth = new Date(year, monthIndex + 1, 0).getDate();
     const result = [];
 
@@ -1928,7 +2272,7 @@ class ReadingStreakService {
       const minutes = summary
         ? Math.max(summary.totalMinutes || 0, Math.floor((summary.totalSeconds || 0) / 60))
         : 0;
-      const pages = summary?.totalPages || 0;
+      const pages = netPagesByDate.get(dateStr) ?? summary?.totalPages ?? 0;
       const isQualified = this.isDayStreakIgnited(summary);
 
       result.push({
@@ -2026,6 +2370,7 @@ class ReadingStreakService {
   }[] {
     const todayStr = this.getTodayDateStr();
     const summaries = this.getDailySummaries(userId);
+    const netPagesByDate = this.computeNetPagesMapByDate(userId, summaries);
     
     // Gunakan tanggal WIB berbasis UTC murni untuk menentukan hari Senin tanpa pergeseran timezone lokal
     const nowParts = todayStr.split('-').map(Number);
@@ -2063,7 +2408,7 @@ class ReadingStreakService {
       const minutes = summary
         ? Math.max(summary.totalMinutes || 0, Math.floor(seconds / 60))
         : 0;
-      const pages = summary?.totalPages || 0;
+      const pages = netPagesByDate.get(dateStr) ?? summary?.totalPages ?? 0;
       const booksReadCount = summary?.booksRead?.length || 0;
       const isQualified = this.isDayStreakIgnited(summary);
       const isTargetMet = minutes >= 15;
@@ -2109,6 +2454,7 @@ class ReadingStreakService {
   }[] {
     const todayStr = this.getTodayDateStr();
     const summaries = this.getDailySummaries(userId);
+    const netPagesByDate = this.computeNetPagesMapByDate(userId, summaries);
     const result = [];
 
     for (let i = 83; i >= 0; i--) {
@@ -2116,7 +2462,7 @@ class ReadingStreakService {
       const summary = summaries[dateStr];
 
       const minutes = summary?.totalMinutes || 0;
-      const pages = summary?.totalPages || 0;
+      const pages = netPagesByDate.get(dateStr) ?? summary?.totalPages ?? 0;
 
       let level: 0 | 1 | 2 | 3 | 4 = 0;
       if (minutes >= 30) level = 4; // Target Terpenuhi (Orange/Gold)

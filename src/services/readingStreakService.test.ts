@@ -574,5 +574,462 @@ test('readingStreakService: syncSessionsFromSupabaseRows menyaring cloudSnapshot
   assert.equal(stats.totalHoursRead, 0.3); // 900 detik = 0.25 -> 0.3 jam
 });
 
+test('readingStreakService: filter Today (1d) menghitung halaman terakhir terbaru - sebelumnya (50 - 25 = 25) dan mengabaikan mundur atau baca ulang dari awal kecuali membuka halaman baru', async () => {
+  const { readingProgressService } = await import('./readingProgressService');
+  localStorage.clear();
 
+  const userId = 'user-today-delta-001';
+  const todayStr = readingStreakService.getTodayDateStr();
+  const yesterdayStr = readingStreakService.getPreviousDateStr(todayStr, 1);
 
+  // Kasus 1: Kemarin baca buku-1 sampai hal 25, hari ini lanjut sampai hal 50 -> 50 - 25 = 25
+  readingStreakService.saveDailySummaries(userId, {
+    [yesterdayStr]: {
+      dateStr: yesterdayStr,
+      totalMinutes: 20,
+      totalSeconds: 1200,
+      totalPages: 25,
+      booksRead: ['buku-1'],
+      bookDetails: {
+        'buku-1': {
+          bookId: 'buku-1',
+          bookTitle: 'Kitab Ushul Fiqh',
+          lastReadPage: 25,
+          totalPages: 200,
+          durationSeconds: 1200
+        }
+      },
+      ddcCodes: ['297'],
+      isQualified: true,
+      isTargetMet: true
+    }
+  });
+
+  // Simulasikan progres yang sebelumnya tercatat kemarin di hal 25
+  localStorage.setItem(
+    readingProgressService.getStorageKey('buku-1', userId),
+    JSON.stringify({
+      bookId: 'buku-1',
+      bookTitle: 'Kitab Ushul Fiqh',
+      page: 25,
+      highestPage: 25,
+      totalPages: 200,
+      progressPercent: 13,
+      updatedAt: `${yesterdayStr}T10:00:00.000Z`
+    })
+  );
+
+  // Hari ini membaca hingga hal 50
+  readingProgressService.saveProgress('buku-1', 50, 200, userId, 'Kitab Ushul Fiqh', '297');
+  readingStreakService.recordReadingSession({
+    userId,
+    bookId: 'buku-1',
+    bookTitle: 'Kitab Ushul Fiqh',
+    ddcCode: '297',
+    pagesRead: 25,
+    durationSeconds: 900,
+    skipSupabaseSync: true
+  });
+
+  let breakdownToday = readingStreakService.getLiteracyStatsBreakdown(userId, '1d');
+  assert.equal(breakdownToday.pageProgressBooks.length, 1);
+  assert.equal(breakdownToday.pageProgressBooks[0].pagesReadInRange, 25);
+  assert.equal(breakdownToday.pageProgressBooks[0].previousLastReadPage, 25);
+  assert.equal(breakdownToday.pageProgressBooks[0].currentPage, 50);
+
+  let statsToday = readingStreakService.getCalculatedUserStats(userId);
+  assert.equal(statsToday.todayPages, 25);
+  // Filter All Time tetap menampilkan total posisi halaman (50)
+  assert.equal(statsToday.totalPageCount, 50);
+
+  // Jika nanti di hari yang sama user mundur ke hal 10, capaian 25 halaman baru hari ini tidak hilang & tidak bertambah
+  readingProgressService.saveProgress('buku-1', 10, 200, userId, 'Kitab Ushul Fiqh', '297');
+  breakdownToday = readingStreakService.getLiteracyStatsBreakdown(userId, '1d');
+  assert.equal(breakdownToday.pageProgressBooks[0].pagesReadInRange, 25);
+
+  // Kasus 2: Buku-2 kemarin sampai hal 25; hari ini user mundur ke hal 15 -> 0 halaman baru
+  localStorage.setItem(
+    readingProgressService.getStorageKey('buku-2', userId),
+    JSON.stringify({
+      bookId: 'buku-2',
+      bookTitle: 'Sirah Nabawiyah',
+      page: 25,
+      highestPage: 25,
+      totalPages: 300,
+      progressPercent: 8,
+      updatedAt: `${yesterdayStr}T09:00:00.000Z`
+    })
+  );
+  const currentSums = readingStreakService.getDailySummaries(userId);
+  currentSums[yesterdayStr].booksRead.push('buku-2');
+  currentSums[yesterdayStr].bookDetails!['buku-2'] = {
+    bookId: 'buku-2',
+    bookTitle: 'Sirah Nabawiyah',
+    lastReadPage: 25,
+    totalPages: 300,
+    durationSeconds: 600
+  };
+  readingStreakService.saveDailySummaries(userId, currentSums);
+
+  readingProgressService.saveProgress('buku-2', 15, 300, userId, 'Sirah Nabawiyah', '297');
+  readingStreakService.recordReadingSession({
+    userId,
+    bookId: 'buku-2',
+    bookTitle: 'Sirah Nabawiyah',
+    ddcCode: '297',
+    pagesRead: 0,
+    durationSeconds: 300,
+    skipSupabaseSync: true
+  });
+
+  breakdownToday = readingStreakService.getLiteracyStatsBreakdown(userId, '1d');
+  assert.equal(breakdownToday.pageProgressBooks.some((b) => b.bookId === 'buku-2'), false);
+  // Namun durasi membaca hari ini tetap tercatat
+  assert.equal(breakdownToday.readingDurationBooks.some((b) => b.bookId === 'buku-2'), true);
+  assert.equal(readingStreakService.getCalculatedUserStats(userId).todayPages, 25);
+
+  // Kasus 3: User baca ulang dari awal (hal 1 -> 25) pada buku-2 -> tetap 0
+  readingProgressService.saveProgress('buku-2', 1, 300, userId, 'Sirah Nabawiyah', '297');
+  readingProgressService.saveProgress('buku-2', 25, 300, userId, 'Sirah Nabawiyah', '297');
+  readingStreakService.recordReadingSession({
+    userId,
+    bookId: 'buku-2',
+    bookTitle: 'Sirah Nabawiyah',
+    pagesRead: 0,
+    durationSeconds: 120,
+    skipSupabaseSync: true
+  });
+
+  breakdownToday = readingStreakService.getLiteracyStatsBreakdown(userId, '1d');
+  assert.equal(breakdownToday.pageProgressBooks.some((b) => b.bookId === 'buku-2'), false);
+  assert.equal(readingStreakService.getCalculatedUserStats(userId).todayPages, 25);
+
+  // Kasus 4: User melanjutkan melebihi halaman lama (hal 25 -> 35 pada buku-2) -> +10 halaman baru!
+  readingProgressService.saveProgress('buku-2', 35, 300, userId, 'Sirah Nabawiyah', '297');
+  readingStreakService.recordReadingSession({
+    userId,
+    bookId: 'buku-2',
+    bookTitle: 'Sirah Nabawiyah',
+    pagesRead: 10,
+    durationSeconds: 180,
+    skipSupabaseSync: true
+  });
+
+  breakdownToday = readingStreakService.getLiteracyStatsBreakdown(userId, '1d');
+  const buku2Item = breakdownToday.pageProgressBooks.find((b) => b.bookId === 'buku-2');
+  assert.ok(buku2Item);
+  assert.equal(buku2Item.previousLastReadPage, 25);
+  assert.equal(buku2Item.currentPage, 35);
+  assert.equal(buku2Item.pagesReadInRange, 10);
+
+  // Kasus 5: Buku baru pertama kali dibuka hari ini (hal 1 -> 12) -> +12 halaman baru
+  readingProgressService.saveProgress('buku-3', 12, 100, userId, 'Risalah Adab', '297');
+  readingStreakService.recordReadingSession({
+    userId,
+    bookId: 'buku-3',
+    bookTitle: 'Risalah Adab',
+    pagesRead: 12,
+    durationSeconds: 240,
+    skipSupabaseSync: true
+  });
+
+  statsToday = readingStreakService.getCalculatedUserStats(userId);
+  // Total Today Pages = 25 (buku-1) + 10 (buku-2) + 12 (buku-3) = 47
+  assert.equal(statsToday.todayPages, 47);
+});
+
+test('readingStreakService: filter Minggu Ini (1w), Bulan Ini (1m), dan kalender historis menghitung selisih bersih antar rentang waktu & mengabaikan baca ulang/mundur', async () => {
+  const { readingProgressService } = await import('./readingProgressService');
+  localStorage.clear();
+
+  const userId = 'user-multi-day-delta-002';
+  const todayStr = readingStreakService.getTodayDateStr();
+  const daysAgo2 = readingStreakService.getPreviousDateStr(todayStr, 2);
+  const daysAgo4 = readingStreakService.getPreviousDateStr(todayStr, 4);
+  const daysAgo5 = readingStreakService.getPreviousDateStr(todayStr, 5);
+  const daysAgo9 = readingStreakService.getPreviousDateStr(todayStr, 9);   // Di luar 7 hari, masih di dalam 30 hari
+  const daysAgo35 = readingStreakService.getPreviousDateStr(todayStr, 35); // Di luar 30 hari
+
+  // Skenario Buku A:
+  // - 35 hari lalu: sampai hal. 10 (sebelum jendela 1m)
+  // - 9 hari lalu:  sampai hal. 20 (di dalam 1m, sebelum jendela 1w)
+  // - 5 hari lalu:  mundur ke hal. 15 -> 0 halaman baru!
+  // - 4 hari lalu:  lanjut sampai hal. 35 (+15 dari 20)
+  // - 2 hari lalu:  baca ulang hal. 1..28 -> 0 halaman baru!
+  // - Hari ini:     lanjut sampai hal. 50 (+15 dari 35)
+  //
+  // Skenario Buku B:
+  // - 9 hari lalu:  sampai hal. 40
+  // - 2 hari lalu:  hanya mundur baca hal. 10 -> 0 halaman baru di 1w!
+  readingStreakService.saveDailySummaries(userId, {
+    [daysAgo35]: {
+      dateStr: daysAgo35,
+      totalMinutes: 15,
+      totalSeconds: 900,
+      totalPages: 10,
+      booksRead: ['buku-A'],
+      bookDetails: {
+        'buku-A': { bookId: 'buku-A', bookTitle: 'Kitab A', lastReadPage: 10, totalPages: 200, durationSeconds: 900 }
+      },
+      ddcCodes: ['297'],
+      isQualified: true,
+      isTargetMet: true
+    },
+    [daysAgo9]: {
+      dateStr: daysAgo9,
+      totalMinutes: 30,
+      totalSeconds: 1800,
+      totalPages: 60,
+      booksRead: ['buku-A', 'buku-B'],
+      bookDetails: {
+        'buku-A': { bookId: 'buku-A', bookTitle: 'Kitab A', lastReadPage: 20, previousLastReadPage: 10, totalPages: 200, durationSeconds: 900 },
+        'buku-B': { bookId: 'buku-B', bookTitle: 'Kitab B', lastReadPage: 40, totalPages: 150, durationSeconds: 900 }
+      },
+      ddcCodes: ['297'],
+      isQualified: true,
+      isTargetMet: true
+    },
+    [daysAgo5]: {
+      dateStr: daysAgo5,
+      totalMinutes: 15,
+      totalSeconds: 900,
+      totalPages: 15,
+      booksRead: ['buku-A'],
+      bookDetails: {
+        'buku-A': { bookId: 'buku-A', bookTitle: 'Kitab A', lastReadPage: 15, previousLastReadPage: 20, totalPages: 200, durationSeconds: 900 }
+      },
+      ddcCodes: ['297'],
+      isQualified: true,
+      isTargetMet: true
+    },
+    [daysAgo4]: {
+      dateStr: daysAgo4,
+      totalMinutes: 20,
+      totalSeconds: 1200,
+      totalPages: 35,
+      booksRead: ['buku-A'],
+      bookDetails: {
+        'buku-A': { bookId: 'buku-A', bookTitle: 'Kitab A', lastReadPage: 35, previousLastReadPage: 20, totalPages: 200, durationSeconds: 1200 }
+      },
+      ddcCodes: ['297'],
+      isQualified: true,
+      isTargetMet: true
+    },
+    [daysAgo2]: {
+      dateStr: daysAgo2,
+      totalMinutes: 25,
+      totalSeconds: 1500,
+      totalPages: 38,
+      booksRead: ['buku-A', 'buku-B'],
+      bookDetails: {
+        'buku-A': { bookId: 'buku-A', bookTitle: 'Kitab A', lastReadPage: 28, previousLastReadPage: 35, totalPages: 200, durationSeconds: 900 },
+        'buku-B': { bookId: 'buku-B', bookTitle: 'Kitab B', lastReadPage: 10, previousLastReadPage: 40, totalPages: 150, durationSeconds: 600 }
+      },
+      ddcCodes: ['297'],
+      isQualified: true,
+      isTargetMet: true
+    }
+  });
+
+  localStorage.setItem(
+    readingProgressService.getStorageKey('buku-A', userId),
+    JSON.stringify({
+      bookId: 'buku-A',
+      bookTitle: 'Kitab A',
+      page: 35,
+      highestPage: 35,
+      totalPages: 200,
+      progressPercent: 18,
+      updatedAt: `${daysAgo4}T10:00:00.000Z`
+    })
+  );
+  localStorage.setItem(
+    readingProgressService.getStorageKey('buku-B', userId),
+    JSON.stringify({
+      bookId: 'buku-B',
+      bookTitle: 'Kitab B',
+      page: 10,
+      highestPage: 40,
+      totalPages: 150,
+      progressPercent: 7,
+      updatedAt: `${daysAgo2}T10:00:00.000Z`
+    })
+  );
+
+  // Hari ini Buku A lanjut ke halaman 50
+  readingProgressService.saveProgress('buku-A', 50, 200, userId, 'Kitab A', '297');
+  readingStreakService.recordReadingSession({
+    userId,
+    bookId: 'buku-A',
+    bookTitle: 'Kitab A',
+    pagesRead: 15,
+    durationSeconds: 900,
+    skipSupabaseSync: true
+  });
+
+  // 1. Cek Filter Today (1d): 50 - 35 = 15 halaman baru (hanya Buku A)
+  const breakdown1d = readingStreakService.getLiteracyStatsBreakdown(userId, '1d');
+  assert.equal(breakdown1d.pageProgressBooks.length, 1);
+  assert.equal(breakdown1d.pageProgressBooks[0].pagesReadInRange, 15);
+  assert.equal(breakdown1d.pageProgressBooks[0].previousLastReadPage, 35);
+
+  // 2. Cek Filter Minggu Ini (1w, 7 hari terakhir):
+  //    Buku A: puncak 7 hari = 50, rekor sebelum 7 hari = 20 -> 50 - 20 = 30 halaman baru!
+  //    Buku B: hanya mundur ke 10 (< 40) -> tidak dihitung!
+  const breakdown1w = readingStreakService.getLiteracyStatsBreakdown(userId, '1w');
+  assert.equal(breakdown1w.pageProgressBooks.length, 1);
+  assert.equal(breakdown1w.pageProgressBooks[0].bookId, 'buku-A');
+  assert.equal(breakdown1w.pageProgressBooks[0].previousLastReadPage, 20);
+  assert.equal(breakdown1w.pageProgressBooks[0].pagesReadInRange, 30);
+
+  // 3. Cek Filter Bulan Ini (1m, 30 hari terakhir):
+  //    Buku A: puncak 30 hari = 50, rekor sebelum 30 hari (35 hari lalu) = 10 -> 50 - 10 = 40 halaman baru!
+  //    Buku B: puncak 30 hari (9 hari lalu) = 40, sebelumnya = 0 -> 40 halaman baru!
+  const breakdown1m = readingStreakService.getLiteracyStatsBreakdown(userId, '1m');
+  const itemA1m = breakdown1m.pageProgressBooks.find((b) => b.bookId === 'buku-A');
+  const itemB1m = breakdown1m.pageProgressBooks.find((b) => b.bookId === 'buku-B');
+  assert.ok(itemA1m && itemB1m);
+  assert.equal(itemA1m.previousLastReadPage, 10);
+  assert.equal(itemA1m.pagesReadInRange, 40);
+  assert.equal(itemB1m.previousLastReadPage, 0);
+  assert.equal(itemB1m.pagesReadInRange, 40);
+  const total1m = breakdown1m.pageProgressBooks.reduce((s, b) => s + (b.pagesReadInRange ?? 0), 0);
+  assert.equal(total1m, 80);
+
+  // 4. Cek Peta Harian Kalender (computeNetPagesMapByDate):
+  const netByDate = readingStreakService.computeNetPagesMapByDate(userId);
+  assert.equal(netByDate.get(daysAgo35), 10); // 10 - 0
+  assert.equal(netByDate.get(daysAgo9), 50);  // Buku A (20 - 10 = 10) + Buku B (40 - 0 = 40)
+  assert.equal(netByDate.get(daysAgo5), 0);   // Buku A mundur ke 15 (< 20)
+  assert.equal(netByDate.get(daysAgo4), 15);  // Buku A maju 20 -> 35
+  assert.equal(netByDate.get(daysAgo2), 0);   // Buku A baca ulang 28 (< 35) & Buku B mundur ke 10 (< 40)
+  assert.equal(netByDate.get(todayStr), 15);  // Buku A maju 35 -> 50
+});
+
+test('readingStreakService: Opsi 1 (kompensasi 2 hari melindungi streak) & Opsi 2 (melewati 2 hari kompensasi reset streak ke 0)', () => {
+  localStorage.clear();
+  const todayStr = readingStreakService.getTodayDateStr();
+
+  const makeDay = (dateStr: string, minutes = 20): ReadingDailySummary => ({
+    dateStr,
+    totalMinutes: minutes,
+    totalSeconds: minutes * 60,
+    totalPages: 10,
+    booksRead: ['b-streak'],
+    ddcCodes: ['297'],
+    isQualified: minutes >= 15,
+    isTargetMet: minutes >= 15,
+    requiredMinutes: 15
+  });
+
+  // 1. Opsi 1 (Jeda 1 hari: kemarin terlewat, 2-5 hari lalu aktif -> streak 4 bertahan, sisa 1 Freeze)
+  const userGap1 = 'user-comp-gap-1';
+  readingStreakService.saveDailySummaries(userGap1, {
+    [readingStreakService.getPreviousDateStr(todayStr, 5)]: makeDay(readingStreakService.getPreviousDateStr(todayStr, 5)),
+    [readingStreakService.getPreviousDateStr(todayStr, 4)]: makeDay(readingStreakService.getPreviousDateStr(todayStr, 4)),
+    [readingStreakService.getPreviousDateStr(todayStr, 3)]: makeDay(readingStreakService.getPreviousDateStr(todayStr, 3)),
+    [readingStreakService.getPreviousDateStr(todayStr, 2)]: makeDay(readingStreakService.getPreviousDateStr(todayStr, 2))
+  });
+
+  let calc = readingStreakService.calculateDeterministicStreak(userGap1);
+  assert.equal(calc.isTodayQualified, false);
+  assert.equal(calc.yesterdayStreak, 4);
+  assert.equal(calc.currentStreak, 4);
+  assert.equal(calc.compensationDaysUsed, 1);
+  assert.equal(calc.freezeRemaining, 1);
+  assert.equal(calc.wasResetAfterGracePeriod, false);
+
+  // Ketika user kembali memenuhi syarat 15 menit hari ini, streak berlanjut menjadi 5 & Freeze pulih ke 2
+  readingStreakService.recordReadingSession({
+    userId: userGap1,
+    bookId: 'b-streak',
+    pagesRead: 5,
+    durationSeconds: 900,
+    skipSupabaseSync: true
+  });
+  calc = readingStreakService.calculateDeterministicStreak(userGap1);
+  assert.equal(calc.isTodayQualified, true);
+  assert.equal(calc.currentStreak, 5);
+  assert.equal(calc.freezeRemaining, 2);
+  assert.equal(calc.compensationDaysUsed, 0);
+
+  // 2. Opsi 1 Batas Maksimal (Jeda 2 hari penuh: today-1 & today-2 kosong -> streak 4 tetap bertahan, 0 Freeze tersisa)
+  const userGap2 = 'user-comp-gap-2';
+  readingStreakService.saveDailySummaries(userGap2, {
+    [readingStreakService.getPreviousDateStr(todayStr, 6)]: makeDay(readingStreakService.getPreviousDateStr(todayStr, 6)),
+    [readingStreakService.getPreviousDateStr(todayStr, 5)]: makeDay(readingStreakService.getPreviousDateStr(todayStr, 5)),
+    [readingStreakService.getPreviousDateStr(todayStr, 4)]: makeDay(readingStreakService.getPreviousDateStr(todayStr, 4)),
+    [readingStreakService.getPreviousDateStr(todayStr, 3)]: makeDay(readingStreakService.getPreviousDateStr(todayStr, 3))
+  });
+
+  calc = readingStreakService.calculateDeterministicStreak(userGap2);
+  assert.equal(calc.isTodayQualified, false);
+  assert.equal(calc.yesterdayStreak, 4);
+  assert.equal(calc.currentStreak, 4);
+  assert.equal(calc.compensationDaysUsed, 2);
+  assert.equal(calc.freezeRemaining, 0);
+  assert.equal(calc.wasResetAfterGracePeriod, false);
+
+  // Kembali pada hari batas terakhir kompensasi -> streak tetap berlanjut menjadi 5
+  readingStreakService.recordReadingSession({
+    userId: userGap2,
+    bookId: 'b-streak',
+    pagesRead: 5,
+    durationSeconds: 900,
+    skipSupabaseSync: true
+  });
+  calc = readingStreakService.calculateDeterministicStreak(userGap2);
+  assert.equal(calc.currentStreak, 5);
+  assert.equal(calc.freezeRemaining, 2);
+
+  // 3. Opsi 2 (Tidak kembali setelah 2 hari kompensasi: 3 hari penuh terlewat -> streak di-reset ke 0)
+  const userGap3 = 'user-comp-gap-3';
+  readingStreakService.saveDailySummaries(userGap3, {
+    [readingStreakService.getPreviousDateStr(todayStr, 7)]: makeDay(readingStreakService.getPreviousDateStr(todayStr, 7)),
+    [readingStreakService.getPreviousDateStr(todayStr, 6)]: makeDay(readingStreakService.getPreviousDateStr(todayStr, 6)),
+    [readingStreakService.getPreviousDateStr(todayStr, 5)]: makeDay(readingStreakService.getPreviousDateStr(todayStr, 5)),
+    [readingStreakService.getPreviousDateStr(todayStr, 4)]: makeDay(readingStreakService.getPreviousDateStr(todayStr, 4))
+  });
+
+  calc = readingStreakService.calculateDeterministicStreak(userGap3);
+  assert.equal(calc.isTodayQualified, false);
+  assert.equal(calc.yesterdayStreak, 0);
+  assert.equal(calc.currentStreak, 0);
+  assert.equal(calc.wasResetAfterGracePeriod, true);
+  assert.equal(calc.freezeRemaining, 2);
+  assert.equal(calc.longestChain, 4);
+
+  const profileAfterReset = readingStreakService.getStreakProfile(userGap3);
+  assert.equal(profileAfterReset.currentStreak, 0);
+  assert.equal(profileAfterReset.longestStreak, 4);
+
+  // Setelah reset ke 0, jika user membaca 15 menit hari ini, streak dimulai lagi dari 1
+  readingStreakService.recordReadingSession({
+    userId: userGap3,
+    bookId: 'b-streak',
+    pagesRead: 5,
+    durationSeconds: 900,
+    skipSupabaseSync: true
+  });
+  calc = readingStreakService.calculateDeterministicStreak(userGap3);
+  assert.equal(calc.currentStreak, 1);
+  assert.equal(calc.wasResetAfterGracePeriod, false);
+
+  // 4. Putus streak historis di masa lalu tidak ikut dijumlahkan ke streak aktif terbaru
+  const userHistoricalBreak = 'user-hist-break';
+  readingStreakService.saveDailySummaries(userHistoricalBreak, {
+    // Rangkaian lama (5 hari): today-20 .. today-16
+    [readingStreakService.getPreviousDateStr(todayStr, 20)]: makeDay(readingStreakService.getPreviousDateStr(todayStr, 20)),
+    [readingStreakService.getPreviousDateStr(todayStr, 19)]: makeDay(readingStreakService.getPreviousDateStr(todayStr, 19)),
+    [readingStreakService.getPreviousDateStr(todayStr, 18)]: makeDay(readingStreakService.getPreviousDateStr(todayStr, 18)),
+    [readingStreakService.getPreviousDateStr(todayStr, 17)]: makeDay(readingStreakService.getPreviousDateStr(todayStr, 17)),
+    [readingStreakService.getPreviousDateStr(todayStr, 16)]: makeDay(readingStreakService.getPreviousDateStr(todayStr, 16)),
+    // Jeda 13 hari (> 2 hari), lalu rangkaian baru 2 hari: today-2 & today-1
+    [readingStreakService.getPreviousDateStr(todayStr, 2)]: makeDay(readingStreakService.getPreviousDateStr(todayStr, 2)),
+    [readingStreakService.getPreviousDateStr(todayStr, 1)]: makeDay(readingStreakService.getPreviousDateStr(todayStr, 1))
+  });
+
+  calc = readingStreakService.calculateDeterministicStreak(userHistoricalBreak);
+  assert.equal(calc.currentStreak, 2);
+  assert.equal(calc.longestChain, 5);
+});

@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { 
   Users, 
   Search, 
-  UserCheck, 
+  Clock,
   Loader2, 
   Calendar, 
   ChevronLeft, 
@@ -27,6 +27,13 @@ import { validateEmail, validatePassword } from '../../lib/auth-validation';
 import { MemberCardModal } from '../common/MemberCardModal';
 import { formatMemberNumber } from '../../services/memberCardService';
 import { useLanguage } from '../../contexts/LanguageContext';
+import { getSupabaseClient } from '../../lib/supabase';
+import {
+  getPresenceSnapshot,
+  PresenceSnapshot,
+  resolveMemberActivityStatus,
+  subscribeToOnlinePresence
+} from '../../services/memberPresenceService';
 
 export function MemberManagement() {
   const { t, isIndonesian } = useLanguage();
@@ -67,6 +74,10 @@ export function MemberManagement() {
   // Modal State: Cetak Kartu Anggota
   const [cardModalMember, setCardModalMember] = useState<Profile | null>(null);
 
+  // State Kehadiran Real-Time (Online Presence & Last Seen Tick)
+  const [presenceSnapshot, setPresenceSnapshot] = useState<PresenceSnapshot>(() => getPresenceSnapshot());
+  const [nowTick, setNowTick] = useState<Date>(() => new Date());
+
   const loadMembers = async () => {
     setLoading(true);
     try {
@@ -89,6 +100,92 @@ export function MemberManagement() {
   useEffect(() => {
     loadMembers();
   }, [page, searchQuery]);
+
+  // Berlangganan status Realtime Presence + sinkronisasi perubahan kolom last_seen_at pada profiles
+  useEffect(() => {
+    const unsubscribePresence = subscribeToOnlinePresence((snapshot) => {
+      setPresenceSnapshot(snapshot);
+      setNowTick(new Date());
+    });
+
+    const relativeTickTimer = setInterval(() => {
+      setNowTick(new Date());
+    }, 30_000);
+
+    const supabase = getSupabaseClient();
+    const profileChannel = supabase
+      ? supabase
+          .channel('maktabah:directory_profiles_updates')
+          .on(
+            'postgres_changes',
+            { event: 'UPDATE', schema: 'public', table: 'profiles' },
+            (payload) => {
+              const updated = payload.new as Partial<Profile> | undefined;
+              if (!updated?.id) return;
+
+              setMembers((prev) =>
+                prev.map((member) => (member.id === updated.id ? { ...member, ...updated } : member))
+              );
+              setViewingMember((prev) =>
+                prev && prev.id === updated.id ? { ...prev, ...updated } : prev
+              );
+              setNowTick(new Date());
+            }
+          )
+          .subscribe()
+      : null;
+
+    return () => {
+      unsubscribePresence();
+      clearInterval(relativeTickTimer);
+      if (supabase && profileChannel) {
+        void supabase.removeChannel(profileChannel);
+      }
+    };
+  }, []);
+
+  const renderMemberPresenceStatus = (member: Profile, variant: 'card' | 'table' | 'modal') => {
+    const status = resolveMemberActivityStatus({
+      memberId: member.id,
+      lastSeenAt: member.last_seen_at,
+      onlineUserIds: presenceSnapshot.onlineUserIds,
+      recentlyDisconnectedAt: presenceSnapshot.recentlyDisconnectedAt,
+      now: nowTick,
+      isIndonesian
+    });
+
+    if (status.kind === 'online') {
+      return (
+        <span
+          className={`inline-flex items-center space-x-1.5 font-semibold text-emerald-700 ${
+            variant === 'card' ? 'text-[10px]' : 'text-xs'
+          }`}
+          title={status.exactTimestampLabel ?? undefined}
+        >
+          <span className="relative flex h-2 w-2 shrink-0" aria-hidden="true">
+            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
+            <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
+          </span>
+          <span>{status.label}</span>
+        </span>
+      );
+    }
+
+    const isNever = status.kind === 'never';
+    return (
+      <span
+        className={`inline-flex items-center space-x-1.5 min-w-0 tabular-nums ${
+          variant === 'card' ? 'text-[10px]' : 'text-[11px]'
+        } ${isNever ? 'text-gray-400 font-medium' : 'text-[#2E5244] font-medium'}`}
+        title={status.exactTimestampLabel ?? status.label}
+      >
+        <Clock className={`w-3.5 h-3.5 shrink-0 ${isNever ? 'text-gray-300' : 'text-slate-400'}`} />
+        <span className="truncate">
+          {variant === 'card' ? status.shortLabel : status.label}
+        </span>
+      </span>
+    );
+  };
 
   const totalPages = Math.ceil(totalCount / pageSize) || 1;
 
@@ -334,13 +431,12 @@ export function MemberManagement() {
                   </div>
 
                   {/* Tombol Aksi Touch-Friendly */}
-                  <div className="flex items-center justify-between pt-2 border-t border-gray-100">
-                    <span className="text-[10px] font-semibold text-emerald-700 flex items-center space-x-1">
-                      <UserCheck className="w-3.5 h-3.5 text-emerald-600" />
-                      <span>{isIndonesian ? 'Aktif' : 'Active'}</span>
-                    </span>
+                  <div className="flex items-center justify-between gap-2 pt-2 border-t border-gray-100">
+                    <div className="min-w-0 flex-1">
+                      {renderMemberPresenceStatus(m, 'card')}
+                    </div>
 
-                    <div className="flex items-center space-x-1.5">
+                    <div className="flex items-center space-x-1.5 shrink-0">
                       <button
                         onClick={() => setCardModalMember(m)}
                         className="p-1.5 rounded-lg text-[#166554] bg-[#166554]/10 hover:bg-[#166554]/20 transition-colors"
@@ -445,11 +541,8 @@ export function MemberManagement() {
                         </span>
                       </div>
                     </td>
-                    <td className="py-3 px-4">
-                      <span className="text-xs font-semibold text-emerald-700 flex items-center space-x-1">
-                        <UserCheck className="w-3.5 h-3.5 text-emerald-600" />
-                        <span>{isIndonesian ? 'Aktif' : 'Active'}</span>
-                      </span>
+                    <td className="py-3 px-4 max-w-[220px]">
+                      {renderMemberPresenceStatus(m, 'table')}
                     </td>
                     <td className="py-3 px-4 text-right">
                       <div className="flex items-center justify-end space-x-1.5">
@@ -772,13 +865,31 @@ export function MemberManagement() {
                   })}
                 </span>
               </div>
-              <div className="flex items-center justify-between">
-                <span className="text-gray-400">{isIndonesian ? 'Status Akun:' : 'Account Status:'}</span>
-                <span className="text-emerald-700 font-bold flex items-center space-x-1">
-                  <UserCheck className="w-3.5 h-3.5 text-emerald-600" />
-                  <span>{isIndonesian ? 'Aktif' : 'Active'}</span>
-                </span>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-gray-400 shrink-0">{t('memberPresenceStatusLabel')}</span>
+                <div className="min-w-0 flex justify-end">
+                  {renderMemberPresenceStatus(viewingMember, 'modal')}
+                </div>
               </div>
+              {(() => {
+                const detailStatus = resolveMemberActivityStatus({
+                  memberId: viewingMember.id,
+                  lastSeenAt: viewingMember.last_seen_at,
+                  onlineUserIds: presenceSnapshot.onlineUserIds,
+                  recentlyDisconnectedAt: presenceSnapshot.recentlyDisconnectedAt,
+                  now: nowTick,
+                  isIndonesian
+                });
+                if (detailStatus.kind !== 'offline' || !detailStatus.exactTimestampLabel) return null;
+                return (
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-gray-400 shrink-0">{t('lastSeenTimeLabel')}</span>
+                    <span className="font-semibold text-[#0D3222] tabular-nums text-[11px]">
+                      {detailStatus.exactTimestampLabel}
+                    </span>
+                  </div>
+                );
+              })()}
             </div>
 
             <button
