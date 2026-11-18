@@ -17,6 +17,7 @@ import { MemberCardModal } from './components/common/MemberCardModal';
 import { BookOpeningTransition } from './components/common/BookOpeningTransition';
 import { MaktabahLogo } from './components/common/MaktabahLogo';
 import { OfflineIndicator } from './components/common/OfflineIndicator';
+import { initGlobalInteractive3DEffects } from './lib/interactive3DEffects';
 import { Book, Profile } from './types/database';
 
 
@@ -422,6 +423,11 @@ function MainApp() {
 }
 
 export default function App() {
+  useEffect(() => {
+    const cleanup = initGlobalInteractive3DEffects();
+    return cleanup;
+  }, []);
+
   return (
     <ThemeProvider>
       <LanguageProvider>

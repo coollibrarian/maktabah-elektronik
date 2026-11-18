@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { 
   BookMarked, 
   Users, 
@@ -25,6 +25,87 @@ import { batchResolveBookCoverUrls } from '../../lib/mediaPreloadCache';
 
 interface DashboardOverviewProps {
   onNavigateToTab: (tab: 'books' | 'categories' | 'members' | 'ddc' | 'activity') => void;
+}
+
+interface Kpi3DCardProps {
+  onClick: () => void;
+  children: React.ReactNode;
+}
+
+function Kpi3DCard({ onClick, children }: Kpi3DCardProps) {
+  const cardRef = useRef<HTMLDivElement | null>(null);
+  const [tilt, setTilt] = useState({ rx: 0, ry: 0, sx: 50, sy: 25, hovered: false });
+
+  const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
+    const el = cardRef.current;
+    if (!el) return;
+    if (typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+      return;
+    }
+    const rect = el.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    const px = (e.clientX - rect.left) / rect.width;
+    const py = (e.clientY - rect.top) / rect.height;
+    const ry = (px - 0.5) * 11;
+    const rx = (0.5 - py) * 10;
+    setTilt({
+      rx: Number(rx.toFixed(2)),
+      ry: Number(ry.toFixed(2)),
+      sx: Math.round(px * 100),
+      sy: Math.round(py * 100),
+      hovered: true
+    });
+  };
+
+  const handleMouseLeave = () => {
+    setTilt((prev) => ({ ...prev, rx: 0, ry: 0, hovered: false }));
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      onClick();
+    }
+  };
+
+  return (
+    <div className="perspective-1000">
+      <div
+        ref={cardRef}
+        role="button"
+        tabIndex={0}
+        onClick={onClick}
+        onKeyDown={handleKeyDown}
+        onMouseMove={handleMouseMove}
+        onMouseLeave={handleMouseLeave}
+        style={{
+          transform: tilt.hovered
+            ? `rotateX(${tilt.rx}deg) rotateY(${tilt.ry}deg) translateY(-3px) scale(1.012)`
+            : 'rotateX(0deg) rotateY(0deg) translateY(0px) scale(1)',
+          transition: tilt.hovered
+            ? 'transform 120ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 200ms ease, border-color 200ms ease'
+            : 'transform 320ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 250ms ease, border-color 250ms ease'
+        }}
+        className="relative overflow-hidden transform-style-3d gpu-smooth p-3 sm:p-4 rounded-2xl bg-white border border-[#2EAF90]/25 hover:border-[#2EAF90]/55 shadow-[0_10px_22px_-12px_rgba(13,50,34,0.18),0_4px_0_0_rgba(22,101,84,0.12),inset_0_1px_0_0_rgba(255,255,255,0.18)] hover:shadow-[0_18px_32px_-12px_rgba(13,50,34,0.28),0_6px_0_0_rgba(22,101,84,0.22),inset_0_1px_0_0_rgba(255,255,255,0.26)] active:translate-y-0.5 active:shadow-[0_4px_10px_-6px_rgba(13,50,34,0.2),0_1px_0_0_rgba(22,101,84,0.2)] cursor-pointer group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2EAF90] motion-reduce:transform-none motion-reduce:transition-none"
+      >
+        {/* Dynamic pointer-tracked 3D sheen */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 rounded-2xl transition-opacity duration-200"
+          style={{
+            opacity: tilt.hovered ? 1 : 0,
+            background: `radial-gradient(circle 160px at ${tilt.sx}% ${tilt.sy}%, rgba(46, 175, 144, 0.16), rgba(255, 255, 255, 0.18) 38%, transparent 72%)`
+          }}
+        />
+        {/* Diagonal sweep sheen on hover */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -inset-y-6 -left-1/2 w-1/2 rotate-12 bg-gradient-to-r from-transparent via-white/25 to-transparent opacity-0 group-hover:opacity-100 group-hover:translate-x-[340%] transition-all duration-700 ease-out motion-reduce:hidden"
+        />
+        <div className="relative z-10">{children}</div>
+      </div>
+    </div>
+  );
 }
 
 export function DashboardOverview({ onNavigateToTab }: DashboardOverviewProps) {
@@ -113,10 +194,30 @@ export function DashboardOverview({ onNavigateToTab }: DashboardOverviewProps) {
   };
 
   const [mobilePanelTab, setMobilePanelTab] = useState<'shelf3d' | 'categories' | 'activity' | 'guide'>('shelf3d');
+  const [barsAnimated, setBarsAnimated] = useState(false);
 
   useEffect(() => {
     loadDashboardData();
   }, [supabase]);
+
+  // Animasi pengisian bertahap pada statistik bar Collection Distribution by Category
+  useEffect(() => {
+    if (categories.length === 0) {
+      setBarsAnimated(false);
+      return;
+    }
+    setBarsAnimated(false);
+    let raf2 = 0;
+    const raf1 = requestAnimationFrame(() => {
+      raf2 = requestAnimationFrame(() => {
+        setBarsAnimated(true);
+      });
+    });
+    return () => {
+      cancelAnimationFrame(raf1);
+      if (raf2) cancelAnimationFrame(raf2);
+    };
+  }, [categories, categoryDistribution, activeBooksCount, draftBooksCount, mobilePanelTab]);
 
   useEffect(() => {
     const handleSyncFeatured = () => {
@@ -157,7 +258,7 @@ export function DashboardOverview({ onNavigateToTab }: DashboardOverviewProps) {
   return (
     <div className="w-full flex-1 flex flex-col justify-between gap-2.5 sm:gap-4 lg:gap-6 min-h-0">
       {/* Header Overview Ringkas */}
-      <div className="flex flex-wrap items-center justify-between gap-2 bg-white p-3 sm:p-4 rounded-2xl border border-[#2EAF90]/20 shrink-0">
+      <div className="flex flex-wrap items-center justify-between gap-2 bg-white p-3 sm:p-4 rounded-2xl border border-[#2EAF90]/25 shadow-[0_10px_22px_-12px_rgba(13,50,34,0.16),0_3px_0_0_rgba(22,101,84,0.08),inset_0_1px_0_0_rgba(255,255,255,0.18)] shrink-0">
         <div className="min-w-0">
           <h2 className="text-base sm:text-xl font-bold text-[#0D3222] font-serif tracking-tight truncate">{t('librarianDashboardTitle')}</h2>
           <p className="text-[11px] sm:text-xs text-[#2E5244] mt-0.5 line-clamp-1">
@@ -168,7 +269,7 @@ export function DashboardOverview({ onNavigateToTab }: DashboardOverviewProps) {
         <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
           <button
             onClick={() => { setReportTab('executive'); setShowReportModal(true); }}
-            className="inline-flex items-center space-x-1.5 py-1.5 px-3 rounded-xl bg-[#166554] hover:bg-[#0D3222] text-white text-[11px] sm:text-xs font-semibold transition-colors cursor-pointer"
+            className="inline-flex items-center space-x-1.5 py-1.5 px-3 rounded-xl bg-gradient-to-b from-[#1A7460] to-[#135446] hover:from-[#166554] hover:to-[#0D3222] border border-[#2EAF90]/40 text-white text-[11px] sm:text-xs font-semibold shadow-[0_3px_0_0_#0A281B,0_6px_12px_-3px_rgba(13,50,34,0.28)] hover:-translate-y-0.5 hover:shadow-[0_4px_0_0_#0A281B,0_8px_16px_-3px_rgba(13,50,34,0.32)] active:translate-y-0.5 active:shadow-[0_1px_0_0_#0A281B] transition-all duration-150 cursor-pointer motion-reduce:transform-none"
             title={isIndonesian ? 'Buka pratinjau cetak dan ekspor berkas laporan resmi' : 'Open print preview and export official report files'}
           >
             <Printer className="w-3.5 h-3.5 text-[#2EAF90]" />
@@ -178,7 +279,7 @@ export function DashboardOverview({ onNavigateToTab }: DashboardOverviewProps) {
           <button
             onClick={loadDashboardData}
             disabled={loading}
-            className="inline-flex items-center space-x-1.5 py-1.5 px-3 rounded-xl bg-[#FAF7F0] border border-[#2EAF90]/25 text-[11px] sm:text-xs font-semibold text-[#166554] hover:bg-gray-100 transition-colors cursor-pointer"
+            className="inline-flex items-center space-x-1.5 py-1.5 px-3 rounded-xl bg-[#FAF7F0] border border-[#2EAF90]/30 text-[11px] sm:text-xs font-semibold text-[#166554] hover:bg-gray-100 shadow-[0_2px_0_0_rgba(22,101,84,0.16)] hover:-translate-y-0.5 active:translate-y-0.5 active:shadow-none transition-all duration-150 cursor-pointer motion-reduce:transform-none"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
             <span className="hidden xs:inline">{t('reset')}</span>
@@ -191,15 +292,12 @@ export function DashboardOverview({ onNavigateToTab }: DashboardOverviewProps) {
         <DashboardGuide />
       </div>
 
-      {/* 4 Kartu Utama Metrik Riil (Compact & High-Density) */}
+      {/* 4 Kartu Utama Metrik Riil (3D Hover Tilt & Sheen) */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-3 shrink-0">
-        <div 
-          onClick={() => onNavigateToTab('books')}
-          className="p-3 sm:p-4 rounded-2xl bg-white border border-[#2EAF90]/20 hover:border-[#166554]/35 transition-colors cursor-pointer group"
-        >
+        <Kpi3DCard onClick={() => onNavigateToTab('books')}>
           <div className="flex items-center justify-between text-[#2E5244]">
             <span className="text-[10px] sm:text-xs font-semibold truncate">{t('statTotalBooks')}</span>
-            <div className="w-6 h-6 rounded-lg bg-[#166554]/10 flex items-center justify-center text-[#166554] group-hover:bg-[#166554] group-hover:text-white transition-colors shrink-0">
+            <div className="w-6 h-6 rounded-lg bg-[#166554]/10 border border-[#2EAF90]/25 shadow-[0_2px_0_0_rgba(22,101,84,0.15),inset_0_1px_0_0_rgba(255,255,255,0.2)] flex items-center justify-center text-[#166554] group-hover:bg-[#166554] group-hover:text-white group-hover:-translate-y-0.5 transition-all duration-200 shrink-0">
               <BookMarked className="w-3.5 h-3.5" />
             </div>
           </div>
@@ -209,15 +307,12 @@ export function DashboardOverview({ onNavigateToTab }: DashboardOverviewProps) {
             <span>&bull;</span>
             <span>{archivedBooksCount} Arch</span>
           </div>
-        </div>
+        </Kpi3DCard>
 
-        <div 
-          onClick={() => onNavigateToTab('members')}
-          className="p-3 sm:p-4 rounded-2xl bg-white border border-[#2EAF90]/20 hover:border-[#166554]/35 transition-colors cursor-pointer group"
-        >
+        <Kpi3DCard onClick={() => onNavigateToTab('members')}>
           <div className="flex items-center justify-between text-[#2E5244]">
             <span className="text-[10px] sm:text-xs font-semibold truncate">{t('statTotalMembers')}</span>
-            <div className="w-6 h-6 rounded-lg bg-[#166554]/10 flex items-center justify-center text-[#166554] group-hover:bg-[#166554] group-hover:text-white transition-colors shrink-0">
+            <div className="w-6 h-6 rounded-lg bg-[#166554]/10 border border-[#2EAF90]/25 shadow-[0_2px_0_0_rgba(22,101,84,0.15),inset_0_1px_0_0_rgba(255,255,255,0.2)] flex items-center justify-center text-[#166554] group-hover:bg-[#166554] group-hover:text-white group-hover:-translate-y-0.5 transition-all duration-200 shrink-0">
               <Users className="w-3.5 h-3.5" />
             </div>
           </div>
@@ -226,29 +321,23 @@ export function DashboardOverview({ onNavigateToTab }: DashboardOverviewProps) {
             <ShieldCheck className="w-3 h-3 text-emerald-600 shrink-0" />
             <span>{t('memberRole')}: {t('activeStatus')}</span>
           </p>
-        </div>
+        </Kpi3DCard>
 
-        <div 
-          onClick={() => onNavigateToTab('categories')}
-          className="p-3 sm:p-4 rounded-2xl bg-white border border-[#2EAF90]/20 hover:border-[#166554]/35 transition-colors cursor-pointer group"
-        >
+        <Kpi3DCard onClick={() => onNavigateToTab('categories')}>
           <div className="flex items-center justify-between text-[#2E5244]">
             <span className="text-[10px] sm:text-xs font-semibold truncate">{t('statCategories')}</span>
-            <div className="w-6 h-6 rounded-lg bg-[#166554]/10 flex items-center justify-center text-[#166554] group-hover:bg-[#166554] group-hover:text-white transition-colors shrink-0">
+            <div className="w-6 h-6 rounded-lg bg-[#166554]/10 border border-[#2EAF90]/25 shadow-[0_2px_0_0_rgba(22,101,84,0.15),inset_0_1px_0_0_rgba(255,255,255,0.2)] flex items-center justify-center text-[#166554] group-hover:bg-[#166554] group-hover:text-white group-hover:-translate-y-0.5 transition-all duration-200 shrink-0">
               <FolderTree className="w-3.5 h-3.5" />
             </div>
           </div>
           <p className="text-xl sm:text-2xl lg:text-3xl font-bold font-serif tabular-nums text-[#0D3222] mt-1 sm:mt-1.5">{categories.length}</p>
           <p className="text-[10px] sm:text-[11px] text-[#2E5244] mt-0.5 truncate">{t('fieldsOfStudyBadge')}</p>
-        </div>
+        </Kpi3DCard>
 
-        <div 
-          onClick={() => onNavigateToTab('ddc')}
-          className="p-3 sm:p-4 rounded-2xl bg-white border border-[#2EAF90]/20 hover:border-[#166554]/35 transition-colors cursor-pointer group"
-        >
+        <Kpi3DCard onClick={() => onNavigateToTab('ddc')}>
           <div className="flex items-center justify-between text-[#2E5244]">
             <span className="text-[10px] sm:text-xs font-semibold truncate">{t('statDdcVerified')}</span>
-            <div className="w-6 h-6 rounded-lg bg-[#166554]/10 flex items-center justify-center text-[#166554] group-hover:bg-[#166554] group-hover:text-white transition-colors shrink-0">
+            <div className="w-6 h-6 rounded-lg bg-[#166554]/10 border border-[#2EAF90]/25 shadow-[0_2px_0_0_rgba(22,101,84,0.15),inset_0_1px_0_0_rgba(255,255,255,0.2)] flex items-center justify-center text-[#166554] group-hover:bg-[#166554] group-hover:text-white group-hover:-translate-y-0.5 transition-all duration-200 shrink-0">
               <Binary className="w-3.5 h-3.5" />
             </div>
           </div>
@@ -256,7 +345,7 @@ export function DashboardOverview({ onNavigateToTab }: DashboardOverviewProps) {
           <p className="text-[10px] sm:text-[11px] text-emerald-700 mt-0.5 font-medium tabular-nums truncate">
             {ddcStats.verified} {t('success')}
           </p>
-        </div>
+        </Kpi3DCard>
       </div>
 
       {/* Segmented Panel Switcher untuk Mobile & Tablet (< 1024px) */}
@@ -323,18 +412,20 @@ export function DashboardOverview({ onNavigateToTab }: DashboardOverviewProps) {
       {/* Grid Distribusi Kategori & Status DDC */}
       <div className={`${mobilePanelTab === 'guide' || mobilePanelTab === 'shelf3d' ? 'hidden lg:grid' : 'grid'} grid-cols-1 lg:grid-cols-2 gap-3 lg:gap-4`}>
         {/* Distribusi Koleksi Berdasarkan Kategori */}
-        <div className={`${mobilePanelTab === 'categories' ? 'flex' : 'hidden lg:flex'} p-4 lg:p-5 rounded-2xl bg-white border border-[#2EAF90]/20 flex-col justify-between`}>
+        <div className={`${mobilePanelTab === 'categories' ? 'flex' : 'hidden lg:flex'} p-4 lg:p-5 rounded-2xl bg-white border border-[#2EAF90]/25 shadow-[0_12px_26px_-14px_rgba(13,50,34,0.18),0_4px_0_0_rgba(22,101,84,0.12),inset_0_1px_0_0_rgba(255,255,255,0.18)] flex-col justify-between transition-shadow duration-200 hover:shadow-[0_16px_30px_-14px_rgba(13,50,34,0.22),0_4px_0_0_rgba(22,101,84,0.16),inset_0_1px_0_0_rgba(255,255,255,0.22)]`}>
           <div className="flex flex-col h-full">
             <div className="flex items-center justify-between pb-2.5 border-b border-gray-100 mb-3 shrink-0">
               <div className="flex items-center space-x-2">
-                <FolderTree className="w-4 h-4 text-[#166554]" />
+                <div className="w-7 h-7 rounded-lg bg-[#166554]/10 border border-[#2EAF90]/25 shadow-[0_2px_0_0_rgba(22,101,84,0.14)] flex items-center justify-center text-[#166554] shrink-0">
+                  <FolderTree className="w-3.5 h-3.5" />
+                </div>
                 <h3 className="font-bold text-xs sm:text-sm text-[#0D3222] font-serif">
                   {isIndonesian ? 'Distribusi Koleksi per Kategori' : 'Collection Distribution by Category'}
                 </h3>
               </div>
               <button
                 onClick={() => onNavigateToTab('categories')}
-                className="text-xs font-semibold text-[#166554] hover:underline flex items-center space-x-0.5 cursor-pointer"
+                className="text-xs font-semibold text-[#166554] hover:underline flex items-center space-x-0.5 cursor-pointer px-2 py-1 rounded-lg hover:bg-[#FAF7F0] transition-colors"
               >
                 <span>{isIndonesian ? 'Kelola' : 'Manage'}</span>
                 <ArrowUpRight className="w-3.5 h-3.5" />
@@ -350,22 +441,48 @@ export function DashboardOverview({ onNavigateToTab }: DashboardOverviewProps) {
                 {(() => {
                   const totalCategorizedBooks = activeBooksCount + draftBooksCount;
                   const denominator = totalCategorizedBooks > 0 ? totalCategorizedBooks : activeBooksCount;
-                  return categories.slice(0, 6).map((c) => {
+                  return categories.slice(0, 6).map((c, idx) => {
                     const count = categoryDistribution[c.id] || 0;
-                    const percentage = denominator > 0 ? Math.min(100, Math.round((count / denominator) * 100)) : 0;
+                    const rawWidth = denominator > 0 ? (count / denominator) * 100 : 0;
+                    const targetWidth = Math.min(100, Math.max(rawWidth, 0));
+                    const percentage = Math.min(100, Math.round(targetWidth));
+                    const displayWidth = barsAnimated ? targetWidth : 0;
+
                     return (
-                      <div key={c.id} className="space-y-1 p-2 lg:p-0 rounded-xl bg-[#FAF7F0] lg:bg-transparent border border-[#2EAF90]/15 lg:border-0">
+                      <div
+                        key={c.id}
+                        className="group/bar space-y-1.5 p-2 lg:px-2.5 lg:py-1.5 rounded-xl bg-[#FAF7F0] lg:bg-transparent border border-[#2EAF90]/15 lg:border-transparent lg:hover:bg-[#FAF7F0]/75 lg:hover:border-[#2EAF90]/20 transition-all duration-200"
+                      >
                         <div className="flex items-center justify-between text-xs">
                           <span className="font-semibold text-[#0D3222] truncate pr-2">{c.name}</span>
-                          <span className="text-[#2E5244] shrink-0 font-mono tabular-nums text-[10px] sm:text-[11px]">
+                          <span className="text-[#2E5244] shrink-0 font-mono tabular-nums text-[10px] sm:text-[11px] font-semibold">
                             {count} {isIndonesian ? 'buku' : 'books'} ({percentage}%)
                           </span>
                         </div>
-                        <div className="w-full bg-[#FAF7F0] h-1.5 rounded-full overflow-hidden">
+                        {/* Track 3D Cekung + Fill Bertahap + Shimmer Cahaya */}
+                        <div
+                          className="relative w-full bg-[#FAF7F0] h-2.5 rounded-full overflow-hidden border border-[#2EAF90]/20 shadow-[inset_0_2px_4px_rgba(13,50,34,0.14)]"
+                          role="progressbar"
+                          aria-valuenow={percentage}
+                          aria-valuemin={0}
+                          aria-valuemax={100}
+                          aria-label={`${c.name}: ${percentage}%`}
+                        >
                           <div
-                            className="bg-[#166554] h-full rounded-full transition-all duration-500"
-                            style={{ width: `${Math.min(100, Math.max(denominator > 0 ? (count / denominator) * 100 : 0, 0))}%` }}
-                          />
+                            className="relative h-full rounded-full overflow-hidden bg-gradient-to-r from-[#0F4D3B] via-[#166554] to-[#2EAF90] shadow-[0_1px_6px_rgba(46,175,144,0.35),inset_0_1px_0_rgba(255,255,255,0.35)] transition-[width] duration-700 ease-out motion-reduce:transition-none"
+                            style={{
+                              width: `${displayWidth}%`,
+                              transitionDelay: `${idx * 90}ms`
+                            }}
+                          >
+                            {displayWidth > 0 && (
+                              <span
+                                aria-hidden="true"
+                                className="animate-shimmer pointer-events-none absolute inset-y-0 left-0 w-2/3 bg-gradient-to-r from-transparent via-white/45 to-transparent motion-reduce:hidden"
+                                style={{ animationDelay: `${idx * 200}ms` }}
+                              />
+                            )}
+                          </div>
                         </div>
                       </div>
                     );
@@ -377,18 +494,20 @@ export function DashboardOverview({ onNavigateToTab }: DashboardOverviewProps) {
         </div>
 
         {/* Status Verifikasi Klasifikasi DDC & Riwayat Audit Terkini */}
-        <div className={`${mobilePanelTab === 'activity' ? 'flex' : 'hidden lg:flex'} p-4 lg:p-5 rounded-2xl bg-white border border-[#2EAF90]/20 flex-col justify-between`}>
+        <div className={`${mobilePanelTab === 'activity' ? 'flex' : 'hidden lg:flex'} p-4 lg:p-5 rounded-2xl bg-white border border-[#2EAF90]/25 shadow-[0_12px_26px_-14px_rgba(13,50,34,0.18),0_4px_0_0_rgba(22,101,84,0.12),inset_0_1px_0_0_rgba(255,255,255,0.18)] flex-col justify-between transition-shadow duration-200 hover:shadow-[0_16px_30px_-14px_rgba(13,50,34,0.22),0_4px_0_0_rgba(22,101,84,0.16),inset_0_1px_0_0_rgba(255,255,255,0.22)]`}>
           <div className="flex flex-col h-full">
             <div className="flex items-center justify-between pb-2.5 border-b border-gray-100 mb-3 shrink-0">
               <div className="flex items-center space-x-2">
-                <Activity className="w-4 h-4 text-[#166554]" />
+                <div className="w-7 h-7 rounded-lg bg-[#166554]/10 border border-[#2EAF90]/25 shadow-[0_2px_0_0_rgba(22,101,84,0.14)] flex items-center justify-center text-[#166554] shrink-0">
+                  <Activity className="w-3.5 h-3.5" />
+                </div>
                 <h3 className="font-bold text-xs sm:text-sm text-[#0D3222] font-serif">
                   {isIndonesian ? 'Riwayat Aktivitas Terakhir' : 'Recent Activity History'}
                 </h3>
               </div>
               <button
                 onClick={() => onNavigateToTab('activity')}
-                className="text-xs font-semibold text-[#166554] hover:underline flex items-center space-x-0.5 cursor-pointer"
+                className="text-xs font-semibold text-[#166554] hover:underline flex items-center space-x-0.5 cursor-pointer px-2 py-1 rounded-lg hover:bg-[#FAF7F0] transition-colors"
               >
                 <span>{isIndonesian ? 'Selengkapnya' : 'View All'}</span>
                 <ArrowUpRight className="w-3.5 h-3.5" />
@@ -402,9 +521,12 @@ export function DashboardOverview({ onNavigateToTab }: DashboardOverviewProps) {
             ) : (
               <div className="space-y-2 flex-1">
                 {recentActivities.slice(0, 4).map((a) => (
-                  <div key={a.id} className="p-2.5 rounded-xl bg-[#FAF7F0]/60 border border-[#2EAF90]/15 flex items-center justify-between text-xs">
+                  <div
+                    key={a.id}
+                    className="p-2.5 rounded-xl bg-[#FAF7F0]/75 border border-[#2EAF90]/20 shadow-[0_2px_0_0_rgba(22,101,84,0.08),inset_0_1px_0_0_rgba(255,255,255,0.25)] hover:-translate-y-0.5 hover:border-[#2EAF90]/45 hover:shadow-[0_8px_16px_-10px_rgba(13,50,34,0.22),0_3px_0_0_rgba(22,101,84,0.14)] transition-all duration-200 flex items-center justify-between text-xs motion-reduce:transform-none"
+                  >
                     <div className="truncate mr-2">
-                      <span className="font-bold text-[#166554] uppercase text-[9px] px-1.5 py-0.5 rounded-md bg-white mr-1.5 border border-[#2EAF90]/20 inline-block">
+                      <span className="font-bold text-[#166554] uppercase text-[9px] px-1.5 py-0.5 rounded-md bg-white mr-1.5 border border-[#2EAF90]/25 shadow-[0_1px_0_0_rgba(22,101,84,0.15)] inline-block">
                         {a.action}
                       </span>
                       <span className="font-medium text-[#0D3222]">{a.summary}</span>
@@ -426,7 +548,7 @@ export function DashboardOverview({ onNavigateToTab }: DashboardOverviewProps) {
       <div
         className={`${
           mobilePanelTab === 'shelf3d' ? 'flex flex-1' : 'hidden lg:flex'
-        } flex-col justify-between p-4 sm:p-6 lg:p-7 rounded-2xl bg-[#FAF7F0] border border-[#2EAF90]/25 shrink-0`}
+        } flex-col justify-between p-4 sm:p-6 lg:p-7 rounded-2xl bg-[#FAF7F0] border border-[#2EAF90]/30 shadow-[0_14px_28px_-14px_rgba(13,50,34,0.18),0_4px_0_0_rgba(22,101,84,0.12),inset_0_1px_0_0_rgba(255,255,255,0.2)] shrink-0`}
       >
         {/* Header Card Rak 3D */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-5 sm:mb-6">

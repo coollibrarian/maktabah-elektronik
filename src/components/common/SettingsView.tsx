@@ -27,6 +27,12 @@ import { formatMemberNumber } from '../../services/memberCardService';
 import { extractSafeImageExtension } from '../../lib/catalog-helpers';
 import { batchResolveAvatarUrls, invalidateAvatarUrl } from '../../lib/mediaPreloadCache';
 import { invalidateMembersPrefetchCache } from '../../services/sessionWarmupService';
+import {
+  formatHeaderSizeErrorMessage,
+  hasBloatedAuthMetadata,
+  isJwtOrHeaderSizeError,
+  purgeLegacyBloatedAuthMetadata
+} from '../../lib/authHeaderGuard';
 
 export function SettingsView() {
   const { user, profile, role, updateProfile, updatePassword } = useAuth();
@@ -156,20 +162,58 @@ export function SettingsView() {
 
     setIsUploadingAvatar(true);
     try {
+      // Pastikan JWT header ramping sebelum mengunggah ke Supabase Storage
+      const { data: sessionSnapshot } = await supabase.auth.getSession();
+      const activeUserForPurge = sessionSnapshot?.session?.user || user;
+      const activeAccessToken = sessionSnapshot?.session?.access_token;
+      if (hasBloatedAuthMetadata(activeUserForPurge, activeAccessToken)) {
+        await purgeLegacyBloatedAuthMetadata(supabase, activeUserForPurge, {
+          force: true,
+          onBeforeClearLegacySnapshot: (snap) => {
+            try {
+              localStorage.setItem(
+                `maktabah_streak_legacy_cloud_backup_${activeUserForPurge.id}`,
+                JSON.stringify(snap)
+              );
+            } catch {}
+          }
+        });
+      }
+
       const fileExt = extractSafeImageExtension(file);
       const fileName = `${Date.now()}.${fileExt}`;
       const filePath = `${user.id}/${fileName}`;
 
-      const { error: uploadErr } = await supabase.storage
+      let { error: uploadErr } = await supabase.storage
         .from('avatars')
         .upload(filePath, file, {
           cacheControl: '3600',
           upsert: true
         });
 
+      // Jika masih terkena batas HTTP header, coba bersihkan metadata + refresh sesi sekali lalu ulangi
+      if (uploadErr && isJwtOrHeaderSizeError(uploadErr.message)) {
+        const { data: latestUserRes } = await supabase.auth.getUser().catch(() => ({ data: { user: null } }));
+        const candidateUser = latestUserRes?.user || user;
+        const purgeRes = await purgeLegacyBloatedAuthMetadata(supabase, candidateUser, { force: true });
+        if (!purgeRes.cleaned || !purgeRes.refreshed) {
+          await supabase.auth.refreshSession().catch(() => {});
+        }
+        const retryRes = await supabase.storage
+          .from('avatars')
+          .upload(filePath, file, {
+            cacheControl: '3600',
+            upsert: true
+          });
+        uploadErr = retryRes.error;
+      }
+
       if (uploadErr) {
         setLocalPreviewUrl(null);
-        setAvatarMsg({ text: `Gagal: ${uploadErr.message}`, error: true });
+        const message = isJwtOrHeaderSizeError(uploadErr.message)
+          ? formatHeaderSizeErrorMessage(isIndonesian)
+          : `Gagal: ${uploadErr.message}`;
+        setAvatarMsg({ text: message, error: true });
         return;
       }
 

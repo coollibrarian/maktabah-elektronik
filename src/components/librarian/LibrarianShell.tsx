@@ -85,7 +85,7 @@ export function LibrarianShell() {
         <div className="flex items-center space-x-2">
           <button
             onClick={cycleTheme}
-            className="p-1.5 rounded-xl bg-[#166554]/50 text-[#2EAF90] border border-[#2EAF90]/35 flex items-center space-x-1 text-xs font-semibold cursor-pointer hover:bg-[#166554]"
+            className="p-1.5 rounded-xl bg-[#166554]/55 text-[#2EAF90] border border-transparent ui-btn-dark-3d flex items-center space-x-1 text-xs font-semibold cursor-pointer hover:bg-[#166554]"
             title={`Mode saat ini: ${theme}. Klik untuk mengganti tema.`}
           >
             {theme === 'light' ? <Sun className="w-3.5 h-3.5 text-[#2EAF90]" /> : theme === 'brown' ? <Palette className="w-3.5 h-3.5 text-[#2EAF90]" /> : <Moon className="w-3.5 h-3.5 text-[#2EAF90]" />}
@@ -93,7 +93,7 @@ export function LibrarianShell() {
           </button>
           <button
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-            className="p-1.5 rounded-xl text-white hover:bg-[#166554]/50 cursor-pointer"
+            className="p-1.5 rounded-xl text-white border border-transparent ui-btn-dark-3d hover:bg-[#166554]/60 cursor-pointer"
             aria-label="Buka Menu"
           >
             {mobileMenuOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
@@ -130,7 +130,7 @@ export function LibrarianShell() {
                   setDesktopSidebarOpen(false);
                 }
               }}
-              className="p-1.5 rounded-xl text-gray-200 hover:text-white hover:bg-[#166554]/60 transition-all cursor-pointer border border-[#2EAF90]/25 hover:border-[#2EAF90] shrink-0"
+              className="p-1.5 rounded-xl text-gray-200 hover:text-white hover:bg-[#166554]/60 transition-all cursor-pointer border border-transparent ui-btn-dark-3d shrink-0"
               title={isIndonesian ? "Tutup Sidebar Menu" : "Collapse Sidebar Menu"}
               aria-label="Tutup Sidebar Menu"
             >
@@ -144,8 +144,8 @@ export function LibrarianShell() {
               onClick={() => { setActiveMenu('dashboard'); setMobileMenuOpen(false); }}
               className={`w-full flex items-center space-x-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
                 activeMenu === 'dashboard'
-                  ? 'bg-[#166554] text-white border border-[#2EAF90]/35'
-                  : 'text-gray-200 border border-transparent hover:bg-[#166554]/35 hover:text-white'
+                  ? 'bg-[#166554] text-white'
+                  : 'text-gray-200 hover:bg-[#166554]/35 hover:text-white'
               }`}
             >
               <LayoutDashboard className="w-4 h-4 text-[#2EAF90]" />
@@ -156,8 +156,8 @@ export function LibrarianShell() {
               onClick={() => { setActiveMenu('books'); setMobileMenuOpen(false); }}
               className={`w-full flex items-center space-x-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
                 activeMenu === 'books'
-                  ? 'bg-[#166554] text-white border border-[#2EAF90]/35'
-                  : 'text-gray-200 border border-transparent hover:bg-[#166554]/35 hover:text-white'
+                  ? 'bg-[#166554] text-white'
+                  : 'text-gray-200 hover:bg-[#166554]/35 hover:text-white'
               }`}
             >
               <BookMarked className="w-4 h-4 text-[#2EAF90]" />
@@ -168,8 +168,8 @@ export function LibrarianShell() {
               onClick={() => { setActiveMenu('categories'); setMobileMenuOpen(false); }}
               className={`w-full flex items-center space-x-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
                 activeMenu === 'categories'
-                  ? 'bg-[#166554] text-white border border-[#2EAF90]/35'
-                  : 'text-gray-200 border border-transparent hover:bg-[#166554]/35 hover:text-white'
+                  ? 'bg-[#166554] text-white'
+                  : 'text-gray-200 hover:bg-[#166554]/35 hover:text-white'
               }`}
             >
               <FolderTree className="w-4 h-4 text-[#2EAF90]" />
@@ -180,8 +180,8 @@ export function LibrarianShell() {
               onClick={() => { setActiveMenu('members'); setMobileMenuOpen(false); }}
               className={`w-full flex items-center space-x-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
                 activeMenu === 'members'
-                  ? 'bg-[#166554] text-white border border-[#2EAF90]/35'
-                  : 'text-gray-200 border border-transparent hover:bg-[#166554]/35 hover:text-white'
+                  ? 'bg-[#166554] text-white'
+                  : 'text-gray-200 hover:bg-[#166554]/35 hover:text-white'
               }`}
             >
               <Users className="w-4 h-4 text-[#2EAF90]" />
@@ -192,8 +192,8 @@ export function LibrarianShell() {
               onClick={() => { setActiveMenu('ddc'); setMobileMenuOpen(false); }}
               className={`w-full flex items-center space-x-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
                 activeMenu === 'ddc'
-                  ? 'bg-[#166554] text-white border border-[#2EAF90]/35'
-                  : 'text-gray-200 border border-transparent hover:bg-[#166554]/35 hover:text-white'
+                  ? 'bg-[#166554] text-white'
+                  : 'text-gray-200 hover:bg-[#166554]/35 hover:text-white'
               }`}
             >
               <Binary className="w-4 h-4 text-[#2EAF90]" />
@@ -204,21 +204,21 @@ export function LibrarianShell() {
               onClick={() => { setActiveMenu('activity'); setMobileMenuOpen(false); }}
               className={`w-full flex items-center space-x-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
                 activeMenu === 'activity'
-                  ? 'bg-[#166554] text-white border border-[#2EAF90]/35'
-                  : 'text-gray-200 border border-transparent hover:bg-[#166554]/35 hover:text-white'
+                  ? 'bg-[#166554] text-white'
+                  : 'text-gray-200 hover:bg-[#166554]/35 hover:text-white'
               }`}
             >
               <History className="w-4 h-4 text-[#2EAF90]" />
               <span>{t('navActivity')}</span>
             </button>
 
-            <div className="pt-4 border-t border-white/10">
+            <div className="pt-3 mt-2 border-t border-white/10">
               <button
                 onClick={() => { setActiveMenu('settings'); setMobileMenuOpen(false); }}
                 className={`w-full flex items-center space-x-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
                   activeMenu === 'settings'
-                    ? 'bg-[#166554] text-white border border-[#2EAF90]/35'
-                    : 'text-gray-200 border border-transparent hover:bg-[#166554]/35 hover:text-white'
+                    ? 'bg-[#166554] text-white'
+                    : 'text-gray-200 hover:bg-[#166554]/35 hover:text-white'
                 }`}
               >
                 <Settings className="w-4 h-4 text-[#2EAF90]" />
@@ -227,7 +227,7 @@ export function LibrarianShell() {
 
               <button
                 onClick={() => signOut()}
-                className="w-full flex items-center space-x-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold text-red-300 hover:text-red-200 hover:bg-red-950/40 transition-all mt-1 cursor-pointer"
+                className="w-full flex items-center space-x-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold text-red-400 hover:text-red-300 hover:bg-red-950/40 transition-colors mt-1 cursor-pointer"
               >
                 <LogOut className="w-4 h-4" />
                 <span>{t('navLogout')}</span>

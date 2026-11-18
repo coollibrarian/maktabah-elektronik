@@ -11,31 +11,41 @@ export function DashboardGuide({ defaultOpen = false }: DashboardGuideProps = {}
   const [isOpen, setIsOpen] = useState(defaultOpen);
 
   return (
-    <div className="bg-[#0D3222] rounded-2xl p-3 sm:p-4 lg:p-5 text-white border border-[#2EAF90]/25 shadow-xs space-y-2.5 sm:space-y-3">
+    <div className="relative overflow-hidden bg-gradient-to-br from-[#0F3A28] via-[#0D3222] to-[#082116] rounded-2xl p-3 sm:p-4 lg:p-5 text-white border border-[#2EAF90]/35 shadow-[0_14px_28px_-12px_rgba(13,50,34,0.45),0_4px_0_0_#071E14,inset_0_1px_0_0_rgba(255,255,255,0.14)] transition-all duration-300 hover:border-[#2EAF90]/55 hover:shadow-[0_18px_34px_-12px_rgba(13,50,34,0.55),0_5px_0_0_#071E14,inset_0_1px_0_0_rgba(255,255,255,0.2)] space-y-2.5 sm:space-y-3 group">
+      {/* Subtle 3D Ambient Top Rim Light */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[#2EAF90]/60 to-transparent"
+      />
+
       {/* Header Guide */}
-      <div className="flex items-center justify-between cursor-pointer" onClick={() => setIsOpen(!isOpen)}>
+      <div
+        className="relative flex items-center justify-between cursor-pointer select-none"
+        onClick={() => setIsOpen(!isOpen)}
+      >
         <div className="flex items-center space-x-3">
-          <div className="w-9 h-9 rounded-xl bg-[#166554]/60 border border-[#2EAF90]/35 flex items-center justify-center text-[#2EAF90] shrink-0">
-            <ShieldCheck className="w-5 h-5" />
+          <div className="w-9 h-9 rounded-xl bg-gradient-to-b from-[#1A7460]/80 to-[#11483B]/90 border border-[#2EAF90]/45 shadow-[0_3px_0_0_rgba(7,30,20,0.65),inset_0_1px_0_0_rgba(255,255,255,0.2)] flex items-center justify-center text-[#2EAF90] shrink-0 transition-transform duration-200 group-hover:-translate-y-0.5 motion-reduce:transform-none">
+            <ShieldCheck className="w-5 h-5 drop-shadow-xs" />
           </div>
           <div>
-            <div className="flex items-center space-x-2">
+            <div className="flex items-center space-x-2 flex-wrap gap-y-1">
               <h3 className="text-sm sm:text-base font-bold font-serif tracking-tight text-white">
                 {isIndonesian ? 'Panduan Keamanan & Operasional Pustakawan' : 'Librarian Operational & Security Guide'}
               </h3>
-              <span className="px-2 py-0.5 rounded-md bg-[#2EAF90] text-[#166554] font-mono text-[9px] font-extrabold uppercase">
+              <span className="px-2 py-0.5 rounded-md bg-gradient-to-b from-[#36C1A0] to-[#269B7E] text-[#0B2D1F] font-mono text-[9px] font-extrabold uppercase shadow-[0_2px_0_0_#135446,inset_0_1px_0_0_rgba(255,255,255,0.45)]">
                 SOP Maktabah
               </span>
             </div>
-            <p className="text-[11px] text-amber-200/80 leading-tight mt-0.5">
+            <p className="text-[11px] text-amber-200/85 leading-tight mt-0.5">
               {isIndonesian ? 'Standar pengelolaan katalog, verifikasi DDC, dan tindakan administratif secara aman.' : 'Standard for safe catalog management, DDC verification, and admin actions.'}
             </p>
           </div>
         </div>
 
-        <button 
+        <button
           type="button"
-          className="p-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-[#2EAF90] transition-all cursor-pointer border border-white/10 shrink-0"
+          aria-expanded={isOpen}
+          className="p-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-[#2EAF90] transition-all duration-150 cursor-pointer border border-white/15 shrink-0 shadow-[0_2px_0_0_rgba(7,30,20,0.6),inset_0_1px_0_0_rgba(255,255,255,0.16)] active:translate-y-0.5 active:shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2EAF90]"
           aria-label={
             isOpen
               ? isIndonesian
@@ -52,10 +62,10 @@ export function DashboardGuide({ defaultOpen = false }: DashboardGuideProps = {}
 
       {/* Konten Panduan (Collapsible) */}
       {isOpen && (
-        <div className="pt-3 border-t border-white/15 space-y-3 text-xs text-white/85">
+        <div className="pt-3 border-t border-white/15 space-y-3 text-xs text-white/85 animate-slide-smooth">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             {/* Kolom 1: Pengelolaan Katalog Buku */}
-            <div className="p-3 rounded-xl bg-black/25 border border-[#2EAF90]/20 space-y-2">
+            <div className="p-3 rounded-xl bg-black/25 border border-[#2EAF90]/25 shadow-[inset_0_2px_6px_rgba(0,0,0,0.32),0_1px_0_rgba(255,255,255,0.06)] hover:border-[#2EAF90]/45 transition-colors space-y-2">
               <div className="flex items-center space-x-2 text-[#2EAF90] font-bold">
                 <BookOpen className="w-4 h-4 shrink-0" />
                 <span>
@@ -80,7 +90,7 @@ export function DashboardGuide({ defaultOpen = false }: DashboardGuideProps = {}
             </div>
 
             {/* Kolom 2: Verifikasi Klasifikasi DDC */}
-            <div className="p-3 rounded-xl bg-black/25 border border-[#2EAF90]/20 space-y-2">
+            <div className="p-3 rounded-xl bg-black/25 border border-[#2EAF90]/25 shadow-[inset_0_2px_6px_rgba(0,0,0,0.32),0_1px_0_rgba(255,255,255,0.06)] hover:border-[#2EAF90]/45 transition-colors space-y-2">
               <div className="flex items-center space-x-2 text-emerald-400 font-bold">
                 <CheckCircle className="w-4 h-4 shrink-0" />
                 <span>
@@ -103,7 +113,7 @@ export function DashboardGuide({ defaultOpen = false }: DashboardGuideProps = {}
             </div>
           </div>
 
-          <div className="p-3 rounded-xl bg-amber-950/40 border border-amber-500/30 flex items-start space-x-2.5 text-amber-200">
+          <div className="p-3 rounded-xl bg-amber-950/45 border border-amber-500/35 shadow-[inset_0_1px_4px_rgba(0,0,0,0.28),0_2px_0_rgba(0,0,0,0.2)] flex items-start space-x-2.5 text-amber-200">
             <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
             <div className="text-[11px] leading-relaxed">
               <strong className="font-bold block text-amber-300">

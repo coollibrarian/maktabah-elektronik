@@ -3,6 +3,7 @@ import { User, Session } from '@supabase/supabase-js';
 import { getSupabaseClient } from '../lib/supabase';
 import { Profile, UserRole } from '../types/database';
 import { sanitizePublicRole } from '../lib/auth-validation';
+import { hasBloatedAuthMetadata, purgeLegacyBloatedAuthMetadata } from '../lib/authHeaderGuard';
 import { clearAllFlipbookCache } from '../lib/flipbookPageCache';
 import { bookmarkService } from '../services/bookmarkService';
 import { clearLocalBookExtendedMetadataCache } from '../services/catalogService';
@@ -345,6 +346,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           initialSession.user.user_metadata
         );
         setProfile(p);
+        if (hasBloatedAuthMetadata(initialSession.user, initialSession.access_token)) {
+          void purgeLegacyBloatedAuthMetadata(supabase, initialSession.user, {
+            onBeforeClearLegacySnapshot: (snap) => {
+              try {
+                localStorage.setItem(
+                  `maktabah_streak_legacy_cloud_backup_${initialSession.user.id}`,
+                  JSON.stringify(snap)
+                );
+              } catch {}
+            }
+          });
+        }
         if (p && !isRecoveryCallback) {
           void startSessionMediaWarmup({
             userId: p.id,
@@ -376,6 +389,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             const sessionUser = currentSession.user;
             // Jalankan di macrotask terpisah di luar callback onAuthStateChange agar tidak bentrok dengan auth lock internal Supabase v2
             window.setTimeout(async () => {
+              if (hasBloatedAuthMetadata(sessionUser, currentSession.access_token)) {
+                void purgeLegacyBloatedAuthMetadata(supabase, sessionUser, {
+                  onBeforeClearLegacySnapshot: (snap) => {
+                    try {
+                      localStorage.setItem(
+                        `maktabah_streak_legacy_cloud_backup_${sessionUser.id}`,
+                        JSON.stringify(snap)
+                      );
+                    } catch {}
+                  }
+                });
+              }
               const p = await fetchProfile(
                 sessionUser.id,
                 sessionUser.email,

@@ -1,5 +1,9 @@
 import { getSupabaseClient } from '../lib/supabase';
 import { readingProgressService } from './readingProgressService';
+import {
+  hasBloatedAuthMetadata,
+  purgeLegacyBloatedAuthMetadata
+} from '../lib/authHeaderGuard';
 
 export interface MasteryTier {
   level: number;
@@ -1788,7 +1792,8 @@ class ReadingStreakService {
   }
 
   /**
-   * Mengambil Cloud Literacy Snapshot dari Supabase Auth user_metadata (jika ada)
+   * Mengambil Cloud Literacy Snapshot warisan dari local backup migrasi atau user_metadata lama (sekali pakai)
+   * lalu segera membersihkan payload besar dari user_metadata agar JWT tidak melebihi batas header HTTP.
    */
   public async fetchCloudLiteracySnapshot(userId: string): Promise<{
     dailySummaries?: Record<string, ReadingDailySummary>;
@@ -1798,6 +1803,19 @@ class ReadingStreakService {
     updatedAt?: string;
   } | null> {
     if (!userId || userId === 'guest' || userId === 'default_user' || userId === 'demo_user') return null;
+
+    // 1. Cek apakah AuthContext sudah mengamankan backup sementara sebelum membersihkan JWT
+    const backupKey = `${STORAGE_PREFIX}legacy_cloud_backup_${userId}`;
+    try {
+      const localBackup = localStorage.getItem(backupKey);
+      if (localBackup) {
+        const parsed = JSON.parse(localBackup);
+        if (parsed && typeof parsed === 'object') {
+          return parsed;
+        }
+      }
+    } catch {}
+
     const supabase = getSupabaseClient();
     if (!supabase) return null;
 
@@ -1806,6 +1824,11 @@ class ReadingStreakService {
       if (error || !data?.user || data.user.id !== userId) return null;
       const snap = data.user.user_metadata?.maktabah_literacy_v1;
       if (snap && typeof snap === 'object') {
+        try {
+          localStorage.setItem(backupKey, JSON.stringify(snap));
+        } catch {}
+        // Bersihkan maktabah_literacy_v1 dari user_metadata agar JWT kembali ramping
+        void purgeLegacyBloatedAuthMetadata(supabase, data.user);
         return snap;
       }
       return null;
@@ -1815,8 +1838,10 @@ class ReadingStreakService {
   }
 
   /**
-   * Menyimpan Cloud Literacy Snapshot ke Supabase Auth user_metadata agar 100% sinkron lintas perangkat
-   * (Mobile, Tablet, Laptop) bahkan jika perangkat berpindah jaringan.
+   * Sinkronisasi state membaca lintas perangkat sekarang menggunakan tabel relasional Supabase
+   * (`reading_sessions` dan `my_library`), TIDAK lagi menyimpan payload besar di Auth `user_metadata`
+   * karena seluruh `user_metadata` disematkan ke header JWT Authorization dan menyebabkan error
+   * "Exceeded maximum allowed HTTP header size" saat upload Storage.
    */
   public async syncCloudLiteracySnapshot(userId: string): Promise<void> {
     if (!userId || userId === 'guest' || userId === 'default_user' || userId === 'demo_user') return;
@@ -1824,30 +1849,18 @@ class ReadingStreakService {
     if (!supabase) return;
 
     try {
-      const summaries = this.getDailySummaries(userId);
-      const progressMap = readingProgressService.getAllProgress(userId);
-      const profile = this.getStreakProfile(userId);
-
-      // Simpan 90 hari terakhir ringkasan harian agar payload metadata tetap ringan & cepat
-      const sortedDates = Object.keys(summaries).sort().slice(-90);
-      const compactSummaries: Record<string, ReadingDailySummary> = {};
-      sortedDates.forEach(d => {
-        compactSummaries[d] = summaries[d];
-      });
-
-      const snapshot = {
-        dailySummaries: compactSummaries,
-        progressMap,
-        loginDates: (profile.loginDates || []).slice(-180),
-        xpPoints: profile.xpPoints || 0,
-        updatedAt: new Date().toISOString()
-      };
-
-      await supabase.auth.updateUser({
-        data: {
-          maktabah_literacy_v1: snapshot
-        }
-      });
+      const { data } = await supabase.auth.getSession();
+      const session = data?.session;
+      if (session?.user?.id === userId && hasBloatedAuthMetadata(session.user, session.access_token)) {
+        const backupKey = `${STORAGE_PREFIX}legacy_cloud_backup_${userId}`;
+        await purgeLegacyBloatedAuthMetadata(supabase, session.user, {
+          onBeforeClearLegacySnapshot: (snap) => {
+            try {
+              localStorage.setItem(backupKey, JSON.stringify(snap));
+            } catch {}
+          }
+        });
+      }
     } catch {
       // Abaikan jika offline
     }
