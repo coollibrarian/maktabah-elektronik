@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Book } from '../../types/database';
-import { getSyncCachedCoverUrl, resolveBookCoverSignedUrl } from '../common/BookCoverImage';
+import { getSyncCachedCoverUrl } from '../common/BookCoverImage';
+import { ensurePreloadedCoverUrl, isImagePreloaded } from '../../lib/mediaPreloadCache';
 
 export interface Librarian3DBookProps {
   book: Book;
@@ -120,8 +121,9 @@ export function Librarian3DBook({
   rankBadge
 }: Librarian3DBookProps) {
   const [isHovered, setIsHovered] = useState(false);
+  const initialCached = getSyncCachedCoverUrl(book.cover_path);
   const [coverUrl, setCoverUrl] = useState<string | null>(() =>
-    getSyncCachedCoverUrl(book.cover_path)
+    initialCached && isImagePreloaded(initialCached) ? initialCached : null
   );
   const [imageError, setImageError] = useState(false);
 
@@ -133,13 +135,13 @@ export function Librarian3DBook({
     }
 
     const cached = getSyncCachedCoverUrl(book.cover_path);
-    if (cached) {
+    if (cached && isImagePreloaded(cached)) {
       setCoverUrl(cached);
       return;
     }
 
     let isMounted = true;
-    resolveBookCoverSignedUrl(book.cover_path).then((url) => {
+    ensurePreloadedCoverUrl(book.cover_path).then((url) => {
       if (isMounted) {
         setCoverUrl(url);
       }
@@ -251,8 +253,8 @@ export function Librarian3DBook({
               <img
                 src={coverUrl!}
                 alt={book.title}
-                loading="lazy"
-                decoding="async"
+                loading="eager"
+                decoding={isImagePreloaded(coverUrl) ? 'sync' : 'async'}
                 onError={() => setImageError(true)}
                 className="w-full h-full object-fill select-none pointer-events-none"
                 style={{ borderRadius: '1px 3px 3px 1px' }}

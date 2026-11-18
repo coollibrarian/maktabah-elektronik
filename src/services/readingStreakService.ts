@@ -603,6 +603,120 @@ class ReadingStreakService {
   }
 
   /**
+   * Menghitung peringkat Maratib Al-Qurra' secara murni (read-only, tanpa mengubah localStorage)
+   * dari daftar baris reading_sessions milik pemustaka tertentu.
+   */
+  public computeRankFromSessionRows(sessionRows: any[] = []): {
+    currentStreak: number;
+    tier: MasteryTier;
+    totalQualifiedDays: number;
+  } {
+    if (!Array.isArray(sessionRows) || sessionRows.length === 0) {
+      return {
+        currentStreak: 0,
+        tier: MAKTABAH_MASTERY_TIERS[0],
+        totalQualifiedDays: 0
+      };
+    }
+
+    const todayStr = this.getTodayDateStr();
+    const dailySecondsMap: Record<string, number> = {};
+
+    sessionRows.forEach((row: any) => {
+      if (!row?.created_at) return;
+      // Abaikan buku yang sudah diarsipkan, tidak published, atau dihapus jika relasi book disertakan
+      if ('book' in row && row.book === null) return;
+      if (row.book) {
+        if (row.book.status && row.book.status !== 'published') return;
+        if (row.book.deleted_at) return;
+      }
+
+      const dateStr = this.toWibDateStr(row.created_at);
+      if (!dateStr) return;
+
+      const rawSeconds = Number(row.duration_seconds) || 0;
+      const rawMinutes = Number(row.duration_minutes) || 0;
+      const addedSeconds = rawSeconds > 0 ? rawSeconds : Math.round(rawMinutes * 60);
+      if (addedSeconds <= 0) return;
+
+      dailySecondsMap[dateStr] = (dailySecondsMap[dateStr] || 0) + addedSeconds;
+    });
+
+    const tempSummaries: Record<string, ReadingDailySummary> = {};
+    let totalQualifiedDays = 0;
+
+    Object.entries(dailySecondsMap).forEach(([dateStr, totalSeconds]) => {
+      const totalMinutes = Math.floor(totalSeconds / 60);
+      const { minSeconds, minMinutes } = this.getStreakRequirementForDate(dateStr, null, todayStr);
+      const isLegacyDay = dateStr < todayStr;
+      const isQualified = totalSeconds >= minSeconds || totalMinutes >= minMinutes;
+      if (isQualified) totalQualifiedDays += 1;
+
+      tempSummaries[dateStr] = {
+        dateStr,
+        totalMinutes,
+        totalSeconds,
+        totalPages: 0,
+        booksRead: [],
+        ddcCodes: [],
+        requiredMinutes: isLegacyDay ? LEGACY_STREAK_TARGET_MINUTES : CURRENT_STREAK_TARGET_MINUTES,
+        isQualified,
+        isTargetMet: totalMinutes >= CURRENT_STREAK_TARGET_MINUTES
+      };
+    });
+
+    const { currentStreak } = this.calculateDeterministicStreak('__readonly_rank__', tempSummaries);
+    return {
+      currentStreak,
+      tier: this.getMasteryTier(currentStreak),
+      totalQualifiedDays
+    };
+  }
+
+  /**
+   * Mengambil dan menghitung peringkat (Rank) aktual milik anggota dari tabel reading_sessions Supabase
+   * secara read-only (khusus tampilan detail profil di direktori pustakawan).
+   */
+  public async fetchMemberRankFromSupabase(memberId: string): Promise<{
+    currentStreak: number;
+    tier: MasteryTier;
+    totalQualifiedDays: number;
+  }> {
+    const fallback = {
+      currentStreak: 0,
+      tier: MAKTABAH_MASTERY_TIERS[0],
+      totalQualifiedDays: 0
+    };
+
+    const supabase = getSupabaseClient();
+    if (!supabase || !memberId || memberId === 'guest') {
+      return fallback;
+    }
+
+    try {
+      const { data, error } = await supabase
+        .from('reading_sessions')
+        .select(`
+          id,
+          book_id,
+          duration_minutes,
+          duration_seconds,
+          created_at,
+          book:books (id, status, deleted_at)
+        `)
+        .eq('user_id', memberId);
+
+      if (error || !Array.isArray(data)) {
+        return fallback;
+      }
+
+      return this.computeRankFromSessionRows(data);
+    } catch {
+      return fallback;
+    }
+  }
+
+  /**
    * Mengambil riwayat ringkasan harian membaca (untuk heatmap & kalender)
    */
   public getDailySummaries(userId: string = 'default_user'): Record<string, ReadingDailySummary> {

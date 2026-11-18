@@ -1,8 +1,9 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Book } from '../../types/database';
 import { Bookmark, Check, Heart } from 'lucide-react';
 import { useLanguage } from '../../contexts/LanguageContext';
-import { BookCoverImage } from './BookCoverImage';
+import { BookCoverImage, getSyncCachedCoverUrl } from './BookCoverImage';
+import { getPreferBlobUrl, isImagePreloaded } from '../../lib/mediaPreloadCache';
 
 interface Book3DCardProps {
   book: Book;
@@ -31,6 +32,17 @@ export function Book3DCard({
   const { t } = useLanguage();
   const [imgFailed, setImgFailed] = useState(false);
 
+  const syncCached = getSyncCachedCoverUrl(book.cover_path);
+  const preferredPropUrl = getPreferBlobUrl(coverUrl);
+  const effectiveCoverUrl =
+    (syncCached && syncCached.startsWith('blob:'))
+      ? syncCached
+      : (preferredPropUrl || syncCached);
+
+  useEffect(() => {
+    setImgFailed(false);
+  }, [book.id, effectiveCoverUrl]);
+
   const categoryName = book.category?.name || t('catalogGeneral');
   const pubYear = book.publication_year || 2026;
   const ddcCode = book.ddc_number || '297';
@@ -50,11 +62,12 @@ export function Book3DCard({
     >
       {/* Cover Frame 3:4 */}
       <div className="relative w-full aspect-[3/4] rounded-xl overflow-hidden bg-[#FAF7F0] border border-[#2EAF90]/15 mb-2.5 shrink-0">
-        {coverUrl && !imgFailed ? (
+        {effectiveCoverUrl && isImagePreloaded(effectiveCoverUrl) && !imgFailed ? (
           <img
-            src={coverUrl}
+            src={effectiveCoverUrl}
             alt={book.title}
-            loading="lazy"
+            loading="eager"
+            decoding="sync"
             onError={() => setImgFailed(true)}
             className="w-full h-full object-cover transition-transform duration-200 group-hover:scale-[1.02]"
           />

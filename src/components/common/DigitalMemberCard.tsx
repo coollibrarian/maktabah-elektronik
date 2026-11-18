@@ -2,9 +2,13 @@ import React, { useEffect, useState } from 'react';
 import { BookOpen, Check, ShieldCheck } from 'lucide-react';
 import { formatMemberNumber, generateMemberQrCode } from '../../services/memberCardService';
 import { Profile } from '../../types/database';
-import { getSupabaseClient } from '../../lib/supabase';
 import { useLanguage } from '../../contexts/LanguageContext';
 import { MaktabahLogo } from './MaktabahLogo';
+import {
+  ensurePreloadedAvatarUrl,
+  getSyncCachedAvatarUrl,
+  isImagePreloaded
+} from '../../lib/mediaPreloadCache';
 
 interface DigitalMemberCardProps {
   profile: Profile | null;
@@ -16,7 +20,10 @@ export function DigitalMemberCard({ profile, cardId = 'digital-member-card', cla
   const { language } = useLanguage();
   const isEn = language === 'en';
   const [qrDataUrl, setQrDataUrl] = useState<string>('');
-  const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
+  const [avatarUrl, setAvatarUrl] = useState<string | null>(() => {
+    const cached = getSyncCachedAvatarUrl(profile?.avatar_path);
+    return cached && isImagePreloaded(cached) ? cached : null;
+  });
 
   const memberNumber = formatMemberNumber({
     role: profile?.role,
@@ -45,29 +52,30 @@ export function DigitalMemberCard({ profile, cardId = 'digital-member-card', cla
     };
   }, [memberNumber, displayName, email, isLibrarian, isEn]);
 
-  // Load avatar signed url if available
+  // Load avatar via RAM preloaded blob cache if available
   useEffect(() => {
     let isMounted = true;
-    const loadAvatar = async () => {
-      if (!profile?.avatar_path) {
-        setAvatarUrl(null);
-        return;
-      }
-      try {
-        const supabase = getSupabaseClient();
-        if (!supabase) return;
-        const { data } = await supabase.storage
-          .from('avatars')
-          .createSignedUrl(profile.avatar_path, 3600);
-        if (isMounted && data?.signedUrl) {
-          setAvatarUrl(data.signedUrl);
-        }
-      } catch {
-        if (isMounted) setAvatarUrl(null);
-      }
-    };
+    if (!profile?.avatar_path) {
+      setAvatarUrl(null);
+      return;
+    }
 
-    loadAvatar();
+    const cached = getSyncCachedAvatarUrl(profile.avatar_path);
+    if (cached && isImagePreloaded(cached)) {
+      setAvatarUrl(cached);
+      return;
+    }
+
+    ensurePreloadedAvatarUrl(profile.avatar_path)
+      .then((url) => {
+        if (isMounted) {
+          setAvatarUrl(url);
+        }
+      })
+      .catch(() => {
+        if (isMounted) setAvatarUrl(null);
+      });
+
     return () => {
       isMounted = false;
     };
@@ -145,7 +153,9 @@ export function DigitalMemberCard({ profile, cardId = 'digital-member-card', cla
               <img
                 src={avatarUrl}
                 alt={displayName}
-                crossOrigin="anonymous"
+                crossOrigin={avatarUrl.startsWith('blob:') ? undefined : 'anonymous'}
+                loading="eager"
+                decoding={isImagePreloaded(avatarUrl) ? 'sync' : 'async'}
                 className="w-full h-full object-cover"
               />
             ) : (

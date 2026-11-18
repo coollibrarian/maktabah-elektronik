@@ -21,6 +21,7 @@ import { Librarian3DBook } from './Librarian3DBook';
 import { featuredBooksService } from '../../services/featuredBooksService';
 import { PdfReaderModal } from '../reader/PdfReaderModal';
 import { CoverPreviewModal } from './CoverPreviewModal';
+import { batchResolveBookCoverUrls } from '../../lib/mediaPreloadCache';
 
 interface DashboardOverviewProps {
   onNavigateToTab: (tab: 'books' | 'categories' | 'members' | 'ddc' | 'activity') => void;
@@ -104,6 +105,7 @@ export function DashboardOverview({ onNavigateToTab }: DashboardOverviewProps) {
         const loadedBooks = shelfBooksRes.data as Book[];
         setCatalogBooks(loadedBooks);
         setFeaturedBookIds(featuredBooksService.syncValidFeaturedBooks(loadedBooks));
+        void batchResolveBookCoverUrls(loadedBooks.slice(0, 20).map((b) => b.cover_path));
       }
     } finally {
       setLoading(false);

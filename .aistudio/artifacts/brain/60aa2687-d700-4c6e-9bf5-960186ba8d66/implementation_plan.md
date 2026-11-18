@@ -1,110 +1,130 @@
-# Pembaruan Status Direktori Pemustaka: Real-Time Online & Waktu Terakhir Aktif
+# Rencana Perbaikan Render Cover Buku & Profil Member Saat Login (Preloading & Batch Media Pipeline)
 
-Rencana ini mengubah indikator status statis **"Aktif" / "Active"** pada seluruh tampilan *Registered Member Directory* (tabel desktop, kartu mobile/tablet, dan modal detail pemustaka) menjadi status kehadiran **real-time**: menampilkan **Online** ketika pemustaka sedang aktif masuk dalam sesi aplikasi, dan menampilkan **waktu terakhir aktif / terakhir login** secara otomatis ketika pemustaka sedang tidak aktif (*offline*). Seluruh mekanisme dirancang sepenuhnya di atas arsitektur tunggal **Supabase** (Realtime Presence + PostgreSQL) tanpa menambahkan layanan backend pihak ketiga.
+Ya, **hal ini sangat bisa dilakukan**—bahkan sangat efektif pada arsitektur Maktabah Elektronik saat ini karena terdapat jendela waktu saat pengguna baru masuk (*login transition*) yang sebelumnya belum dimanfaatkan untuk memuat katalog, profil anggota, *signed URL*, dan aset gambar. Rencana ini menghilangkan jeda *spinner* satu per satu sehingga cover buku dan avatar langsung tampil instan begitu halaman utama terbuka.
 
-## User Review & Critical Decisions
+---
+
+### Keputusan & Batasan Penting (Review Pemilik Proyek)
 
 > [!IMPORTANT]
-> Mohon tinjau tiga keputusan berikut sebelum eksekusi dimulai, terutama terkait perubahan skema database live di Supabase:
+> Perubahan ini tetap menjaga penuh aturan keamanan **Authentication Gate** dan **Private Storage**: tidak ada bucket yang dijadikan *public*, tidak ada *signed URL* yang disimpan ke database maupun `localStorage`, dan seluruh *cache* memori dibersihkan otomatis saat *logout* atau sesi berakhir.
 
-- **1. Perubahan Skema Database (SQL Migration Aditif)**:
-  - Agar waktu terakhir aktif tersimpan permanen di seluruh perangkat dan tidak hilang saat tidak ada pengguna yang online, diperlukan penambahan kolom baru `last_seen_at` (`TIMESTAMPTZ`, nullable) pada tabel profil pengguna beserta fungsi RPC server-side (`touch_last_seen`) yang hanya memperbarui waktu milik pengguna yang sedang login (`auth.uid()`) memakai waktu server (`NOW()`).
-  - **Catatan Kebijakan Database**: Saat tahap eksekusi disetujui nanti, file migrasi SQL akan disiapkan secara terstruktur, namun **tidak akan otomatis mengubah database live** sebelum Anda menjalankannya di Supabase SQL Editor (atau memberi persetujuan eksplisit). Sebelum migrasi dijalankan, status `Online` tetap bekerja melalui Realtime Presence, sedangkan kolom `last_seen_at` akan memerlukan kolom database tersebut agar riwayat offline tampil penuh.
-- **2. Data Historis Pemustaka yang Sudah Ada (Backfill Opsional)**:
-  - **Rekomendasi**: Sertakan langkah *backfill* satu kali yang aman di migrasi SQL untuk mengisi `last_seen_at` dari data waktu login terakhir autentikasi Supabase yang sudah tercatat bagi anggota lama, sedangkan akun yang benar-benar belum pernah login (`NULL`) akan menampilkan **"Belum pernah login"** / **"Never logged in"**.
-  - *Alternatif*: Biarkan seluruh akun lama bernilai `NULL` hingga mereka login kembali setelah fitur ini dirilis.
-- **3. Perilaku Multi-Tab & Idle Lock**:
-  - **Rekomendasi**: Kehadiran `Online` dikelompokkan berdasarkan ID pengguna pada saluran *Realtime Presence*. Jika pemustaka membuka dua tab lalu menutup salah satunya, statusnya tetap `Online` hingga seluruh tab aktif ditutup, sesi dikunci (*auto-lock* idle), atau pemustaka menekan **Logout**. Saat terputus, status otomatis bergeser menjadi *"Terakhir aktif baru saja"* → *"Terakhir aktif X menit lalu"*.
+- **Keputusan 1 — Cakupan *Preload* Buku Saat Login (Disarankan: Bertahap Terpaginasi)**
+  - *Rekomendasi Default*: Saat login, sistem memprioritaskan muat instan seluruh buku yang tampil pada **halaman awal *Discover***, buku **Sedang Dibaca**, ***My Library***, ***Favourites***, serta melakukan *prefetch* latar belakang halaman-halaman katalog berikutnya secara berurutan (hingga ambang aman per sesi, lalu tetap memakai paginasi server untuk halaman jauh bila kelak katalog mencapai ratusan/ribuan buku).
+  - *Alasan*: Menjaga waktu siap instan untuk puluhan hingga seratusan buku pertama tanpa membebani kuota bandwidth/egress Supabase Free apabila koleksi tumbuh sangat besar di masa depan.
+- **Keputusan 2 — Pemisahan Alur Menurut Peran (*Role*)**
+  - Untuk **Pemustaka (`member`)**: Fokus *warmup* pada avatar diri sendiri, katalog *Discover*, *Continue Reading*, *My Library*, *Favourites*, dan *Categories*.
+  - Untuk **Pustakawan (`librarian`)**: Fokus *warmup* pada avatar diri sendiri, halaman pertama *Book Management*, daftar kategori, serta halaman pertama *Registered Member Directory* (termasuk seluruh foto profil/avatar anggota yang tampil).
 
 ---
 
-## 1. Overview & Core Concept
+### 1. Akar Masalah Saat Ini & Nilai Tambah
 
-- **What It Does**:
-  - Mengganti label statis `Active` / `Aktif` di *Registered Member Directory* dengan status kehadiran dinamis dua lapis:
-    1. **Saat Aktif (Real-Time)**: Menampilkan indikator **Online** secara langsung tanpa perlu memuat ulang halaman (*live sync* ketika pemustaka masuk, keluar, atau menutup peramban).
-    2. **Saat Tidak Aktif (Offline)**: Menampilkan informasi kapan pemustaka terakhir kali aktif/login dalam format ringkas yang mudah dipindai (misalnya *"Terakhir aktif 5 menit lalu"*, *"Terakhir aktif Kemarin, 14:20"*, atau *"Belum pernah login"*), disertai tanggal dan jam lengkap saat kursor diarahkan (*tooltip*).
-- **Target Audience / Persona**: Pustakawan (*Librarian*) yang memantau keaktifan pemustaka di direktori anggota dari desktop, tablet, maupun ponsel.
-- **Key Value**: Memberikan visibilitas nyata terhadap aktivitas pemustaka yang sedang mengakses perpustakaan digital sekaligus menjaga akurasi histori kapan terakhir seorang anggota tercatat aktif.
+Mengapa saat ini cover buku dan foto profil member masih terlihat memuat ulang (*spinner* berputar) setelah login:
 
----
-
-## 2. User Experience & Visual Design
-
-- **Key User Flows**:
-  1. **Pemustaka Masuk ke Aplikasi**:
-     - Begitu sesi pemustaka terverifikasi, aplikasi mencatat jejak waktu aktif ke server dan mendaftarkan sesi ke saluran *Realtime Presence*.
-     - Pada layar Pustakawan yang sedang membuka *Registered Member Directory*, status pemustaka tersebut seketika berubah menjadi **Online** tanpa tombol refresh.
-  2. **Pemustaka Aktif Membaca / Berpindah Halaman**:
-     - Selama tab aktif digunakan, pembaruan waktu aktif berjalan berkala secara senyap (*throttled heartbeat*, misalnya tiap ~60 detik dan saat tab kembali aktif) sehingga catatan *last seen* tetap akurat bila koneksi terputus mendadak.
-  3. **Pemustaka Logout, Sesi Terkunci, atau Menutup Browser**:
-     - Sinyal *Presence* dilepas saat logout atau otomatis putus ketika koneksi WebSocket berakhir.
-     - Direktori Pustakawan langsung memperbarui status anggota tersebut dari **Online** menjadi **Terakhir aktif baru saja**, lalu penghitung waktu relatif di antarmuka terus memperbarui labelnya (*1 menit lalu*, *5 menit lalu*, dan seterusnya) setiap menit secara halus.
-  4. **Konsistensi di Seluruh Tampilan Direktori**:
-     - **Tabel Desktop**: Kolom *Status* menggantikan `Active` dengan badge ringkas `Online` atau teks bersih waktu terakhir aktif dengan angka sejajar (`tabular-nums`).
-     - **Kartu Mobile & Tablet**: Area status pada setiap kartu pemustaka menampilkan status real-time yang sama dengan tata letak tetap ringkas dan tidak melebar.
-     - **Modal Detail Pemustaka**: Menampilkan status kehadiran langsung beserta tanggal dan waktu lengkap terakhir aktif.
-
-- **Visual Identity & Theme**:
-  - Mempertahankan penuh palet Maktabah Elektronik (`#0D3222`, `#166554`, `#2EAF90`, `#FAF7F0`) dan mendukung penuh pergantian bahasa **ID / EN**.
-  - **Aturan Visual Status**:
-    - **Online**: Titik hijau zamrud hidup (*emerald pulse dot* — khusus dibatasi untuk status koneksi real-time nyata) disertai teks tebal **Online** berwarna hijau Maktabah.
-    - **Offline (`Last seen`)**: Ikon jam minimalis netral (`slate/muted`) + teks terpotong rapi seperti *"Terakhir aktif 12 menit lalu"* (ID) / *"Last seen 12m ago"* (EN) dengan *tooltip* berisi stempel waktu penuh (mis. `17 Nov 2026, 14:22 WIB`).
-    - **Belum Pernah Login**: Teks netral redup *"Belum pernah login"* / *"Never logged in"*.
-  - Menghindari penambahan *pill* dekoratif berlebihan agar tabel tetap tenang, mudah dibaca, dan proporsional seperti tampilan saat ini.
+1. **Transisi Login Memblokir Pemuatan Data:** Selama animasi pembukaan buku berdurasi ~10 detik berlangsung, area kerja Pemustaka dan Pustakawan belum dipasang (*mounted*). Akibatnya, kueri daftar buku, daftar member, pembuatan *signed URL*, dan unduhan gambar baru dimulai *setelah* animasi selesai.
+2. **Permintaan *Signed URL* Satu per Satu (*N+1 Roundtrip*):** Setiap kartu buku dan komponen avatar meminta *signed URL* sendiri-sendiri ke Supabase Storage, bukan dalam satu paket *batch*. Jika ada 20–40 cover dan avatar, browser harus menunggu puluhan permintaan jaringan terpisah.
+3. **Unduhan & Dekode Piksel Tertunda (`loading="lazy"`):** Meski *signed URL* sudah diterima, browser menunda pengunduhan dan dekode gambar hingga elemen `<img>` benar-benar masuk ke layar (termasuk saat berpindah tab *Discover* → *My Library* → *Favourites* atau membuka *Members*).
+4. **Cache Avatar Belum Terintegrasi:** Cache avatar belum memiliki deduplikasi permintaan yang sedang berjalan (*in-flight deduplication*), belum mendukung *batch signing*, dan belum dibersihkan terpadu saat *logout*.
 
 ---
 
-## 3. Key Product Decisions & Trade-Offs
+### 2. Pengalaman Pengguna & Perilaku Antarmuka
 
-- **Keputusan 1: Kombinasi Supabase Realtime Presence + Kolom `last_seen_at` (Dua Lapis)**
-  - *Pendekatan Terpilih*: Menggunakan **Supabase Realtime Presence** untuk status `Online` detik-demi-detik dan kolom **`last_seen_at` di PostgreSQL** untuk status *last seen* saat *offline*.
-  - *Alasan*: Mengandalkan tabel database saja (*polling* selisih 2–5 menit) sering telat mendeteksi pengguna yang sudah menutup browser dan membebani kueri berulang. Sebaliknya, mengandalkan *Presence* saja tidak bisa mengingat kapan pengguna *offline* terakhir login kemarin. Menggabungkan keduanya memberi akurasi instan tanpa beban database berlebih.
-  - *Alternatif yang Ditolak*: Simulasi status online berbasis perkiraan lokal atau polling tabel setiap 5 detik. Ditolak karena boros kueri dan kurang akurat saat pengguna menutup tab mendadak.
+#### Alur Utama Setelah Perbaikan
+1. **Pengguna Login (Email/Password atau Google OAuth):**
+   - Sesi tervalidasi dan transisi pembukaan buku mulai berjalan (atau *session restore* langsung masuk).
+   - **Di latar belakang secara paralel**, mesin *Session Media Warmup* langsung bekerja: mengambil data buku/profil sesuai peran, membuat *signed URL* dalam satu panggilan *batch*, lalu mengunduh & mendekode piksel gambar ke cache HTTP/memori browser.
+2. **Masuk ke Area Pemustaka / Pustakawan:**
+   - **Avatar pengguna** di sidebar/header dan pengaturan sudah siap tanpa *spinner*.
+   - **Dashboard, Discover, Continue Reading, My Library, Favourites, dan Book Management:** Cover buku langsung tampil utuh pada *frame* pertama tanpa kedipan ikon loading.
+   - **Registered Member Directory (Pustakawan):** Foto profil member pada daftar langsung muncul instan sejak halaman dibuka.
+3. **Perpindahan Halaman / Filter / Ganti Foto:**
+   - Ketika pengguna berpindah ke halaman paginasi berikutnya, grup cover halaman baru juga langsung di-*batch sign* dan di-*preload*.
+   - Ketika foto profil atau cover buku diperbarui/diganti, cache *path* terkait diinvalidasi seketika agar gambar baru langsung menggantikan yang lama.
+4. **Logout / Auto-Lock / Session Expiry:**
+   - Seluruh cache *signed URL* (cover, avatar, maupun snapshot *prefetch* katalog sesi) langsung dihapus bersih dari memori agar tidak ada sisa data privat antar pengguna di perangkat yang sama.
 
-- **Keputusan 2: Pembaruan `last_seen_at` Melalui RPC Server-Side dengan `NOW()`**
-  - *Pendekatan Terpilih*: Menyediakan fungsi database terkurung (*SECURITY DEFINER* dengan `search_path` aman, khusus peran terautentikasi) yang otomatis memakai `auth.uid()` dan jam server `NOW()` untuk mencatat `last_seen_at`, serta tidak memicu perubahan palsu pada data sensitif peran/identitas.
-  - *Alasan*: Mencegah manipulasi stempel waktu dari browser klien, menghindari kegagalan izin RLS apabila pembaruan kolom profil diperketat di masa depan, serta menjaga integritas catatan audit.
-
-- **Keputusan 3: Tetap Menghormati Kebijakan Keamanan Katalog Privat**
-  - *Pendekatan Terpilih*: Saluran *Presence* dan pencatatan waktu aktif hanya diinisialisasi setelah autentikasi berhasil (`session` valid). Pengunjung anonim sebelum login tidak pernah terhubung ke saluran direktori maupun membaca data kehadiran anggota.
-  - *Alasan*: Seluruh data pemustaka wajib tetap tertutup bagi pengunjung anonim sesuai aturan gerbang autentikasi dan RLS proyek.
+#### Detail Visual & Kondisi Antarmuka
+- **Mempertahankan Tata Letak & Identitas Visual Maktabah:** Tidak mengubah struktur grid, palet warna (*Light / Brown / Dark*), kartu 3D, maupun aturan *Authentication Gate*.
+- **State Transisi yang Halus:** Kartu yang gambarnya sudah selesai di-*preload* tidak menampilkan *spinner* maupun efek *fade-in* lambat; bagi gambar tanpa `cover_path` atau yang gagal diakses, tetap langsung menampilkan sampul hardcover klasik/inisial nama tanpa jeda loading.
 
 ---
 
-## 4. Technical Architecture & Data Strategy *(Technical Reference)*
+### 3. Keputusan Teknis Utama & Pertimbangannya
+
+- **Keputusan 1 — *Batch Signed URL* (`createSignedUrls`) Menggantikan Pemanggilan Satuan**
+  - *Pendekatan*: Menambahkan fungsi *batch signing* untuk bucket `book-covers` dan `avatars` dengan batas *chunk* aman (mis. 50 path per request) dan fallback ke pemanggilan individual hanya jika salah satu path gagal.
+  - *Alasan*: Mengurangi 20–50 request jaringan paralel saat login menjadi cukup **1–2 HTTP request** per bucket, mempercepat waktu tampil drastis serta menghindari *throttling* koneksi browser.
+  - *Alternatif yang ditolak*: Menjadikan bucket Storage sebagai *public* ditolak karena melanggar persyaratan keamanan bahwa seluruh aset buku dan profil wajib privat di balik autentikasi.
+
+- **Keputusan 2 — *Browser Image Decode Warmup* (`Image` + `decode()`) dengan Batas Konkurensi**
+  - *Pendekatan*: Setelah *signed URL* tersedia di cache RAM, antrean *preloader* mengunduh gambar hingga batas konkurensi aman (mis. 6 gambar bersamaan) dan memanggil `decode()` secara *best-effort* sebelum UI utama tampil.
+  - *Alasan*: Menjamin tidak hanya URL-nya yang siap, tetapi berkas gambar juga sudah berada di cache browser dan siap dilukis (*paint-ready*) ketika komponen di-*mount*.
+
+- **Keputusan 3 — *Warmup* Paralel Saat Login + *Prefetch* Katalog Tanpa Mengorbankan Skalabilitas**
+  - *Pendekatan*: Menyimpan hasil kueri awal (*books*, *categories*, *collections*, *members*) di cache memori terikat `userId` selama sesi aktif, lalu komponen *shell* langsung memakai snapshot tersebut secara sinkron saat *mount* sembari tetap menyinkronkan pembaruan terbaru di latar belakang.
+  - *Alasan*: Memanfaatkan penuh waktu transisi login sehingga ketika pengguna masuk ke ruang baca atau dashboard, data dan cover buku tidak perlu dimulai dari nol.
+
+---
+
+### 4. Arsitektur Teknis & Alur Data *(Referensi Teknis)*
+
+#### Perbandingan Alur Lama vs Alur Baru
 
 ```
-┌─────────────────────────────────────────────────────────────────────────┐
-│  Sesi Pengguna Terautentikasi (Auth Provider)                           │
-│  • Login / Resume Tab  ──▶ Join & Track Supabase Realtime Presence      │
-│  • Heartbeat Terbatas  ──▶ Panggil RPC touch_last_seen() (~60 detik)    │
-│  • Logout / Idle Lock / Close Tab ──▶ Untrack Presence & Flush LastSeen │
-└───────────────────────────────┬─────────────────────────────────────────┘
-                                │
-          ┌─────────────────────┴─────────────────────┐
-          ▼                                           ▼
-┌───────────────────────────────────┐ ┌───────────────────────────────────┐
-│  Supabase Realtime Channel        │ │  PostgreSQL: public.profiles      │
-│  (Presence: maktabah:online)      │ │  + last_seen_at TIMESTAMPTZ       │
-│  • Deteksi join/leave real-time   │ │  + RPC touch_last_seen() [NOW()]  │
-│  • Terkelompok per user_id        │ │  + Realtime UPDATE event / sync   │
-└─────────────────┬─────────────────┘ └─────────────────┬─────────────────┘
-                  │                                     │
-                  └──────────────────┬──────────────────┘
-                                     ▼
-┌─────────────────────────────────────────────────────────────────────────┐
-│  Direktori Pemustaka (Halaman Pustakawan)                               │
-│  • Gabungkan live onlineUserIds + member.last_seen_at                   │
-│  • Jika ada di onlineUserIds  ──▶ Status: Online (dot hijau live)       │
-│  • Jika offline & ada waktu   ──▶ Status: Terakhir aktif [relatif]      │
-│  • Jika offline & null        ──▶ Status: Belum pernah login            │
-│  • Timer UI tiap 30–60 detik memperbarui teks relatif ("X menit lalu")  │
-│  • Render seragam di Kartu Mobile, Tabel Desktop, dan Modal Detail      │
-└─────────────────────────────────────────────────────────────────────────┘
+SEBELUM (Sekuensial & N+1):
+┌─────────┐   ~10 dtk   ┌──────────────┐   Fetch N   ┌────────────────┐   Lazy <img>   ┌──────────────┐
+│  Login  │ ──────────▶ │ Shell Mount  │ ──────────▶ │ N× createSigned│ ─────────────▶ │ Download per │
+│ Berhasil│  (Kosong)   │ & Query Buku │             │ Url (Terpisah) │  (Saat Scroll) │ Komponen     │
+└─────────┘             └──────────────┘             └────────────────┘                └──────────────┘
+
+SESUDAH (Paralel Saat Transisi Login + Batch + Pre-Decode):
+┌─────────┐             ┌─────────────────────────────────────────────────────────────┐
+│  Login  │ ──┬───────▶ │ Transisi Animasi Buku (~10 dtk) / Pemulihan Sesi            │
+│ Berhasil│   │         └─────────────────────────────────────────────────────────────┘
+└─────────┘   │
+              │ (Berjalan Paralel Segera Setelah Sesi Sah)
+              ▼
+┌─────────────────────────────────────────────────────────────────────────────────────┐
+│ Session Media Warmup Orchestrator (Terikat userId & Role)                           │
+│  ├─ 1. Ambil Profil Sendiri + Katalog/Koleksi/Kategori (atau Books & Members)       │
+│  ├─ 2. Batch Signed URLs per Bucket: createSignedUrls('book-covers') & ('avatars')  │
+│  ├─ 3. Isi Cache RAM Sinkron (Cover Cache, Avatar Cache, Catalog Prefetch Cache)    │
+│  └─ 4. Preload & Decode Gambar ke Browser Cache (Konkurensi Terbatas, Max 6)        │
+└─────────────────────────────────────────────────────────────────────────────────────┘
+              │
+              ▼
+┌─────────────────────────────────────────────────────────────────────────────────────┐
+│ Shell Mount (Member / Librarian): Baca Cache Sinkron → Gambar & Buku Langsung Tampil │
+└─────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
-- **Alur Data & Pengujian yang Direncanakan**:
-  - **Layanan Kehadiran Terpusat**: Modul khusus akan mengelola penyambungan kanal *Presence*, pembersihan saat logout/session habis, serta pemformat waktu relatif dwibahasa (`ID`/`EN`) dengan penanganan zona waktu yang konsisten.
-  - **Sinkronisasi Tabel & Pemutakhiran UI**: Saat halaman direktori terbuka, pustakawan menerima pembaruan *Presence* (`sync`, `join`, `leave`) dan pembaruan profil secara langsung, serta memiliki *fallback* aman apabila jaringan *WebSocket* sempat terputus.
-  - **Rencana Verifikasi**: Setelah implementasi dan migrasi dijalankan, pengujian akan mencakup unit test pemformat waktu relatif & resolusi status (`online` vs `last_seen_at` vs `null`), pemeriksaan `npm run build` dan `lint`, serta uji alur nyata login–buka direktori–tutup sesi.
+#### Pemetaan Komponen, State & Siklus Cache
+
+```
+┌───────────────────────────┐     ┌──────────────────────────────────┐
+│ Auth Lifecycle            │────▶│ Session Media Warmup             │
+│ (SignIn / Restore / Out)  │     │ - Triggered only when user!=null │
+└───────────────────────────┘     │ - Cleared totally on signOut     │
+                                  └───────────────┬──────────────────┘
+                                                  │ populates
+          ┌───────────────────────────────────────┼───────────────────────────────────────┐
+          ▼                                       ▼                                       ▼
+┌──────────────────────┐              ┌───────────────────────┐               ┌──────────────────────┐
+│ Cover Signed Cache   │              │ Avatar Signed Cache   │               │ Prefetch Data Cache  │
+│ + In-Flight Dedup    │              │ + In-Flight Dedup     │               │ (Per userId & Role)  │
+└─────────┬────────────┘              └──────────┬────────────┘               └──────────┬───────────┘
+          │ sync read                            │ sync read                             │ hydrate
+          ▼                                      ▼                                       ▼
+┌──────────────────────┐              ┌───────────────────────┐               ┌──────────────────────┐
+│ Kartu Buku & Reader  │              │ Komponen Avatar UI    │               │ Shell & Direktori    │
+│ Thumbnails           │              │ (Sidebar/Settings/    │               │ Member / Buku        │
+│ (Zero-Spinner Render)│              │  Member Directory)    │               │ (Instant Initial UI) │
+└──────────────────────┘              └───────────────────────┘               └──────────────────────┘
+```
+
+#### Penanganan Kondisi Khusus & Keamanan
+- **Kedaluwarsa *Signed URL* (TTL):** *Signed URL* disimpan di RAM dengan masa berlaku ~50 menit (dari TTL server 60 menit). Apabila suatu gambar mengalami `onError` akibat token kadaluarsa atau terputus sementara, komponen otomatis menghapus entri cache path tersebut dan melakukan *re-sign* ulang satu kali secara senyap.
+- **Anti Kebocoran Sesi (*Race Condition*):** Setiap pekerjaan *warmup* terikat pada `userId` aktif; jika pengguna berganti akun atau *logout* di tengah proses *preload*, hasil *promise* lama diabaikan dan seluruh cache RAM dikosongkan.
+- **Kompatibilitas Offline / Koneksi Lambat:** Jika browser sedang offline atau timeout, *warmup* berhenti aman tanpa memblokir pengguna masuk ke dashboard, dan mekanisme standar komponen tetap siap memuat ulang saat koneksi pulih.

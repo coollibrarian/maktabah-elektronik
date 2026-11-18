@@ -1,6 +1,15 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { BookOpen, Image as ImageIcon, Loader2 } from 'lucide-react';
-import { catalogService } from '../../services/catalogService';
+import {
+  clearCoverUrlCache,
+  ensurePreloadedCoverUrl,
+  getSyncCachedCoverUrl,
+  invalidateCoverUrl,
+  isImagePreloaded,
+  resolveBookCoverSignedUrl
+} from '../../lib/mediaPreloadCache';
+
+export { clearCoverUrlCache, getSyncCachedCoverUrl, resolveBookCoverSignedUrl };
 
 interface BookCoverImageProps {
   coverPath?: string | null;
@@ -12,58 +21,6 @@ interface BookCoverImageProps {
   showHoverZoom?: boolean;
 }
 
-// In-memory cache for signed URLs to prevent duplicate network calls
-const coverUrlCache = new Map<string, { url: string; expiresAt: number }>();
-const inflightCoverRequests = new Map<string, Promise<string | null>>();
-
-export function clearCoverUrlCache(): void {
-  coverUrlCache.clear();
-  inflightCoverRequests.clear();
-}
-
-export function getSyncCachedCoverUrl(coverPath?: string | null): string | null {
-  if (!coverPath) return null;
-  const cached = coverUrlCache.get(coverPath);
-  if (cached && cached.expiresAt > Date.now()) {
-    return cached.url;
-  }
-  return null;
-}
-
-export function resolveBookCoverSignedUrl(coverPath?: string | null): Promise<string | null> {
-  if (!coverPath) return Promise.resolve(null);
-
-  const cachedUrl = getSyncCachedCoverUrl(coverPath);
-  if (cachedUrl) {
-    return Promise.resolve(cachedUrl);
-  }
-
-  const existingInflight = inflightCoverRequests.get(coverPath);
-  if (existingInflight) {
-    return existingInflight;
-  }
-
-  const requestPromise = catalogService
-    .getSignedMediaUrl('book-covers', coverPath, 3600)
-    .then((url) => {
-      if (url) {
-        coverUrlCache.set(coverPath, {
-          url,
-          expiresAt: Date.now() + 50 * 60 * 1000
-        });
-        return url;
-      }
-      return null;
-    })
-    .catch(() => null)
-    .finally(() => {
-      inflightCoverRequests.delete(coverPath);
-    });
-
-  inflightCoverRequests.set(coverPath, requestPromise);
-  return requestPromise;
-}
-
 export function BookCoverImage({
   coverPath,
   alt,
@@ -73,11 +30,16 @@ export function BookCoverImage({
   onClick,
   showHoverZoom = false
 }: BookCoverImageProps) {
-  const [imageUrl, setImageUrl] = useState<string | null>(() => getSyncCachedCoverUrl(coverPath));
-  const [loading, setLoading] = useState(false);
+  const initialCached = getSyncCachedCoverUrl(coverPath);
+  const initialReadyUrl = initialCached && isImagePreloaded(initialCached) ? initialCached : null;
+  const [imageUrl, setImageUrl] = useState<string | null>(initialReadyUrl);
+  const [loading, setLoading] = useState(() => Boolean(coverPath && !initialReadyUrl));
   const [hasError, setHasError] = useState(false);
+  const retriedRef = useRef(false);
 
   useEffect(() => {
+    retriedRef.current = false;
+
     if (!coverPath) {
       setImageUrl(null);
       setLoading(false);
@@ -86,7 +48,7 @@ export function BookCoverImage({
     }
 
     const cached = getSyncCachedCoverUrl(coverPath);
-    if (cached) {
+    if (cached && isImagePreloaded(cached)) {
       setImageUrl(cached);
       setLoading(false);
       setHasError(false);
@@ -97,7 +59,7 @@ export function BookCoverImage({
     setLoading(true);
     setHasError(false);
 
-    resolveBookCoverSignedUrl(coverPath)
+    ensurePreloadedCoverUrl(coverPath)
       .then((url) => {
         if (!isMounted) return;
         if (url) {
@@ -116,8 +78,25 @@ export function BookCoverImage({
     };
   }, [coverPath]);
 
+  const handleImgError = () => {
+    if (coverPath && !retriedRef.current) {
+      retriedRef.current = true;
+      invalidateCoverUrl(coverPath);
+      resolveBookCoverSignedUrl(coverPath).then((freshUrl) => {
+        if (freshUrl) {
+          setImageUrl(freshUrl);
+          setHasError(false);
+        } else {
+          setHasError(true);
+        }
+      });
+      return;
+    }
+    setHasError(true);
+  };
+
   return (
-    <div 
+    <div
       className={`${containerClassName} ${onClick ? 'cursor-pointer group' : ''}`}
       onClick={onClick}
       role={onClick ? 'button' : undefined}
@@ -134,9 +113,10 @@ export function BookCoverImage({
           <img
             src={imageUrl}
             alt={alt}
-            onError={() => setHasError(true)}
+            onError={handleImgError}
             className={`${className} transition-transform duration-300 ${showHoverZoom && onClick ? 'group-hover:scale-105' : ''}`}
-            loading="lazy"
+            loading="eager"
+            decoding={isImagePreloaded(imageUrl) ? 'sync' : 'async'}
           />
           {showHoverZoom && onClick && (
             <div className="absolute inset-0 bg-[#166554]/30 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white">

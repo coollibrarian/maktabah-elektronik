@@ -25,6 +25,8 @@ import { UserAvatar } from './UserAvatar';
 import { MemberCardModal } from './MemberCardModal';
 import { formatMemberNumber } from '../../services/memberCardService';
 import { extractSafeImageExtension } from '../../lib/catalog-helpers';
+import { batchResolveAvatarUrls, invalidateAvatarUrl } from '../../lib/mediaPreloadCache';
+import { invalidateMembersPrefetchCache } from '../../services/sessionWarmupService';
 
 export function SettingsView() {
   const { user, profile, role, updateProfile, updatePassword } = useAuth();
@@ -173,6 +175,11 @@ export function SettingsView() {
 
       const updateRes = await updateProfile(safeDisplayName, filePath);
       if (updateRes.success) {
+        if (prevAvatarPath && prevAvatarPath !== filePath) {
+          invalidateAvatarUrl(prevAvatarPath);
+        }
+        invalidateMembersPrefetchCache();
+        void batchResolveAvatarUrls([filePath], { waitForPixels: true });
         setAvatarMsg({ text: t('avatarUploadSuccess'), error: false });
         if (prevAvatarPath && prevAvatarPath !== filePath && prevAvatarPath.startsWith(`${user.id}/`)) {
           supabase.storage.from('avatars').remove([prevAvatarPath]).catch(() => {});

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { 
   BookMarked, 
   Plus, 
@@ -41,6 +41,12 @@ import { Librarian3DBook } from './Librarian3DBook';
 import { featuredBooksService } from '../../services/featuredBooksService';
 import { useAuth } from '../../contexts/AuthContext';
 import { useLanguage } from '../../contexts/LanguageContext';
+import { batchResolveBookCoverUrls, invalidateCoverUrl } from '../../lib/mediaPreloadCache';
+import {
+  getLibrarianBooksWarmupSnapshot,
+  invalidateCatalogPrefetchCache,
+  waitForActiveWarmup
+} from '../../services/sessionWarmupService';
 
 export interface BookManagementProps {
   initialCategoryFilter?: string;
@@ -48,25 +54,27 @@ export interface BookManagementProps {
 }
 
 export function BookManagement({ initialCategoryFilter, onClearCategoryFilter }: BookManagementProps = {}) {
-  const { profile } = useAuth();
+  const { user, profile } = useAuth();
   const { t, isIndonesian } = useLanguage();
-  const [books, setBooks] = useState<Book[]>([]);
-  const [categories, setCategories] = useState<Category[]>([]);
+  const initialWarmup = getLibrarianBooksWarmupSnapshot(user?.id);
+  const [books, setBooks] = useState<Book[]>(() => initialWarmup?.books || []);
+  const [categories, setCategories] = useState<Category[]>(() => initialWarmup?.categories || []);
   const [featuredBookIds, setFeaturedBookIds] = useState<string[]>(() =>
     featuredBooksService.getFeaturedBookIds()
   );
   const [previewBook, setPreviewBook] = useState<Book | null>(null);
   const [selectedCoverBook, setSelectedCoverBook] = useState<Book | null>(null);
   const [coverFilePreview, setCoverFilePreview] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(() => !(initialWarmup && initialWarmup.books.length > 0));
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<BookStatus | 'all'>('all');
   const [categoryFilter, setCategoryFilter] = useState<string>(initialCategoryFilter || 'all');
   const [languageFilter, setLanguageFilter] = useState<string>('all');
   const [page, setPage] = useState(1);
-  const [totalCount, setTotalCount] = useState(0);
+  const [totalCount, setTotalCount] = useState(() => initialWarmup?.totalCount || 0);
   const pageSize = 10;
   const totalPages = Math.ceil(totalCount / pageSize) || 1;
+  const hasConsumedWarmupRef = useRef(false);
 
   useEffect(() => {
     if (initialCategoryFilter !== undefined && initialCategoryFilter !== categoryFilter) {
@@ -128,7 +136,36 @@ export function BookManagement({ initialCategoryFilter, onClearCategoryFilter }:
   const [modalError, setModalError] = useState<string | null>(null);
   const [notification, setNotification] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
 
-  const loadData = async () => {
+  const loadData = async (forceFresh = false) => {
+    const isDefaultFilter =
+      page === 1 &&
+      !searchQuery.trim() &&
+      statusFilter === 'all' &&
+      categoryFilter === 'all' &&
+      languageFilter === 'all';
+
+    if (isDefaultFilter && !forceFresh && !hasConsumedWarmupRef.current && user?.id) {
+      if (books.length === 0) {
+        setLoading(true);
+      }
+      await waitForActiveWarmup(user.id, 'librarian');
+      const warmSnap = getLibrarianBooksWarmupSnapshot(user.id);
+      if (warmSnap && warmSnap.books.length > 0) {
+        hasConsumedWarmupRef.current = true;
+        setBooks(warmSnap.books);
+        setTotalCount(warmSnap.totalCount);
+        setCategories(warmSnap.categories);
+        const reconciledIds = await featuredBooksService.reconcileWithDatabase();
+        setFeaturedBookIds(
+          reconciledIds.length > 0
+            ? reconciledIds
+            : featuredBooksService.getFeaturedBookIds(warmSnap.books)
+        );
+        setLoading(false);
+        return;
+      }
+    }
+
     setLoading(true);
     try {
       const [bookRes, catRes] = await Promise.all([
@@ -148,6 +185,7 @@ export function BookManagement({ initialCategoryFilter, onClearCategoryFilter }:
       } else {
         setBooks(bookRes.books);
         setTotalCount(bookRes.count);
+        void batchResolveBookCoverUrls(bookRes.books.map((b) => b.cover_path));
         const reconciledIds = await featuredBooksService.reconcileWithDatabase();
         setFeaturedBookIds(
           reconciledIds.length > 0
@@ -373,6 +411,10 @@ export function BookManagement({ initialCategoryFilter, onClearCategoryFilter }:
             res.error || (isIndonesian ? 'Gagal memperbarui buku.' : 'Failed to update book.')
           );
         } else {
+          if (coverFile && editingBook.cover_path) {
+            invalidateCoverUrl(editingBook.cover_path);
+          }
+          invalidateCatalogPrefetchCache();
           if (formData.status === 'archived') {
             setFeaturedBookIds(featuredBooksService.removeBookFromFeatured(editingBook.id));
           }
@@ -381,7 +423,7 @@ export function BookManagement({ initialCategoryFilter, onClearCategoryFilter }:
             message: isIndonesian ? 'Buku berhasil diperbarui!' : 'Book updated successfully!'
           });
           setShowModal(false);
-          loadData();
+          loadData(true);
         }
       } else {
         const res = await catalogService.createBook(
@@ -414,12 +456,13 @@ export function BookManagement({ initialCategoryFilter, onClearCategoryFilter }:
             res.error || (isIndonesian ? 'Gagal menambahkan buku baru.' : 'Failed to add new book.')
           );
         } else {
+          invalidateCatalogPrefetchCache();
           setNotification({
             type: 'success',
             message: isIndonesian ? 'Buku baru berhasil ditambahkan!' : 'New book added successfully!'
           });
           setShowModal(false);
-          loadData();
+          loadData(true);
         }
       }
     } finally {
@@ -441,6 +484,7 @@ export function BookManagement({ initialCategoryFilter, onClearCategoryFilter }:
     try {
       const res = await catalogService.archiveBook(archiveTargetBook.id);
       if (res.success) {
+        invalidateCatalogPrefetchCache();
         const nextIds = featuredBooksService.removeBookFromFeatured(archiveTargetBook.id);
         setFeaturedBookIds(nextIds);
         setNotification({
@@ -450,7 +494,7 @@ export function BookManagement({ initialCategoryFilter, onClearCategoryFilter }:
             : `Book "${archiveTargetBook.title}" has been archived from the active catalog.`
         });
         setArchiveTargetBook(null);
-        loadData();
+        loadData(true);
       } else {
         setNotification({
           type: 'error',
@@ -465,13 +509,14 @@ export function BookManagement({ initialCategoryFilter, onClearCategoryFilter }:
   const handleRestore = async (id: string, title: string) => {
     const res = await catalogService.restoreBook(id);
     if (res.success) {
+      invalidateCatalogPrefetchCache();
       setNotification({
         type: 'success',
         message: isIndonesian
           ? `Buku "${title}" berhasil dipulihkan.`
           : `Book "${title}" has been restored.`
       });
-      loadData();
+      loadData(true);
     } else {
       setNotification({
         type: 'error',
@@ -499,6 +544,10 @@ export function BookManagement({ initialCategoryFilter, onClearCategoryFilter }:
         pdf_path: deleteTargetBook.pdf_path,
       });
       if (res.success) {
+        if (deleteTargetBook.cover_path) {
+          invalidateCoverUrl(deleteTargetBook.cover_path);
+        }
+        invalidateCatalogPrefetchCache();
         const nextIds = featuredBooksService.removeBookFromFeatured(deleteTargetBook.id);
         setFeaturedBookIds(nextIds);
         setNotification({
@@ -508,7 +557,7 @@ export function BookManagement({ initialCategoryFilter, onClearCategoryFilter }:
             : `Book "${deleteTargetBook.title}" has been permanently deleted and removed from the Dashboard 3D Shelf.`
         });
         setDeleteTargetBook(null);
-        loadData();
+        loadData(true);
       } else {
         setNotification({
           type: 'error',

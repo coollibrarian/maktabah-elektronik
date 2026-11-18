@@ -41,7 +41,14 @@ import { Book } from '../../types/database';
 import { dashboardService } from '../../services/dashboardService';
 import { MemberCardModal } from '../common/MemberCardModal';
 import { ReadingTimeReminder } from '../common/ReadingTimeReminder';
-import { getSyncCachedCoverUrl, resolveBookCoverSignedUrl } from '../common/BookCoverImage';
+import { getSyncCachedCoverUrl } from '../common/BookCoverImage';
+import {
+  batchResolveBookCoverUrls,
+  ensurePreloadedCoverUrl,
+  getPreferBlobUrl,
+  isImagePreloaded
+} from '../../lib/mediaPreloadCache';
+import { getMemberWarmupSnapshot, waitForActiveWarmup } from '../../services/sessionWarmupService';
 
 // Components 3D Interaktif
 import { Bookshelf3DCanvas } from '../3d/Bookshelf3DCanvas';
@@ -72,29 +79,33 @@ function ManuscriptBookCoverThumb({
   initialCoverUrl,
   isCompleted
 }: ManuscriptBookCoverThumbProps) {
-  const [coverUrl, setCoverUrl] = useState<string | null>(() =>
-    initialCoverUrl || getSyncCachedCoverUrl(coverPath)
-  );
+  const initialSync = getSyncCachedCoverUrl(coverPath);
+  const initialPref = getPreferBlobUrl(initialCoverUrl);
+  const initialReady =
+    (initialSync && isImagePreloaded(initialSync) ? initialSync : null) ||
+    (initialPref && isImagePreloaded(initialPref) ? initialPref : null);
+  const [coverUrl, setCoverUrl] = useState<string | null>(initialReady);
   const [imgError, setImgError] = useState(false);
 
   useEffect(() => {
     setImgError(false);
-    if (initialCoverUrl) {
-      setCoverUrl(initialCoverUrl);
-      return;
-    }
-    if (!coverPath) {
-      setCoverUrl(null);
-      return;
-    }
     const cached = getSyncCachedCoverUrl(coverPath);
-    if (cached) {
+    if (cached && isImagePreloaded(cached)) {
       setCoverUrl(cached);
       return;
     }
+    const pref = getPreferBlobUrl(initialCoverUrl);
+    if (pref && isImagePreloaded(pref)) {
+      setCoverUrl(pref);
+      return;
+    }
+    if (!coverPath) {
+      setCoverUrl(pref || null);
+      return;
+    }
     let mounted = true;
-    resolveBookCoverSignedUrl(coverPath).then((url) => {
-      if (mounted) setCoverUrl(url);
+    ensurePreloadedCoverUrl(coverPath).then((url) => {
+      if (mounted) setCoverUrl(url || pref || null);
     });
     return () => {
       mounted = false;
@@ -132,8 +143,8 @@ function ManuscriptBookCoverThumb({
             src={coverUrl}
             alt={title}
             onError={() => setImgError(true)}
-            loading="lazy"
-            decoding="async"
+            loading="eager"
+            decoding={isImagePreloaded(coverUrl) ? 'sync' : 'async'}
             className="w-full h-full object-cover select-none"
           />
         ) : (
@@ -208,11 +219,14 @@ export function MemberDashboardView({
   );
   const [libraryCount, setLibraryCount] = useState<number>(0);
 
+  const initialWarm = getMemberWarmupSnapshot(user?.id);
   const [recentBooks, setRecentBooks] = useState<{ book: Book; progress: BookReadingProgress; coverUrl?: string | null }[]>([]);
-  const [catalogBooks, setCatalogBooks] = useState<Book[]>([]);
-  const [verifiedValidBookIds, setVerifiedValidBookIds] = useState<Set<string> | undefined>(undefined);
-  const verifiedValidBookIdsRef = useRef<Set<string> | undefined>(undefined);
-  const [loadingRecent, setLoadingRecent] = useState(true);
+  const [catalogBooks, setCatalogBooks] = useState<Book[]>(() => initialWarm?.allPublishedBooks || []);
+  const [verifiedValidBookIds, setVerifiedValidBookIds] = useState<Set<string> | undefined>(() =>
+    initialWarm?.publishedBookIds ? new Set(initialWarm.publishedBookIds) : undefined
+  );
+  const verifiedValidBookIdsRef = useRef<Set<string> | undefined>(verifiedValidBookIds);
+  const [loadingRecent, setLoadingRecent] = useState(!initialWarm);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   // State Lencana Kehormatan yang Dipilih untuk Fullscreen Showcase
@@ -361,15 +375,36 @@ export function MemberDashboardView({
   useEffect(() => {
     let isMounted = true;
     async function loadInprogressBooks() {
-      setLoadingRecent(true);
+      const existingWarm = getMemberWarmupSnapshot(user?.id);
+      if (!existingWarm) {
+        setLoadingRecent(true);
+      }
       try {
-        const [{ books }, { ids: publishedIds, error: idsErr }] = await Promise.all([
-          catalogService.getBooks({ status: 'published', pageSize: 500 }),
-          catalogService.getPublishedBookIds()
-        ]);
+        if (user?.id) {
+          await waitForActiveWarmup(user.id, 'member');
+        }
+        const warmAfter = getMemberWarmupSnapshot(user?.id);
+
+        let books: Book[] = [];
+        let publishedIds: string[] = [];
+        let idsErr: string | undefined;
+
+        if (warmAfter && warmAfter.allPublishedBooks.length > 0) {
+          books = warmAfter.allPublishedBooks;
+          publishedIds = warmAfter.publishedBookIds;
+        } else {
+          const [booksRes, idsRes] = await Promise.all([
+            catalogService.getBooks({ status: 'published', pageSize: 500 }),
+            catalogService.getPublishedBookIds()
+          ]);
+          books = booksRes.books;
+          publishedIds = idsRes.ids;
+          idsErr = idsRes.error;
+        }
+
         if (isMounted) {
           setCatalogBooks(books);
-          if (!idsErr) {
+          if (!idsErr && publishedIds.length > 0) {
             const nextValidSet = new Set(publishedIds);
             verifiedValidBookIdsRef.current = nextValidSet;
             setVerifiedValidBookIds(nextValidSet);
@@ -382,18 +417,26 @@ export function MemberDashboardView({
           }
         }
         const allProgress = readingProgressService.getAllProgress(user?.id);
-        const inProgressItems: { book: Book; progress: BookReadingProgress; coverUrl?: string | null }[] = [];
-
-        for (const b of books) {
+        const matchedBooks = books.filter((b) => {
           const prog = allProgress[b.id];
-          if (prog && prog.page > 1) {
-            let signedCover: string | null = null;
-            if (b.cover_path) {
-              signedCover = await resolveBookCoverSignedUrl(b.cover_path);
-            }
-            inProgressItems.push({ book: b, progress: prog, coverUrl: signedCover });
-          }
-        }
+          return Boolean(prog && prog.page > 1);
+        });
+
+        // Batch resolve cover URLs untuk seluruh buku sedang dibaca sekaligus
+        const missingCoverPaths = matchedBooks
+          .map((b) => b.cover_path)
+          .filter((p): p is string => Boolean(p && !getSyncCachedCoverUrl(p)));
+        const resolvedMap = missingCoverPaths.length > 0
+          ? await batchResolveBookCoverUrls(missingCoverPaths)
+          : {};
+
+        const inProgressItems: { book: Book; progress: BookReadingProgress; coverUrl?: string | null }[] = matchedBooks.map((b) => {
+          const prog = allProgress[b.id];
+          const signedCover = b.cover_path
+            ? (getSyncCachedCoverUrl(b.cover_path) || resolvedMap[b.cover_path] || null)
+            : null;
+          return { book: b, progress: prog, coverUrl: signedCover };
+        });
 
         inProgressItems.sort((a, b) => new Date(b.progress.updatedAt).getTime() - new Date(a.progress.updatedAt).getTime());
         if (isMounted) {

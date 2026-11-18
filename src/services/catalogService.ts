@@ -2627,11 +2627,10 @@ export const catalogService = {
   // MEDIA ACCESS (SIGNED URL TEMPORER)
   // ==========================================
 
-  async getSignedMediaUrl(bucket: 'book-covers' | 'ebooks-private' | 'avatars', path: string, expiresIn = 3600): Promise<string | null> {
-    const supabase = getSupabaseClient();
-    if (!supabase || !path) return null;
-
+  normalizeStorageMediaPath(bucket: 'book-covers' | 'ebooks-private' | 'avatars', path?: string | null): string | null {
+    if (!path) return null;
     const trimmed = path.trim();
+    if (!trimmed) return null;
     if (trimmed.startsWith('http://') || trimmed.startsWith('https://') || trimmed.startsWith('blob:') || trimmed.startsWith('data:')) {
       return trimmed;
     }
@@ -2641,7 +2640,17 @@ export const catalogService = {
     if (cleanPath.startsWith(bucketPrefix)) {
       cleanPath = cleanPath.slice(bucketPrefix.length);
     }
-    if (!cleanPath) return null;
+    return cleanPath || null;
+  },
+
+  async getSignedMediaUrl(bucket: 'book-covers' | 'ebooks-private' | 'avatars', path: string, expiresIn = 3600): Promise<string | null> {
+    const supabase = getSupabaseClient();
+    const cleanPath = this.normalizeStorageMediaPath(bucket, path);
+    if (!supabase || !cleanPath) return null;
+
+    if (cleanPath.startsWith('http://') || cleanPath.startsWith('https://') || cleanPath.startsWith('blob:') || cleanPath.startsWith('data:')) {
+      return cleanPath;
+    }
 
     try {
       const { data, error } = await supabase.storage
@@ -2653,5 +2662,91 @@ export const catalogService = {
     } catch {
       return null;
     }
+  },
+
+  async getBatchSignedMediaUrls(
+    bucket: 'book-covers' | 'ebooks-private' | 'avatars',
+    paths: (string | null | undefined)[],
+    expiresIn = 3600
+  ): Promise<Record<string, string>> {
+    const result: Record<string, string> = {};
+    if (!Array.isArray(paths) || paths.length === 0) return result;
+
+    const cleanToOriginals = new Map<string, string[]>();
+    const storagePaths: string[] = [];
+
+    for (const raw of paths) {
+      if (!raw) continue;
+      const trimmed = raw.trim();
+      const clean = this.normalizeStorageMediaPath(bucket, trimmed);
+      if (!clean) continue;
+
+      if (clean.startsWith('http://') || clean.startsWith('https://') || clean.startsWith('blob:') || clean.startsWith('data:')) {
+        result[trimmed] = clean;
+        result[clean] = clean;
+        continue;
+      }
+
+      const list = cleanToOriginals.get(clean) || [];
+      if (!list.includes(trimmed)) {
+        list.push(trimmed);
+      }
+      cleanToOriginals.set(clean, list);
+      if (list.length === 1) {
+        storagePaths.push(clean);
+      }
+    }
+
+    if (storagePaths.length === 0) return result;
+
+    const supabase = getSupabaseClient();
+    if (!supabase) return result;
+
+    const CHUNK_SIZE = 50;
+    for (let i = 0; i < storagePaths.length; i += CHUNK_SIZE) {
+      const chunk = storagePaths.slice(i, i + CHUNK_SIZE);
+      try {
+        const { data, error } = await supabase.storage
+          .from(bucket)
+          .createSignedUrls(chunk, expiresIn);
+
+        if (!error && Array.isArray(data)) {
+          data.forEach((entry, idx) => {
+            const targetPath = entry.path || chunk[idx];
+            const signedUrl = entry.signedUrl;
+            if (targetPath && signedUrl && !entry.error) {
+              result[targetPath] = signedUrl;
+              const originals = cleanToOriginals.get(targetPath);
+              if (originals) {
+                originals.forEach((orig) => {
+                  result[orig] = signedUrl;
+                });
+              }
+            }
+          });
+        } else {
+          // Fallback ke pemanggilan tunggal paralel jika batch gagal pada salah satu entri
+          const singleResults = await Promise.all(
+            chunk.map(async (p) => [p, await this.getSignedMediaUrl(bucket, p, expiresIn)] as const)
+          );
+          for (const [p, signedUrl] of singleResults) {
+            if (signedUrl) {
+              result[p] = signedUrl;
+              const originals = cleanToOriginals.get(p);
+              if (originals) {
+                originals.forEach((orig) => {
+                  result[orig] = signedUrl;
+                });
+              }
+            }
+          }
+        }
+      } catch {
+        // Lewati chunk gagal tanpa mematahkan alur lainnya
+      }
+    }
+
+    return result;
   }
 };
+

@@ -1033,3 +1033,74 @@ test('readingStreakService: Opsi 1 (kompensasi 2 hari melindungi streak) & Opsi 
   assert.equal(calc.currentStreak, 2);
   assert.equal(calc.longestChain, 5);
 });
+
+test('readingStreakService: computeRankFromSessionRows menghitung Rank Maratib Al-Qurra secara read-only tanpa mengubah localStorage', () => {
+  localStorage.clear();
+  const todayStr = readingStreakService.getTodayDateStr();
+
+  // 1. Sesi kosong atau belum memenuhi syarat -> Rank Level 1 (Mubtadi' al-Qira'ah)
+  const emptyRank = readingStreakService.computeRankFromSessionRows([]);
+  assert.equal(emptyRank.currentStreak, 0);
+  assert.equal(emptyRank.tier.level, 1);
+  assert.equal(emptyRank.tier.title, "Mubtadi' al-Qira'ah");
+  assert.equal(emptyRank.totalQualifiedDays, 0);
+
+  // 2. 4 hari berturut-turut memenuhi syarat -> naik ke Level 2 (Talib al-Ma'rifah) + mengabaikan buku non-published/terhapus
+  const sessionRows = [
+    {
+      id: 'r1',
+      book_id: 'b-active',
+      duration_seconds: 900,
+      created_at: `${readingStreakService.getPreviousDateStr(todayStr, 3)}T10:00:00+07:00`,
+      book: { id: 'b-active', status: 'published', deleted_at: null }
+    },
+    {
+      id: 'r2',
+      book_id: 'b-active',
+      duration_seconds: 600,
+      created_at: `${readingStreakService.getPreviousDateStr(todayStr, 2)}T10:00:00+07:00`,
+      book: { id: 'b-active', status: 'published', deleted_at: null }
+    },
+    {
+      id: 'r3',
+      book_id: 'b-active',
+      duration_seconds: 600,
+      created_at: `${readingStreakService.getPreviousDateStr(todayStr, 1)}T10:00:00+07:00`,
+      book: { id: 'b-active', status: 'published', deleted_at: null }
+    },
+    {
+      id: 'r4',
+      book_id: 'b-active',
+      duration_seconds: 900,
+      created_at: `${todayStr}T10:00:00+07:00`,
+      book: { id: 'b-active', status: 'published', deleted_at: null }
+    },
+    // Baris dari buku terhapus atau archived diabaikan
+    {
+      id: 'r-deleted',
+      book_id: 'b-deleted',
+      duration_seconds: 3600,
+      created_at: `${readingStreakService.getPreviousDateStr(todayStr, 4)}T10:00:00+07:00`,
+      book: null
+    },
+    {
+      id: 'r-archived',
+      book_id: 'b-arch',
+      duration_seconds: 3600,
+      created_at: `${readingStreakService.getPreviousDateStr(todayStr, 5)}T10:00:00+07:00`,
+      book: { id: 'b-arch', status: 'archived', deleted_at: null }
+    }
+  ];
+
+  const rank = readingStreakService.computeRankFromSessionRows(sessionRows);
+  assert.equal(rank.currentStreak, 4);
+  assert.equal(rank.totalQualifiedDays, 4);
+  assert.equal(rank.tier.level, 2);
+  assert.equal(rank.tier.title, "Talib al-Ma'rifah");
+
+  // Pastikan localStorage pustakawan tetap bersih (read-only, tidak ada side-effect penulisan)
+  assert.equal(localStorage.getItem('maktabah_reading_streak_daily___readonly_rank__'), null);
+  assert.equal(localStorage.getItem('maktabah_reading_streak_profile___readonly_rank__'), null);
+});
+
+

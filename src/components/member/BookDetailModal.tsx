@@ -22,6 +22,7 @@ import { CitationModal } from '../common/CitationModal';
 import { useLanguage } from '../../contexts/LanguageContext';
 import { Css3DBook } from '../3d/Css3DBook';
 import { getSyncCachedCoverUrl, resolveBookCoverSignedUrl } from '../common/BookCoverImage';
+import { batchResolveBookCoverUrls } from '../../lib/mediaPreloadCache';
 
 interface BookDetailModalProps {
   book: Book;
@@ -47,7 +48,7 @@ export function BookDetailModal({
   onSelectBook
 }: BookDetailModalProps) {
   const { t, isIndonesian } = useLanguage();
-  const [coverUrl, setCoverUrl] = useState<string | null>(null);
+  const [coverUrl, setCoverUrl] = useState<string | null>(() => getSyncCachedCoverUrl(book.cover_path));
   const [loadingCover, setLoadingCover] = useState(false);
   const [loadingLibrary, setLoadingLibrary] = useState(false);
   const [loadingFavourite, setLoadingFavourite] = useState(false);
@@ -106,14 +107,16 @@ export function BookDetailModal({
         if (!isMounted) return;
         setRelatedMatches(matches);
 
+        const coverPaths = matches
+          .map((m) => m.book.cover_path)
+          .filter((p): p is string => Boolean(p));
+        const resolvedByPath = coverPaths.length > 0 ? await batchResolveBookCoverUrls(coverPaths) : {};
         const initialMap: Record<string, string | null> = {};
-        await Promise.all(
-          matches.map(async (m) => {
-            if (!m.book.cover_path) return;
-            const cached = getSyncCachedCoverUrl(m.book.cover_path);
-            initialMap[m.book.id] = cached || (await resolveBookCoverSignedUrl(m.book.cover_path));
-          })
-        );
+        matches.forEach((m) => {
+          if (!m.book.cover_path) return;
+          initialMap[m.book.id] =
+            getSyncCachedCoverUrl(m.book.cover_path) || resolvedByPath[m.book.cover_path] || null;
+        });
         if (isMounted) {
           setRelatedCovers(initialMap);
         }
@@ -530,7 +533,8 @@ export function BookDetailModal({
                             <img
                               src={relCover}
                               alt={relBook.title}
-                              loading="lazy"
+                              loading="eager"
+                              decoding="async"
                               className="w-full h-full object-cover"
                             />
                           ) : (

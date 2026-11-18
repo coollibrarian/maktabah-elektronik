@@ -5,8 +5,8 @@ import { Profile, UserRole } from '../types/database';
 import { sanitizePublicRole } from '../lib/auth-validation';
 import { clearAllFlipbookCache } from '../lib/flipbookPageCache';
 import { bookmarkService } from '../services/bookmarkService';
-import { clearCoverUrlCache } from '../components/common/BookCoverImage';
 import { clearLocalBookExtendedMetadataCache } from '../services/catalogService';
+import { clearSessionWarmup, startSessionMediaWarmup } from '../services/sessionWarmupService';
 import {
   PRESENCE_HEARTBEAT_INTERVAL_MS,
   refreshPresenceTrack,
@@ -17,7 +17,7 @@ import {
 } from '../services/memberPresenceService';
 
 function clearPrivateClientCaches(userId?: string | null): void {
-  clearCoverUrlCache();
+  clearSessionWarmup(userId);
   clearLocalBookExtendedMetadataCache();
   bookmarkService.clearLocalBookmarkCache(userId);
   clearAllFlipbookCache().catch(() => {});
@@ -345,13 +345,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           initialSession.user.user_metadata
         );
         setProfile(p);
+        if (p && !isRecoveryCallback) {
+          void startSessionMediaWarmup({
+            userId: p.id,
+            role: p.role,
+            avatarPath: p.avatar_path
+          });
+        }
       }
       setIsLoading(false);
     });
 
     // Pasang listener perubahan status auth
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
-      async (event, currentSession) => {
+      (event, currentSession) => {
         setSession(currentSession);
         setUser(currentSession?.user ?? null);
 
@@ -366,12 +373,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               localStorage.setItem('maktabah_had_prior_login', 'true');
               localStorage.removeItem('maktabah_browser_closed');
             } catch {}
-            const p = await fetchProfile(
-              currentSession.user.id, 
-              currentSession.user.email, 
-              currentSession.user.user_metadata
-            );
-            setProfile(p);
+            const sessionUser = currentSession.user;
+            // Jalankan di macrotask terpisah di luar callback onAuthStateChange agar tidak bentrok dengan auth lock internal Supabase v2
+            window.setTimeout(async () => {
+              const p = await fetchProfile(
+                sessionUser.id,
+                sessionUser.email,
+                sessionUser.user_metadata
+              );
+              setProfile(p);
+              if (p) {
+                void startSessionMediaWarmup({
+                  userId: p.id,
+                  role: p.role,
+                  avatarPath: p.avatar_path
+                });
+              }
+            }, 0);
           }
         } else if (event === 'SIGNED_OUT') {
           clearPrivateClientCaches(activeUserRef.current?.id);
@@ -416,6 +434,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setSession(data.session);
         const p = await fetchProfile(data.user.id, data.user.email, data.user.user_metadata);
         setProfile(p);
+        if (p) {
+          void startSessionMediaWarmup({
+            userId: p.id,
+            role: p.role,
+            avatarPath: p.avatar_path
+          });
+        }
       }
 
       return { success: true };

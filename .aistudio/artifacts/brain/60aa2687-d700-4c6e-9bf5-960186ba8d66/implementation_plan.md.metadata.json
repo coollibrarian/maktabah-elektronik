@@ -1,6 +1,6 @@
 {
-  "summary": "Rencana implementasi perubahan kolom & kartu Status pada Direktori Pemustaka dari statis \"Active\" menjadi real-time presence (\"Online\" saat sesi aktif) dan waktu terakhir aktif (\"Terakhir aktif ...\" / \"Last seen ...\") berbasis Supabase Realtime Presence dan kolom last_seen_at di PostgreSQL.",
-  "updatedAt": "2026-11-17T09:02:04.498689101Z",
+  "summary": "Rencana arsitektur preloading & batch rendering cover buku serta avatar profil member saat login agar katalog, koleksi pribadi, dan direktori anggota tampil instan tanpa menunggu render satu per satu, dengan tetap menjaga authentication gate privat, private bucket RLS, dan efisiensi kuota Supabase.",
+  "updatedAt": "2026-11-18T05:01:44.327393022Z",
   "requestFeedback": true,
   "userFacing": true
 }

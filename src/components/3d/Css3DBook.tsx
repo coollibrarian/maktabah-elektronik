@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { Book } from '../../types/database';
 import { BookOpen } from 'lucide-react';
-import { getSyncCachedCoverUrl, resolveBookCoverSignedUrl } from '../common/BookCoverImage';
+import { getSyncCachedCoverUrl } from '../common/BookCoverImage';
+import { ensurePreloadedCoverUrl, getPreferBlobUrl, isImagePreloaded } from '../../lib/mediaPreloadCache';
 import { OFFICIAL_LOGO_3D_URL } from '../common/MaktabahLogo';
 
 export interface Css3DBookProps {
@@ -35,35 +36,45 @@ export function Css3DBook({
   scaleClassName = 'scale-[0.40] sm:scale-[0.48] lg:scale-[0.58]',
   badgeText
 }: Css3DBookProps) {
-  const [resolvedCoverUrl, setResolvedCoverUrl] = useState<string | null>(() =>
-    coverUrl || getSyncCachedCoverUrl(book.cover_path)
-  );
+  const getInitialUrl = () => {
+    const syncCached = getSyncCachedCoverUrl(book.cover_path);
+    if (syncCached && isImagePreloaded(syncCached)) return syncCached;
+    const preferred = getPreferBlobUrl(coverUrl);
+    if (preferred && isImagePreloaded(preferred)) return preferred;
+    return null;
+  };
+  const [resolvedCoverUrl, setResolvedCoverUrl] = useState<string | null>(getInitialUrl);
   const [imageError, setImageError] = useState(false);
 
   useEffect(() => {
     setImageError(false);
-    if (coverUrl) {
-      setResolvedCoverUrl(coverUrl);
+    const syncCached = getSyncCachedCoverUrl(book.cover_path);
+    if (syncCached && isImagePreloaded(syncCached)) {
+      setResolvedCoverUrl(syncCached);
       return;
     }
 
-    if (!book.cover_path) {
+    const preferred = getPreferBlobUrl(coverUrl);
+    if (preferred && isImagePreloaded(preferred)) {
+      setResolvedCoverUrl(preferred);
+      return;
+    }
+
+    if (!book.cover_path && !preferred) {
       setResolvedCoverUrl(null);
       return;
     }
 
-    const cached = getSyncCachedCoverUrl(book.cover_path);
-    if (cached) {
-      setResolvedCoverUrl(cached);
-      return;
-    }
-
     let isMounted = true;
-    resolveBookCoverSignedUrl(book.cover_path).then((url) => {
-      if (isMounted) {
-        setResolvedCoverUrl(url);
-      }
-    });
+    if (book.cover_path) {
+      ensurePreloadedCoverUrl(book.cover_path).then((url) => {
+        if (isMounted) {
+          setResolvedCoverUrl(url || preferred || null);
+        }
+      });
+    } else if (preferred) {
+      setResolvedCoverUrl(preferred);
+    }
 
     return () => {
       isMounted = false;
@@ -115,8 +126,8 @@ export function Css3DBook({
                 <img
                   src={resolvedCoverUrl}
                   alt={book.title}
-                  loading="lazy"
-                  decoding="async"
+                  loading="eager"
+                  decoding={isImagePreloaded(resolvedCoverUrl) ? 'sync' : 'async'}
                   onError={() => setImageError(true)}
                   className="w-full h-full object-fill select-none pointer-events-none"
                   style={{ borderRadius: '0 3px 3px 0' }}

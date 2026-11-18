@@ -33,34 +33,82 @@ export function BookOpeningTransition({
 
   const startTimeRef = useRef<number | null>(null);
   const animFrameRef = useRef<number | null>(null);
+  const fallbackTimerRef = useRef<number | null>(null);
+  const fadeTimerRef = useRef<number | null>(null);
+  const hasFinishedRef = useRef(false);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const onCompleteRef = useRef(onComplete);
   onCompleteRef.current = onComplete;
 
+  const triggerFinish = (fadeDelayMs: number) => {
+    if (hasFinishedRef.current) return;
+    hasFinishedRef.current = true;
+    if (animFrameRef.current !== null) {
+      cancelAnimationFrame(animFrameRef.current);
+      animFrameRef.current = null;
+    }
+    if (fallbackTimerRef.current !== null) {
+      window.clearInterval(fallbackTimerRef.current);
+      fallbackTimerRef.current = null;
+    }
+    setProgress(100);
+    setIsFadingOut(true);
+    fadeTimerRef.current = window.setTimeout(() => {
+      fadeTimerRef.current = null;
+      onCompleteRef.current();
+    }, fadeDelayMs);
+  };
+
   useEffect(() => {
-    const animate = (timestamp: number) => {
-      if (!startTimeRef.current) startTimeRef.current = timestamp;
-      const elapsed = timestamp - startTimeRef.current;
-      const currentProgress = Math.min(100, (elapsed / durationMs) * 100);
+    const safeDurationMs = Math.max(1000, durationMs);
+    startTimeRef.current = Date.now();
+    hasFinishedRef.current = false;
+    setProgress(0);
+    setIsFadingOut(false);
+
+    const updateProgress = () => {
+      if (hasFinishedRef.current) return true;
+      const startedAt = startTimeRef.current ?? Date.now();
+      const elapsed = Math.max(0, Date.now() - startedAt);
+      const currentProgress = Math.min(100, (elapsed / safeDurationMs) * 100);
       setProgress(currentProgress);
 
-      if (currentProgress < 100) {
-        animFrameRef.current = requestAnimationFrame(animate);
-      } else {
-        setIsFadingOut(true);
-        setTimeout(() => {
-          onCompleteRef.current();
-        }, 450);
+      if (currentProgress >= 100) {
+        triggerFinish(450);
+        return true;
       }
+      return false;
+    };
+
+    const animate = () => {
+      if (updateProgress()) return;
+      animFrameRef.current = requestAnimationFrame(animate);
     };
 
     animFrameRef.current = requestAnimationFrame(animate);
+    // Fallback interval agar progress bar tidak membeku jika browser men-throttle rAF
+    fallbackTimerRef.current = window.setInterval(() => {
+      if (updateProgress() && fallbackTimerRef.current !== null) {
+        window.clearInterval(fallbackTimerRef.current);
+        fallbackTimerRef.current = null;
+      }
+    }, 150);
 
     return () => {
-      if (animFrameRef.current) {
+      if (animFrameRef.current !== null) {
         cancelAnimationFrame(animFrameRef.current);
+        animFrameRef.current = null;
       }
+      if (fallbackTimerRef.current !== null) {
+        window.clearInterval(fallbackTimerRef.current);
+        fallbackTimerRef.current = null;
+      }
+      if (fadeTimerRef.current !== null) {
+        window.clearTimeout(fadeTimerRef.current);
+        fadeTimerRef.current = null;
+      }
+      startTimeRef.current = null;
     };
   }, [durationMs]);
 
@@ -197,10 +245,7 @@ export function BookOpeningTransition({
   }, [useCanvasKeyer]);
 
   const handleSkip = () => {
-    setIsFadingOut(true);
-    setTimeout(() => {
-      onCompleteRef.current();
-    }, 200);
+    triggerFinish(200);
   };
 
   // Teks tahapan loading adaptif peran (Pustakawan vs Pemustaka)
@@ -330,6 +375,7 @@ export function BookOpeningTransition({
               playsInline
               preload="auto"
               onPlaying={() => setVideoReady(true)}
+              onError={() => setVideoReady(true)}
               className={`w-full h-full object-contain pointer-events-none select-none transition-opacity duration-150 ${
                 useCanvasKeyer
                   ? 'opacity-0 absolute inset-0 m-auto'
@@ -393,21 +439,21 @@ export function BookOpeningTransition({
           aria-valuenow={Math.round(progress)}
           aria-valuemin={0}
           aria-valuemax={100}
-          className="w-full bg-[#071D14]/70 rounded-full h-2.5 p-0.5 border border-[#2EAF90]/40 overflow-hidden backdrop-blur-sm shadow-inner"
+          className="w-full bg-[#071D14]/80 rounded-full h-3 p-[2px] border border-[#2EAF90]/45 overflow-hidden backdrop-blur-sm shadow-inner"
         >
-          <div 
-            className="h-full bg-gradient-to-r from-[#2EAF90] via-[#F4E3B2] to-[#2EAF90] rounded-full transition-all duration-100 ease-out shadow-sm relative overflow-hidden"
-            style={{ width: `${Math.max(2, progress)}%` }}
+          <div
+            className="h-full bg-gradient-to-r from-[#1D8A70] via-[#2EAF90] to-[#F4E3B2] rounded-full shadow-[0_0_10px_rgba(46,175,144,0.45)] relative overflow-hidden"
+            style={{ width: `${Math.min(100, Math.max(2, progress))}%` }}
           >
-            {/* Shimmer menyapu di atas progress bar */}
-            <div className="absolute inset-0 w-full h-full bg-gradient-to-r from-transparent via-white/40 to-transparent animate-shimmer" />
+            {/* Shimmer menyapu halus di atas progress bar */}
+            <div className="absolute inset-0 w-full h-full bg-gradient-to-r from-transparent via-white/35 to-transparent animate-shimmer pointer-events-none" />
           </div>
         </div>
 
         {/* Persentase Numerik & Estimasi Waktu */}
-        <div className="flex items-center justify-between text-[11px] text-white/75 font-mono px-1">
+        <div className="flex items-center justify-between text-[11px] text-white/80 font-mono tabular-nums px-1">
           <span>{Math.round(progress)}%</span>
-          <span>{Math.max(0, Math.ceil((durationMs * (1 - progress / 100)) / 1000))}s</span>
+          <span>{Math.max(0, Math.ceil((Math.max(1000, durationMs) * (1 - progress / 100)) / 1000))}s</span>
         </div>
       </div>
     </div>

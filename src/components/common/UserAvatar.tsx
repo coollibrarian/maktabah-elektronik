@@ -1,6 +1,16 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { User, Loader2 } from 'lucide-react';
-import { catalogService } from '../../services/catalogService';
+import {
+  clearAvatarUrlCache,
+  ensurePreloadedAvatarUrl,
+  getSyncCachedAvatarUrl,
+  invalidateAvatarUrl,
+  isDirectMediaUrl,
+  isImagePreloaded,
+  resolveAvatarSignedUrl
+} from '../../lib/mediaPreloadCache';
+
+export { clearAvatarUrlCache, getSyncCachedAvatarUrl, resolveAvatarSignedUrl };
 
 interface UserAvatarProps {
   avatarPath?: string | null;
@@ -12,9 +22,6 @@ interface UserAvatarProps {
   showBorder?: boolean;
   borderClassName?: string;
 }
-
-// In-memory cache for avatar signed URLs to prevent repeated network requests
-const avatarSignedUrlCache = new Map<string, { url: string; expiresAt: number }>();
 
 const sizeClasses = {
   sm: 'w-8 h-8 text-xs',
@@ -42,9 +49,15 @@ export function UserAvatar({
   showBorder = true,
   borderClassName = 'border-[#2EAF90]/40'
 }: UserAvatarProps) {
-  const [resolvedUrl, setResolvedUrl] = useState<string | null>(previewUrl || null);
-  const [loading, setLoading] = useState(false);
+  const initialDirect =
+    previewUrl || (avatarPath && isDirectMediaUrl(avatarPath) ? avatarPath : null);
+  const initialSync = initialDirect ? null : getSyncCachedAvatarUrl(avatarPath);
+  const initialReady =
+    initialDirect || (initialSync && isImagePreloaded(initialSync) ? initialSync : null);
+  const [resolvedUrl, setResolvedUrl] = useState<string | null>(initialReady);
+  const [loading, setLoading] = useState(() => Boolean(!previewUrl && avatarPath && !initialReady));
   const [hasError, setHasError] = useState(false);
+  const retriedRef = useRef(false);
 
   // If a previewUrl is given (e.g. from local file selection), use it immediately
   useEffect(() => {
@@ -57,6 +70,7 @@ export function UserAvatar({
 
   useEffect(() => {
     if (previewUrl) return;
+    retriedRef.current = false;
 
     if (!avatarPath) {
       setResolvedUrl(null);
@@ -65,21 +79,16 @@ export function UserAvatar({
       return;
     }
 
-    // Direct URLs (data:, blob:, http://, https://)
-    if (avatarPath.startsWith('http') || avatarPath.startsWith('blob:') || avatarPath.startsWith('data:')) {
+    if (isDirectMediaUrl(avatarPath)) {
       setResolvedUrl(avatarPath);
       setLoading(false);
       setHasError(false);
       return;
     }
 
-    // Clean storage path: remove leading "avatars/" if accidentally included
-    const cleanPath = avatarPath.startsWith('avatars/') ? avatarPath.replace(/^avatars\//, '') : avatarPath;
-
-    // Check in-memory cache
-    const cached = avatarSignedUrlCache.get(cleanPath);
-    if (cached && cached.expiresAt > Date.now()) {
-      setResolvedUrl(cached.url);
+    const cached = getSyncCachedAvatarUrl(avatarPath);
+    if (cached && isImagePreloaded(cached)) {
+      setResolvedUrl(cached);
       setLoading(false);
       setHasError(false);
       return;
@@ -89,15 +98,10 @@ export function UserAvatar({
     setLoading(true);
     setHasError(false);
 
-    catalogService
-      .getSignedMediaUrl('avatars', cleanPath, 3600)
+    ensurePreloadedAvatarUrl(avatarPath)
       .then((url) => {
         if (!isMounted) return;
         if (url) {
-          avatarSignedUrlCache.set(cleanPath, {
-            url,
-            expiresAt: Date.now() + 50 * 60 * 1000 // 50 mins cache
-          });
           setResolvedUrl(url);
           setHasError(false);
         } else {
@@ -116,6 +120,23 @@ export function UserAvatar({
     };
   }, [avatarPath, previewUrl]);
 
+  const handleImgError = () => {
+    if (!previewUrl && avatarPath && !isDirectMediaUrl(avatarPath) && !retriedRef.current) {
+      retriedRef.current = true;
+      invalidateAvatarUrl(avatarPath);
+      resolveAvatarSignedUrl(avatarPath).then((freshUrl) => {
+        if (freshUrl) {
+          setResolvedUrl(freshUrl);
+          setHasError(false);
+        } else {
+          setHasError(true);
+        }
+      });
+      return;
+    }
+    setHasError(true);
+  };
+
   const initial = name?.trim() ? name.trim().charAt(0).toUpperCase() : null;
   const dimensionClass = sizeClasses[size] || sizeClasses.md;
   const iconDimension = iconSizes[size] || iconSizes.md;
@@ -130,12 +151,14 @@ export function UserAvatar({
           <Loader2 className={`${iconDimension} animate-spin text-[#2EAF90]`} />
         </div>
       ) : resolvedUrl && !hasError ? (
-        <img
-          src={resolvedUrl}
-          alt={name ? `Foto ${name}` : 'Avatar Pengguna'}
-          className="w-full h-full object-cover rounded-full"
-          onError={() => setHasError(true)}
-        />
+          <img
+            src={resolvedUrl}
+            alt={name ? `Foto ${name}` : 'Avatar Pengguna'}
+            className="w-full h-full object-cover rounded-full"
+            loading="eager"
+            decoding={isImagePreloaded(resolvedUrl) ? 'sync' : 'async'}
+            onError={handleImgError}
+          />
       ) : initial ? (
         <span className={`font-semibold ${fallbackClassName || 'text-[#166554]'}`}>
           {initial}

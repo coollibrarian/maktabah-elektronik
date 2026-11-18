@@ -35,7 +35,13 @@ import { PWAInstallButton } from '../common/PWAInstallButton';
 import { BookDetailModal } from './BookDetailModal';
 import { PdfReaderModal } from '../reader/PdfReaderModal';
 import { Book3DCard } from '../common/Book3DCard';
-import { getSyncCachedCoverUrl, resolveBookCoverSignedUrl } from '../common/BookCoverImage';
+import { getSyncCachedCoverUrl } from '../common/BookCoverImage';
+import { batchResolveBookCoverUrls, getPreferBlobUrl } from '../../lib/mediaPreloadCache';
+import {
+  getMemberWarmupSnapshot,
+  invalidateCatalogPrefetchCache,
+  waitForActiveWarmup
+} from '../../services/sessionWarmupService';
 import { Category3DShelfStack } from '../librarian/Category3DShelfStack';
 import { CategoryOpenFolderModal } from '../librarian/CategoryOpenFolderModal';
 import { DiscoverContinueReadingStrip } from './DiscoverContinueReadingStrip';
@@ -83,11 +89,29 @@ export function MemberShell() {
   const [sortBy, setSortBy] = useState<DiscoverSortOption>('newest');
   const [libraryReadStatusFilter, setLibraryReadStatusFilter] = useState<BookReadStatusFilter>('all');
   const [discoverPage, setDiscoverPage] = useState(1);
-  const [totalDiscoverCount, setTotalDiscoverCount] = useState(0);
+  const [totalDiscoverCount, setTotalDiscoverCount] = useState(
+    () => getMemberWarmupSnapshot(user?.id)?.totalDiscoverCount || 0
+  );
   const [availableLanguages, setAvailableLanguages] = useState<string[]>(() =>
     BOOK_LANGUAGE_OPTIONS.map((opt) => opt.code)
   );
-  const [continueReadingBooks, setContinueReadingBooks] = useState<Book[]>([]);
+  const initialWarmup = getMemberWarmupSnapshot(user?.id);
+  const [continueReadingBooks, setContinueReadingBooks] = useState<Book[]>(() => {
+    if (!initialWarmup?.allPublishedBooks?.length) return [];
+    const progressMap = readingProgressService.getAllProgress(user?.id);
+    const inProgressIds = Object.entries(progressMap)
+      .filter(([, prog]) => classifyBookReadStatus(prog) === 'in_progress')
+      .sort((a, b) => {
+        const tA = a[1]?.updatedAt ? new Date(a[1].updatedAt).getTime() : 0;
+        const tB = b[1]?.updatedAt ? new Date(b[1].updatedAt).getTime() : 0;
+        return tB - tA;
+      })
+      .slice(0, 8)
+      .map(([id]) => id);
+    if (inProgressIds.length === 0) return [];
+    const byId = new Map(initialWarmup.allPublishedBooks.map((b) => [b.id, b]));
+    return inProgressIds.map((id) => byId.get(id)).filter((b): b is Book => Boolean(b));
+  });
   const [categoriesPage, setCategoriesPage] = useState(1);
   const [libraryPage, setLibraryPage] = useState(1);
   const [favouritesPage, setFavouritesPage] = useState(1);
@@ -163,16 +187,28 @@ export function MemberShell() {
   };
 
 
-  const [books, setBooks] = useState<Book[]>([]);
-  const [categories, setCategories] = useState<(Category & { book_count?: number })[]>([]);
-  const [loadingCatalog, setLoadingCatalog] = useState(false);
+  const [books, setBooks] = useState<Book[]>(() => initialWarmup?.books || []);
+  const [categories, setCategories] = useState<(Category & { book_count?: number })[]>(
+    () => initialWarmup?.categories || []
+  );
+  const [loadingCatalog, setLoadingCatalog] = useState(
+    () => !(initialWarmup && initialWarmup.allPublishedBooks.length > 0)
+  );
   const [catalogError, setCatalogError] = useState<string | null>(null);
 
   // Koleksi personal user
-  const [libraryBookIds, setLibraryBookIds] = useState<string[]>([]);
-  const [favouriteBookIds, setFavouriteBookIds] = useState<string[]>([]);
-  const [libraryBooks, setLibraryBooks] = useState<Book[]>([]);
-  const [favouriteBooks, setFavouriteBooks] = useState<Book[]>([]);
+  const [libraryBookIds, setLibraryBookIds] = useState<string[]>(
+    () => initialWarmup?.libraryBookIds || []
+  );
+  const [favouriteBookIds, setFavouriteBookIds] = useState<string[]>(
+    () => initialWarmup?.favouriteBookIds || []
+  );
+  const [libraryBooks, setLibraryBooks] = useState<Book[]>(
+    () => initialWarmup?.libraryBooks || []
+  );
+  const [favouriteBooks, setFavouriteBooks] = useState<Book[]>(
+    () => initialWarmup?.favouriteBooks || []
+  );
 
   // Toast Notification
   const [collectionMsg, setCollectionMsg] = useState<string | null>(null);
@@ -198,7 +234,30 @@ export function MemberShell() {
   }, [user?.id]);
 
   // Signed URL Cache untuk Covers
-  const [coverUrls, setCoverUrls] = useState<Record<string, string>>({});
+  const [coverUrls, setCoverUrls] = useState<Record<string, string>>(
+    () => initialWarmup?.coverUrlMap || {}
+  );
+
+  const applyCoverMapForBooks = async (targetBooks: Book[]) => {
+    const booksWithCover = targetBooks.filter((b) => Boolean(b.cover_path));
+    if (booksWithCover.length === 0) return;
+
+    const signedByPath = await batchResolveBookCoverUrls(booksWithCover.map((b) => b.cover_path));
+    setCoverUrls((prev) => {
+      let changed = false;
+      const next = { ...prev };
+      for (const b of booksWithCover) {
+        const rawResolved =
+          (b.cover_path && (signedByPath[b.cover_path] || getSyncCachedCoverUrl(b.cover_path))) || null;
+        const resolved = getPreferBlobUrl(rawResolved) || rawResolved;
+        if (resolved && next[b.id] !== resolved) {
+          next[b.id] = resolved;
+          changed = true;
+        }
+      }
+      return changed ? next : prev;
+    });
+  };
 
   // Function untuk memuat koleksi pribadi pemustaka (My Library & Favourites) secara independen
   const loadCollections = async (currentUserId: string) => {
@@ -215,29 +274,9 @@ export function MemberShell() {
       if (libBooksRes.books) setLibraryBooks(libBooksRes.books);
       if (favBooksRes.books) setFavouriteBooks(favBooksRes.books);
 
-      // Ambil signed URLs untuk covers buku di koleksi pribadi secara ter-batch (mencegah N+1 re-render)
       const allCollectionBooks = [...(libBooksRes.books || []), ...(favBooksRes.books || [])];
       if (allCollectionBooks.length > 0) {
-        const entries = await Promise.all(
-          allCollectionBooks
-            .filter(b => Boolean(b.cover_path))
-            .map(async (b) => {
-              const cached = getSyncCachedCoverUrl(b.cover_path);
-              const url = cached || (await resolveBookCoverSignedUrl(b.cover_path));
-              return [b.id, url] as const;
-            })
-        );
-        setCoverUrls(prev => {
-          let changed = false;
-          const next = { ...prev };
-          for (const [id, url] of entries) {
-            if (url && next[id] !== url) {
-              next[id] = url;
-              changed = true;
-            }
-          }
-          return changed ? next : prev;
-        });
+        await applyCoverMapForBooks(allCollectionBooks);
       }
     } catch (err) {
       console.warn('Gagal memuat koleksi pribadi:', err);
@@ -275,20 +314,65 @@ export function MemberShell() {
       return;
     }
 
+    const warmAll = getMemberWarmupSnapshot(user?.id)?.allPublishedBooks || [];
+    const warmById = new Map(warmAll.map((b) => [b.id, b]));
+    const matchedFromWarm = inProgressIds.map((id) => warmById.get(id)).filter((b): b is Book => Boolean(b));
+    const missingIds = inProgressIds.filter((id) => !warmById.has(id));
+
+    if (matchedFromWarm.length > 0 && missingIds.length === 0) {
+      setContinueReadingBooks(matchedFromWarm);
+      void applyCoverMapForBooks(matchedFromWarm);
+      return;
+    }
+
     catalogService.getBooksByIds(inProgressIds).then((fetched) => {
       if (!isMounted) return;
       setContinueReadingBooks(fetched);
+      void applyCoverMapForBooks(fetched);
     });
 
     return () => {
       isMounted = false;
     };
-  }, [readingProgressMap]);
+  }, [readingProgressMap, user?.id]);
 
   // Muat data buku terpaginasi dan kategori
+  const isDefaultDiscoverQuery =
+    selectedCategory === 'all' &&
+    !searchQuery.trim() &&
+    selectedLanguage === 'all' &&
+    selectedDdcClass === 'all' &&
+    selectedReadStatus === 'all' &&
+    sortBy === 'newest' &&
+    discoverPage === 1;
+
   const loadData = async () => {
-    setLoadingCatalog(true);
     setCatalogError(null);
+    if (books.length === 0) {
+      setLoadingCatalog(true);
+    }
+
+    if (isDefaultDiscoverQuery && user?.id) {
+      await waitForActiveWarmup(user.id, 'member');
+      const warm = getMemberWarmupSnapshot(user.id);
+      if (warm && warm.allPublishedBooks.length > 0) {
+        const pagedBooks = warm.allPublishedBooks.slice(0, discoverPageSize);
+        if (pagedBooks.length > 0) {
+          setBooks(pagedBooks);
+          setTotalDiscoverCount(warm.totalDiscoverCount);
+          setCategories(warm.categories);
+          setLibraryBookIds(warm.libraryBookIds);
+          setFavouriteBookIds(warm.favouriteBookIds);
+          setLibraryBooks(warm.libraryBooks);
+          setFavouriteBooks(warm.favouriteBooks);
+          setCoverUrls((prev) => ({ ...prev, ...warm.coverUrlMap }));
+          setLoadingCatalog(false);
+          return;
+        }
+      }
+    }
+
+    setLoadingCatalog(true);
     try {
       const readStatusIdFilter =
         selectedReadStatus !== 'all'
@@ -315,30 +399,7 @@ export function MemberShell() {
       } else {
         setBooks(bookRes.books);
         setTotalDiscoverCount(bookRes.count);
-
-        // Ambil signed URLs untuk covers secara ter-batch (mencegah N+1 re-render saat scroll)
-        const booksWithCover = bookRes.books.filter(b => Boolean(b.cover_path));
-        if (booksWithCover.length > 0) {
-          Promise.all(
-            booksWithCover.map(async (b) => {
-              const cached = getSyncCachedCoverUrl(b.cover_path);
-              const url = cached || (await resolveBookCoverSignedUrl(b.cover_path));
-              return [b.id, url] as const;
-            })
-          ).then((entries) => {
-            setCoverUrls(prev => {
-              let changed = false;
-              const next = { ...prev };
-              for (const [id, url] of entries) {
-                if (url && next[id] !== url) {
-                  next[id] = url;
-                  changed = true;
-                }
-              }
-              return changed ? next : prev;
-            });
-          });
-        }
+        void applyCoverMapForBooks(bookRes.books);
       }
 
       if (catRes.categories) {
@@ -432,6 +493,7 @@ export function MemberShell() {
 
     const res = await catalogService.toggleMyLibrary(user.id, bookId, isCurrentlyIn);
     if (res.success) {
+      invalidateCatalogPrefetchCache(user.id);
       showToast(
         isCurrentlyIn
           ? (isIndonesian ? 'Buku dihapus dari My Library.' : 'Book removed from My Library.')
@@ -439,7 +501,7 @@ export function MemberShell() {
       );
       await loadCollections(user.id);
     } else {
-      // Kembalikan state jika ada kegagalan server
+      // Kembalikan state jika ada kegalan server
       setLibraryBookIds(prev => 
         isCurrentlyIn ? [...prev, bookId] : prev.filter(id => id !== bookId)
       );
@@ -458,6 +520,7 @@ export function MemberShell() {
 
     const res = await catalogService.toggleFavourite(user.id, bookId, isCurrentlyFav);
     if (res.success) {
+      invalidateCatalogPrefetchCache(user.id);
       showToast(
         isCurrentlyFav
           ? (isIndonesian ? 'Buku dihapus dari Favourites.' : 'Book removed from Favourites.')
@@ -465,7 +528,7 @@ export function MemberShell() {
       );
       await loadCollections(user.id);
     } else {
-      // Kembalikan state jika ada kegagalan server
+      // Kembalikan state jika ada kegalan server
       setFavouriteBookIds(prev => 
         isCurrentlyFav ? [...prev, bookId] : prev.filter(id => id !== bookId)
       );
