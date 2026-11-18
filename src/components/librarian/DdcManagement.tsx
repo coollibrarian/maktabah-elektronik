@@ -729,7 +729,7 @@ export function DdcManagement() {
   };
 
   return (
-    <div className="w-full flex-1 flex flex-col justify-between gap-3 sm:gap-4 lg:gap-6 min-h-0">
+    <div className="w-full flex-1 flex flex-col justify-start gap-3 sm:gap-4 lg:gap-5 min-h-0">
       {/* Header Halaman Utama */}
       <div className="flex items-center justify-between gap-2 shrink-0">
         <div className="min-w-0">

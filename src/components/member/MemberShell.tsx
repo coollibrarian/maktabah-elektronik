@@ -1352,7 +1352,7 @@ export function MemberShell() {
           };
 
           return (
-            <div className="w-full flex-1 flex flex-col justify-between gap-3 sm:gap-4 lg:gap-6 min-h-0">
+            <div className="w-full flex-1 flex flex-col justify-start gap-2.5 sm:gap-4 lg:gap-6 min-h-0">
               <div className="flex items-center justify-between gap-2 mb-0.5 lg:mb-0 shrink-0">
                 <div>
                   <h2 className="text-base sm:text-xl lg:text-2xl font-bold font-serif text-[#0D3222] tracking-tight">{t('categoriesTitle')}</h2>
@@ -1366,26 +1366,26 @@ export function MemberShell() {
               </div>
 
               {/* Rak Arsip Dokumen & Folder Keilmuan 3D Bertingkat */}
-              <div className="flex-1 flex flex-col justify-between rounded-2xl bg-[#19120D] border border-[#2EAF90]/25 p-4 sm:p-6 space-y-4 sm:space-y-5">
-                <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-4 border-b border-white/10">
-                  <div className="flex items-start sm:items-center space-x-3.5">
-                    <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-[#166554] border border-[#2EAF90]/40 flex items-center justify-center text-[#2EAF90] shrink-0">
-                      <span className="font-mono font-bold text-sm tracking-tighter">
+              <div className="sm:flex-1 flex flex-col justify-start rounded-2xl bg-[#19120D] border border-[#2EAF90]/25 p-3 sm:p-6 space-y-3 sm:space-y-5">
+                <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2 sm:gap-3 pb-2.5 sm:pb-4 border-b border-white/10">
+                  <div className="flex items-start sm:items-center space-x-2.5 sm:space-x-3.5">
+                    <div className="w-8 h-8 sm:w-11 sm:h-11 rounded-lg sm:rounded-xl bg-[#166554] border border-[#2EAF90]/40 flex items-center justify-center text-[#2EAF90] shrink-0">
+                      <span className="font-mono font-bold text-[11px] sm:text-sm tracking-tighter">
                         |||\
                       </span>
                     </div>
-                    <div className="space-y-0.5">
-                      <div className="flex items-center flex-wrap gap-2">
-                        <h3 className="font-serif font-bold text-base sm:text-lg text-white tracking-tight">
+                    <div className="space-y-0.5 min-w-0">
+                      <div className="flex items-center flex-wrap gap-x-2 gap-y-0.5">
+                        <h3 className="font-serif font-bold text-[13px] sm:text-lg text-white tracking-tight leading-snug">
                           {isIndonesian
                             ? 'Rak Arsip Dokumen & Folder Keilmuan 3D'
                             : '3D Document Archive & Knowledge Folder Shelf'}
                         </h3>
-                        <span className="text-[10px] font-mono font-semibold text-[#2EAF90] uppercase tracking-wider">
+                        <span className="text-[9px] sm:text-[10px] font-mono font-semibold text-[#2EAF90] uppercase tracking-wider shrink-0">
                           · {isIndonesian ? 'Interaktif' : 'Interactive'}
                         </span>
                       </div>
-                      <p className="text-[11px] sm:text-xs text-stone-300/85 leading-relaxed">
+                      <p className="text-[10.5px] sm:text-xs text-stone-300/85 leading-snug sm:leading-relaxed line-clamp-2 sm:line-clamp-none">
                         {isIndonesian
                           ? 'Klik salah satu jilid folder di rak bawah untuk menarik dokumen keluar dari rak dan membukanya satu layar penuh.'
                           : 'Click any folder volume on the shelf below to pull the document out of the shelf and open it in full-page view.'}
@@ -1393,8 +1393,8 @@ export function MemberShell() {
                     </div>
                   </div>
 
-                  <div className="flex items-center space-x-1.5 text-[#2EAF90] font-mono text-[11px] shrink-0 self-end lg:self-center">
-                    <BookOpen className="w-3.5 h-3.5 text-[#2EAF90]" />
+                  <div className="flex items-center space-x-1.5 text-[#2EAF90] font-mono text-[10px] sm:text-[11px] shrink-0 self-end lg:self-center">
+                    <BookOpen className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-[#2EAF90]" />
                     <span>
                       {isIndonesian ? 'Pilih Folder untuk Membuka' : 'Select a Folder to Open'}
                     </span>

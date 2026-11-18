@@ -608,29 +608,29 @@ export function CategoryManagement({ onSelectCategory }: CategoryManagementProps
       {/* ===================================================================== */}
       {/* RAK ARSIP DOKUMEN & FOLDER KEILMUAN 3D BERTINGKAT                     */}
       {/* ===================================================================== */}
-      <div className="rounded-2xl bg-[#19120D] border border-[#2EAF90]/25 p-4 sm:p-6 lg:p-7 shadow-sm space-y-4 sm:space-y-5 shrink-0">
+      <div className="rounded-2xl bg-[#19120D] border border-[#2EAF90]/25 p-3 sm:p-6 lg:p-7 shadow-sm space-y-3 sm:space-y-5 shrink-0">
         {/* Header Rak Arsip 3D */}
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-4 border-b border-white/10">
-          <div className="flex items-start sm:items-center space-x-3.5">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2 sm:gap-3 pb-2.5 sm:pb-4 border-b border-white/10">
+          <div className="flex items-start sm:items-center space-x-2.5 sm:space-x-3.5">
             {/* Ikon Rak Buku Hijau Berbingkai Emas */}
-            <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-2xl bg-[#166554] border border-[#2EAF90]/40 flex items-center justify-center text-[#2EAF90] shrink-0">
-              <span className="font-mono font-extrabold text-sm sm:text-base tracking-tighter">
+            <div className="w-8 h-8 sm:w-12 sm:h-12 rounded-lg sm:rounded-2xl bg-[#166554] border border-[#2EAF90]/40 flex items-center justify-center text-[#2EAF90] shrink-0">
+              <span className="font-mono font-extrabold text-[11px] sm:text-base tracking-tighter">
                 |||\
               </span>
             </div>
 
-            <div className="space-y-1">
-              <div className="flex items-center flex-wrap gap-2">
-                <h3 className="font-serif font-bold text-base sm:text-xl text-white tracking-tight">
+            <div className="space-y-0.5 sm:space-y-1 min-w-0">
+              <div className="flex items-center flex-wrap gap-1.5 sm:gap-2">
+                <h3 className="font-serif font-bold text-[13px] sm:text-xl text-white tracking-tight leading-snug">
                   {isIndonesian
                     ? 'Rak Arsip Dokumen & Folder Keilmuan 3D'
                     : '3D Document Archive & Knowledge Folder Shelf'}
                 </h3>
-                <span className="px-2.5 py-0.5 rounded-md bg-[#2E2213] border border-[#2EAF90]/45 text-[#2EAF90] font-mono font-bold text-[9px] sm:text-[10px] tracking-widest uppercase">
+                <span className="px-1.5 sm:px-2.5 py-0.5 rounded-md bg-[#2E2213] border border-[#2EAF90]/45 text-[#2EAF90] font-mono font-bold text-[8.5px] sm:text-[10px] tracking-widest uppercase shrink-0">
                   {isIndonesian ? 'INTERAKTIF' : 'INTERACTIVE'}
                 </span>
               </div>
-              <p className="text-[11px] sm:text-xs text-white/75 leading-relaxed">
+              <p className="text-[10.5px] sm:text-xs text-white/75 leading-snug sm:leading-relaxed line-clamp-2 sm:line-clamp-none">
                 {isIndonesian
                   ? 'Klik salah satu jilid folder di rak bawah untuk menarik dokumen keluar dari rak dan membukanya satu layar penuh.'
                   : 'Click any folder volume on the shelf below to pull the document out of the shelf and open it in full-page view.'}
@@ -638,8 +638,8 @@ export function CategoryManagement({ onSelectCategory }: CategoryManagementProps
             </div>
           </div>
 
-          <div className="flex items-center space-x-2 text-[#2EAF90] font-mono text-[11px] sm:text-xs shrink-0 self-end lg:self-center">
-            <Sparkles className="w-3.5 h-3.5 text-[#2EAF90]" />
+          <div className="flex items-center space-x-1.5 sm:space-x-2 text-[#2EAF90] font-mono text-[10px] sm:text-xs shrink-0 self-end lg:self-center">
+            <Sparkles className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-[#2EAF90]" />
             <span>
               {isIndonesian ? 'Pilih Folder untuk Membuka' : 'Select a Folder to Open'}
             </span>

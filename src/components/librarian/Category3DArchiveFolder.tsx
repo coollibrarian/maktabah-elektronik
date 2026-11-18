@@ -10,7 +10,7 @@ export interface Category3DArchiveFolderProps {
   onOpenFolder: (category: Category & { book_count?: number }) => void;
   onEditCategory?: (category: Category & { book_count?: number }) => void;
   onDeleteCategory?: (category: Category & { book_count?: number }) => void;
-  size?: 'sm' | 'md';
+  size?: 'xs' | 'sm' | 'md';
 }
 
 /**
@@ -34,9 +34,16 @@ export function Category3DArchiveFolder({
 
   const count = category.book_count ?? 0;
   const ddcText = category.ddc_class_code || '000';
+  const isXs = size === 'xs';
 
   const dims =
-    size === 'sm'
+    size === 'xs'
+      ? {
+          width: 78,
+          height: 114,
+          depth: 8
+        }
+      : size === 'sm'
       ? {
           width: 122,
           height: 172,
@@ -55,11 +62,13 @@ export function Category3DArchiveFolder({
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
       onClick={() => onOpenFolder(category)}
-      className="group/folder3d relative inline-flex flex-col items-center justify-end select-none cursor-pointer shrink-0 pt-5"
+      className={`group/folder3d relative inline-flex flex-col items-center justify-end select-none cursor-pointer shrink-0 ${
+        isXs ? 'pt-3.5' : 'pt-5'
+      }`}
       style={{
-        width: `${dims.width + dims.depth + 4}px`,
-        height: `${dims.height + 26}px`,
-        perspective: '680px'
+        width: `${dims.width + dims.depth + (isXs ? 2 : 4)}px`,
+        height: `${dims.height + (isXs ? 18 : 26)}px`,
+        perspective: isXs ? '520px' : '680px'
       }}
       title={
         isIndonesian
@@ -71,7 +80,9 @@ export function Category3DArchiveFolder({
       {(onEditCategory || onDeleteCategory) && (
         <div
           onClick={(e) => e.stopPropagation()}
-          className="absolute top-0.5 left-1 z-30 flex items-center space-x-1 opacity-85 sm:opacity-0 group-hover/folder3d:opacity-100 transition-opacity duration-200"
+          className={`absolute z-30 flex items-center opacity-85 sm:opacity-0 group-hover/folder3d:opacity-100 transition-opacity duration-200 ${
+            isXs ? 'top-0 left-0.5 space-x-0.5' : 'top-0.5 left-1 space-x-1'
+          }`}
         >
           {onEditCategory && (
             <button
@@ -80,14 +91,16 @@ export function Category3DArchiveFolder({
                 e.stopPropagation();
                 onEditCategory(category);
               }}
-              className="p-1 rounded-lg bg-[#1E160E]/90 hover:bg-[#166554] text-[#2EAF90] border border-[#2EAF90]/40 shadow-md cursor-pointer transition-colors"
+              className={`${
+                isXs ? 'p-0.5 rounded-md' : 'p-1 rounded-lg'
+              } bg-[#1E160E]/90 hover:bg-[#166554] text-[#2EAF90] border border-[#2EAF90]/40 shadow-md cursor-pointer transition-colors`}
               title={
                 isIndonesian
                   ? `Edit Kategori & Warna Folder (${theme.name})`
                   : `Edit Category & Folder Color (${theme.name})`
               }
             >
-              <Palette className="w-3 h-3" />
+              <Palette className={isXs ? 'w-2.5 h-2.5' : 'w-3 h-3'} />
             </button>
           )}
           {onEditCategory && (
@@ -97,10 +110,12 @@ export function Category3DArchiveFolder({
                 e.stopPropagation();
                 onEditCategory(category);
               }}
-              className="p-1 rounded-lg bg-[#1E160E]/90 hover:bg-blue-900 text-blue-300 border border-blue-400/30 shadow-md cursor-pointer transition-colors"
+              className={`${
+                isXs ? 'p-0.5 rounded-md' : 'p-1 rounded-lg'
+              } bg-[#1E160E]/90 hover:bg-blue-900 text-blue-300 border border-blue-400/30 shadow-md cursor-pointer transition-colors`}
               title={isIndonesian ? 'Edit Metadata Kategori' : 'Edit Category Metadata'}
             >
-              <Edit className="w-3 h-3" />
+              <Edit className={isXs ? 'w-2.5 h-2.5' : 'w-3 h-3'} />
             </button>
           )}
           {onDeleteCategory && (
@@ -110,10 +125,12 @@ export function Category3DArchiveFolder({
                 e.stopPropagation();
                 onDeleteCategory(category);
               }}
-              className="p-1 rounded-lg bg-[#1E160E]/90 hover:bg-red-950 text-red-300 border border-red-400/30 shadow-md cursor-pointer transition-colors"
+              className={`${
+                isXs ? 'p-0.5 rounded-md' : 'p-1 rounded-lg'
+              } bg-[#1E160E]/90 hover:bg-red-950 text-red-300 border border-red-400/30 shadow-md cursor-pointer transition-colors`}
               title={isIndonesian ? 'Hapus Kategori' : 'Delete Category'}
             >
-              <Trash2 className="w-3 h-3" />
+              <Trash2 className={isXs ? 'w-2.5 h-2.5' : 'w-3 h-3'} />
             </button>
           )}
         </div>
@@ -127,7 +144,11 @@ export function Category3DArchiveFolder({
           height: `${dims.height}px`,
           transformStyle: 'preserve-3d',
           transform: isHovered
-            ? 'rotateY(-4deg) translateY(-8px) translateZ(10px) scale(1.03)'
+            ? isXs
+              ? 'rotateY(-4deg) translateY(-5px) translateZ(6px) scale(1.03)'
+              : 'rotateY(-4deg) translateY(-8px) translateZ(10px) scale(1.03)'
+            : isXs
+            ? 'rotateY(-14deg) rotateX(2deg)'
             : 'rotateY(-16deg) rotateX(2deg)',
           transition: 'transform 0.55s cubic-bezier(0.22, 1, 0.36, 1)',
           willChange: isHovered ? 'transform' : 'auto'
@@ -135,7 +156,11 @@ export function Category3DArchiveFolder({
       >
         {/* 1. TAB INDEKS EMAS DI ATAS FOLDER (DDC Notation Tab sesuai Gambar 1) */}
         <div
-          className="absolute -top-[19px] right-2.5 z-20 px-2.5 py-0.5 rounded-t-md font-mono font-extrabold text-[9.5px] tracking-tight text-[#1E150C] shadow-sm pointer-events-none truncate max-w-[110px]"
+          className={`absolute z-20 rounded-t-md font-mono font-extrabold tracking-tight text-[#1E150C] shadow-sm pointer-events-none truncate ${
+            isXs
+              ? '-top-[13px] right-1.5 px-1.5 py-[1px] text-[7px] max-w-[64px]'
+              : '-top-[19px] right-2.5 px-2.5 py-0.5 text-[9.5px] max-w-[110px]'
+          }`}
           style={{
             transform: `translateZ(${halfDepth - 2}px)`,
             background: 'linear-gradient(180deg, #E5C87E 0%, #CFA853 65%, #B58C38 100%)',
@@ -149,7 +174,9 @@ export function Category3DArchiveFolder({
 
         {/* 2. SAMPUL DEPAN FOLDER ARSIP 3D (Front Binder Cover) */}
         <div
-          className="absolute inset-0 flex flex-col justify-between p-3 sm:p-3.5 overflow-hidden"
+          className={`absolute inset-0 flex flex-col justify-between overflow-hidden ${
+            isXs ? 'py-1.5 pr-1.5 pl-2.5' : 'p-3 sm:p-3.5'
+          }`}
           style={{
             width: `${dims.width}px`,
             height: `${dims.height}px`,
@@ -165,7 +192,7 @@ export function Category3DArchiveFolder({
         >
           {/* Alur Lipatan Engsel Punggung Folder di Sisi Kiri (Left Spine Crease) */}
           <div
-            className="absolute inset-y-0 left-0 w-3 pointer-events-none"
+            className={`absolute inset-y-0 left-0 pointer-events-none ${isXs ? 'w-2' : 'w-3'}`}
             style={{
               background:
                 'linear-gradient(90deg, rgba(0,0,0,0.42) 0%, rgba(255,255,255,0.12) 45%, rgba(0,0,0,0.18) 78%, transparent 100%)'
@@ -174,47 +201,81 @@ export function Category3DArchiveFolder({
 
           {/* Garis Vertikal Tipis Dekorasi Jilid Arsip */}
           <div
-            className="absolute inset-y-0 left-3 w-[1px] pointer-events-none"
+            className={`absolute inset-y-0 w-[1px] pointer-events-none ${isXs ? 'left-2' : 'left-3'}`}
             style={{ backgroundColor: 'rgba(46, 175, 144, 0.16)' }}
           />
 
           {/* BARIS ATAS: Icon ARSIP / ARCHIVE & Badge Jumlah Dokumen */}
           <div
-            className="relative z-10 flex items-center justify-between gap-1 pb-2 pl-1.5"
+            className={`relative z-10 flex items-center justify-between gap-0.5 ${
+              isXs ? 'pb-1' : 'pb-2 pl-1.5 gap-1'
+            }`}
             style={{ borderBottom: '1px solid rgba(255, 255, 255, 0.12)' }}
           >
-            <div className="flex items-center space-x-1 text-[#2EAF90]">
-              <Folder className="w-3 h-3 text-[#2EAF90] shrink-0" />
-              <span className="font-mono font-bold text-[8.5px] sm:text-[9px] tracking-widest uppercase">
+            <div className="flex items-center space-x-0.5 text-[#2EAF90] min-w-0">
+              <Folder className={`${isXs ? 'w-2 h-2' : 'w-3 h-3'} text-[#2EAF90] shrink-0`} />
+              <span
+                className={`font-mono font-bold uppercase truncate ${
+                  isXs
+                    ? 'text-[5.5px] tracking-normal'
+                    : 'text-[8.5px] sm:text-[9px] tracking-widest'
+                }`}
+              >
                 {isIndonesian ? 'ARSIP' : 'ARCHIVE'}
               </span>
             </div>
 
-            <span className="px-2 py-0.5 rounded-full bg-black/45 border border-white/10 text-white font-mono font-bold text-[8.5px] sm:text-[9px] shrink-0">
+            <span
+              className={`rounded-full bg-black/45 border border-white/10 text-white font-mono font-bold shrink-0 ${
+                isXs
+                  ? 'px-1 py-[1px] text-[5.5px] leading-none'
+                  : 'px-2 py-0.5 text-[8.5px] sm:text-[9px]'
+              }`}
+            >
               {count} {isIndonesian ? 'Dok' : 'Docs'}
             </span>
           </div>
 
           {/* TENGAH: Garis Aksen Emas & Nama Kategori Kapital */}
-          <div className="relative z-10 my-auto pl-2 pr-1 space-y-1">
+          <div
+            className={`relative z-10 my-auto ${
+              isXs ? 'pr-0.5 space-y-0.5' : 'pl-2 pr-1 space-y-1'
+            }`}
+          >
             <div
-              className="w-4 h-[2px] rounded-full"
+              className={`${isXs ? 'w-3 h-[1.5px]' : 'w-4 h-[2px]'} rounded-full`}
               style={{ backgroundColor: theme.accentColor }}
             />
-            <h4 className="font-serif font-extrabold text-[10px] sm:text-[11.5px] text-white uppercase tracking-wide leading-tight break-words line-clamp-4 drop-shadow-xs">
+            <h4
+              className={`font-serif font-extrabold text-white uppercase leading-tight drop-shadow-xs ${
+                isXs
+                  ? 'text-[7.5px] tracking-normal line-clamp-3 [overflow-wrap:break-word]'
+                  : 'text-[10px] sm:text-[11.5px] tracking-normal sm:tracking-wide break-words line-clamp-4'
+              }`}
+            >
               {category.name}
             </h4>
           </div>
 
           {/* BARIS BAWAH: Slug Kategori & Tombol "Buka ->" / "Open ->" */}
           <div
-            className="relative z-10 flex items-center justify-between gap-1 pt-1.5 pl-1.5"
+            className={`relative z-10 flex items-center justify-between gap-1 ${
+              isXs ? 'pt-1' : 'pt-1.5 pl-1.5'
+            }`}
             style={{ borderTop: '1px solid rgba(255, 255, 255, 0.12)' }}
           >
-            <span className="font-mono text-[8px] sm:text-[8.5px] text-white/75 break-all line-clamp-1">
+            <span
+              className={`font-mono text-white/75 truncate min-w-0 ${
+                isXs ? 'text-[6px]' : 'text-[8px] sm:text-[8.5px]'
+              }`}
+            >
               /{category.slug}
             </span>
-            <span className="font-sans font-bold text-[8.5px] sm:text-[9.5px] text-[#2EAF90] group-hover/folder3d:translate-x-0.5 transition-transform shrink-0">
+            <span
+              className={`font-sans font-bold text-[#2EAF90] group-hover/folder3d:translate-x-0.5 transition-transform shrink-0 ${
+                isXs ? 'text-[6.5px]' : 'text-[8.5px] sm:text-[9.5px]'
+              }`}
+            >
               {isIndonesian ? 'Buka' : 'Open'} &rarr;
             </span>
           </div>
@@ -263,8 +324,8 @@ export function Category3DArchiveFolder({
         className="pointer-events-none transition-all duration-500 rounded-full bg-black/65 blur-[3px]"
         style={{
           width: `${Math.round(dims.width * 0.9)}px`,
-          height: '6px',
-          marginTop: '2px',
+          height: isXs ? '4px' : '6px',
+          marginTop: isXs ? '1px' : '2px',
           transform: isHovered ? 'scaleX(1.06)' : 'scaleX(1)'
         }}
       />

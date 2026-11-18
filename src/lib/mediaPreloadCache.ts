@@ -406,8 +406,11 @@ export function getSyncCachedCoverUrl(coverPath?: string | null): string | null 
   return getSyncCachedMediaUrl('book-covers', coverPath);
 }
 
-export function resolveBookCoverSignedUrl(coverPath?: string | null): Promise<string | null> {
-  return resolveMediaSignedUrl('book-covers', coverPath);
+export function resolveBookCoverSignedUrl(
+  coverPath?: string | null,
+  options?: { preloadPixels?: boolean }
+): Promise<string | null> {
+  return resolveMediaSignedUrl('book-covers', coverPath, options);
 }
 
 export function ensurePreloadedCoverUrl(coverPath?: string | null): Promise<string | null> {

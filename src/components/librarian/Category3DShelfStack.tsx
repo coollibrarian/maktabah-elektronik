@@ -20,6 +20,8 @@ interface Category3DShelfStackProps {
   onDeleteCategory?: (category: CategoryWithCount) => void;
 }
 
+const MOBILE_FOLDERS_PER_SHELF = 3;
+
 /**
  * Rak Buku 3D Perpustakaan:
  * - Desktop & Tablet (>= 640px):
@@ -28,7 +30,8 @@ interface Category3DShelfStackProps {
  *   Rak Tingkat 2 (sementara Rak Tingkat 1 bergeser ke atas), dan sebaliknya apabila di-scroll ke atas,
  *   TANPA mempengaruhi scroll halaman utama.
  * - Mobile (< 640px):
- *   Tidak menggunakan tingkat rak; menampilkan satu rak 3D default.
+ *   Mengikuti desain rak 3D desktop dalam skala ringkas (3 folder ukuran xs per tingkat rak) agar seluruh
+ *   folder tetap proporsional, rapi, dan tidak terpotong scroll horizontal.
  */
 export const Category3DShelfStack: React.FC<Category3DShelfStackProps> = ({
   categories,
@@ -40,6 +43,8 @@ export const Category3DShelfStack: React.FC<Category3DShelfStackProps> = ({
   const { isIndonesian } = useLanguage();
   const shelfTiers = chunkCategoriesIntoShelves(categories, MAX_FOLDERS_PER_SHELF);
   const totalTiers = Math.max(1, shelfTiers.length);
+  const mobileShelfTiers = chunkCategoriesIntoShelves(categories, MOBILE_FOLDERS_PER_SHELF);
+  const totalMobileTiers = Math.max(1, mobileShelfTiers.length);
 
   const [activeTierIndex, setActiveTierIndex] = useState(0);
   const shelfScrollRef = useRef<HTMLDivElement | null>(null);
@@ -121,37 +126,61 @@ export const Category3DShelfStack: React.FC<Category3DShelfStackProps> = ({
   return (
     <div>
       {/* =================================================================== */}
-      {/* 1. TAMPILAN MOBILE (< 640px): DEFAULT SATU RAK 3D (TANPA TINGKAT)   */}
+      {/* 1. TAMPILAN MOBILE (< 640px): MINIATUR RAK 3D DESKTOP (3 FOLDER/RAK)*/}
       {/* =================================================================== */}
       <div
-        className="sm:hidden rounded-2xl bg-[#0F0B08] border border-white/5 pt-4 pb-2.5 px-3 shadow-inner"
+        className="sm:hidden rounded-2xl bg-[#0F0B08] border border-white/5 shadow-inner overflow-hidden"
         data-testid="category-3d-shelf-mobile-single"
       >
-        <div className="w-full overflow-x-auto pb-2 pt-1 scrollbar-thin scrollbar-thumb-[#2EAF90]/40">
-          <div className="min-w-max flex items-end justify-around gap-4 mx-auto px-1">
-            {categories.map((c) => (
-              <Category3DArchiveFolder
-                key={c.id}
-                category={c}
-                theme={getThemeForCategory(c)}
-                size="sm"
-                onOpenFolder={onOpenFolder}
-                onEditCategory={onEditCategory}
-                onDeleteCategory={onDeleteCategory}
-              />
-            ))}
-          </div>
-        </div>
-
-        {/* Satu Papan Rak Kayu Cokelat Tua Default pada Mobile */}
         <div
-          className="w-full h-3.5 rounded-xs mt-1"
-          style={{
-            background: 'linear-gradient(180deg, #4A3423 0%, #362518 60%, #24170E 100%)',
-            boxShadow:
-              '0 6px 14px rgba(0, 0, 0, 0.7), inset 0 1px 0 rgba(46, 175, 144, 0.25)'
-          }}
-        />
+          className={`${
+            totalMobileTiers > 2
+              ? 'max-h-[348px] overflow-y-auto overscroll-contain snap-y snap-mandatory scroll-smooth scrollbar-thin scrollbar-thumb-[#2EAF90]/40'
+              : ''
+          }`}
+        >
+          {mobileShelfTiers.map((tierCategories, tierIdx) => {
+            const tierNumber = tierIdx + 1;
+
+            return (
+              <div
+                key={`mobile-shelf-tier-${tierNumber}`}
+                className="w-full snap-start shrink-0 pt-3 pb-2.5 px-1.5 flex flex-col justify-end"
+              >
+                <div className="grid grid-cols-3 gap-1 items-end justify-items-center w-full pb-1">
+                  {tierCategories.map((c) => (
+                    <Category3DArchiveFolder
+                      key={c.id}
+                      category={c}
+                      theme={getThemeForCategory(c)}
+                      size="xs"
+                      onOpenFolder={onOpenFolder}
+                      onEditCategory={onEditCategory}
+                      onDeleteCategory={onDeleteCategory}
+                    />
+                  ))}
+                </div>
+
+                {/* Papan Rak Kayu Cokelat Tua di Bawah Deretan Folder Mobile */}
+                <div
+                  className="w-full h-3 rounded-xs mt-0.5 relative shrink-0"
+                  style={{
+                    background:
+                      'linear-gradient(180deg, #4A3423 0%, #362518 60%, #24170E 100%)',
+                    boxShadow:
+                      '0 6px 14px rgba(0, 0, 0, 0.7), inset 0 1px 0 rgba(46, 175, 144, 0.25)'
+                  }}
+                >
+                  {totalMobileTiers > 1 && (
+                    <span className="absolute right-2 top-1/2 -translate-y-1/2 text-[7px] font-mono font-bold text-[#2EAF90]/85 tracking-widest uppercase">
+                      {isIndonesian ? 'Tingkat' : 'Tier'} {tierNumber} / {totalMobileTiers}
+                    </span>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
       </div>
 
       {/* =================================================================== */}

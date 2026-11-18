@@ -1,5 +1,6 @@
 import { Book, Category, Profile, UserRole } from '../types/database';
 import { catalogService } from './catalogService';
+import { featuredBooksService } from './featuredBooksService';
 import {
   batchResolveAvatarUrls,
   batchResolveBookCoverUrls,
@@ -290,12 +291,21 @@ export async function startSessionMediaWarmup(params: {
 
         const firstBooks = booksPage1Res.books || [];
         const moreBooks = booksMoreRes.books || [];
-        const allCoverPaths = Array.from(
+        const allKnownLibBooks = [...firstBooks, ...moreBooks];
+        const featuredIdSet = new Set(featuredBooksService.getFeaturedBookIds());
+        const featuredCoverPaths = Array.from(
           new Set(
-            [...firstBooks, ...moreBooks]
+            allKnownLibBooks
+              .filter((b) => featuredIdSet.has(b.id))
               .map((b) => b.cover_path)
               .filter((p): p is string => Boolean(p))
           )
+        );
+        const allCoverPaths = Array.from(
+          new Set([
+            ...featuredCoverPaths,
+            ...allKnownLibBooks.map((b) => b.cover_path).filter((p): p is string => Boolean(p))
+          ])
         );
 
         const firstMembers = membersPage1Res.members || [];
@@ -319,7 +329,7 @@ export async function startSessionMediaWarmup(params: {
 
         const buildLibrarianCoverMap = () => {
           const map: Record<string, string> = {};
-          firstBooks.forEach((b) => {
+          allKnownLibBooks.forEach((b) => {
             if (b.cover_path && signedCoverMap[b.cover_path]) {
               map[b.id] = getPreferBlobUrl(signedCoverMap[b.cover_path]) || signedCoverMap[b.cover_path];
             }
@@ -357,11 +367,15 @@ export async function startSessionMediaWarmup(params: {
         }
 
         if (waitForPixels) {
+          const selfAvatarUrl = avatarPath ? signedAvatarMap[avatarPath] : undefined;
+          const remainingCoverPaths = allCoverPaths.filter((p) => !featuredCoverPaths.includes(p));
           const priorityFirst = [
+            selfAvatarUrl,
+            ...featuredCoverPaths.map((p) => signedCoverMap[p]),
+            ...remainingCoverPaths.slice(0, 10).map((p) => signedCoverMap[p]),
             ...allAvatarPaths.slice(0, 13).map((p) => signedAvatarMap[p]),
-            ...allCoverPaths.slice(0, 10).map((p) => signedCoverMap[p]),
-            ...allAvatarPaths.slice(13).map((p) => signedAvatarMap[p]),
-            ...allCoverPaths.slice(10).map((p) => signedCoverMap[p])
+            ...remainingCoverPaths.slice(10).map((p) => signedCoverMap[p]),
+            ...allAvatarPaths.slice(13).map((p) => signedAvatarMap[p])
           ].filter((u): u is string => Boolean(u));
 
           void preloadImageUrls(priorityFirst).then(() => {

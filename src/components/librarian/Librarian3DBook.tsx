@@ -1,10 +1,17 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Book } from '../../types/database';
 import { getSyncCachedCoverUrl } from '../common/BookCoverImage';
-import { ensurePreloadedCoverUrl, isImagePreloaded } from '../../lib/mediaPreloadCache';
+import {
+  ensurePreloadedCoverUrl,
+  getPreferBlobUrl,
+  invalidateCoverUrl,
+  isImagePreloaded,
+  resolveBookCoverSignedUrl
+} from '../../lib/mediaPreloadCache';
 
 export interface Librarian3DBookProps {
   book: Book;
+  coverUrl?: string | null;
   size?: 'sm' | 'md' | 'lg';
   onClick?: () => void;
   titleHint?: string;
@@ -115,42 +122,80 @@ function selectBookPalette(book: Book): HardcoverPalette {
  */
 export function Librarian3DBook({
   book,
+  coverUrl: coverUrlProp,
   size = 'md',
   onClick,
   titleHint,
   rankBadge
 }: Librarian3DBookProps) {
   const [isHovered, setIsHovered] = useState(false);
-  const initialCached = getSyncCachedCoverUrl(book.cover_path);
-  const [coverUrl, setCoverUrl] = useState<string | null>(() =>
-    initialCached && isImagePreloaded(initialCached) ? initialCached : null
-  );
+  const retriedRef = useRef(false);
+
+  const resolveImmediateUrl = () => {
+    const syncCached = getSyncCachedCoverUrl(book.cover_path);
+    if (syncCached) return getPreferBlobUrl(syncCached) || syncCached;
+    const preferredProp = getPreferBlobUrl(coverUrlProp);
+    if (preferredProp) return preferredProp;
+    return null;
+  };
+
+  const [coverUrl, setCoverUrl] = useState<string | null>(resolveImmediateUrl);
   const [imageError, setImageError] = useState(false);
 
   useEffect(() => {
+    retriedRef.current = false;
     setImageError(false);
+
+    const immediate = resolveImmediateUrl();
+    if (immediate) {
+      setCoverUrl(immediate);
+      if (book.cover_path && !isImagePreloaded(immediate)) {
+        let isMounted = true;
+        void ensurePreloadedCoverUrl(book.cover_path).then((blobOrUrl) => {
+          if (isMounted && blobOrUrl) {
+            setCoverUrl(blobOrUrl);
+          }
+        });
+        return () => {
+          isMounted = false;
+        };
+      }
+      return;
+    }
+
     if (!book.cover_path) {
       setCoverUrl(null);
       return;
     }
 
-    const cached = getSyncCachedCoverUrl(book.cover_path);
-    if (cached && isImagePreloaded(cached)) {
-      setCoverUrl(cached);
-      return;
-    }
-
     let isMounted = true;
-    ensurePreloadedCoverUrl(book.cover_path).then((url) => {
-      if (isMounted) {
-        setCoverUrl(url);
+    resolveBookCoverSignedUrl(book.cover_path, { preloadPixels: true }).then((url) => {
+      if (isMounted && url) {
+        setCoverUrl(getPreferBlobUrl(url) || url);
       }
     });
 
     return () => {
       isMounted = false;
     };
-  }, [book.cover_path]);
+  }, [book.cover_path, coverUrlProp]);
+
+  const handleImgError = () => {
+    if (book.cover_path && !retriedRef.current) {
+      retriedRef.current = true;
+      invalidateCoverUrl(book.cover_path);
+      void resolveBookCoverSignedUrl(book.cover_path, { preloadPixels: true }).then((freshUrl) => {
+        if (freshUrl) {
+          setCoverUrl(getPreferBlobUrl(freshUrl) || freshUrl);
+          setImageError(false);
+        } else {
+          setImageError(true);
+        }
+      });
+      return;
+    }
+    setImageError(true);
+  };
 
   const palette = selectBookPalette(book);
   const ddcText = book.ddc_number || '000';
@@ -255,7 +300,7 @@ export function Librarian3DBook({
                 alt={book.title}
                 loading="eager"
                 decoding={isImagePreloaded(coverUrl) ? 'sync' : 'async'}
-                onError={() => setImageError(true)}
+                onError={handleImgError}
                 className="w-full h-full object-fill select-none pointer-events-none"
                 style={{ borderRadius: '1px 3px 3px 1px' }}
               />

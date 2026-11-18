@@ -128,8 +128,48 @@ export function DashboardOverview({ onNavigateToTab }: DashboardOverviewProps) {
   // State untuk Rak Katalog 3D Aktif (Top 10 Buku yang Ditampilkan)
   const [catalogBooks, setCatalogBooks] = useState<Book[]>([]);
   const [featuredBookIds, setFeaturedBookIds] = useState<string[]>([]);
+  const [shelfCoverUrls, setShelfCoverUrls] = useState<Record<string, string>>({});
   const [readerBook, setReaderBook] = useState<Book | null>(null);
   const [coverModalBook, setCoverModalBook] = useState<Book | null>(null);
+
+  const resolveFeaturedCoverUrls = async (booksToResolve: Book[]) => {
+    const coverPaths = Array.from(
+      new Set(
+        booksToResolve
+          .map((b) => b.cover_path)
+          .filter((p): p is string => Boolean(p))
+      )
+    );
+    if (coverPaths.length === 0) return;
+
+    try {
+      const signedByPath = await batchResolveBookCoverUrls(coverPaths, { waitForPixels: false });
+      const immediateMap: Record<string, string> = {};
+      booksToResolve.forEach((b) => {
+        if (b.cover_path && signedByPath[b.cover_path]) {
+          immediateMap[b.id] = signedByPath[b.cover_path];
+        }
+      });
+      if (Object.keys(immediateMap).length > 0) {
+        setShelfCoverUrls((prev) => ({ ...prev, ...immediateMap }));
+      }
+
+      // Lanjutkan preloading piksel ke RAM blob di latar belakang lalu perbarui bila selesai
+      void batchResolveBookCoverUrls(coverPaths, { waitForPixels: true }).then((blobByPath) => {
+        const blobMap: Record<string, string> = {};
+        booksToResolve.forEach((b) => {
+          if (b.cover_path && blobByPath[b.cover_path]) {
+            blobMap[b.id] = blobByPath[b.cover_path];
+          }
+        });
+        if (Object.keys(blobMap).length > 0) {
+          setShelfCoverUrls((prev) => ({ ...prev, ...blobMap }));
+        }
+      });
+    } catch {
+      // Abaikan kegagalan prefetch agar daftar buku tetap tampil
+    }
+  };
 
   const loadDashboardData = async () => {
     if (!supabase) return;
@@ -184,9 +224,20 @@ export function DashboardOverview({ onNavigateToTab }: DashboardOverviewProps) {
 
       if (shelfBooksRes.data) {
         const loadedBooks = shelfBooksRes.data as Book[];
+        const validFeaturedIds = featuredBooksService.syncValidFeaturedBooks(loadedBooks);
+        const bookMap = new Map(loadedBooks.map((b) => [b.id, b]));
+        const featuredList = validFeaturedIds
+          .map((id) => bookMap.get(id))
+          .filter((b): b is Book => Boolean(b))
+          .slice(0, featuredBooksService.MAX_FEATURED_BOOKS);
+
+        // Pastikan seluruh cover buku di Active 3D Catalog Shelf Preview sudah punya signed URL
+        // sebelum buku dirender agar cover langsung muncul tanpa menunggu preload satu per satu.
+        await resolveFeaturedCoverUrls(featuredList);
+
         setCatalogBooks(loadedBooks);
-        setFeaturedBookIds(featuredBooksService.syncValidFeaturedBooks(loadedBooks));
-        void batchResolveBookCoverUrls(loadedBooks.slice(0, 20).map((b) => b.cover_path));
+        setFeaturedBookIds(validFeaturedIds);
+        void batchResolveBookCoverUrls(loadedBooks.slice(0, 20).map((b) => b.cover_path), { waitForPixels: false });
       }
     } finally {
       setLoading(false);
@@ -222,7 +273,14 @@ export function DashboardOverview({ onNavigateToTab }: DashboardOverviewProps) {
   useEffect(() => {
     const handleSyncFeatured = () => {
       if (catalogBooks.length > 0) {
-        setFeaturedBookIds(featuredBooksService.syncValidFeaturedBooks(catalogBooks));
+        const nextIds = featuredBooksService.syncValidFeaturedBooks(catalogBooks);
+        setFeaturedBookIds(nextIds);
+        const bookMap = new Map(catalogBooks.map((b) => [b.id, b]));
+        const nextBooks = nextIds
+          .map((id) => bookMap.get(id))
+          .filter((b): b is Book => Boolean(b))
+          .slice(0, featuredBooksService.MAX_FEATURED_BOOKS);
+        void resolveFeaturedCoverUrls(nextBooks);
       } else {
         setFeaturedBookIds(featuredBooksService.getFeaturedBookIds());
       }
@@ -613,6 +671,7 @@ export function DashboardOverview({ onNavigateToTab }: DashboardOverviewProps) {
                   <Librarian3DBook
                     key={book.id}
                     book={book}
+                    coverUrl={shelfCoverUrls[book.id]}
                     size="md"
                     onClick={() => handleBookShelfClick(book)}
                     titleHint={
