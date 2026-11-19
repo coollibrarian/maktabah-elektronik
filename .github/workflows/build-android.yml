@@ -1,0 +1,187 @@
+name: Build Android APK (Tauri v2 Mobile)
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_version:
+        description: 'Versi rilis APK (mis. 2.0.0)'
+        required: false
+        default: '2.0.0'
+  push:
+    tags:
+      - 'android-v*'
+
+jobs:
+  build-android-apk:
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Setup Java JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Setup Rust stable + Android targets
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi
+
+      - name: Configure Android SDK & NDK environment
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+
+          # Pilih NDK terbaru yang sudah terpasang pada runner atau pasang via sdkmanager
+          NDK_DIR=$(find "$SDK_ROOT/ndk" -maxdepth 1 -mindepth 1 -type d 2>/dev/null | sort -V | tail -n 1 || true)
+          if [ -z "$NDK_DIR" ]; then
+            yes | "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --install "ndk;27.2.12479018" "platforms;android-34" "build-tools;34.0.0"
+            NDK_DIR="$SDK_ROOT/ndk/27.2.12479018"
+          fi
+          echo "NDK_HOME=$NDK_DIR" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_HOME=$NDK_DIR" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_ROOT=$NDK_DIR" >> "$GITHUB_ENV"
+          echo "Using ANDROID_HOME=$SDK_ROOT and NDK_HOME=$NDK_DIR"
+
+      - name: Install frontend dependencies & Tauri CLI v2
+        run: |
+          npm install --no-audit --no-fund --legacy-peer-deps
+          npm install --no-save --no-audit --no-fund --legacy-peer-deps @tauri-apps/cli@^2
+
+      - name: Initialize Tauri Android project & generate app icons
+        run: |
+          npx tauri android init --ci
+          npx tauri icon public/pwa-512x512.png
+
+      - name: Configure AndroidManifest deep-link (maktabah://auth-callback)
+        run: |
+          node -e '
+            const fs = require("fs");
+            const manifestPath = "src-tauri/gen/android/app/src/main/AndroidManifest.xml";
+            if (!fs.existsSync(manifestPath)) {
+              console.warn("AndroidManifest.xml tidak ditemukan, lewati patch deep-link.");
+              process.exit(0);
+            }
+            let xml = fs.readFileSync(manifestPath, "utf8");
+            if (!xml.includes("android:scheme=\"maktabah\"")) {
+              const intentBlock = `
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="maktabah" android:host="auth-callback" />
+            </intent-filter>`;
+              xml = xml.replace("</activity>", `${intentBlock}\n        </activity>`);
+              fs.writeFileSync(manifestPath, xml, "utf8");
+              console.log("Deep-link maktabah://auth-callback berhasil ditambahkan ke AndroidManifest.xml");
+            }
+          '
+
+      - name: Build Android Universal APK (aarch64 + armv7)
+        env:
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+        run: |
+          npx tauri android build --apk --target aarch64 --target armv7
+
+      - name: Sign & package installable APK
+        id: package_apk
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          RELEASE_VERSION: ${{ inputs.release_version || '2.0.0' }}
+        run: |
+          mkdir -p release-apk
+          RAW_APK=$(find src-tauri/gen/android/app/build/outputs/apk/universal/release -name "*.apk" | head -n 1 || true)
+          if [ -z "$RAW_APK" ]; then
+            RAW_APK=$(find src-tauri/gen/android/app/build/outputs/apk -name "*.apk" | head -n 1 || true)
+          fi
+          if [ -z "$RAW_APK" ]; then
+            echo "Error: Tidak menemukan file APK hasil build Gradle."
+            exit 1
+          fi
+          echo "Found built APK: $RAW_APK"
+
+          BUILD_TOOLS_DIR=$(find "$ANDROID_HOME/build-tools" -maxdepth 1 -mindepth 1 -type d | sort -V | tail -n 1)
+          ZIPALIGN="$BUILD_TOOLS_DIR/zipalign"
+          APKSIGNER="$BUILD_TOOLS_DIR/apksigner"
+
+          ALIGNED_APK="release-apk/aligned.apk"
+          FINAL_APK="release-apk/Maktabah-Elektronik-v${RELEASE_VERSION}-android-universal.apk"
+
+          "$ZIPALIGN" -f -p 4 "$RAW_APK" "$ALIGNED_APK"
+
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ] && [ -n "$ANDROID_KEYSTORE_PASSWORD" ] && [ -n "$ANDROID_KEY_ALIAS" ]; then
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > release-apk/release.jks
+            KEY_PASS="${ANDROID_KEY_PASSWORD:-$ANDROID_KEYSTORE_PASSWORD}"
+            "$APKSIGNER" sign \
+              --ks release-apk/release.jks \
+              --ks-pass "pass:$ANDROID_KEYSTORE_PASSWORD" \
+              --ks-key-alias "$ANDROID_KEY_ALIAS" \
+              --key-pass "pass:$KEY_PASS" \
+              --out "$FINAL_APK" \
+              "$ALIGNED_APK"
+            rm -f release-apk/release.jks
+            echo "SIGN_MODE=release-keystore" >> "$GITHUB_OUTPUT"
+          else
+            # Fallback gratis: tanda tangani dengan self-signed keystore lokal agar Android mengizinkan pemasangan APK langsung
+            keytool -genkeypair -v \
+              -keystore release-apk/maktabah-selfsigned.jks \
+              -storepass maktabah2026 \
+              -keypass maktabah2026 \
+              -alias maktabah \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -dname "CN=Maktabah Elektronik, OU=Library, O=Maktabah, L=Indonesia, C=ID"
+            "$APKSIGNER" sign \
+              --ks release-apk/maktabah-selfsigned.jks \
+              --ks-pass "pass:maktabah2026" \
+              --ks-key-alias maktabah \
+              --key-pass "pass:maktabah2026" \
+              --out "$FINAL_APK" \
+              "$ALIGNED_APK"
+            rm -f release-apk/maktabah-selfsigned.jks
+            echo "SIGN_MODE=self-signed-installable" >> "$GITHUB_OUTPUT"
+          fi
+
+          rm -f "$ALIGNED_APK"
+          "$APKSIGNER" verify --verbose "$FINAL_APK"
+          echo "FINAL_APK=$FINAL_APK" >> "$GITHUB_OUTPUT"
+
+      - name: Upload APK as GitHub Actions Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: maktabah-elektronik-android-apk
+          path: release-apk/*.apk
+          if-no-files-found: error
+
+      - name: Publish Draft GitHub Release (Free APK Distribution)
+        uses: softprops/action-gh-release@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || format('android-v{0}', inputs.release_version || '2.0.0') }}
+          name: Maktabah Elektronik Android v${{ inputs.release_version || '2.0.0' }}
+          draft: true
+          prerelease: false
+          body: |
+            ## Maktabah Elektronik — Android Native (`.apk`)
+            - **Brankas PDF Terenkripsi AES-256-GCM** di penyimpanan internal privat Android (`AppLocalData`, default kuota `500 MB`, 0 KB Supabase Egress saat membaca ulang).
+            - **UX Mobile Layar Sentuh**: Bottom Tab Bar ergonomis, PDF Reader default 1 halaman, gestur swipe pindah halaman, mode imersif tap layar, dan dukungan tombol Back Android.
+            - **Mode Signing**: `${{ steps.package_apk.outputs.SIGN_MODE }}`
+            - **Cara Pasang**: Unduh file `.apk` di bawah ini pada HP Android (Android 7.0+), buka file tersebut, lalu izinkan *"Install unknown apps"* jika diminta.
+          files: release-apk/*.apk

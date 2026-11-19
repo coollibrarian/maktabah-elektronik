@@ -1,10 +1,10 @@
 /**
- * Maktabah Elektronik — Runtime Platform Bridge (Web Vercel + Desktop Tauri v2)
+ * Maktabah Elektronik — Runtime Platform Bridge (Web Vercel + Desktop Tauri v2 + Android Tauri v2 Mobile)
  * Mendeteksi lingkungan eksekusi secara aman tanpa ketergantungan statis pada paket @tauri-apps/api,
  * sehingga build Web (Vercel Hobby) tetap ringan dan 100% kompatibel.
  */
 
-export type AppPlatformKind = 'desktop_tauri' | 'web';
+export type AppPlatformKind = 'android_tauri' | 'desktop_tauri' | 'web';
 
 interface TauriInternalsLike {
   invoke?: <T = unknown>(cmd: string, args?: Record<string, unknown>) => Promise<T>;
@@ -34,27 +34,74 @@ function getWindowRecord(): (Window & {
 }
 
 /**
- * Mengembalikan true hanya ketika aplikasi berjalan di dalam shell native Desktop Tauri v2.
+ * Helper murni untuk mendeteksi jenis platform (dapat diuji unit test lintas platform).
  */
-export function isDesktopTauri(): boolean {
+export function detectPlatformKind(options: {
+  hasTauriBridge: boolean;
+  userAgent?: string;
+}): AppPlatformKind {
+  if (!options.hasTauriBridge) return 'web';
+  const ua = (options.userAgent || '').toLowerCase();
+  if (ua.includes('android')) {
+    return 'android_tauri';
+  }
+  return 'desktop_tauri';
+}
+
+/**
+ * Mengembalikan true ketika aplikasi berjalan di dalam shell native Tauri v2
+ * (baik Desktop Windows/macOS/Linux maupun Android Mobile APK).
+ */
+export function isTauriRuntime(): boolean {
   const win = getWindowRecord();
   if (!win) return false;
   return Boolean(win.__TAURI_INTERNALS__?.invoke || win.__TAURI__?.core?.invoke);
 }
 
+/**
+ * Mengembalikan true hanya ketika aplikasi berjalan di Android Native (Tauri v2 Mobile).
+ */
+export function isAndroidTauri(): boolean {
+  const ua = typeof navigator !== 'undefined' ? navigator.userAgent : '';
+  return detectPlatformKind({ hasTauriBridge: isTauriRuntime(), userAgent: ua }) === 'android_tauri';
+}
+
+/**
+ * Mengembalikan true hanya ketika aplikasi berjalan di Desktop Native (Tauri v2 Desktop).
+ */
+export function isDesktopTauri(): boolean {
+  const ua = typeof navigator !== 'undefined' ? navigator.userAgent : '';
+  return detectPlatformKind({ hasTauriBridge: isTauriRuntime(), userAgent: ua }) === 'desktop_tauri';
+}
+
 export function isWebRuntime(): boolean {
-  return !isDesktopTauri();
+  return !isTauriRuntime();
 }
 
 export function getPlatformKind(): AppPlatformKind {
-  return isDesktopTauri() ? 'desktop_tauri' : 'web';
+  const ua = typeof navigator !== 'undefined' ? navigator.userAgent : '';
+  return detectPlatformKind({ hasTauriBridge: isTauriRuntime(), userAgent: ua });
 }
 
-export function getPlatformDisplayLabel(isIndonesian = true): string {
-  if (isDesktopTauri()) {
+export function isMobileViewport(viewportWidth?: number): boolean {
+  const width =
+    typeof viewportWidth === 'number'
+      ? viewportWidth
+      : typeof window !== 'undefined'
+      ? window.innerWidth
+      : 1024;
+  return width < 768;
+}
+
+export function getPlatformDisplayLabel(isIndonesian = true, kind?: AppPlatformKind): string {
+  const resolved = kind || getPlatformKind();
+  if (resolved === 'android_tauri') {
+    return isIndonesian ? 'Android Native (Tauri)' : 'Native Android (Tauri)';
+  }
+  if (resolved === 'desktop_tauri') {
     return isIndonesian ? 'Desktop Native (Tauri)' : 'Native Desktop (Tauri)';
   }
-  return isIndonesian ? 'Web Browser (PWA)' : 'Web Browser (PWA)';
+  return 'Web Browser (PWA)';
 }
 
 export function isNetworkOnline(): boolean {
@@ -64,11 +111,11 @@ export function isNetworkOnline(): boolean {
 
 /**
  * Redirect URL OAuth Google yang tepat untuk masing-masing platform:
- * - Desktop Tauri v2: custom deep-link scheme `maktabah://auth-callback`
+ * - Tauri v2 (Desktop & Android): custom deep-link scheme `maktabah://auth-callback`
  * - Web Browser: origin web aktif (`window.location.origin`)
  */
 export function getOAuthRedirectUrl(): string {
-  if (isDesktopTauri()) {
+  if (isTauriRuntime()) {
     return 'maktabah://auth-callback';
   }
   if (typeof window !== 'undefined' && window.location?.origin) {

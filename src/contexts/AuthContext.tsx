@@ -44,7 +44,7 @@ import { localFileVault } from '../lib/platform/localFileVault';
 import { offlineSyncService } from '../services/offlineSyncService';
 import {
   getOAuthRedirectUrl,
-  isDesktopTauri,
+  isTauriRuntime,
   isNetworkOnline,
   listenTauriEvent
 } from '../lib/platform/runtime';
@@ -1141,9 +1141,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     };
   }, [user?.id, isLoading, isRecoveryMode]);
 
-  // Tangani deep-link OAuth callback pada aplikasi Desktop Native Tauri (`maktabah://auth-callback`)
+  // Tangani deep-link OAuth callback pada aplikasi Native Tauri Desktop & Android (`maktabah://auth-callback`)
   useEffect(() => {
-    if (!supabase || !isDesktopTauri()) return;
+    if (!supabase || !isTauriRuntime()) return;
     let unlisten: (() => void) | null = null;
 
     void listenTauriEvent<string>('deep-link-oauth', async (callbackUrl) => {

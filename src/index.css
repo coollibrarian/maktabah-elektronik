@@ -1046,5 +1046,24 @@ main::-webkit-scrollbar-thumb:hover {
   }
 }
 
+/* Safe-area insets & jarak aman Bottom Tab Bar untuk Android / Mobile notch & gesture bar */
+@layer utilities {
+  .pt-safe {
+    padding-top: env(safe-area-inset-top, 0px);
+  }
+
+  .pb-safe {
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+
+  .pb-mobile-tabbar {
+    padding-bottom: calc(4.75rem + env(safe-area-inset-bottom, 0px));
+  }
+
+  .bottom-mobile-tabbar {
+    bottom: calc(4.75rem + env(safe-area-inset-bottom, 0px));
+  }
+}
+
 
 

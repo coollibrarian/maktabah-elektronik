@@ -292,3 +292,54 @@ export function playPaperRustleSound(volume: number = 0.25): void {
     // Abaikan jika browser belum menerima interaksi pengguna untuk audio
   }
 }
+
+/**
+ * Menentukan mode tampilan awal pembaca PDF berdasarkan lebar layar:
+ * - Smartphone (< 768px): default 1 halaman (`single`) agar teks besar & hemat RAM WebView Android.
+ * - Tablet & Desktop (>= 768px): default Flipbook 2 halaman (`flipbook`).
+ */
+export function getInitialReaderViewMode(viewportWidth: number): 'single' | 'flipbook' {
+  if (!Number.isFinite(viewportWidth)) return 'flipbook';
+  return viewportWidth < 768 ? 'single' : 'flipbook';
+}
+
+export interface MobileSwipeInput {
+  startX: number;
+  startY: number;
+  endX: number;
+  endY: number;
+  textZoom: number;
+  isPinching: boolean;
+  inPinchCooldown: boolean;
+  minSwipeDistancePx?: number;
+  maxTapMovementPx?: number;
+}
+
+export type MobileSwipeAction = 'next' | 'prev' | 'tap' | 'ignore';
+
+/**
+ * Menerjemahkan gestur sentuh satu jari di layar pembaca PDF mobile:
+ * - Nonaktif saat sedang zoom (`textZoom > 1`), cubitan dua jari (`isPinching`), atau cooldown pinch.
+ * - Swipe horizontal dominan (`|dx| >= minSwipeDistancePx` dan `|dx| > |dy| * 1.35`) membalik halaman.
+ * - Sentuhan diam ringan (`jarak < maxTapMovementPx`) diidentifikasi sebagai `'tap'` untuk toggle mode imersif.
+ */
+export function resolveMobileSwipeAction(input: MobileSwipeInput): MobileSwipeAction {
+  if (input.textZoom > 1.0 || input.isPinching || input.inPinchCooldown) {
+    return 'ignore';
+  }
+  const dx = input.endX - input.startX;
+  const dy = input.endY - input.startY;
+  const absX = Math.abs(dx);
+  const absY = Math.abs(dy);
+  const minSwipe = input.minSwipeDistancePx ?? 46;
+  const maxTap = input.maxTapMovementPx ?? 12;
+
+  if (absX >= minSwipe && absX > absY * 1.35) {
+    return dx < 0 ? 'next' : 'prev';
+  }
+  if (Math.hypot(dx, dy) <= maxTap) {
+    return 'tap';
+  }
+  return 'ignore';
+}
+

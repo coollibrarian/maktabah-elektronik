@@ -65,8 +65,11 @@ import {
   getFlipbookSpread,
   getNextFlipbookPage,
   getPrevFlipbookPage,
-  playPaperRustleSound
+  playPaperRustleSound,
+  getInitialReaderViewMode,
+  resolveMobileSwipeAction
 } from '../../lib/reader-helpers';
+import { useMobileBackHandler } from '../../hooks/useMobileBackHandler';
 import {
   calculateNextRenewalDelay,
   executeWithRetry,
@@ -193,10 +196,13 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
   const [panOffset, setPanOffset] = useState<PanOffset>({ x: 0, y: 0 });
   const [isPanning, setIsPanning] = useState<boolean>(false);
   const [theme, setTheme] = useState<ReaderTheme>(initialReaderTheme);
-  const [viewMode, setViewMode] = useState<ViewMode>('flipbook');
+  const [viewMode, setViewMode] = useState<ViewMode>(() =>
+    getInitialReaderViewMode(typeof window !== 'undefined' ? window.innerWidth : 1024)
+  );
   const viewModeRef = useRef<ViewMode>(viewMode);
   viewModeRef.current = viewMode;
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
+  const [immersiveUi, setImmersiveUi] = useState<boolean>(false);
   const [pageInput, setPageInput] = useState<string>('1');
   const [soundEnabled, setSoundEnabled] = useState<boolean>(true);
 
@@ -248,6 +254,22 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
   const renderSessionRef = useRef<number>(0);
   const pdfDocRef = useRef<any>(null);
   const touchStartXRef = useRef<number | null>(null);
+  const touchStartYRef = useRef<number | null>(null);
+  const touchStartInteractiveRef = useRef<boolean>(false);
+  const immersiveTapTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Penangan tombol Back Android (prioritas: Drawer Navigasi > Modal Sitasi > Tutup Reader)
+  useMobileBackHandler(true, onClose, 30);
+  useMobileBackHandler(showCitationModal, () => setShowCitationModal(false), 40);
+  useMobileBackHandler(navDrawerOpen, () => setNavDrawerOpen(false), 45);
+
+  useEffect(() => {
+    return () => {
+      if (immersiveTapTimerRef.current) {
+        clearTimeout(immersiveTapTimerRef.current);
+      }
+    };
+  }, []);
   const zoomViewportRef = useRef<HTMLDivElement>(null);
   const panDragRef = useRef<{
     active: boolean;
@@ -1946,7 +1968,8 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [totalPages, viewMode, currentPage, isFlipping, navDrawerOpen, onClose, handleZoomIn, handleZoomOut, handleResetZoom, openNavigationTab]);
 
-  // Touch Swipe Handlers untuk Tablet & Mobile (nonaktif saat Zoom In atau Pinch Dua Jari agar tidak membalik halaman)
+  // Touch Swipe & Immersive Tap Handlers untuk Smartphone & Tablet
+  // Nonaktif saat Zoom In atau Pinch Dua Jari agar panning & pinch tetap mulus
   const handleTouchStart = (e: React.TouchEvent) => {
     if (
       textZoom > 1.0 ||
@@ -1955,28 +1978,76 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
       Date.now() < pinchCooldownUntilRef.current
     ) {
       touchStartXRef.current = null;
+      touchStartYRef.current = null;
       return;
     }
+    const targetEl = e.target as HTMLElement | null;
+    touchStartInteractiveRef.current = Boolean(
+      targetEl?.closest('button, a, input, select, textarea, header, footer, [role="button"], [data-reader-nav-drawer]')
+    );
     touchStartXRef.current = e.touches[0].clientX;
+    touchStartYRef.current = e.touches[0].clientY;
   };
 
   const handleTouchEnd = (e: React.TouchEvent) => {
     if (
-      textZoom > 1.0 ||
-      pinchStateRef.current?.active ||
-      Date.now() < pinchCooldownUntilRef.current ||
-      touchStartXRef.current === null
+      touchStartXRef.current === null ||
+      touchStartYRef.current === null ||
+      e.changedTouches.length === 0
     ) {
       touchStartXRef.current = null;
+      touchStartYRef.current = null;
       return;
     }
-    const deltaX = e.changedTouches[0].clientX - touchStartXRef.current;
-    if (deltaX < -42) {
-      handleNextPage();
-    } else if (deltaX > 42) {
-      handlePrevPage();
-    }
+
+    const action = resolveMobileSwipeAction({
+      startX: touchStartXRef.current,
+      startY: touchStartYRef.current,
+      endX: e.changedTouches[0].clientX,
+      endY: e.changedTouches[0].clientY,
+      textZoom,
+      isPinching: Boolean(pinchStateRef.current?.active),
+      inPinchCooldown: Date.now() < pinchCooldownUntilRef.current
+    });
+
     touchStartXRef.current = null;
+    touchStartYRef.current = null;
+
+    if (action === 'next') {
+      if (immersiveTapTimerRef.current) {
+        clearTimeout(immersiveTapTimerRef.current);
+        immersiveTapTimerRef.current = null;
+      }
+      handleNextPage();
+    } else if (action === 'prev') {
+      if (immersiveTapTimerRef.current) {
+        clearTimeout(immersiveTapTimerRef.current);
+        immersiveTapTimerRef.current = null;
+      }
+      handlePrevPage();
+    } else if (
+      action === 'tap' &&
+      !touchStartInteractiveRef.current &&
+      typeof window !== 'undefined' &&
+      window.innerWidth < 768 &&
+      viewMode !== 'standard' &&
+      !loading &&
+      !errorMessage &&
+      !navDrawerOpen
+    ) {
+      // Tunda singkat agar tidak bentrok dengan double-tap zoom (280ms)
+      if (immersiveTapTimerRef.current) {
+        clearTimeout(immersiveTapTimerRef.current);
+        immersiveTapTimerRef.current = null;
+        return;
+      }
+      immersiveTapTimerRef.current = setTimeout(() => {
+        immersiveTapTimerRef.current = null;
+        if (Date.now() >= pinchCooldownUntilRef.current) {
+          setImmersiveUi((prev) => !prev);
+        }
+      }, 250);
+    }
   };
 
   // Palet & Tema Visual Pembaca (Sesuai Referensi Buku Tanpa Pembatas Hijau Tebal)
@@ -2063,8 +2134,21 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
       onTouchEnd={handleTouchEnd}
       className={`fixed inset-0 z-50 flex flex-col select-none overscroll-contain ${themeConfig.appBg} transition-colors duration-200`}
     >
+      {/* Tombol Pulihkan Kontrol Imersif (Hanya tampil di mobile saat mode layar penuh imersif aktif) */}
+      {immersiveUi && (
+        <button
+          type="button"
+          data-no-3d="true"
+          data-testid="reader-exit-immersive-btn"
+          onClick={() => setImmersiveUi(false)}
+          className="md:hidden fixed top-3 right-3 z-30 pt-safe px-3 py-1.5 rounded-full bg-black/70 text-white border border-white/20 text-[11px] font-semibold backdrop-blur-sm cursor-pointer"
+        >
+          {isEn ? 'Show Controls' : 'Tampilkan Kontrol'} · {currentPage}/{totalPages || 1}
+        </button>
+      )}
+
       {/* 1. Header Pembaca Flipbook HTML5 (Responsif Mobile, Tablet, Desktop — Tombol X Selalu Terlihat) */}
-      <header className={`${themeConfig.headerBg} border-b z-20 shrink-0`}>
+      <header className={`${themeConfig.headerBg} pt-safe border-b z-20 shrink-0 transition-all duration-200 ${immersiveUi ? 'hidden md:block' : ''}`}>
         {/* Baris Utama Header */}
         <div className="px-3 sm:px-4 py-2 flex items-center justify-between gap-2">
           {/* Kiri: Logo 3D Transparan (Tanpa Bungkus Kotak) + Judul & Penulis Buku */}
@@ -3105,7 +3189,7 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
       </div>
 
       {/* 3. Toolbar Bawah Navigasi & Zoom Lengkap (Responsif Mobile, Tablet, Desktop) */}
-      <footer className={`px-3 sm:px-4 py-2 shrink-0 ${themeConfig.toolbarBg} border-t flex items-center justify-between gap-2 z-20`}>
+      <footer className={`px-3 sm:px-4 py-2 pb-safe shrink-0 ${themeConfig.toolbarBg} border-t flex items-center justify-between gap-2 z-20 transition-all duration-200 ${immersiveUi ? 'hidden md:flex' : ''}`}>
         {/* Kontrol Zoom Fokus Teks & Segarkan Cepat */}
         <div className="flex items-center space-x-1 sm:space-x-1.5 shrink-0">
           <button

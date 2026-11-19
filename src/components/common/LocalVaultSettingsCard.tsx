@@ -9,6 +9,7 @@ import {
   CloudUpload,
   BookOpen,
   Monitor,
+  Smartphone,
   Globe,
   ShieldCheck,
   Loader2
@@ -26,7 +27,7 @@ import {
   OFFLINE_SYNC_UPDATED_EVENT,
   offlineSyncService
 } from '../../services/offlineSyncService';
-import { getPlatformDisplayLabel, isDesktopTauri, isNetworkOnline } from '../../lib/platform/runtime';
+import { getPlatformDisplayLabel, getPlatformKind, isNetworkOnline } from '../../lib/platform/runtime';
 
 interface LocalVaultSettingsCardProps {
   className?: string;
@@ -66,8 +67,8 @@ export function LocalVaultSettingsCard({ className = '' }: LocalVaultSettingsCar
 
   if (!userId || !stats) return null;
 
-  const isDesktop = isDesktopTauri();
-  const platformLabel = getPlatformDisplayLabel(isIndonesian);
+  const platformKind = getPlatformKind();
+  const platformLabel = getPlatformDisplayLabel(isIndonesian, platformKind);
 
   const handleQuotaChange = async (bytes: number) => {
     setBusyAction(`quota_${bytes}`);
@@ -166,7 +167,13 @@ export function LocalVaultSettingsCard({ className = '' }: LocalVaultSettingsCar
           </h3>
         </div>
         <span className="inline-flex items-center gap-1.5 text-[10px] font-semibold px-2.5 py-1 rounded-lg bg-[#FAF7F0] border border-[#2EAF90]/25 text-[#166554]">
-          {isDesktop ? <Monitor className="w-3 h-3" /> : <Globe className="w-3 h-3" />}
+          {platformKind === 'android_tauri' ? (
+            <Smartphone className="w-3 h-3" />
+          ) : platformKind === 'desktop_tauri' ? (
+            <Monitor className="w-3 h-3" />
+          ) : (
+            <Globe className="w-3 h-3" />
+          )}
           <span>{platformLabel}</span>
         </span>
       </div>

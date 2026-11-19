@@ -1,6 +1,6 @@
 {
-  "summary":  "Rencana implementasi arsitektur Hybrid Model B untuk Maktabah Elektronik (Desktop Tauri v2 + Web Vercel tetap aktif) dengan Encrypted Local PDF Vault berbatas kuota, penyimpanan otomatis saat baca + tombol Simpan Offline, dan Offline Sync Queue untuk progres serta bookmark.",
-  "updatedAt":  "2026-11-19T15:19:31.092217739Z",
+  "summary":  "Rencana implementasi aplikasi Mobile Android Native (Tauri v2 Mobile) untuk Maktabah Elektronik dengan UX khusus layar sentuh (Bottom Tab Bar ergonomis, PDF Reader 1 halaman + gestur swipe, tombol Back Android, Safe-Area), Brankas PDF Terenkripsi AES-256-GCM di penyimpanan internal Android, dan pipeline build APK gratis melalui GitHub Actions Releases.",
+  "updatedAt":  "2026-11-19T21:49:14.559898785Z",
   "requestFeedback":  true,
   "userFacing":  true
 }

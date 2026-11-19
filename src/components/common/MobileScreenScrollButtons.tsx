@@ -221,7 +221,7 @@ export const MobileScreenScrollButtons: React.FC<MobileScreenScrollButtonsProps>
 
   return (
     <div
-      className="lg:hidden fixed right-1.5 bottom-3 z-40 flex flex-col items-center select-none pointer-events-none"
+      className="lg:hidden fixed right-1.5 bottom-mobile-tabbar md:bottom-3 z-30 flex flex-col items-center select-none pointer-events-none"
       aria-label="Kontrol Scroll Layar Mobile"
     >
       <div

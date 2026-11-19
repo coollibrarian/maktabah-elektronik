@@ -31,6 +31,7 @@ import { triggerMaktabahRefresh } from '../../lib/navigation-helpers';
 import { MobileScreenScrollButtons } from '../common/MobileScreenScrollButtons';
 import { MaktabahLogo } from '../common/MaktabahLogo';
 import { PWAInstallButton } from '../common/PWAInstallButton';
+import { useMobileBackHandler } from '../../hooks/useMobileBackHandler';
 
 export function LibrarianShell() {
   const { user, profile, signOut } = useAuth();
@@ -57,6 +58,8 @@ export function LibrarianShell() {
     };
   }, [mobileMenuOpen]);
 
+  useMobileBackHandler(mobileMenuOpen, () => setMobileMenuOpen(false), 10);
+
   const cycleTheme = () => {
     if (theme === 'light') setTheme('brown');
     else if (theme === 'brown') setTheme('dark');
@@ -75,10 +78,11 @@ export function LibrarianShell() {
       )}
 
       {/* Header Mobile Sticky */}
-      <header className="md:hidden sticky top-0 z-30 flex items-center justify-between px-3 py-1.5 h-16 bg-[#0D3222] text-white border-b border-[#2EAF90]/20 shrink-0">
+      <header className="md:hidden sticky top-0 z-30 pt-safe bg-[#0D3222] text-white border-b border-[#2EAF90]/20 shrink-0">
+        <div className="flex items-center justify-between px-3 py-1.5 h-14">
         <MaktabahLogo
           size="sm"
-          imageClassName="h-13 sm:h-14 w-auto"
+          imageClassName="h-11 sm:h-12 w-auto"
           onClick={triggerMaktabahRefresh}
           title="Klik untuk memuat ulang halaman (Refresh)"
         />
@@ -98,6 +102,7 @@ export function LibrarianShell() {
           >
             {mobileMenuOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
           </button>
+        </div>
         </div>
       </header>
 
@@ -316,7 +321,7 @@ export function LibrarianShell() {
       {/* Konten Utama Area Pustakawan (Single Document Scroll — Bebas Double Scrollbar di Semua Layar) */}
       <main
         ref={mainScrollRef}
-        className="flex-1 min-w-0 min-h-[calc(100dvh-4rem)] md:min-h-[100dvh] flex flex-col justify-between overflow-x-clip p-3 sm:p-4 md:p-5 lg:p-6 pb-4 sm:pb-5 lg:pb-6"
+        className="flex-1 min-w-0 min-h-[calc(100dvh-3.5rem)] md:min-h-[100dvh] flex flex-col justify-between overflow-x-clip p-3 sm:p-4 md:p-5 lg:p-6 pb-mobile-tabbar md:pb-5 lg:pb-6"
       >
         <div className="w-full flex-1 flex flex-col min-h-0">
           {/* Tombol Hamburger Buka Sidebar di Desktop (Hanya muncul saat sidebar ditutup) */}
@@ -358,6 +363,73 @@ export function LibrarianShell() {
         {/* Footer Resmi Pustakawan Sesuai Desain: Dipaling bawah setelah seluruh konten selesai */}
         <AppFooter role="librarian" activeMenu={activeMenu} />
       </main>
+
+      {/* Bottom Tab Bar Mobile Pustakawan (Area Jangkauan Ibu Jari < 768px) */}
+      <nav
+        aria-label={isIndonesian ? 'Navigasi Cepat Pustakawan' : 'Librarian Quick Navigation'}
+        data-testid="librarian-mobile-bottom-nav"
+        className="md:hidden fixed bottom-0 inset-x-0 z-30 pb-safe bg-[#0D3222]/95 backdrop-blur-md border-t border-[#2EAF90]/25"
+      >
+        <div className="grid grid-cols-5 h-[56px]">
+          {([
+            { id: 'dashboard' as const, label: isIndonesian ? 'Beranda' : 'Home', icon: LayoutDashboard },
+            { id: 'books' as const, label: isIndonesian ? 'Buku' : 'Books', icon: BookMarked },
+            { id: 'categories' as const, label: isIndonesian ? 'Kategori' : 'Cats', icon: FolderTree },
+            { id: 'members' as const, label: isIndonesian ? 'Anggota' : 'Members', icon: Users }
+          ]).map((item) => {
+            const Icon = item.icon;
+            const active = activeMenu === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                data-no-3d="true"
+                onClick={() => {
+                  setActiveMenu(item.id);
+                  setMobileMenuOpen(false);
+                }}
+                aria-current={active ? 'page' : undefined}
+                className={`relative flex flex-col items-center justify-center gap-0.5 min-h-[44px] min-w-[44px] px-1 transition-colors cursor-pointer ${
+                  active ? 'text-[#2EAF90]' : 'text-gray-300 hover:text-white'
+                }`}
+              >
+                {active && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute top-0 inset-x-3 h-[2.5px] rounded-b-full bg-[#2EAF90]"
+                  />
+                )}
+                <Icon className="w-5 h-5" />
+                <span className="text-[10px] font-semibold leading-tight truncate max-w-full">
+                  {item.label}
+                </span>
+              </button>
+            );
+          })}
+          <button
+            type="button"
+            data-no-3d="true"
+            onClick={() => setMobileMenuOpen(true)}
+            aria-label={isIndonesian ? 'Menu Lainnya (DDC, Aktivitas, Pengaturan)' : 'More Menu (DDC, Activity, Settings)'}
+            className={`relative flex flex-col items-center justify-center gap-0.5 min-h-[44px] min-w-[44px] px-1 transition-colors cursor-pointer ${
+              activeMenu === 'ddc' || activeMenu === 'activity' || activeMenu === 'settings'
+                ? 'text-[#2EAF90]'
+                : 'text-gray-300 hover:text-white'
+            }`}
+          >
+            {(activeMenu === 'ddc' || activeMenu === 'activity' || activeMenu === 'settings') && (
+              <span
+                aria-hidden="true"
+                className="absolute top-0 inset-x-3 h-[2.5px] rounded-b-full bg-[#2EAF90]"
+              />
+            )}
+            <Menu className="w-5 h-5" />
+            <span className="text-[10px] font-semibold leading-tight truncate max-w-full">
+              {isIndonesian ? 'Lainnya' : 'More'}
+            </span>
+          </button>
+        </div>
+      </nav>
 
       {/* Tombol Navigasi Scroll Layar Mobile (Memudahkan Pustakawan Scroll ke Atas/Bawah di Layar Mobile) */}
       <MobileScreenScrollButtons

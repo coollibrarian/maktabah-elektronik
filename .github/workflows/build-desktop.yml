@@ -43,8 +43,8 @@ jobs:
 
       - name: Install frontend dependencies & Tauri CLI v2
         run: |
-          npm install --no-audit --no-fund
-          npm install --no-save --no-audit --no-fund @tauri-apps/cli@^2
+          npm install --no-audit --no-fund --legacy-peer-deps
+          npm install --no-save --no-audit --no-fund --legacy-peer-deps @tauri-apps/cli@^2
 
       - name: Generate native OS icons (.ico, .icns, .png)
         run: npx tauri icon public/pwa-512x512.png

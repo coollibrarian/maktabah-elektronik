@@ -75,6 +75,7 @@ import {
   localFileVault,
   vaultEntryToBook
 } from '../../lib/platform/localFileVault';
+import { useMobileBackHandler } from '../../hooks/useMobileBackHandler';
 
 const CATEGORIES_CACHE_TTL_MS = 5 * 60 * 1000;
 
@@ -229,6 +230,11 @@ export function MemberShell() {
   const [readingBook, setReadingBook] = useState<Book | null>(null);
   const [readingStartPage, setReadingStartPage] = useState<number | undefined>(undefined);
   const [readingProgressMap, setReadingProgressMap] = useState<Record<string, BookReadingProgress>>({});
+
+  // Penangan tombol Back Android (menutup lapisan paling atas secara berurutan)
+  useMobileBackHandler(mobileMenuOpen, () => setMobileMenuOpen(false), 10);
+  useMobileBackHandler(Boolean(openedMemberFolder), () => setOpenedMemberFolder(null), 20);
+  useMobileBackHandler(Boolean(selectedBookForDetail), () => setSelectedBookForDetail(null), 25);
 
   // Muat memori bacaan dan sinkronkan secara reaktif
   useEffect(() => {
@@ -637,32 +643,50 @@ export function MemberShell() {
         />
       )}
 
-      {/* Mobile Header (Compact Sticky Top Bar) */}
-      <header className="md:hidden sticky top-0 z-30 flex items-center justify-between px-3 py-1.5 h-16 bg-white border-b border-[#2EAF90]/20 shrink-0">
-        <MaktabahLogo
-          size="sm"
-          imageClassName="h-13 sm:h-14 w-auto"
-          onClick={triggerMaktabahRefresh}
-          title="Klik untuk memuat ulang halaman (Refresh)"
-        />
-        <div className="flex items-center space-x-1.5">
-          <button
-            type="button"
-            onClick={cycleTheme}
-            className="p-1.5 rounded-lg bg-[#FAF7F0] text-[#166554] border border-[#2EAF90]/25 flex items-center space-x-1 text-xs font-semibold cursor-pointer"
-            title={`Mode saat ini: ${theme}. Klik untuk mengganti tema.`}
-          >
-            {theme === 'light' ? <Sun className="w-3.5 h-3.5 text-[#166554]" /> : theme === 'brown' ? <Palette className="w-3.5 h-3.5 text-[#166554]" /> : <Moon className="w-3.5 h-3.5 text-[#2EAF90]" />}
-            <span className="capitalize text-[10px] hidden sm:inline">{theme}</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-            className="p-1.5 rounded-lg text-[#0D3222] hover:bg-[#FAF7F0] cursor-pointer"
-            aria-label="Buka Menu"
-          >
-            {mobileMenuOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
-          </button>
+      {/* Mobile Header (Compact Sticky Top Bar + Safe Area) */}
+      <header className="md:hidden sticky top-0 z-30 pt-safe bg-white border-b border-[#2EAF90]/20 shrink-0">
+        <div className="flex items-center justify-between px-3 py-1.5 h-14">
+          <MaktabahLogo
+            size="sm"
+            imageClassName="h-11 sm:h-12 w-auto"
+            onClick={triggerMaktabahRefresh}
+            title="Klik untuk memuat ulang halaman (Refresh)"
+          />
+          <div className="flex items-center space-x-1.5">
+            <button
+              type="button"
+              onClick={() => {
+                setActiveMenu('favourites');
+                setMobileMenuOpen(false);
+              }}
+              aria-label={t('navFavourites')}
+              title={t('navFavourites')}
+              className={`min-h-[38px] min-w-[38px] p-1.5 rounded-lg border flex items-center justify-center transition-colors cursor-pointer ${
+                activeMenu === 'favourites'
+                  ? 'bg-[#166554] text-white border-[#166554]'
+                  : 'bg-[#FAF7F0] text-[#166554] border-[#2EAF90]/25'
+              }`}
+            >
+              <Heart className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
+              onClick={cycleTheme}
+              className="min-h-[38px] min-w-[38px] p-1.5 rounded-lg bg-[#FAF7F0] text-[#166554] border border-[#2EAF90]/25 flex items-center justify-center space-x-1 text-xs font-semibold cursor-pointer"
+              title={`Mode saat ini: ${theme}. Klik untuk mengganti tema.`}
+            >
+              {theme === 'light' ? <Sun className="w-4 h-4 text-[#166554]" /> : theme === 'brown' ? <Palette className="w-4 h-4 text-[#166554]" /> : <Moon className="w-4 h-4 text-[#2EAF90]" />}
+              <span className="capitalize text-[10px] hidden sm:inline">{theme}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+              className="min-h-[38px] min-w-[38px] p-1.5 rounded-lg text-[#0D3222] hover:bg-[#FAF7F0] flex items-center justify-center cursor-pointer"
+              aria-label="Buka Menu"
+            >
+              {mobileMenuOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
+            </button>
+          </div>
         </div>
       </header>
 
@@ -907,7 +931,7 @@ export function MemberShell() {
       {/* Konten Utama Area Pemustaka */}
       <main
         ref={mainScrollRef}
-        className="flex-1 min-w-0 min-h-[calc(100dvh-4rem)] md:min-h-[100dvh] flex flex-col justify-between overflow-x-clip p-3 sm:p-4 md:p-5 lg:p-6 pb-4 sm:pb-5 lg:pb-6"
+        className="flex-1 min-w-0 min-h-[calc(100dvh-3.5rem)] md:min-h-[100dvh] flex flex-col justify-between overflow-x-clip p-3 sm:p-4 md:p-5 lg:p-6 pb-mobile-tabbar md:pb-5 lg:pb-6"
       >
         <div className="w-full flex-1 flex flex-col min-h-0">
           {/* Tombol Hamburger Buka Sidebar di Desktop (Hanya muncul saat sidebar ditutup) */}
@@ -926,7 +950,7 @@ export function MemberShell() {
         )}
         {/* Banner Toast Notifikasi Koleksi */}
         {collectionMsg && (
-          <div className="fixed bottom-6 right-6 z-50 p-3 px-4 rounded-xl bg-[#0D3222] text-white border border-[#2EAF90]/40 shadow-lg text-xs font-semibold flex items-center space-x-2">
+          <div className="fixed bottom-mobile-tabbar md:bottom-6 right-4 md:right-6 z-50 p-3 px-4 rounded-xl bg-[#0D3222] text-white border border-[#2EAF90]/40 shadow-lg text-xs font-semibold flex items-center space-x-2">
             <Check className="w-4 h-4 text-[#2EAF90]" />
             <span>{collectionMsg}</span>
           </div>
@@ -1710,6 +1734,66 @@ export function MemberShell() {
         {/* Footer Resmi Pemustaka Sesuai Desain: Diletakkan dipaling bawah setelah seluruh konten selesai */}
         <AppFooter role="member" activeMenu={activeMenu} />
       </main>
+
+      {/* Bottom Tab Bar Mobile Pemustaka (Ergonomi Area Ibu Jari < 768px) */}
+      <nav
+        aria-label={isIndonesian ? 'Navigasi Utama Mobile' : 'Mobile Primary Navigation'}
+        data-testid="member-mobile-bottom-nav"
+        className="md:hidden fixed bottom-0 inset-x-0 z-30 pb-safe bg-white/95 backdrop-blur-md border-t border-[#2EAF90]/20"
+      >
+        <div className="grid grid-cols-5 h-[56px]">
+          {([
+            { id: 'dashboard' as const, label: isIndonesian ? 'Beranda' : 'Home', icon: LayoutDashboard },
+            { id: 'discover' as const, label: isIndonesian ? 'Jelajah' : 'Discover', icon: Compass },
+            { id: 'categories' as const, label: isIndonesian ? 'Kategori' : 'Topics', icon: Tag },
+            {
+              id: 'library' as const,
+              label: isIndonesian ? 'Koleksi' : 'Library',
+              icon: Bookmark,
+              count: libraryBookIds.length
+            },
+            { id: 'settings' as const, label: isIndonesian ? 'Setelan' : 'Settings', icon: Settings }
+          ]).map((tab) => {
+            const Icon = tab.icon;
+            const active = activeMenu === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                data-no-3d="true"
+                onClick={() => {
+                  setActiveMenu(tab.id);
+                  setMobileMenuOpen(false);
+                }}
+                aria-current={active ? 'page' : undefined}
+                className={`relative flex flex-col items-center justify-center gap-0.5 min-h-[44px] min-w-[44px] px-1 transition-colors cursor-pointer ${
+                  active
+                    ? 'text-[#166554]'
+                    : 'text-[#2E5244]/75 hover:text-[#166554]'
+                }`}
+              >
+                {active && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute top-0 inset-x-3 h-[2.5px] rounded-b-full bg-[#166554]"
+                  />
+                )}
+                <div className="relative">
+                  <Icon className={`w-5 h-5 ${active ? 'stroke-[2.25]' : 'stroke-[1.9]'}`} />
+                  {typeof tab.count === 'number' && tab.count > 0 && (
+                    <span className="absolute -top-1.5 -right-2.5 min-w-[16px] h-[15px] px-1 rounded-full bg-[#166554] text-white text-[9px] font-mono tabular-nums font-bold flex items-center justify-center leading-none">
+                      {tab.count > 99 ? '99+' : tab.count}
+                    </span>
+                  )}
+                </div>
+                <span className={`text-[10px] leading-tight truncate max-w-full ${active ? 'font-bold' : 'font-medium'}`}>
+                  {tab.label}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </nav>
 
       {/* Tombol Navigasi Scroll Layar Mobile (Memudahkan Pemustaka/User Scroll ke Atas/Bawah di Layar Mobile) */}
       <MobileScreenScrollButtons

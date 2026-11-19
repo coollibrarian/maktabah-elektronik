@@ -171,6 +171,7 @@ pub fn run() {
                     let url_str = url.to_string();
                     if url_str.starts_with("maktabah://") {
                         let _ = handle.emit("deep-link-oauth", url_str);
+                        #[cfg(desktop)]
                         if let Some(window) = handle.get_webview_window("main") {
                             let _ = window.set_focus();
                         }
@@ -189,5 +190,5 @@ pub fn run() {
             vault_clear_all_vaults
         ])
         .run(tauri::generate_context!())
-        .expect("Gagal menjalankan aplikasi desktop Maktabah Elektronik");
+        .expect("Gagal menjalankan aplikasi Maktabah Elektronik");
 }

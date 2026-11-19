@@ -17,9 +17,11 @@ import { Book } from '../../types/database';
 import { catalogService } from '../../services/catalogService';
 import { getSupabaseClient } from '../supabase';
 import {
+  AppPlatformKind,
+  getPlatformKind,
   invokeTauriCommand,
-  isDesktopTauri,
-  isNetworkOnline
+  isNetworkOnline,
+  isTauriRuntime
 } from './runtime';
 import {
   base64ToUint8Array,
@@ -36,13 +38,19 @@ export const VAULT_UPDATED_EVENT = 'maktabah:vault_updated';
 export const MB = 1024 * 1024;
 export const GB = 1024 * MB;
 
-export const DEFAULT_VAULT_QUOTA_BYTES = 1 * GB; // 1 GB default
+export const DEFAULT_VAULT_QUOTA_BYTES = 1 * GB; // 1 GB default (Desktop & Web)
+export const DEFAULT_MOBILE_VAULT_QUOTA_BYTES = 500 * MB; // 500 MB default (Android Mobile)
 export const VAULT_QUOTA_PRESETS: ReadonlyArray<{ label: string; bytes: number }> = [
   { label: '500 MB', bytes: 500 * MB },
   { label: '1 GB', bytes: 1 * GB },
   { label: '2 GB', bytes: 2 * GB },
   { label: '5 GB', bytes: 5 * GB }
 ];
+
+export function getDefaultVaultQuotaBytes(platform?: AppPlatformKind): number {
+  const resolved = platform || getPlatformKind();
+  return resolved === 'android_tauri' ? DEFAULT_MOBILE_VAULT_QUOTA_BYTES : DEFAULT_VAULT_QUOTA_BYTES;
+}
 
 export const OFFLINE_GRACE_WINDOW_MS = 7 * 24 * 60 * 60 * 1000; // 7 hari
 
@@ -462,7 +470,7 @@ const tauriNativeAdapter: VaultBlobAdapter = {
 };
 
 function getActiveAdapter(): VaultBlobAdapter {
-  return isDesktopTauri() ? tauriNativeAdapter : webIndexedDbAdapter;
+  return isTauriRuntime() ? tauriNativeAdapter : webIndexedDbAdapter;
 }
 
 // --- Manifest Persistence ---
@@ -471,7 +479,7 @@ function createEmptyManifest(userId: string): VaultManifest {
   return {
     version: 1,
     userId,
-    quotaLimitBytes: DEFAULT_VAULT_QUOTA_BYTES,
+    quotaLimitBytes: getDefaultVaultQuotaBytes(),
     lastOnlineVerifiedAt: isNetworkOnline() ? Date.now() : null,
     entries: {}
   };
@@ -502,7 +510,7 @@ function readManifest(userId: string): VaultManifest {
       quotaLimitBytes:
         typeof parsed.quotaLimitBytes === 'number' && parsed.quotaLimitBytes > 0
           ? parsed.quotaLimitBytes
-          : DEFAULT_VAULT_QUOTA_BYTES,
+          : getDefaultVaultQuotaBytes(),
       lastOnlineVerifiedAt:
         typeof parsed.lastOnlineVerifiedAt === 'number' ? parsed.lastOnlineVerifiedAt : null,
       entries: parsed.entries && typeof parsed.entries === 'object' ? parsed.entries : {}
@@ -600,7 +608,7 @@ export const localFileVault = {
       (sum, e) => sum + Math.max(0, e.encryptedSizeBytes || e.sizeBytes),
       0
     );
-    const quotaLimitBytes = manifest.quotaLimitBytes || DEFAULT_VAULT_QUOTA_BYTES;
+    const quotaLimitBytes = manifest.quotaLimitBytes || getDefaultVaultQuotaBytes();
     const usagePercent = Math.min(100, Math.round((totalUsedBytes / quotaLimitBytes) * 100));
 
     return {

@@ -4,7 +4,7 @@
  * atau IndexedDB (Web Browser), dengan kunci per-akun yang langsung dimusnahkan saat Logout manual.
  */
 
-import { invokeTauriCommand, isDesktopTauri } from './runtime';
+import { invokeTauriCommand, isTauriRuntime } from './runtime';
 
 const VAULT_MAGIC_HEADER = new Uint8Array([0x4d, 0x4b, 0x42, 0x31]); // 'MKB1'
 const IV_LENGTH_BYTES = 12;
@@ -150,7 +150,7 @@ export async function getOrCreateUserVaultKey(userId: string): Promise<string> {
     throw new Error('User ID diperlukan untuk mengakses kunci brankas.');
   }
 
-  if (isDesktopTauri()) {
+  if (isTauriRuntime()) {
     try {
       const nativeKey = await invokeTauriCommand<string>('vault_get_or_create_key', {
         userId: safeUser
@@ -192,7 +192,7 @@ export async function deleteUserVaultKey(userId: string): Promise<void> {
   const safeUser = userId.trim();
   if (!safeUser) return;
 
-  if (isDesktopTauri()) {
+  if (isTauriRuntime()) {
     try {
       await invokeTauriCommand('vault_delete_key', { userId: safeUser });
     } catch {
