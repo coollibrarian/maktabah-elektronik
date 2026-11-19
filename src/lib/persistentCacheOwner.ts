@@ -33,10 +33,12 @@ export interface PersistentCachePurgeHooks {
   clearFlipbookCache?: () => Promise<void>;
   clearMediaBlobCache?: () => Promise<void>;
   clearDdcTextCache?: () => Promise<void>;
+  clearLocalPdfVault?: () => Promise<void>;
+  clearOfflineSyncQueue?: () => void;
 }
 
 /**
- * Menghapus seluruh cache lokal persisten lintas IndexedDB dan RAM.
+ * Menghapus seluruh cache lokal persisten lintas IndexedDB, Brankas PDF Terenkripsi, dan RAM.
  * Dipanggil HANYA saat Logout manual, pencabutan sesi keamanan (intrusi/ganti password),
  * atau saat terdeteksi pergantian akun berbeda pada perangkat yang sama.
  */
@@ -51,10 +53,17 @@ export async function clearAllPersistentPrivateCaches(
     // Abaikan error sinkron
   }
 
+  try {
+    hooks?.clearOfflineSyncQueue?.();
+  } catch {
+    // Abaikan error sinkron
+  }
+
   await Promise.allSettled([
     hooks?.clearFlipbookCache ? hooks.clearFlipbookCache() : Promise.resolve(),
     hooks?.clearMediaBlobCache ? hooks.clearMediaBlobCache() : Promise.resolve(),
-    hooks?.clearDdcTextCache ? hooks.clearDdcTextCache() : Promise.resolve()
+    hooks?.clearDdcTextCache ? hooks.clearDdcTextCache() : Promise.resolve(),
+    hooks?.clearLocalPdfVault ? hooks.clearLocalPdfVault() : Promise.resolve()
   ]);
 }
 

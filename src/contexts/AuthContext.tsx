@@ -40,6 +40,14 @@ import {
   stopDeviceSessionWatch,
   writeStoredDeviceNotice
 } from '../services/deviceSessionService';
+import { localFileVault } from '../lib/platform/localFileVault';
+import { offlineSyncService } from '../services/offlineSyncService';
+import {
+  getOAuthRedirectUrl,
+  isDesktopTauri,
+  isNetworkOnline,
+  listenTauriEvent
+} from '../lib/platform/runtime';
 
 const PROFILE_SELECT_COLUMNS =
   'id, email, display_name, avatar_path, role, last_seen_at, created_at, updated_at';
@@ -52,7 +60,9 @@ const PERSISTENT_CACHE_HOOKS = {
   },
   clearFlipbookCache: clearAllFlipbookCache,
   clearMediaBlobCache: clearPersistentMediaBlobCache,
-  clearDdcTextCache
+  clearDdcTextCache,
+  clearLocalPdfVault: () => localFileVault.clearAllLocalVaults(),
+  clearOfflineSyncQueue: () => offlineSyncService.clearAllOfflineSyncQueues()
 };
 
 function clearPrivateClientCaches(
@@ -64,15 +74,19 @@ function clearPrivateClientCaches(
 
   if (preserve) {
     // Auto-Lock 2 menit / tutup tab: bebaskan RAM/Signed URL volatil saja,
-    // PERTAHANKAN cache IndexedDB PDF & sampul milik userId ini agar dibuka ulang 0 KB Egress.
+    // PERTAHANKAN cache IndexedDB PDF, Brankas PDF Terenkripsi & sampul milik userId ini agar dibuka ulang 0 KB Egress.
     clearVolatileMediaCaches();
     clearVolatileFlipbookRamCache();
     return;
   }
 
-  // Logout manual, intrusi perangkat lain, atau pergantian akun: bersihkan total seluruh cache privat
+  // Logout manual, intrusi perangkat lain, atau pergantian akun: bersihkan total seluruh cache privat + Brankas PDF + kunci AES
   clearLocalBookExtendedMetadataCache();
   bookmarkService.clearLocalBookmarkCache(userId);
+  if (userId) {
+    offlineSyncService.clearOfflineSyncQueue(userId);
+    void localFileVault.clearUserVault(userId);
+  }
   void clearAllPersistentPrivateCaches(PERSISTENT_CACHE_HOOKS);
 }
 
@@ -815,7 +829,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const { error: oauthErr } = await supabase.auth.signInWithOAuth({
         provider: 'google',
         options: {
-          redirectTo: window.location.origin
+          redirectTo: getOAuthRedirectUrl() || window.location.origin
         }
       });
       if (oauthErr) {
@@ -1109,6 +1123,58 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       stopWatch();
     };
   }, [supabase, user?.id, isLoading, isRecoveryMode]);
+
+  // Perpanjang masa tenggang Brankas Offline 7 hari & jalankan auto-flush Offline Sync Queue saat online
+  useEffect(() => {
+    if (!user?.id || isLoading || isRecoveryMode) return;
+
+    const handleOnlineSync = () => {
+      if (!isNetworkOnline()) return;
+      localFileVault.recordOnlineVerification(user.id);
+      void offlineSyncService.flushOfflineSyncQueue(user.id);
+    };
+
+    handleOnlineSync();
+    window.addEventListener('online', handleOnlineSync);
+    return () => {
+      window.removeEventListener('online', handleOnlineSync);
+    };
+  }, [user?.id, isLoading, isRecoveryMode]);
+
+  // Tangani deep-link OAuth callback pada aplikasi Desktop Native Tauri (`maktabah://auth-callback`)
+  useEffect(() => {
+    if (!supabase || !isDesktopTauri()) return;
+    let unlisten: (() => void) | null = null;
+
+    void listenTauriEvent<string>('deep-link-oauth', async (callbackUrl) => {
+      if (!callbackUrl || typeof callbackUrl !== 'string') return;
+      try {
+        const parsed = new URL(callbackUrl);
+        const code = parsed.searchParams.get('code');
+        if (code) {
+          await supabase.auth.exchangeCodeForSession(code);
+          return;
+        }
+        const hashParams = new URLSearchParams(parsed.hash.replace(/^#/, ''));
+        const accessToken = hashParams.get('access_token');
+        const refreshToken = hashParams.get('refresh_token');
+        if (accessToken && refreshToken) {
+          await supabase.auth.setSession({
+            access_token: accessToken,
+            refresh_token: refreshToken
+          });
+        }
+      } catch (err) {
+        console.warn('Gagal memproses callback OAuth Desktop Tauri:', err);
+      }
+    }).then((fn) => {
+      unlisten = fn;
+    });
+
+    return () => {
+      unlisten?.();
+    };
+  }, [supabase]);
 
   // Pastikan saluran Presence & Device Guard dibersihkan saat AuthProvider di-unmount
   useEffect(() => {

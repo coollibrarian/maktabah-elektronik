@@ -12,7 +12,11 @@ import {
   Rotate3D,
   RotateCcw,
   Compass,
-  ChevronRight
+  ChevronRight,
+  Download,
+  HardDrive,
+  Trash2,
+  Lock
 } from 'lucide-react';
 import { Book } from '../../types/database';
 import { catalogService } from '../../services/catalogService';
@@ -23,6 +27,13 @@ import { useLanguage } from '../../contexts/LanguageContext';
 import { Css3DBook } from '../3d/Css3DBook';
 import { getSyncCachedCoverUrl, resolveBookCoverSignedUrl } from '../common/BookCoverImage';
 import { batchResolveBookCoverUrls } from '../../lib/mediaPreloadCache';
+import {
+  VAULT_UPDATED_EVENT,
+  VaultBookEntry,
+  VaultDownloadProgress,
+  formatBytesLabel,
+  localFileVault
+} from '../../lib/platform/localFileVault';
 
 interface BookDetailModalProps {
   book: Book;
@@ -63,6 +74,78 @@ export function BookDetailModal({
   const [relatedMatches, setRelatedMatches] = useState<RelatedBookMatch<Book>[]>([]);
   const [relatedCovers, setRelatedCovers] = useState<Record<string, string | null>>({});
   const [loadingRelated, setLoadingRelated] = useState(false);
+
+  // State Brankas PDF Offline Terenkripsi
+  const [vaultEntry, setVaultEntry] = useState<VaultBookEntry | null>(() =>
+    userId ? localFileVault.getVaultEntry(userId, book.id) : null
+  );
+  const [isDownloadingOffline, setIsDownloadingOffline] = useState(false);
+  const [downloadProgress, setDownloadProgress] = useState<VaultDownloadProgress | null>(null);
+  const [offlineFeedback, setOfflineFeedback] = useState<{ text: string; error?: boolean } | null>(null);
+  const downloadAbortRef = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    const refreshVault = () => {
+      setVaultEntry(userId ? localFileVault.getVaultEntry(userId, book.id) : null);
+    };
+    refreshVault();
+    window.addEventListener(VAULT_UPDATED_EVENT, refreshVault);
+    return () => {
+      window.removeEventListener(VAULT_UPDATED_EVENT, refreshVault);
+      downloadAbortRef.current?.abort();
+    };
+  }, [userId, book.id]);
+
+  const handleSaveOffline = async () => {
+    if (!userId || !hydratedBook.pdf_path || isDownloadingOffline) return;
+    setOfflineFeedback(null);
+    setIsDownloadingOffline(true);
+    setDownloadProgress({ loaded: 0, total: null, percent: 5 });
+
+    const controller = new AbortController();
+    downloadAbortRef.current = controller;
+
+    try {
+      const res = await localFileVault.downloadAndSaveBookToVault(userId, hydratedBook, {
+        savedMode: 'manual_offline',
+        signal: controller.signal,
+        onProgress: (p) => setDownloadProgress(p)
+      });
+
+      if (res.saved && res.entry) {
+        setVaultEntry(res.entry);
+        setOfflineFeedback({
+          text: isIndonesian
+            ? `Tersimpan terenkripsi (${formatBytesLabel(res.entry.encryptedSizeBytes)}). Siap dibaca offline!`
+            : `Saved encrypted (${formatBytesLabel(res.entry.encryptedSizeBytes)}). Ready offline!`
+        });
+      } else if (res.reason !== 'aborted') {
+        setOfflineFeedback({
+          text:
+            res.error ||
+            (isIndonesian ? 'Gagal menyimpan naskah offline.' : 'Failed to save book offline.'),
+          error: true
+        });
+      }
+    } finally {
+      downloadAbortRef.current = null;
+      setIsDownloadingOffline(false);
+      setDownloadProgress(null);
+    }
+  };
+
+  const handleCancelOfflineDownload = () => {
+    downloadAbortRef.current?.abort();
+  };
+
+  const handleRemoveOfflineCopy = async () => {
+    if (!userId) return;
+    await localFileVault.removeBookFromVault(userId, book.id);
+    setVaultEntry(null);
+    setOfflineFeedback({
+      text: isIndonesian ? 'Salinan lokal dihapus dari perangkat.' : 'Local offline copy removed.'
+    });
+  };
 
   // State interaksi 3D untuk cover modal
   const modalScrollRef = useRef<HTMLDivElement>(null);
@@ -469,6 +552,105 @@ export function BookDetailModal({
                       style={{ width: `${readingProgress.progressPercent}%` }} 
                     />
                   </div>
+                </div>
+              )}
+
+              {/* Status & Tombol Simpan Offline Terenkripsi */}
+              {userId && hydratedBook.pdf_path && (
+                <div
+                  data-testid="detail-offline-vault-box"
+                  className="p-3 rounded-xl bg-white border border-[#2EAF90]/25 space-y-2"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                      {vaultEntry ? (
+                        <Lock className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
+                      ) : (
+                        <HardDrive className="w-3.5 h-3.5 text-[#166554] shrink-0" />
+                      )}
+                      <div className="min-w-0">
+                        <p className="text-[11px] font-bold text-[#0D3222] truncate">
+                          {vaultEntry
+                            ? isIndonesian
+                              ? `Tersimpan Offline (${formatBytesLabel(vaultEntry.encryptedSizeBytes)})`
+                              : `Saved Offline (${formatBytesLabel(vaultEntry.encryptedSizeBytes)})`
+                            : isIndonesian
+                            ? 'Akses Offline Terenkripsi'
+                            : 'Encrypted Offline Access'}
+                        </p>
+                        <p className="text-[10px] text-[#2E5244] truncate">
+                          {vaultEntry
+                            ? isIndonesian
+                              ? 'Terenkripsi AES-256-GCM · 0 KB Egress saat dibuka'
+                              : 'AES-256-GCM encrypted · 0 KB Egress on re-open'
+                            : isIndonesian
+                            ? 'Unduh 1x agar bisa dibaca tanpa internet'
+                            : 'Download once to read anytime without internet'}
+                        </p>
+                      </div>
+                    </div>
+
+                    {isDownloadingOffline ? (
+                      <button
+                        type="button"
+                        onClick={handleCancelOfflineDownload}
+                        className="px-2.5 py-1.5 rounded-lg bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100 text-[10px] font-semibold shrink-0 cursor-pointer"
+                      >
+                        {isIndonesian ? 'Batal' : 'Cancel'}
+                      </button>
+                    ) : vaultEntry ? (
+                      <button
+                        type="button"
+                        onClick={handleRemoveOfflineCopy}
+                        data-testid="detail-remove-offline-btn"
+                        className="px-2.5 py-1.5 rounded-lg bg-white text-[#2E5244] border border-gray-200 hover:border-rose-300 hover:text-rose-600 text-[10px] font-semibold flex items-center gap-1 shrink-0 cursor-pointer"
+                        title={isIndonesian ? 'Hapus salinan offline' : 'Remove offline copy'}
+                      >
+                        <Trash2 className="w-3 h-3" />
+                        <span>{isIndonesian ? 'Hapus Lokal' : 'Remove'}</span>
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={handleSaveOffline}
+                        data-testid="detail-save-offline-btn"
+                        className="px-3 py-1.5 rounded-lg bg-[#FAF7F0] hover:bg-[#166554] text-[#166554] hover:text-white border border-[#166554]/40 text-[10px] font-semibold flex items-center gap-1.5 transition-colors shrink-0 cursor-pointer"
+                      >
+                        <Download className="w-3 h-3" />
+                        <span>{isIndonesian ? 'Simpan Offline' : 'Save Offline'}</span>
+                      </button>
+                    )}
+                  </div>
+
+                  {isDownloadingOffline && downloadProgress && (
+                    <div className="space-y-1">
+                      <div className="flex items-center justify-between text-[10px] text-[#166554] font-medium">
+                        <span className="flex items-center gap-1">
+                          <Loader2 className="w-3 h-3 animate-spin" />
+                          {isIndonesian ? 'Mengunduh & mengenkripsi...' : 'Downloading & encrypting...'}
+                        </span>
+                        <span className="font-mono tabular-nums font-bold">
+                          {downloadProgress.percent}%
+                        </span>
+                      </div>
+                      <div className="w-full h-1.5 rounded-full bg-gray-100 overflow-hidden">
+                        <div
+                          className="h-full bg-[#166554] rounded-full transition-all duration-150"
+                          style={{ width: `${Math.max(5, downloadProgress.percent)}%` }}
+                        />
+                      </div>
+                    </div>
+                  )}
+
+                  {offlineFeedback && (
+                    <p
+                      className={`text-[10px] font-medium ${
+                        offlineFeedback.error ? 'text-rose-600' : 'text-emerald-700'
+                      }`}
+                    >
+                      {offlineFeedback.text}
+                    </p>
+                  )}
                 </div>
               )}
 

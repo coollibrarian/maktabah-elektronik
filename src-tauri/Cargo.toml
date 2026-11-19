@@ -1,0 +1,22 @@
+[package]
+name = "maktabah-elektronik"
+version = "2.0.0"
+description = "Maktabah Elektronik — Perpustakaan Digital Hybrid Local-First"
+authors = ["Maktabah Elektronik"]
+edition = "2021"
+
+[lib]
+name = "maktabah_elektronik_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-deep-link = "2"
+tauri-plugin-opener = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+base64 = "0.22"
+rand = "0.8"

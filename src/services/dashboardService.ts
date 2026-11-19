@@ -8,6 +8,8 @@ import { getSupabaseClient } from '../lib/supabase';
 import { Book, Profile } from '../types/database';
 import { readingProgressService } from './readingProgressService';
 import { readingStreakService } from './readingStreakService';
+import { offlineSyncService } from './offlineSyncService';
+import { isNetworkOnline } from '../lib/platform/runtime';
 
 export interface JoinedReadingSession {
   id?: string;
@@ -317,29 +319,77 @@ class DashboardService {
       readingProgressService.saveProgress(params.bookId, params.pagesRead, resolvedTotal, params.userId, params.bookTitle);
     }
 
-    // 2. Simpan ke database Supabase jika pengguna terautentikasi
-    if (supabase && params.userId && params.userId !== 'guest' && params.userId !== 'demo_user') {
+    // 2. Simpan ke database Supabase jika pengguna terautentikasi; antrekan bila offline/gagal
+    if (params.userId && params.userId !== 'guest' && params.userId !== 'demo_user') {
+      const nowIso = new Date().toISOString();
+      if (!supabase || !isNetworkOnline()) {
+        offlineSyncService.enqueueOfflineMutation(params.userId, {
+          type: 'reading_session',
+          bookId: params.bookId,
+          pagesRead: params.pagesRead,
+          durationMinutes: durMins,
+          durationSeconds: params.durationSeconds,
+          isCompleted: Boolean(params.isCompleted),
+          createdAt: nowIso
+        });
+        offlineSyncService.enqueueOfflineMutation(params.userId, {
+          type: 'reading_progress',
+          bookId: params.bookId,
+          lastReadPage: params.pagesRead,
+          lastReadAt: nowIso
+        });
+        return true;
+      }
+
       try {
-        await supabase.from('reading_sessions').insert({
+        const { error: sessErr } = await supabase.from('reading_sessions').insert({
           user_id: params.userId,
           book_id: params.bookId,
           pages_read: params.pagesRead,
           duration_minutes: durMins,
           duration_seconds: params.durationSeconds,
           is_completed: Boolean(params.isCompleted),
-          created_at: new Date().toISOString()
+          created_at: nowIso
         });
+        if (sessErr) {
+          offlineSyncService.enqueueOfflineMutation(params.userId, {
+            type: 'reading_session',
+            bookId: params.bookId,
+            pagesRead: params.pagesRead,
+            durationMinutes: durMins,
+            durationSeconds: params.durationSeconds,
+            isCompleted: Boolean(params.isCompleted),
+            createdAt: nowIso
+          });
+        }
 
-        await supabase.from('my_library').upsert({
+        const { error: libErr } = await supabase.from('my_library').upsert({
           user_id: params.userId,
           book_id: params.bookId,
           last_read_page: params.pagesRead,
-          last_read_at: new Date().toISOString()
+          last_read_at: nowIso
         }, { onConflict: 'user_id,book_id' });
+        if (libErr) {
+          offlineSyncService.enqueueOfflineMutation(params.userId, {
+            type: 'reading_progress',
+            bookId: params.bookId,
+            lastReadPage: params.pagesRead,
+            lastReadAt: nowIso
+          });
+        }
 
         return true;
       } catch (err) {
-        console.warn('Gagal merekam sesi membaca ke Supabase:', err);
+        console.warn('Gagal merekam sesi membaca ke Supabase, dimasukkan ke antrean offline:', err);
+        offlineSyncService.enqueueOfflineMutation(params.userId, {
+          type: 'reading_session',
+          bookId: params.bookId,
+          pagesRead: params.pagesRead,
+          durationMinutes: durMins,
+          durationSeconds: params.durationSeconds,
+          isCompleted: Boolean(params.isCompleted),
+          createdAt: nowIso
+        });
       }
     }
 

@@ -23,6 +23,7 @@ import { validatePassword } from '../../lib/auth-validation';
 import { getSupabaseClient } from '../../lib/supabase';
 import { UserAvatar } from './UserAvatar';
 import { MemberCardModal } from './MemberCardModal';
+import { LocalVaultSettingsCard } from './LocalVaultSettingsCard';
 import { formatMemberNumber } from '../../services/memberCardService';
 import { extractSafeImageExtension } from '../../lib/catalog-helpers';
 import { batchResolveAvatarUrls, invalidateAvatarUrl } from '../../lib/mediaPreloadCache';
@@ -315,7 +316,7 @@ export function SettingsView() {
           }`}
         >
           <KeyRound className="w-3.5 h-3.5 shrink-0" />
-          <span className="truncate">{isIndonesian ? 'Kata Sandi' : 'Password'}</span>
+          <span className="truncate">{isIndonesian ? 'Keamanan & Lokal' : 'Security & Local'}</span>
         </button>
       </div>
 
@@ -715,6 +716,11 @@ export function SettingsView() {
               </div>
             </form>
           </div>
+
+          {/* Card Penyimpanan Lokal: Brankas PDF Terenkripsi & Antrean Sinkronisasi Offline */}
+          <LocalVaultSettingsCard
+            className={mobileSettingsTab === 'security' ? 'block' : 'hidden lg:block'}
+          />
         </div>
       </div>
     </div>

@@ -26,7 +26,9 @@ import {
   Clock,
   ListTree,
   Search,
-  Bookmark
+  Bookmark,
+  Download,
+  Lock
 } from 'lucide-react';
 import * as pdfjsLib from 'pdfjs-dist';
 import { useTheme } from '../../contexts/ThemeContext';
@@ -37,6 +39,14 @@ import { getSupabaseClient } from '../../lib/supabase';
 import { readingProgressService } from '../../services/readingProgressService';
 import { readingStreakService } from '../../services/readingStreakService';
 import { bookmarkService } from '../../services/bookmarkService';
+import { offlineSyncService } from '../../services/offlineSyncService';
+import {
+  VAULT_UPDATED_EVENT,
+  VaultBookEntry,
+  formatBytesLabel,
+  localFileVault
+} from '../../lib/platform/localFileVault';
+import { isNetworkOnline } from '../../lib/platform/runtime';
 import { CitationModal } from '../common/CitationModal';
 import { MaktabahLogo } from '../common/MaktabahLogo';
 import { ReaderNavigationDrawer, ReaderNavTab } from './ReaderNavigationDrawer';
@@ -139,8 +149,43 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
   // Citation Modal State
   const [showCitationModal, setShowCitationModal] = useState(false);
 
-  // Network State
+  // Network State & Brankas Offline Terenkripsi
   const [isOnline, setIsOnline] = useState<boolean>(isOnlineStatus());
+  const [vaultEntry, setVaultEntry] = useState<VaultBookEntry | null>(() =>
+    userId ? localFileVault.getVaultEntry(userId, book.id) : null
+  );
+  const [savingToVault, setSavingToVault] = useState<boolean>(false);
+
+  useEffect(() => {
+    const syncVaultEntry = () => {
+      setVaultEntry(userId ? localFileVault.getVaultEntry(userId, book.id) : null);
+    };
+    syncVaultEntry();
+    window.addEventListener(VAULT_UPDATED_EVENT, syncVaultEntry);
+    return () => window.removeEventListener(VAULT_UPDATED_EVENT, syncVaultEntry);
+  }, [userId, book.id]);
+
+  const handleSaveBookOfflineInReader = useCallback(async () => {
+    if (!userId || !book.pdf_path || savingToVault) return;
+    setSavingToVault(true);
+    try {
+      const res = await localFileVault.downloadAndSaveBookToVault(userId, book, {
+        savedMode: 'manual_offline'
+      });
+      if (res.saved && res.entry) {
+        setVaultEntry(res.entry);
+        setCacheFeedbackMessage(
+          isEn
+            ? `Saved encrypted offline (${formatBytesLabel(res.entry.encryptedSizeBytes)}).`
+            : `Tersimpan offline terenkripsi (${formatBytesLabel(res.entry.encryptedSizeBytes)}).`
+        );
+      } else if (res.error) {
+        setCacheFeedbackMessage(res.error);
+      }
+    } finally {
+      setSavingToVault(false);
+    }
+  }, [userId, book, savingToVault, isEn]);
 
   // View Settings: `scale` menjaga ukuran/bentuk luar buku tetap pas di layar; `textZoom` memfokuskan & memperjelas teks di dalam frame tetap
   const [scale, setScale] = useState<number>(1.0);
@@ -342,13 +387,60 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
 
       let arrayBuffer: ArrayBuffer | null = null;
       const rawPath = book.pdf_path.trim();
+
+      // PRIORITAS 0 (MODEL B HYBRID — 0 KB EGRESS & 100% OFFLINE):
+      // Cek Brankas PDF Terenkripsi Lokal terlebih dahulu sebelum menyentuh jaringan Supabase.
+      if (userId && userId !== 'guest' && userId !== 'default_user' && userId !== 'demo_user') {
+        const decryptedVaultBytes = await localFileVault.readDecryptedBookPdf(
+          userId,
+          book.id,
+          book.pdf_path
+        );
+        if (decryptedVaultBytes && decryptedVaultBytes.byteLength > 0) {
+          arrayBuffer = decryptedVaultBytes.buffer.slice(
+            decryptedVaultBytes.byteOffset,
+            decryptedVaultBytes.byteOffset + decryptedVaultBytes.byteLength
+          ) as ArrayBuffer;
+        }
+      }
+
+      if (!arrayBuffer && !isNetworkOnline()) {
+        throw new Error(
+          'Perangkat sedang offline dan naskah ini belum tersimpan di Brankas Lokal. Hubungkan internet sekali untuk mengunduhnya.'
+        );
+      }
+
+      // AUTO-SAVE ON FIRST OPEN (Model B): Jika belum di Brankas & sedang online,
+      // unduh 1x lalu enkripsi ke Brankas Lokal agar pembukaan berikutnya 0 KB Egress & siap offline.
+      if (
+        !arrayBuffer &&
+        userId &&
+        userId !== 'guest' &&
+        userId !== 'default_user' &&
+        userId !== 'demo_user' &&
+        isNetworkOnline()
+      ) {
+        const autoVaultRes = await localFileVault.downloadAndSaveBookToVault(userId, book, {
+          savedMode: 'auto'
+        });
+        if (autoVaultRes.bytes && autoVaultRes.bytes.byteLength > 0) {
+          arrayBuffer = autoVaultRes.bytes.buffer.slice(
+            autoVaultRes.bytes.byteOffset,
+            autoVaultRes.bytes.byteOffset + autoVaultRes.bytes.byteLength
+          ) as ArrayBuffer;
+          if (autoVaultRes.entry) {
+            setVaultEntry(autoVaultRes.entry);
+          }
+        }
+      }
+
       const isExternalUrl =
         rawPath.startsWith('http://') ||
         rawPath.startsWith('https://') ||
         rawPath.startsWith('blob:') ||
         rawPath.startsWith('data:');
 
-      if (isExternalUrl) {
+      if (!arrayBuffer && isExternalUrl) {
         if (!requireBlobUrl && !pdfDocRef.current && (rawPath.startsWith('http://') || rawPath.startsWith('https://'))) {
           try {
             const rangeTask = pdfjsLib.getDocument(
@@ -368,7 +460,7 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
           throw new Error(`Gagal mengunduh berkas naskah dari sumber eksternal (HTTP ${response.status}).`);
         }
         arrayBuffer = await response.arrayBuffer();
-      } else {
+      } else if (!arrayBuffer) {
         const cleanStoragePath = rawPath.replace(/^\/?(ebooks-private\/)?/, '');
         let signedUrl: string | null = activeSignedUrlRef.current;
 
@@ -477,7 +569,7 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
     } finally {
       pdfDocLoadPromiseRef.current = null;
     }
-  }, [book.pdf_path]);
+  }, [book, userId]);
 
   // 1. Muat Buku: Cek IndexedDB Lokal terlebih dahulu (0ms Instant Open jika sudah ter-cache),
   //    atau tampilkan Halaman 1 seketika sambil meng-cache halaman sekitar di latar belakang.
@@ -686,7 +778,7 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
     const flushToCloud = (secondsToFlush: number) => {
       if (!userId || userId === 'default_user' || userId === 'demo_user' || userId === 'guest') return;
       const supabase = getSupabaseClient();
-      if (!supabase) return;
+      const nowIso = new Date().toISOString();
 
       const curPage = Math.max(1, currentPageRef.current || 1);
       const totPages = Math.max(1, totalPagesRef.current || 1);
@@ -695,6 +787,25 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
       const pagesDelta = Math.max(unflushedPagesRef.current, 0);
       unflushedPagesRef.current = 0;
 
+      if (!supabase || !isNetworkOnline()) {
+        offlineSyncService.enqueueOfflineMutation(userId, {
+          type: 'reading_session',
+          bookId: book.id,
+          pagesRead: pagesDelta,
+          durationMinutes: durMins,
+          durationSeconds: secondsToFlush,
+          isCompleted: isDone,
+          createdAt: nowIso
+        });
+        offlineSyncService.enqueueOfflineMutation(userId, {
+          type: 'reading_progress',
+          bookId: book.id,
+          lastReadPage: curPage,
+          lastReadAt: nowIso
+        });
+        return;
+      }
+
       supabase.from('reading_sessions').insert({
         user_id: userId,
         book_id: book.id,
@@ -702,15 +813,36 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
         duration_minutes: durMins,
         duration_seconds: secondsToFlush,
         is_completed: isDone,
-        created_at: new Date().toISOString()
-      }).then(() => {});
+        created_at: nowIso
+      }).then(({ error: sessErr }) => {
+        if (sessErr) {
+          offlineSyncService.enqueueOfflineMutation(userId, {
+            type: 'reading_session',
+            bookId: book.id,
+            pagesRead: pagesDelta,
+            durationMinutes: durMins,
+            durationSeconds: secondsToFlush,
+            isCompleted: isDone,
+            createdAt: nowIso
+          });
+        }
+      });
 
       supabase.from('my_library').upsert({
         user_id: userId,
         book_id: book.id,
         last_read_page: curPage,
-        last_read_at: new Date().toISOString()
-      }, { onConflict: 'user_id,book_id' }).then(() => {});
+        last_read_at: nowIso
+      }, { onConflict: 'user_id,book_id' }).then(({ error: libErr }) => {
+        if (libErr) {
+          offlineSyncService.enqueueOfflineMutation(userId, {
+            type: 'reading_progress',
+            bookId: book.id,
+            lastReadPage: curPage,
+            lastReadAt: nowIso
+          });
+        }
+      });
 
       readingStreakService.syncCloudLiteracySnapshot(userId).catch(() => {});
     };
@@ -1991,6 +2123,52 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
                 <span>{isEn ? 'Standard PDF' : 'PDF Standar'}</span>
               </button>
             </div>
+
+            {/* Status & Tombol Simpan Offline Terenkripsi di Header Pembaca */}
+            {userId && (
+              vaultEntry ? (
+                <span
+                  data-testid="reader-offline-saved-badge"
+                  title={
+                    isEn
+                      ? `Stored encrypted in Local Vault (${formatBytesLabel(vaultEntry.encryptedSizeBytes)}) — 0 KB Egress`
+                      : `Tersimpan terenkripsi di Brankas Lokal (${formatBytesLabel(vaultEntry.encryptedSizeBytes)}) — 0 KB Egress`
+                  }
+                  className="hidden sm:inline-flex items-center space-x-1 px-2 py-1.5 rounded-lg border border-emerald-500/35 bg-emerald-500/10 text-emerald-400 text-[10px] font-semibold"
+                >
+                  <Lock className="w-3 h-3 shrink-0" />
+                  <span className="hidden xl:inline">{isEn ? 'Offline Ready' : 'Siap Offline'}</span>
+                </span>
+              ) : (
+                <button
+                  type="button"
+                  onClick={handleSaveBookOfflineInReader}
+                  disabled={savingToVault || !isOnline}
+                  data-testid="reader-save-offline-btn"
+                  title={
+                    isEn
+                      ? 'Save encrypted copy to Local Vault for offline reading'
+                      : 'Simpan salinan terenkripsi ke Brankas Lokal untuk dibaca offline'
+                  }
+                  className={`hidden sm:inline-flex items-center space-x-1 px-2 py-1.5 rounded-lg border border-current/15 text-[10px] font-semibold transition-colors cursor-pointer disabled:opacity-50 ${themeConfig.btnHover}`}
+                >
+                  {savingToVault ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin text-[#2EAF90]" />
+                  ) : (
+                    <Download className="w-3.5 h-3.5 text-[#2EAF90]" />
+                  )}
+                  <span className="hidden xl:inline">
+                    {savingToVault
+                      ? isEn
+                        ? 'Saving...'
+                        : 'Menyimpan...'
+                      : isEn
+                      ? 'Save Offline'
+                      : 'Simpan Offline'}
+                  </span>
+                </button>
+              )
+            )}
 
             {/* Tombol Segarkan Halaman & Reset Cache Buku (Solusi Halaman Putih/Kosong) */}
             <div className="relative">

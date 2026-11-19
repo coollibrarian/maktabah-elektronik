@@ -5,6 +5,8 @@
  */
 
 import { getSupabaseClient } from '../lib/supabase';
+import { offlineSyncService } from './offlineSyncService';
+import { isNetworkOnline } from '../lib/platform/runtime';
 
 export interface BookReadingProgress {
   bookId: string;
@@ -515,22 +517,46 @@ export const readingProgressService = {
    * agar progres halaman terakhir tetap tersimpan lintas perangkat walaupun buku belum ditambahkan manual ke koleksi.
    */
   async syncToSupabase(userId: string, bookId: string, page: number): Promise<void> {
+    if (!userId || !bookId || userId === 'guest' || userId === 'default_user' || userId === 'demo_user') return;
+    const nowIso = new Date().toISOString();
     const supabase = getSupabaseClient();
-    if (!supabase || !userId || !bookId || userId === 'guest' || userId === 'default_user' || userId === 'demo_user') return;
+
+    if (!supabase || !isNetworkOnline()) {
+      offlineSyncService.enqueueOfflineMutation(userId, {
+        type: 'reading_progress',
+        bookId,
+        lastReadPage: page,
+        lastReadAt: nowIso
+      });
+      return;
+    }
 
     try {
-      await supabase
+      const { error } = await supabase
         .from('my_library')
         .upsert({
           user_id: userId,
           book_id: bookId,
           last_read_page: page,
-          last_read_at: new Date().toISOString()
+          last_read_at: nowIso
         }, {
           onConflict: 'user_id,book_id'
         });
+      if (error) {
+        offlineSyncService.enqueueOfflineMutation(userId, {
+          type: 'reading_progress',
+          bookId,
+          lastReadPage: page,
+          lastReadAt: nowIso
+        });
+      }
     } catch {
-      // Abaikan jika kolom database belum dimigrasikan
+      offlineSyncService.enqueueOfflineMutation(userId, {
+        type: 'reading_progress',
+        bookId,
+        lastReadPage: page,
+        lastReadAt: nowIso
+      });
     }
   }
 };

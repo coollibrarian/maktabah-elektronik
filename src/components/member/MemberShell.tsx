@@ -69,6 +69,12 @@ import {
 import { triggerMaktabahRefresh } from '../../lib/navigation-helpers';
 import { MobileScreenScrollButtons } from '../common/MobileScreenScrollButtons';
 import { MaktabahLogo } from '../common/MaktabahLogo';
+import { useOnlineStatus } from '../../hooks/useOnlineStatus';
+import {
+  VAULT_UPDATED_EVENT,
+  localFileVault,
+  vaultEntryToBook
+} from '../../lib/platform/localFileVault';
 
 const CATEGORIES_CACHE_TTL_MS = 5 * 60 * 1000;
 
@@ -76,6 +82,7 @@ export function MemberShell() {
   const { user, profile, signOut, refreshProfile } = useAuth();
   const { theme, setTheme } = useTheme();
   const { t, language, isIndonesian } = useLanguage();
+  const isOnline = useOnlineStatus();
 
   const [activeMenu, setActiveMenu] = useState<'dashboard' | 'discover' | 'categories' | 'library' | 'favourites' | 'settings'>('dashboard');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -387,6 +394,35 @@ export function MemberShell() {
       }
     }
 
+    if (!isOnline && user?.id) {
+      const offlineAllowed = localFileVault.isOfflineAccessAllowed(user.id);
+      const savedBooks = offlineAllowed
+        ? localFileVault.listVaultEntries(user.id).map(vaultEntryToBook)
+        : [];
+      const q = searchQuery.trim().toLowerCase();
+      const filteredOffline = q
+        ? savedBooks.filter(
+            (b) =>
+              b.title.toLowerCase().includes(q) ||
+              b.author.toLowerCase().includes(q)
+          )
+        : savedBooks;
+      setBooks(filteredOffline);
+      setTotalDiscoverCount(filteredOffline.length);
+      if (savedBooks.length > 0) {
+        setLibraryBooks((prev) => (prev.length > 0 ? prev : savedBooks));
+      }
+      setCatalogError(
+        offlineAllowed
+          ? null
+          : isIndonesian
+          ? 'Masa tenggang offline 7 hari telah habis. Hubungkan internet sekali untuk memverifikasi sesi.'
+          : '7-day offline grace window expired. Connect to the internet once to verify your session.'
+      );
+      setLoadingCatalog(false);
+      return;
+    }
+
     setLoadingCatalog(true);
     try {
       const readStatusIdFilter =
@@ -471,8 +507,18 @@ export function MemberShell() {
     discoverPage,
     discoverPageSize,
     progressFilterKey,
-    user?.id
+    user?.id,
+    isOnline
   ]);
+
+  useEffect(() => {
+    if (!user?.id || isOnline) return;
+    const handleVaultChanged = () => {
+      void loadData();
+    };
+    window.addEventListener(VAULT_UPDATED_EVENT, handleVaultChanged);
+    return () => window.removeEventListener(VAULT_UPDATED_EVENT, handleVaultChanged);
+  }, [user?.id, isOnline]);
 
   useEffect(() => {
     if (user?.id && (activeMenu === 'library' || activeMenu === 'favourites')) {

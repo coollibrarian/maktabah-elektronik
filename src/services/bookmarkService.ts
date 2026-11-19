@@ -6,6 +6,8 @@
 
 import { getSupabaseClient } from '../lib/supabase';
 import { BookBookmark } from '../types/database';
+import { offlineSyncService } from './offlineSyncService';
+import { isNetworkOnline } from '../lib/platform/runtime';
 
 const LOCAL_BOOKMARK_PREFIX = 'maktabah_book_bookmarks';
 export const MAX_BOOKMARK_LABEL_LENGTH = 160;
@@ -145,7 +147,14 @@ export const bookmarkService = {
     writeLocalBookmarks(userId, bookId, nextLocal);
 
     const supabase = getSupabaseClient();
-    if (!supabase) {
+    if (!supabase || !isNetworkOnline()) {
+      offlineSyncService.enqueueOfflineMutation(userId, {
+        type: 'bookmark_upsert',
+        bookId,
+        pageNumber: Math.floor(pageNumber),
+        label: cleanLabel,
+        updatedAt: nowIso
+      });
       return { bookmark: optimisticItem, bookmarks: nextLocal, syncedWithCloud: false };
     }
 
@@ -165,6 +174,13 @@ export const bookmarkService = {
         .single();
 
       if (error || !data) {
+        offlineSyncService.enqueueOfflineMutation(userId, {
+          type: 'bookmark_upsert',
+          bookId,
+          pageNumber: Math.floor(pageNumber),
+          label: cleanLabel,
+          updatedAt: nowIso
+        });
         return {
           bookmark: optimisticItem,
           bookmarks: nextLocal,
@@ -181,6 +197,13 @@ export const bookmarkService = {
       writeLocalBookmarks(userId, bookId, merged);
       return { bookmark: saved, bookmarks: merged, syncedWithCloud: true };
     } catch (err) {
+      offlineSyncService.enqueueOfflineMutation(userId, {
+        type: 'bookmark_upsert',
+        bookId,
+        pageNumber: Math.floor(pageNumber),
+        label: cleanLabel,
+        updatedAt: nowIso
+      });
       return {
         bookmark: optimisticItem,
         bookmarks: nextLocal,
@@ -207,7 +230,12 @@ export const bookmarkService = {
     writeLocalBookmarks(userId, bookId, nextLocal);
 
     const supabase = getSupabaseClient();
-    if (!supabase) {
+    if (!supabase || !isNetworkOnline()) {
+      offlineSyncService.enqueueOfflineMutation(userId, {
+        type: 'bookmark_delete',
+        bookId,
+        pageNumber: Math.floor(pageNumber)
+      });
       return { bookmarks: nextLocal, syncedWithCloud: false };
     }
 
@@ -220,6 +248,11 @@ export const bookmarkService = {
         .eq('page_number', Math.floor(pageNumber));
 
       if (error) {
+        offlineSyncService.enqueueOfflineMutation(userId, {
+          type: 'bookmark_delete',
+          bookId,
+          pageNumber: Math.floor(pageNumber)
+        });
         return {
           bookmarks: nextLocal,
           syncedWithCloud: false,
@@ -229,6 +262,11 @@ export const bookmarkService = {
 
       return { bookmarks: nextLocal, syncedWithCloud: true };
     } catch (err) {
+      offlineSyncService.enqueueOfflineMutation(userId, {
+        type: 'bookmark_delete',
+        bookId,
+        pageNumber: Math.floor(pageNumber)
+      });
       return {
         bookmarks: nextLocal,
         syncedWithCloud: false,

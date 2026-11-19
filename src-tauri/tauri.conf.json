@@ -1,0 +1,43 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Maktabah Elektronik",
+  "version": "2.0.0",
+  "identifier": "id.maktabah.elektronik",
+  "build": {
+    "beforeDevCommand": "npm run dev",
+    "devUrl": "http://localhost:3000",
+    "beforeBuildCommand": "npm run build",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [
+      {
+        "title": "Maktabah Elektronik — مَكْتَبَةٌ إِلِكْتُرُونِيَّةٌ",
+        "width": 1280,
+        "height": 840,
+        "minWidth": 900,
+        "minHeight": 640,
+        "resizable": true,
+        "fullscreen": false
+      }
+    ],
+    "security": {
+      "csp": null
+    }
+  },
+  "plugins": {
+    "deep-link": {
+      "desktop": {
+        "schemes": ["maktabah"]
+      }
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": "all",
+    "category": "Education",
+    "shortDescription": "Perpustakaan Digital Privat & Pembaca Naskah Offline Terenkripsi",
+    "longDescription": "Maktabah Elektronik — Aplikasi desktop native perpustakaan digital privat dengan brankas PDF terenkripsi AES-256-GCM dan sinkronisasi offline ke Supabase."
+  }
+}
