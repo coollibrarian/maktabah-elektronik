@@ -21,7 +21,8 @@ import {
   Printer,
   ChevronLeft,
   ChevronRight,
-  LayoutDashboard
+  LayoutDashboard,
+  Sparkles
 } from 'lucide-react';
 import { catalogService } from '../../services/catalogService';
 import { Book, Category, BookStatus, DdcStatus, DdcReference } from '../../types/database';
@@ -47,6 +48,7 @@ import {
   invalidateCatalogPrefetchCache,
   waitForActiveWarmup
 } from '../../services/sessionWarmupService';
+import { compressImageForUpload, formatBytesReadable } from '../../lib/imageCompression';
 
 export interface BookManagementProps {
   initialCategoryFilter?: string;
@@ -133,6 +135,9 @@ export function BookManagement({ initialCategoryFilter, onClearCategoryFilter }:
   const [coverFile, setCoverFile] = useState<File | null>(null);
   const [pdfFile, setPdfFile] = useState<File | null>(null);
   const [modalSubmitting, setModalSubmitting] = useState(false);
+  const [loadingFullEditBook, setLoadingFullEditBook] = useState(false);
+  const [optimizingCovers, setOptimizingCovers] = useState(false);
+  const [optimizeProgress, setOptimizeProgress] = useState<{ current: number; total: number } | null>(null);
   const [modalError, setModalError] = useState<string | null>(null);
   const [notification, setNotification] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
 
@@ -175,7 +180,8 @@ export function BookManagement({ initialCategoryFilter, onClearCategoryFilter }:
           categoryId: categoryFilter,
           language: languageFilter,
           page,
-          pageSize: 10
+          pageSize: 10,
+          slim: true
         }),
         catalogService.getCategories()
       ]);
@@ -310,6 +316,28 @@ export function BookManagement({ initialCategoryFilter, onClearCategoryFilter }:
     setPdfFile(null);
     setModalError(null);
     setShowModal(true);
+
+    if (b.description === undefined) {
+      setLoadingFullEditBook(true);
+      catalogService
+        .getBookById(b.id)
+        .then((res) => {
+          if (!res.book) return;
+          setEditingBook((curr) => (curr?.id === res.book!.id ? res.book! : curr));
+          setFormData((prev) => ({
+            ...prev,
+            description: res.book!.description || '',
+            subtitle: res.book!.subtitle ?? prev.subtitle,
+            original_title: res.book!.original_title ?? prev.original_title,
+            translator: res.book!.translator ?? prev.translator
+          }));
+        })
+        .finally(() => {
+          setLoadingFullEditBook(false);
+        });
+    } else {
+      setLoadingFullEditBook(false);
+    }
   };
 
   const handleSelectDdcRef = (ref: DdcReference) => {
@@ -379,6 +407,12 @@ export function BookManagement({ initialCategoryFilter, onClearCategoryFilter }:
 
     setModalSubmitting(true);
     try {
+      let preparedCoverFile = coverFile;
+      if (coverFile) {
+        const compressed = await compressImageForUpload(coverFile, 'book-cover');
+        preparedCoverFile = compressed.file;
+      }
+
       if (editingBook) {
         const res = await catalogService.updateBook(
           editingBook.id,
@@ -402,7 +436,7 @@ export function BookManagement({ initialCategoryFilter, onClearCategoryFilter }:
             ddc_source_name: formData.ddc_source_name,
             status: formData.status
           },
-          coverFile,
+          preparedCoverFile,
           pdfFile
         );
 
@@ -411,7 +445,7 @@ export function BookManagement({ initialCategoryFilter, onClearCategoryFilter }:
             res.error || (isIndonesian ? 'Gagal memperbarui buku.' : 'Failed to update book.')
           );
         } else {
-          if (coverFile && editingBook.cover_path) {
+          if (preparedCoverFile && editingBook.cover_path) {
             invalidateCoverUrl(editingBook.cover_path);
           }
           invalidateCatalogPrefetchCache();
@@ -447,7 +481,7 @@ export function BookManagement({ initialCategoryFilter, onClearCategoryFilter }:
             ddc_source_name: formData.ddc_source_name,
             status: formData.status
           },
-          coverFile,
+          preparedCoverFile,
           pdfFile
         );
 
@@ -467,6 +501,76 @@ export function BookManagement({ initialCategoryFilter, onClearCategoryFilter }:
       }
     } finally {
       setModalSubmitting(false);
+    }
+  };
+
+  const handleOptimizeLegacyCovers = async () => {
+    if (optimizingCovers) return;
+    setOptimizingCovers(true);
+    setOptimizeProgress(null);
+    try {
+      const allRes = await catalogService.getBooks({
+        status: 'all',
+        page: 1,
+        pageSize: 500,
+        slim: true
+      });
+      const candidates = (allRes.books || []).filter((b) => {
+        const p = (b.cover_path || '').trim().toLowerCase();
+        return (
+          Boolean(p) &&
+          !p.startsWith('http://') &&
+          !p.startsWith('https://') &&
+          !p.startsWith('blob:') &&
+          !p.startsWith('data:') &&
+          !p.endsWith('.webp')
+        );
+      });
+
+      if (candidates.length === 0) {
+        setNotification({
+          type: 'success',
+          message: isIndonesian
+            ? 'Semua sampul buku di penyimpanan privat sudah berformat WebP ringan.'
+            : 'All book covers in private storage are already optimized as lightweight WebP.'
+        });
+        return;
+      }
+
+      let converted = 0;
+      let totalSavedBytes = 0;
+      let failed = 0;
+
+      for (let i = 0; i < candidates.length; i++) {
+        setOptimizeProgress({ current: i + 1, total: candidates.length });
+        const res = await catalogService.optimizeExistingBookCover(candidates[i]);
+        if (res.success && !res.skipped) {
+          converted += 1;
+          totalSavedBytes += res.savedBytes || 0;
+        } else if (!res.success && !res.skipped) {
+          failed += 1;
+        }
+      }
+
+      if (converted > 0) {
+        invalidateCatalogPrefetchCache();
+        loadData(true);
+      }
+
+      setNotification({
+        type: failed > 0 && converted === 0 ? 'error' : 'success',
+        message: isIndonesian
+          ? `Optimasi sampul selesai: ${converted} sampul dikonversi ke WebP (hemat ${formatBytesReadable(totalSavedBytes)})${failed > 0 ? `, ${failed} gagal` : ''}.`
+          : `Cover optimization finished: ${converted} covers converted to WebP (saved ${formatBytesReadable(totalSavedBytes)})${failed > 0 ? `, ${failed} failed` : ''}.`
+      });
+    } catch (err) {
+      setNotification({
+        type: 'error',
+        message: err instanceof Error ? err.message : 'Gagal menjalankan optimasi sampul.'
+      });
+    } finally {
+      setOptimizingCovers(false);
+      setOptimizeProgress(null);
     }
   };
 
@@ -583,6 +687,31 @@ export function BookManagement({ initialCategoryFilter, onClearCategoryFilter }:
         </div>
 
         <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={handleOptimizeLegacyCovers}
+            disabled={optimizingCovers}
+            className="inline-flex items-center justify-center space-x-1.5 py-1.5 sm:py-2.5 px-2.5 sm:px-3.5 rounded-xl bg-white border border-[#2EAF90]/25 text-[11px] sm:text-xs font-semibold text-[#166554] hover:bg-gray-50 transition-colors disabled:opacity-60 cursor-pointer"
+            title={
+              isIndonesian
+                ? 'Konversi sampul JPG/PNG lama menjadi WebP ringan untuk menghemat kuota Egress'
+                : 'Convert legacy JPG/PNG covers to lightweight WebP to save Egress quota'
+            }
+          >
+            {optimizingCovers ? (
+              <Loader2 className="w-3.5 h-3.5 animate-spin text-[#2EAF90]" />
+            ) : (
+              <Sparkles className="w-3.5 h-3.5 text-[#2EAF90]" />
+            )}
+            <span className="hidden md:inline">
+              {optimizingCovers && optimizeProgress
+                ? `${optimizeProgress.current}/${optimizeProgress.total}`
+                : isIndonesian
+                ? 'Optimasi Sampul'
+                : 'Optimize Covers'}
+            </span>
+          </button>
+
           <button
             onClick={() => setShowReportModal(true)}
             className="inline-flex items-center justify-center space-x-1.5 py-1.5 sm:py-2.5 px-2.5 sm:px-3.5 rounded-xl bg-white border border-[#2EAF90]/25 text-[11px] sm:text-xs font-semibold text-[#166554] hover:bg-gray-50 transition-colors cursor-pointer"
@@ -1734,17 +1863,26 @@ export function BookManagement({ initialCategoryFilter, onClearCategoryFilter }:
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-[#0D3222] mb-1">
-                  {isIndonesian ? 'Sinopsis / Deskripsi Buku' : 'Book Synopsis / Description'}
-                </label>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="block text-xs font-semibold text-[#0D3222]">
+                    {isIndonesian ? 'Sinopsis / Deskripsi Buku' : 'Book Synopsis / Description'}
+                  </label>
+                  {loadingFullEditBook && (
+                    <span className="text-[10px] text-[#166554] flex items-center gap-1">
+                      <Loader2 className="w-3 h-3 animate-spin" />
+                      {isIndonesian ? 'Memuat deskripsi lengkap...' : 'Loading full description...'}
+                    </span>
+                  )}
+                </div>
                 <textarea
                   rows={3}
+                  disabled={loadingFullEditBook}
                   value={formData.description}
                   onChange={(e) => setFormData({ ...formData, description: e.target.value })}
                   placeholder={
                     isIndonesian ? 'Ringkasan isi buku...' : 'Summary of the book contents...'
                   }
-                  className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs focus:outline-none focus:border-[#166554]"
+                  className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs focus:outline-none focus:border-[#166554] disabled:bg-gray-50"
                 />
               </div>
 
@@ -1785,7 +1923,7 @@ export function BookManagement({ initialCategoryFilter, onClearCategoryFilter }:
                 </button>
                 <button
                   type="submit"
-                  disabled={modalSubmitting}
+                  disabled={modalSubmitting || loadingFullEditBook}
                   className="py-2.5 px-5 rounded-xl bg-[#166554] hover:bg-[#0D3222] text-white text-xs font-semibold flex items-center space-x-2 transition-all shadow-sm disabled:opacity-50"
                 >
                   {modalSubmitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}

@@ -82,7 +82,7 @@ export function BookCoverImage({
     if (coverPath && !retriedRef.current) {
       retriedRef.current = true;
       invalidateCoverUrl(coverPath);
-      resolveBookCoverSignedUrl(coverPath).then((freshUrl) => {
+      ensurePreloadedCoverUrl(coverPath).then((freshUrl) => {
         if (freshUrl) {
           setImageUrl(freshUrl);
           setHasError(false);
@@ -115,7 +115,7 @@ export function BookCoverImage({
             alt={alt}
             onError={handleImgError}
             className={`${className} transition-transform duration-300 ${showHoverZoom && onClick ? 'group-hover:scale-105' : ''}`}
-            loading="eager"
+            loading={isImagePreloaded(imageUrl) ? 'eager' : 'lazy'}
             decoding={isImagePreloaded(imageUrl) ? 'sync' : 'async'}
           />
           {showHoverZoom && onClick && (

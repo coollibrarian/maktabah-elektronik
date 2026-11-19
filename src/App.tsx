@@ -26,9 +26,20 @@ import { Book, Profile } from './types/database';
 type PublicRoute = 'welcome' | 'login' | 'register' | 'forgot-password';
 
 function MainApp() {
-  const { user, role, isLoading, isRecoveryMode } = useAuth();
+  const { user, role, isLoading, isRecoveryMode, deviceNotice } = useAuth();
   const { t, isIndonesian } = useLanguage();
-  const [publicRoute, setPublicRoute] = useState<PublicRoute>('welcome');
+  const [publicRoute, setPublicRoute] = useState<PublicRoute>(() => {
+    try {
+      const notice = sessionStorage.getItem('maktabah_device_notice');
+      if (notice === 'blocked_other_device' || notice === 'intrusion_kicked') {
+        return 'login';
+      }
+      if (sessionStorage.getItem('maktabah_lock_reason') === 'tab_timeout_2m') {
+        return 'login';
+      }
+    } catch {}
+    return 'welcome';
+  });
   const [showSqlMigrationModal, setShowSqlMigrationModal] = useState(false);
   const [isBookOpening, setIsBookOpening] = useState(() => {
     try {
@@ -38,7 +49,7 @@ function MainApp() {
     }
   });
 
-  // Pantau transisi logout / auto-lock dan login baru
+  // Pantau transisi logout / auto-lock / konflik perangkat dan login baru
   const prevUserRef = useRef(user);
   useEffect(() => {
     if (!prevUserRef.current && user) {
@@ -52,7 +63,12 @@ function MainApp() {
     if (prevUserRef.current && !user) {
       try {
         const lockReason = sessionStorage.getItem('maktabah_lock_reason');
-        if (lockReason === 'tab_timeout_2m') {
+        const storedNotice = sessionStorage.getItem('maktabah_device_notice');
+        if (
+          lockReason === 'tab_timeout_2m' ||
+          storedNotice === 'blocked_other_device' ||
+          storedNotice === 'intrusion_kicked'
+        ) {
           setPublicRoute('login');
         } else {
           setPublicRoute('welcome');
@@ -63,6 +79,12 @@ function MainApp() {
     }
     prevUserRef.current = user;
   }, [user]);
+
+  useEffect(() => {
+    if (!user && (deviceNotice === 'blocked_other_device' || deviceNotice === 'intrusion_kicked')) {
+      setPublicRoute('login');
+    }
+  }, [user, deviceNotice]);
 
   useEffect(() => {
     if (typeof window !== 'undefined') {

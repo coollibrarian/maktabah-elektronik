@@ -70,7 +70,17 @@ export interface BookFilterParams {
   excludeBookIds?: string[];
   page?: number;
   pageSize?: number;
+  slim?: boolean;
 }
+
+const BOOK_LIST_SELECT_COLUMNS =
+  'id, title, subtitle, original_title, author, translator, publisher, publication_year, isbn, language, page_count, category_id, cover_path, pdf_path, ddc_reference_id, ddc_number, ddc_subject_label, ddc_status, ddc_source_name, status, deleted_at, created_at, updated_at, category:categories(id, name, slug, ddc_class_code, parent_id)';
+
+const BOOK_LIST_SELECT_COLUMNS_BASE =
+  'id, title, author, publisher, publication_year, isbn, language, page_count, category_id, cover_path, pdf_path, ddc_reference_id, ddc_number, ddc_subject_label, ddc_status, ddc_source_name, status, deleted_at, created_at, updated_at, category:categories(id, name, slug, ddc_class_code, parent_id)';
+
+const PROFILE_SAFE_SELECT_COLUMNS =
+  'id, email, display_name, avatar_path, role, last_seen_at, created_at, updated_at';
 
 export interface FastDdcReference extends DdcReference {
   _searchKey?: string;
@@ -384,9 +394,12 @@ export const catalogService = {
 
     try {
       const executeBooksQuery = async (useExtendedSearchColumns: boolean) => {
+        const selectExpr = params.slim
+          ? (useExtendedSearchColumns ? BOOK_LIST_SELECT_COLUMNS : BOOK_LIST_SELECT_COLUMNS_BASE)
+          : '*, category:categories(*)';
         let query = supabase
           .from('books')
-          .select('*, category:categories(*)', { count: 'exact' });
+          .select(selectExpr as '*', { count: 'exact' });
 
         // Filter status
         if (params.status && params.status !== 'all') {
@@ -474,7 +487,7 @@ export const catalogService = {
       };
 
       let { data, count, error } = await executeBooksQuery(true);
-      if (error && params.searchQuery?.trim() && isMissingExtendedColumnError(error.message)) {
+      if (error && isMissingExtendedColumnError(error.message)) {
         const retryRes = await executeBooksQuery(false);
         data = retryRes.data;
         count = retryRes.count;
@@ -486,7 +499,7 @@ export const catalogService = {
       }
 
       return {
-        books: enrichBooksWithExtendedMetadata((data as Book[]) || []),
+        books: enrichBooksWithExtendedMetadata((data as unknown as Book[]) || []),
         count: count || 0
       };
     } catch (err) {
@@ -499,7 +512,7 @@ export const catalogService = {
     return BOOK_LANGUAGE_OPTIONS.map((opt) => opt.code);
   },
 
-  async getBooksByIds(ids: string[]): Promise<Book[]> {
+  async getBooksByIds(ids: string[], options?: { slim?: boolean }): Promise<Book[]> {
     const supabase = getSupabaseClient();
     if (!supabase || ids.length === 0) return [];
 
@@ -508,15 +521,27 @@ export const catalogService = {
     if (validIds.length === 0) return [];
 
     try {
-      const { data, error } = await supabase
+      const selectExpr = options?.slim ? BOOK_LIST_SELECT_COLUMNS : '*, category:categories(*)';
+      let { data, error } = await supabase
         .from('books')
-        .select('*, category:categories(*)')
+        .select(selectExpr as '*')
         .in('id', validIds)
         .eq('status', 'published')
         .is('deleted_at', null);
 
+      if (error && options?.slim && isMissingExtendedColumnError(error.message)) {
+        const retry = await supabase
+          .from('books')
+          .select(BOOK_LIST_SELECT_COLUMNS_BASE as '*')
+          .in('id', validIds)
+          .eq('status', 'published')
+          .is('deleted_at', null);
+        data = retry.data;
+        error = retry.error;
+      }
+
       if (error || !data) return [];
-      return enrichBooksWithExtendedMetadata(data as Book[]);
+      return enrichBooksWithExtendedMetadata(data as unknown as Book[]);
     } catch {
       return [];
     }
@@ -623,7 +648,7 @@ export const catalogService = {
 
         const { error: coverErr } = await supabase.storage
           .from('book-covers')
-          .upload(coverPath, coverFile, { upsert: true });
+          .upload(coverPath, coverFile, { upsert: true, cacheControl: '31536000' });
 
         if (coverErr) {
           return { success: false, error: `Gagal mengunggah sampul: ${coverErr.message}` };
@@ -820,7 +845,7 @@ export const catalogService = {
 
         const { error: coverErr } = await supabase.storage
           .from('book-covers')
-          .upload(newCoverPath, coverFile, { upsert: true });
+          .upload(newCoverPath, coverFile, { upsert: true, cacheControl: '31536000' });
 
         if (coverErr) {
           return { success: false, error: `Gagal mengunggah sampul: ${coverErr.message}` };
@@ -1377,7 +1402,7 @@ export const catalogService = {
     try {
       let query = supabase
         .from('profiles')
-        .select('*', { count: 'exact' })
+        .select(PROFILE_SAFE_SELECT_COLUMNS, { count: 'exact' })
         .eq('role', 'member');
 
       if (params.searchQuery?.trim()) {
@@ -2441,7 +2466,7 @@ export const catalogService = {
     }
   },
 
-  async getSavedLibraryBooks(userId: string): Promise<{ books: Book[]; error?: string }> {
+  async getSavedLibraryBooks(userId: string, options?: { slim?: boolean }): Promise<{ books: Book[]; error?: string }> {
     const supabase = getSupabaseClient();
     if (!supabase || !userId) return { books: [] };
 
@@ -2458,22 +2483,34 @@ export const catalogService = {
       const bookIds = rows.map((r: { book_id: string }) => r.book_id);
 
       // 2. Ambil detail buku dari tabel books
-      const { data: books, error: bookErr } = await supabase
+      const selectExpr = options?.slim ? BOOK_LIST_SELECT_COLUMNS : '*, category:categories(*)';
+      let { data: books, error: bookErr } = await supabase
         .from('books')
-        .select('*, category:categories(*)')
+        .select(selectExpr as '*')
         .in('id', bookIds)
         .eq('status', 'published')
         .is('deleted_at', null);
 
+      if (bookErr && options?.slim && isMissingExtendedColumnError(bookErr.message)) {
+        const retry = await supabase
+          .from('books')
+          .select(BOOK_LIST_SELECT_COLUMNS_BASE as '*')
+          .in('id', bookIds)
+          .eq('status', 'published')
+          .is('deleted_at', null);
+        books = retry.data;
+        bookErr = retry.error;
+      }
+
       if (bookErr) return { books: [], error: bookErr.message };
 
-      return { books: enrichBooksWithExtendedMetadata((books as Book[]) || []) };
+      return { books: enrichBooksWithExtendedMetadata((books as unknown as Book[]) || []) };
     } catch (err) {
       return { books: [], error: err instanceof Error ? err.message : 'Gagal memuat My Library' };
     }
   },
 
-  async getFavouriteBooks(userId: string): Promise<{ books: Book[]; error?: string }> {
+  async getFavouriteBooks(userId: string, options?: { slim?: boolean }): Promise<{ books: Book[]; error?: string }> {
     const supabase = getSupabaseClient();
     if (!supabase || !userId) return { books: [] };
 
@@ -2490,16 +2527,28 @@ export const catalogService = {
       const bookIds = rows.map((r: { book_id: string }) => r.book_id);
 
       // 2. Ambil detail buku dari tabel books
-      const { data: books, error: bookErr } = await supabase
+      const selectExpr = options?.slim ? BOOK_LIST_SELECT_COLUMNS : '*, category:categories(*)';
+      let { data: books, error: bookErr } = await supabase
         .from('books')
-        .select('*, category:categories(*)')
+        .select(selectExpr as '*')
         .in('id', bookIds)
         .eq('status', 'published')
         .is('deleted_at', null);
 
+      if (bookErr && options?.slim && isMissingExtendedColumnError(bookErr.message)) {
+        const retry = await supabase
+          .from('books')
+          .select(BOOK_LIST_SELECT_COLUMNS_BASE as '*')
+          .in('id', bookIds)
+          .eq('status', 'published')
+          .is('deleted_at', null);
+        books = retry.data;
+        bookErr = retry.error;
+      }
+
       if (bookErr) return { books: [], error: bookErr.message };
 
-      return { books: enrichBooksWithExtendedMetadata((books as Book[]) || []) };
+      return { books: enrichBooksWithExtendedMetadata((books as unknown as Book[]) || []) };
     } catch (err) {
       return { books: [], error: err instanceof Error ? err.message : 'Gagal memuat Favourites' };
     }
@@ -2747,6 +2796,104 @@ export const catalogService = {
     }
 
     return result;
+  },
+
+  async optimizeExistingBookCover(book: {
+    id: string;
+    cover_path?: string | null;
+  }): Promise<{
+    success: boolean;
+    skipped?: boolean;
+    newCoverPath?: string;
+    savedBytes?: number;
+    error?: string;
+  }> {
+    const supabase = getSupabaseClient();
+    if (!supabase || !book?.id || !book.cover_path) {
+      return { success: false, skipped: true };
+    }
+
+    const cleanOldPath = this.normalizeStorageMediaPath('book-covers', book.cover_path);
+    if (
+      !cleanOldPath ||
+      cleanOldPath.startsWith('http://') ||
+      cleanOldPath.startsWith('https://') ||
+      cleanOldPath.startsWith('blob:') ||
+      cleanOldPath.startsWith('data:')
+    ) {
+      return { success: true, skipped: true };
+    }
+
+    if (cleanOldPath.toLowerCase().endsWith('.webp')) {
+      return { success: true, skipped: true };
+    }
+
+    try {
+      const { data: blob, error: dlErr } = await supabase.storage
+        .from('book-covers')
+        .download(cleanOldPath);
+
+      if (dlErr || !blob) {
+        return { success: false, error: dlErr?.message || 'Gagal mengunduh sampul lama' };
+      }
+
+      const sourceFile = new File([blob], cleanOldPath.split('/').pop() || 'cover.jpg', {
+        type: blob.type || 'image/jpeg'
+      });
+
+      const { compressImageForUpload } = await import('../lib/imageCompression');
+      const compressed = await compressImageForUpload(sourceFile, 'book-cover');
+
+      if (!compressed.wasCompressed || compressed.compressedSize >= compressed.originalSize) {
+        return { success: true, skipped: true };
+      }
+
+      const ext = extractSafeImageExtension(compressed.file);
+      const newCoverPath = `${book.id}/cover_${Date.now()}.${ext}`;
+
+      const { error: upErr } = await supabase.storage
+        .from('book-covers')
+        .upload(newCoverPath, compressed.file, {
+          upsert: true,
+          cacheControl: '31536000'
+        });
+
+      if (upErr) {
+        return { success: false, error: upErr.message };
+      }
+
+      const { error: dbErr } = await supabase
+        .from('books')
+        .update({
+          cover_path: newCoverPath,
+          updated_at: new Date().toISOString()
+        })
+        .eq('id', book.id);
+
+      if (dbErr) {
+        await supabase.storage.from('book-covers').remove([newCoverPath]).catch(() => {});
+        return { success: false, error: dbErr.message };
+      }
+
+      try {
+        const { invalidateCoverUrl } = await import('../lib/mediaPreloadCache');
+        invalidateCoverUrl(book.cover_path);
+      } catch {}
+
+      await supabase.storage.from('book-covers').remove([cleanOldPath]).catch(() => {});
+
+      return {
+        success: true,
+        skipped: false,
+        newCoverPath,
+        savedBytes: compressed.savedBytes
+      };
+    } catch (err) {
+      return {
+        success: false,
+        error: err instanceof Error ? err.message : 'Gagal mengoptimasi sampul buku'
+      };
+    }
   }
 };
 

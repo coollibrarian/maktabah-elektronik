@@ -48,14 +48,18 @@ const memoryMetaCache = new Map<string, CachedBookMeta>();
  */
 const inFlightPageRenders = new Map<string, Promise<HTMLImageElement | null>>();
 
+export const PDF_STREAM_CHUNK_SIZE_BYTES = 262144; // 256 KB per HTTP Range request
+export const MAX_CACHED_FLIPBOOK_BOOKS = 12;
+
 /**
- * Buat parameter standar pdfjsLib.getDocument lengkap dengan dukungan WASM (JBIG2 & JPEG2000/JPX),
- * CMap (huruf Arab/CJK), dan Standard Fonts untuk mencegah halaman scan tampil putih kosong.
+ * Buat parameter standar pdfjsLib.getDocument lengkap dengan dukungan HTTP Range streaming
+ * (rangeChunkSize + disableAutoFetch) maupun buffer lokal, serta decoder WASM/CMap/Standard Fonts.
  */
-export function buildPdfDocumentInitParams(data: Uint8Array): Record<string, any> {
+export function buildPdfDocumentInitParams(
+  source: Uint8Array | { url: string; rangeChunkSize?: number }
+): Record<string, any> {
   const version = pdfjsLib.version || '6.4.299';
-  return {
-    data,
+  const baseParams: Record<string, any> = {
     cMapUrl: `https://unpkg.com/pdfjs-dist@${version}/cmaps/`,
     cMapPacked: true,
     standardFontDataUrl: `https://unpkg.com/pdfjs-dist@${version}/standard_fonts/`,
@@ -64,6 +68,23 @@ export function buildPdfDocumentInitParams(data: Uint8Array): Record<string, any
     disableFontFace: false,
     isImageDecoderSupported: false,
     isOffscreenCanvasSupported: false,
+  };
+
+  if (source instanceof Uint8Array) {
+    return {
+      ...baseParams,
+      data: source,
+    };
+  }
+
+  return {
+    ...baseParams,
+    url: source.url,
+    rangeChunkSize: source.rangeChunkSize || PDF_STREAM_CHUNK_SIZE_BYTES,
+    disableAutoFetch: true,
+    disableStream: false,
+    disableRange: false,
+    withCredentials: false,
   };
 }
 
@@ -215,8 +236,37 @@ export async function saveCachedBookMeta(meta: CachedBookMeta): Promise<void> {
 
   return new Promise((resolve) => {
     try {
-      const tx = db.transaction(STORE_META, 'readwrite');
-      tx.objectStore(STORE_META).put(versionedMeta);
+      const tx = db.transaction([STORE_META, STORE_PAGES], 'readwrite');
+      const metaStore = tx.objectStore(STORE_META);
+      const pageStore = tx.objectStore(STORE_PAGES);
+      metaStore.put(versionedMeta);
+
+      // LRU eviction agar penyimpanan perangkat pengguna tidak penuh jika membaca banyak buku
+      const allMetaReq = metaStore.getAll();
+      allMetaReq.onsuccess = () => {
+        const list = (allMetaReq.result as CachedBookMeta[]) || [];
+        if (list.length > MAX_CACHED_FLIPBOOK_BOOKS) {
+          const sortedOldest = [...list]
+            .filter((m) => m.bookKey !== versionedMeta.bookKey)
+            .sort((a, b) => (a.updatedAt || 0) - (b.updatedAt || 0));
+          const excessCount = list.length - MAX_CACHED_FLIPBOOK_BOOKS;
+          const toEvict = sortedOldest.slice(0, excessCount);
+
+          toEvict.forEach((evictMeta) => {
+            metaStore.delete(evictMeta.bookKey);
+            try {
+              const idx = pageStore.index('by_bookKey');
+              const keyReq = idx.getAllKeys(IDBKeyRange.only(evictMeta.bookKey));
+              keyReq.onsuccess = () => {
+                for (const pk of keyReq.result || []) {
+                  pageStore.delete(pk);
+                }
+              };
+            } catch {}
+          });
+        }
+      };
+
       tx.oncomplete = () => resolve();
       tx.onerror = () => resolve();
     } catch {
@@ -751,9 +801,9 @@ export async function invalidateBookFlipbookCache(bookId: string): Promise<void>
 }
 
 /**
- * Bersihkan seluruh cache lokal saat pengguna Logout (keamanan katalog privat sesuai PRD)
+ * Membebaskan RAM (ObjectURL & Image) saat Auto-Lock 2 menit tanpa menghapus cache halaman di IndexedDB.
  */
-export async function clearAllFlipbookCache(): Promise<void> {
+export function clearVolatileFlipbookRamCache(): void {
   if (typeof URL !== 'undefined' && URL.revokeObjectURL) {
     for (const url of memoryObjectUrls.values()) {
       URL.revokeObjectURL(url);
@@ -762,6 +812,13 @@ export async function clearAllFlipbookCache(): Promise<void> {
   memoryObjectUrls.clear();
   memoryImageCache.clear();
   memoryMetaCache.clear();
+}
+
+/**
+ * Bersihkan seluruh cache lokal (RAM + IndexedDB) saat pengguna Logout manual atau berganti akun.
+ */
+export async function clearAllFlipbookCache(): Promise<void> {
+  clearVolatileFlipbookRamCache();
 
   const db = await openCacheDb();
   if (!db) return;

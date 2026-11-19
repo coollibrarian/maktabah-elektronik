@@ -48,6 +48,10 @@ export function BookDetailModal({
   onSelectBook
 }: BookDetailModalProps) {
   const { t, isIndonesian } = useLanguage();
+  const [hydratedBook, setHydratedBook] = useState<Book>(book);
+  const [loadingDescription, setLoadingDescription] = useState<boolean>(
+    () => book.description === undefined
+  );
   const [coverUrl, setCoverUrl] = useState<string | null>(() => getSyncCachedCoverUrl(book.cover_path));
   const [loadingCover, setLoadingCover] = useState(false);
   const [loadingLibrary, setLoadingLibrary] = useState(false);
@@ -70,8 +74,30 @@ export function BookDetailModal({
   const [dragStartX, setDragStartX] = useState(0);
 
   useEffect(() => {
+    setHydratedBook(book);
     setReadingProgress(readingProgressService.getProgress(book.id, userId));
-  }, [book.id, userId]);
+
+    if (book.description !== undefined) {
+      setLoadingDescription(false);
+      return;
+    }
+
+    let isMounted = true;
+    setLoadingDescription(true);
+    catalogService
+      .getBookById(book.id)
+      .then((res) => {
+        if (!isMounted || !res.book) return;
+        setHydratedBook(res.book);
+      })
+      .finally(() => {
+        if (isMounted) setLoadingDescription(false);
+      });
+
+    return () => {
+      isMounted = false;
+    };
+  }, [book, userId]);
 
   useEffect(() => {
     let isMounted = true;
@@ -446,9 +472,16 @@ export function BookDetailModal({
               {/* Deskripsi / Sinopsis */}
               <div>
                 <h4 className="font-bold text-[#0D3222] mb-1">{t('synopsisLabel')}</h4>
-                <p className="text-[#2E5244] leading-relaxed text-xs max-h-36 overflow-y-auto whitespace-pre-wrap">
-                  {book.description || '-'}
-                </p>
+                {loadingDescription && hydratedBook.description === undefined ? (
+                  <p className="text-[#2E5244] text-xs italic flex items-center gap-1.5">
+                    <Loader2 className="w-3.5 h-3.5 animate-spin text-[#166554]" />
+                    <span>{isIndonesian ? 'Memuat sinopsis...' : 'Loading synopsis...'}</span>
+                  </p>
+                ) : (
+                  <p className="text-[#2E5244] leading-relaxed text-xs max-h-36 overflow-y-auto whitespace-pre-wrap">
+                    {hydratedBook.description || '-'}
+                  </p>
+                )}
               </div>
             </div>
           </div>
@@ -641,22 +674,22 @@ export function BookDetailModal({
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full sm:w-auto">
               <button
                 type="button"
-                onClick={() => onReadBook(book, readingProgress.page)}
-                disabled={!book.pdf_path}
+                onClick={() => onReadBook(hydratedBook, readingProgress.page)}
+                disabled={!hydratedBook.pdf_path}
                 data-testid="detail-resume-btn"
                 className={`py-2.5 px-5 rounded-xl text-xs font-semibold flex items-center justify-center space-x-2 transition-colors ${
-                  book.pdf_path
+                  hydratedBook.pdf_path
                     ? 'bg-[#166554] hover:bg-[#0D3222] text-white cursor-pointer'
                     : 'bg-gray-200 text-gray-400 border border-gray-300 cursor-not-allowed'
                 }`}
               >
-                <BookmarkCheck className={`w-4 h-4 ${book.pdf_path ? 'text-[#2EAF90]' : 'text-gray-400'}`} />
+                <BookmarkCheck className={`w-4 h-4 ${hydratedBook.pdf_path ? 'text-[#2EAF90]' : 'text-gray-400'}`} />
                 <span className="tabular-nums">{t('resumeReading')} {readingProgress.page}</span>
               </button>
-              {book.pdf_path && (
+              {hydratedBook.pdf_path && (
                 <button
                   type="button"
-                  onClick={() => onReadBook(book, 1)}
+                  onClick={() => onReadBook(hydratedBook, 1)}
                   data-testid="detail-read-start-btn"
                   className="text-[11px] text-[#2E5244] hover:text-[#166554] hover:underline font-medium text-center px-2 py-1 cursor-pointer"
                 >
@@ -667,17 +700,17 @@ export function BookDetailModal({
           ) : (
             <button
               type="button"
-              onClick={() => onReadBook(book, 1)}
-              disabled={!book.pdf_path}
+              onClick={() => onReadBook(hydratedBook, 1)}
+              disabled={!hydratedBook.pdf_path}
               data-testid="detail-read-start-btn"
               className={`w-full sm:w-auto py-2.5 px-6 rounded-xl text-xs font-semibold flex items-center justify-center space-x-2 transition-colors ${
-                book.pdf_path
+                hydratedBook.pdf_path
                   ? 'bg-[#166554] hover:bg-[#0D3222] text-white cursor-pointer'
                   : 'bg-gray-200 text-gray-400 border border-gray-300 cursor-not-allowed'
               }`}
             >
-              <BookOpen className={`w-4 h-4 ${book.pdf_path ? 'text-[#2EAF90]' : 'text-gray-400'}`} />
-              <span>{book.pdf_path ? t('readNowBtn') : t('noPdf')}</span>
+              <BookOpen className={`w-4 h-4 ${hydratedBook.pdf_path ? 'text-[#2EAF90]' : 'text-gray-400'}`} />
+              <span>{hydratedBook.pdf_path ? t('readNowBtn') : t('noPdf')}</span>
             </button>
           )}
         </div>
@@ -686,7 +719,7 @@ export function BookDetailModal({
       {/* Modal Sitasi & Kutipan Ilmiah */}
       {showCitationModal && (
         <CitationModal
-          book={book}
+          book={hydratedBook}
           page={readingProgress?.page}
           onClose={() => setShowCitationModal(false)}
         />

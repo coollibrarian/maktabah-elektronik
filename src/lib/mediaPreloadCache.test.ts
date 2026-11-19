@@ -4,6 +4,7 @@ import {
   batchResolveAvatarUrls,
   batchResolveBookCoverUrls,
   clearAllMediaCaches,
+  clearVolatileMediaCaches,
   ensurePreloadedAvatarUrl,
   ensurePreloadedCoverUrl,
   getPreferBlobUrl,
@@ -150,5 +151,24 @@ describe('mediaPreloadCache', () => {
     assert.equal(avatar, 'https://signed.local/avatars/user-99/avatar.jpg');
     assert.equal(isImagePreloaded(cover), true);
     assert.equal(isImagePreloaded(avatar), true);
+  });
+
+  it('batchResolveBookCoverUrls with waitForPixels: false signs without preloading pixels and clearVolatileMediaCaches clears RAM', async () => {
+    mock.method(
+      catalogService,
+      'getBatchSignedMediaUrls',
+      async (_bucket: 'book-covers' | 'avatars' | 'ebooks-private', paths: (string | null | undefined)[]) => {
+        const cleanPaths = paths.filter((p): p is string => Boolean(p));
+        return Object.fromEntries(cleanPaths.map((p) => [p, `https://signed.local/${p}`]));
+      }
+    );
+
+    const resolved = await batchResolveBookCoverUrls(['book-lazy/cover.webp'], { waitForPixels: false });
+    assert.equal(resolved['book-lazy/cover.webp'], 'https://signed.local/book-lazy/cover.webp');
+    assert.equal(getSyncCachedCoverUrl('book-lazy/cover.webp'), 'https://signed.local/book-lazy/cover.webp');
+    assert.equal(isImagePreloaded(resolved['book-lazy/cover.webp']), false);
+
+    clearVolatileMediaCaches();
+    assert.equal(getSyncCachedCoverUrl('book-lazy/cover.webp'), null);
   });
 });

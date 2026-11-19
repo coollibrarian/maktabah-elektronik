@@ -38,7 +38,7 @@ export interface Book {
   publisher: string | null;
   publication_year: number | null;
   isbn: string | null;
-  description: string | null;
+  description?: string | null;
   language: BookLanguageCode | string | null;
   page_count: number | null;
   category_id: string | null;

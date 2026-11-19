@@ -4,7 +4,19 @@ import { getSupabaseClient } from '../lib/supabase';
 import { Profile, UserRole } from '../types/database';
 import { sanitizePublicRole } from '../lib/auth-validation';
 import { hasBloatedAuthMetadata, purgeLegacyBloatedAuthMetadata } from '../lib/authHeaderGuard';
-import { clearAllFlipbookCache } from '../lib/flipbookPageCache';
+import {
+  clearAllFlipbookCache,
+  clearVolatileFlipbookRamCache
+} from '../lib/flipbookPageCache';
+import {
+  clearPersistentMediaBlobCache,
+  clearVolatileMediaCaches
+} from '../lib/mediaPreloadCache';
+import {
+  clearAllPersistentPrivateCaches,
+  reconcilePersistentCacheOwner
+} from '../lib/persistentCacheOwner';
+import { clearDdcTextCache } from '../services/ddcReaderService';
 import { bookmarkService } from '../services/bookmarkService';
 import { clearLocalBookExtendedMetadataCache } from '../services/catalogService';
 import { clearSessionWarmup, startSessionMediaWarmup } from '../services/sessionWarmupService';
@@ -16,12 +28,52 @@ import {
   touchLastSeen,
   untrackCurrentPresence
 } from '../services/memberPresenceService';
+import {
+  DEVICE_SESSION_HEARTBEAT_INTERVAL_MS,
+  DeviceLoginNoticeType,
+  claimDeviceSession,
+  getOrCreateDeviceId,
+  heartbeatDeviceSession,
+  readStoredDeviceNotice,
+  releaseDeviceSession,
+  startDeviceSessionWatch,
+  stopDeviceSessionWatch,
+  writeStoredDeviceNotice
+} from '../services/deviceSessionService';
 
-function clearPrivateClientCaches(userId?: string | null): void {
-  clearSessionWarmup(userId);
+const PROFILE_SELECT_COLUMNS =
+  'id, email, display_name, avatar_path, role, last_seen_at, created_at, updated_at';
+const PROFILE_FOCUS_REFRESH_COOLDOWN_MS = 90_000;
+
+const PERSISTENT_CACHE_HOOKS = {
+  clearVolatileCaches: () => {
+    clearVolatileMediaCaches();
+    clearVolatileFlipbookRamCache();
+  },
+  clearFlipbookCache: clearAllFlipbookCache,
+  clearMediaBlobCache: clearPersistentMediaBlobCache,
+  clearDdcTextCache
+};
+
+function clearPrivateClientCaches(
+  userId?: string | null,
+  options?: { preservePersistentMedia?: boolean }
+): void {
+  const preserve = Boolean(options?.preservePersistentMedia);
+  clearSessionWarmup(userId, { clearPersistentMedia: !preserve });
+
+  if (preserve) {
+    // Auto-Lock 2 menit / tutup tab: bebaskan RAM/Signed URL volatil saja,
+    // PERTAHANKAN cache IndexedDB PDF & sampul milik userId ini agar dibuka ulang 0 KB Egress.
+    clearVolatileMediaCaches();
+    clearVolatileFlipbookRamCache();
+    return;
+  }
+
+  // Logout manual, intrusi perangkat lain, atau pergantian akun: bersihkan total seluruh cache privat
   clearLocalBookExtendedMetadataCache();
   bookmarkService.clearLocalBookmarkCache(userId);
-  clearAllFlipbookCache().catch(() => {});
+  void clearAllPersistentPrivateCaches(PERSISTENT_CACHE_HOOKS);
 }
 
 interface AuthContextType {
@@ -32,7 +84,9 @@ interface AuthContextType {
   isLoading: boolean;
   error: string | null;
   isRecoveryMode: boolean;
-  signIn: (email: string, password: string) => Promise<{ success: boolean; error?: string }>;
+  deviceNotice: DeviceLoginNoticeType | null;
+  clearDeviceNotice: () => void;
+  signIn: (email: string, password: string) => Promise<{ success: boolean; error?: string; blockedByOtherDevice?: boolean }>;
   signUp: (fullName: string, email: string, password: string) => Promise<{ success: boolean; error?: string; message?: string }>;
   signInWithGoogle: () => Promise<{ success: boolean; error?: string }>;
   signOut: (options?: { isAutoLock?: boolean }) => Promise<void>;
@@ -52,15 +106,27 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
   const [isRecoveryMode, setIsRecoveryMode] = useState<boolean>(false);
+  const [deviceNotice, setDeviceNotice] = useState<DeviceLoginNoticeType | null>(() => readStoredDeviceNotice());
 
   const supabase = getSupabaseClient();
+  const deviceIdRef = useRef<string>(getOrCreateDeviceId());
+  const activeSessionNonceRef = useRef<string | null>(null);
+  const verifyingSignInRef = useRef<boolean>(false);
+  const isHandlingIntrusionRef = useRef<boolean>(false);
+  const isAutoLockSignOutRef = useRef<boolean>(false);
+  const lastProfileRefreshAtRef = useRef<number>(0);
+
+  const setDeviceLoginNotice = (notice: DeviceLoginNoticeType | null) => {
+    writeStoredDeviceNotice(notice);
+    setDeviceNotice(notice);
+  };
 
   const fetchProfile = async (userId: string, userEmail?: string, rawMetadata?: Record<string, unknown>) => {
     if (!supabase) return null;
     try {
       const { data, error: profileErr } = await supabase
         .from('profiles')
-        .select('*')
+        .select(PROFILE_SELECT_COLUMNS)
         .eq('id', userId)
         .maybeSingle();
 
@@ -107,12 +173,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
-  const refreshProfile = async () => {
-    if (user) {
-      const p = await fetchProfile(user.id, user.email, user.user_metadata);
-      if (p) {
-        setProfile(p);
-      }
+  const refreshProfile = async (force = true) => {
+    if (!user) return;
+    const now = Date.now();
+    if (!force && now - lastProfileRefreshAtRef.current < PROFILE_FOCUS_REFRESH_COOLDOWN_MS) {
+      return;
+    }
+    lastProfileRefreshAtRef.current = now;
+    const p = await fetchProfile(user.id, user.email, user.user_metadata);
+    if (p) {
+      setProfile(p);
     }
   };
 
@@ -124,10 +194,73 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const signOutRef = useRef<(options?: { isAutoLock?: boolean }) => Promise<void>>(async () => {});
 
-  // Handle focus window
+  const handleBlockedDeviceAttempt = async (userId?: string | null) => {
+    clearPrivateClientCaches(userId);
+    activeSessionNonceRef.current = null;
+    try {
+      sessionStorage.removeItem('maktabah_login_transition');
+      sessionStorage.removeItem('maktabah_active_tab_session');
+      sessionStorage.removeItem('maktabah_session_locked');
+      sessionStorage.removeItem('maktabah_lock_reason');
+      localStorage.removeItem('maktabah_tab_hidden_at');
+    } catch {}
+    setDeviceLoginNotice('blocked_other_device');
+    if (supabase) {
+      try {
+        await supabase.auth.signOut({ scope: 'local' });
+      } catch {
+        // Abaikan error saat membersihkan sesi lokal yang ditolak
+      }
+    }
+    setUser(null);
+    setSession(null);
+    setProfile(null);
+  };
+
+  const handleSessionRevokedOnActiveDevice = async (kind: 'intrusion_kicked' | 'revoked') => {
+    if (isHandlingIntrusionRef.current) return;
+    isHandlingIntrusionRef.current = true;
+    try {
+      const prevUserId = activeUserRef.current?.id;
+      clearPrivateClientCaches(prevUserId);
+      activeSessionNonceRef.current = null;
+      try {
+        sessionStorage.removeItem('maktabah_active_tab_session');
+        sessionStorage.removeItem('maktabah_login_transition');
+        sessionStorage.removeItem('maktabah_session_locked');
+        sessionStorage.removeItem('maktabah_lock_reason');
+        localStorage.removeItem('maktabah_tab_hidden_at');
+      } catch {}
+
+      if (kind === 'intrusion_kicked') {
+        setDeviceLoginNotice('intrusion_kicked');
+      }
+
+      if (supabase) {
+        await stopDeviceSessionWatch(supabase);
+        await stopUserPresenceSession(supabase, { touchServer: false });
+        try {
+          await supabase.auth.signOut({ scope: 'local' });
+        } catch {
+          // Abaikan error saat signOut lokal paksa
+        }
+      }
+    } finally {
+      setUser(null);
+      setSession(null);
+      setProfile(null);
+      setIsRecoveryMode(false);
+      setIsLoading(false);
+      isHandlingIntrusionRef.current = false;
+    }
+  };
+  const handleSessionRevokedRef = useRef(handleSessionRevokedOnActiveDevice);
+  handleSessionRevokedRef.current = handleSessionRevokedOnActiveDevice;
+
+  // Handle focus window dengan cooldown 90 detik agar perpindahan tab tidak membanjiri query profiles
   useEffect(() => {
     const handleFocus = () => {
-      refreshProfile();
+      void refreshProfile(false);
     };
     window.addEventListener('focus', handleFocus);
     return () => {
@@ -322,14 +455,33 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           }
           sessionStorage.removeItem('maktabah_active_tab_session');
           localStorage.removeItem('maktabah_browser_closed');
-          clearPrivateClientCaches(initialSession.user.id);
-          await supabase.auth.signOut();
-        } catch {}
+          clearPrivateClientCaches(initialSession.user.id, { preservePersistentMedia: true });
+          await releaseDeviceSession(supabase, deviceIdRef.current, 'manual_logout');
+          activeSessionNonceRef.current = null;
+          isAutoLockSignOutRef.current = true;
+          await supabase.auth.signOut({ scope: 'local' });
+          isAutoLockSignOutRef.current = false;
+        } catch {
+          isAutoLockSignOutRef.current = false;
+        }
         setSession(null);
         setUser(null);
         setProfile(null);
         setIsLoading(false);
         return;
+      }
+
+      if (initialSession?.user && !isRecoveryCallback) {
+        // Klaim/verifikasi kunci sesi perangkat tunggal SEBELUM membuka akses katalog/dashboard
+        const claimRes = await claimDeviceSession(supabase, deviceIdRef.current);
+        if (!claimRes.allowed && claimRes.reason === 'active_on_other_device') {
+          await handleBlockedDeviceAttempt(initialSession.user.id);
+          setIsLoading(false);
+          return;
+        }
+        await reconcilePersistentCacheOwner(initialSession.user.id, PERSISTENT_CACHE_HOOKS);
+        activeSessionNonceRef.current = claimRes.sessionNonce ?? null;
+        setDeviceLoginNotice(null);
       }
 
       setSession(initialSession);
@@ -372,22 +524,55 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     // Pasang listener perubahan status auth
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
       (event, currentSession) => {
-        setSession(currentSession);
-        setUser(currentSession?.user ?? null);
-
         if (event === 'PASSWORD_RECOVERY') {
           setIsRecoveryMode(true);
+          setSession(currentSession);
+          setUser(currentSession?.user ?? null);
+          setIsLoading(false);
+          return;
+        }
+
+        if (event === 'SIGNED_OUT') {
+          const preserveForAutoLock = isAutoLockSignOutRef.current;
+          isAutoLockSignOutRef.current = false;
+          activeSessionNonceRef.current = null;
+          clearPrivateClientCaches(activeUserRef.current?.id, {
+            preservePersistentMedia: preserveForAutoLock
+          });
+          setSession(null);
+          setUser(null);
+          setProfile(null);
+          setIsRecoveryMode(false);
+          setIsLoading(false);
+          return;
         }
 
         if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED' || event === 'USER_UPDATED') {
-          if (currentSession?.user) {
+          // Jika proses signIn/signUp sedang memverifikasi klaim perangkat, biarkan alur utama yang menentukan promosi state
+          if (verifyingSignInRef.current) {
+            return;
+          }
+
+          if (!currentSession?.user) {
+            setSession(null);
+            setUser(null);
+            setIsLoading(false);
+            return;
+          }
+
+          const sessionUser = currentSession.user;
+          const isAlreadyVerifiedSameUser =
+            activeUserRef.current?.id === sessionUser.id && Boolean(activeSessionNonceRef.current);
+
+          if (isAlreadyVerifiedSameUser || isRecoveryCallback) {
+            setSession(currentSession);
+            setUser(sessionUser);
             try {
               sessionStorage.setItem('maktabah_active_tab_session', '1');
               localStorage.setItem('maktabah_had_prior_login', 'true');
               localStorage.removeItem('maktabah_browser_closed');
             } catch {}
-            const sessionUser = currentSession.user;
-            // Jalankan di macrotask terpisah di luar callback onAuthStateChange agar tidak bentrok dengan auth lock internal Supabase v2
+
             window.setTimeout(async () => {
               if (hasBloatedAuthMetadata(sessionUser, currentSession.access_token)) {
                 void purgeLegacyBloatedAuthMetadata(supabase, sessionUser, {
@@ -407,7 +592,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                 sessionUser.user_metadata
               );
               setProfile(p);
-              if (p) {
+              if (p && !isRecoveryCallback) {
                 void startSessionMediaWarmup({
                   userId: p.id,
                   role: p.role,
@@ -415,11 +600,64 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                 });
               }
             }, 0);
+            setIsLoading(false);
+            return;
           }
-        } else if (event === 'SIGNED_OUT') {
-          clearPrivateClientCaches(activeUserRef.current?.id);
-          setProfile(null);
-          setIsRecoveryMode(false);
+
+          // Untuk SIGNED_IN eksternal (misal callback OAuth atau tab lain): tahan UI privat hingga klaim perangkat sah
+          setIsLoading(true);
+          window.setTimeout(async () => {
+            if (verifyingSignInRef.current || isHandlingIntrusionRef.current) {
+              setIsLoading(false);
+              return;
+            }
+            const claimRes = await claimDeviceSession(supabase, deviceIdRef.current);
+            if (!claimRes.allowed && claimRes.reason === 'active_on_other_device') {
+              await handleBlockedDeviceAttempt(sessionUser.id);
+              setIsLoading(false);
+              return;
+            }
+            await reconcilePersistentCacheOwner(sessionUser.id, PERSISTENT_CACHE_HOOKS);
+            activeSessionNonceRef.current = claimRes.sessionNonce ?? null;
+            setDeviceLoginNotice(null);
+
+            try {
+              sessionStorage.setItem('maktabah_active_tab_session', '1');
+              localStorage.setItem('maktabah_had_prior_login', 'true');
+              localStorage.removeItem('maktabah_browser_closed');
+            } catch {}
+
+            setSession(currentSession);
+            setUser(sessionUser);
+
+            if (hasBloatedAuthMetadata(sessionUser, currentSession.access_token)) {
+              void purgeLegacyBloatedAuthMetadata(supabase, sessionUser, {
+                onBeforeClearLegacySnapshot: (snap) => {
+                  try {
+                    localStorage.setItem(
+                      `maktabah_streak_legacy_cloud_backup_${sessionUser.id}`,
+                      JSON.stringify(snap)
+                    );
+                  } catch {}
+                }
+              });
+            }
+            const p = await fetchProfile(
+              sessionUser.id,
+              sessionUser.email,
+              sessionUser.user_metadata
+            );
+            setProfile(p);
+            if (p) {
+              void startSessionMediaWarmup({
+                userId: p.id,
+                role: p.role,
+                avatarPath: p.avatar_path
+              });
+            }
+            setIsLoading(false);
+          }, 0);
+          return;
         }
 
         setIsLoading(false);
@@ -436,6 +674,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       return { success: false, error: 'Klien Supabase belum terhubung.' };
     }
     setError(null);
+    setDeviceLoginNotice(null);
+    verifyingSignInRef.current = true;
     try {
       const { data, error: signInErr } = await supabase.auth.signInWithPassword({
         email: email.trim(),
@@ -447,6 +687,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
 
       if (data.user) {
+        // Verifikasi kunci sesi satu perangkat sebelum membuka UI privat atau animasi transisi
+        const claimRes = await claimDeviceSession(supabase, deviceIdRef.current);
+        if (!claimRes.allowed && claimRes.reason === 'active_on_other_device') {
+          await handleBlockedDeviceAttempt(data.user.id);
+          return {
+            success: false,
+            blockedByOtherDevice: true,
+            error: 'Akun ini sudah login di device lain.'
+          };
+        }
+
+        await reconcilePersistentCacheOwner(data.user.id, PERSISTENT_CACHE_HOOKS);
+        activeSessionNonceRef.current = claimRes.sessionNonce ?? null;
+        setDeviceLoginNotice(null);
+
         try {
           sessionStorage.setItem('maktabah_active_tab_session', '1');
           sessionStorage.removeItem('maktabah_session_locked');
@@ -473,6 +728,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const msg = err instanceof Error ? err.message : 'Terjadi kesalahan saat masuk.';
       setError(msg);
       return { success: false, error: msg };
+    } finally {
+      verifyingSignInRef.current = false;
     }
   };
 
@@ -481,6 +738,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       return { success: false, error: 'Klien Supabase belum terhubung.' };
     }
     setError(null);
+    verifyingSignInRef.current = true;
     try {
       // Role publik dipaksa ke 'member' secara mutlak
       const safeRole = sanitizePublicRole();
@@ -501,8 +759,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return { success: false, error: signUpErr.message };
       }
 
-      // Jika auto-confirm aktif dan session langsung tersedia, baru aktifkan sesi privat
+      // Jika auto-confirm aktif dan session langsung tersedia, klaim sesi perangkat & aktifkan sesi privat
       if (data.user && data.session) {
+        const claimRes = await claimDeviceSession(supabase, deviceIdRef.current);
+        if (!claimRes.allowed && claimRes.reason === 'active_on_other_device') {
+          await handleBlockedDeviceAttempt(data.user.id);
+          return {
+            success: false,
+            error: 'Akun ini sudah login di device lain.'
+          };
+        }
+        await reconcilePersistentCacheOwner(data.user.id, PERSISTENT_CACHE_HOOKS);
+        activeSessionNonceRef.current = claimRes.sessionNonce ?? null;
+        setDeviceLoginNotice(null);
+
         try {
           sessionStorage.setItem('maktabah_active_tab_session', '1');
           localStorage.setItem('maktabah_had_prior_login', 'true');
@@ -525,6 +795,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const msg = err instanceof Error ? err.message : 'Terjadi kesalahan saat mendaftar.';
       setError(msg);
       return { success: false, error: msg };
+    } finally {
+      verifyingSignInRef.current = false;
     }
   };
 
@@ -533,6 +805,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       return { success: false, error: 'Klien Supabase belum terhubung.' };
     }
     setError(null);
+    setDeviceLoginNotice(null);
     try {
       try {
         sessionStorage.setItem('maktabah_oauth_pending', '1');
@@ -566,23 +839,30 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const signOut = async (options?: { isAutoLock?: boolean }) => {
     const prevUserId = activeUserRef.current?.id;
-    clearPrivateClientCaches(prevUserId);
+    const isAutoLock = Boolean(options?.isAutoLock);
+    isAutoLockSignOutRef.current = isAutoLock;
+    clearPrivateClientCaches(prevUserId, { preservePersistentMedia: isAutoLock });
     try {
       sessionStorage.removeItem('maktabah_active_tab_session');
-      if (!options?.isAutoLock) {
+      if (!isAutoLock) {
         sessionStorage.removeItem('maktabah_session_locked');
         sessionStorage.removeItem('maktabah_lock_reason');
         localStorage.removeItem('maktabah_browser_closed');
         localStorage.removeItem('maktabah_tab_hidden_at');
+        setDeviceLoginNotice(null);
       }
     } catch {}
     if (!supabase) return;
     try {
+      await stopDeviceSessionWatch(supabase);
+      await releaseDeviceSession(supabase, deviceIdRef.current, 'manual_logout');
+      activeSessionNonceRef.current = null;
       await stopUserPresenceSession(supabase, { touchServer: true });
       await supabase.auth.signOut();
     } catch (err) {
       console.warn('Sign out warning:', err);
     } finally {
+      isAutoLockSignOutRef.current = false;
       setUser(null);
       setSession(null);
       setProfile(null);
@@ -767,9 +1047,73 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     };
   }, [supabase, user?.id, role, isLoading]);
 
-  // Pastikan saluran Presence dibersihkan saat AuthProvider di-unmount
+  // Pengawal sesi satu perangkat aktif: Realtime pencabutan + heartbeat 45 detik (TTL server 5 menit)
+  useEffect(() => {
+    if (!supabase || isLoading || isRecoveryMode || !user?.id) {
+      void stopDeviceSessionWatch(supabase);
+      return;
+    }
+
+    let cancelled = false;
+    const currentDeviceId = deviceIdRef.current;
+
+    const verifyHeartbeat = async () => {
+      if (cancelled) return;
+      const hb = await heartbeatDeviceSession(
+        supabase,
+        currentDeviceId,
+        activeSessionNonceRef.current
+      );
+      if (cancelled || hb.unavailable || hb.valid) return;
+
+      if (hb.reason === 'intrusion_attempt' || hb.reason === 'device_mismatch') {
+        void handleSessionRevokedRef.current('intrusion_kicked');
+      } else if (
+        hb.reason === 'session_replaced' ||
+        hb.reason === 'manual_logout' ||
+        hb.reason === 'password_changed' ||
+        hb.reason === 'revoked' ||
+        (hb.reason === 'no_session' && Boolean(activeSessionNonceRef.current))
+      ) {
+        void handleSessionRevokedRef.current('revoked');
+      }
+    };
+
+    const stopWatch = startDeviceSessionWatch(supabase, {
+      userId: user.id,
+      deviceId: currentDeviceId,
+      sessionNonce: activeSessionNonceRef.current,
+      onSessionRevoked: (kind) => {
+        void handleSessionRevokedRef.current(kind);
+      }
+    });
+
+    const deviceHeartbeatTimer = setInterval(() => {
+      void verifyHeartbeat();
+    }, DEVICE_SESSION_HEARTBEAT_INTERVAL_MS);
+
+    const handleVisibilityOrFocus = () => {
+      if (document.visibilityState === 'visible') {
+        void verifyHeartbeat();
+      }
+    };
+
+    document.addEventListener('visibilitychange', handleVisibilityOrFocus);
+    window.addEventListener('focus', handleVisibilityOrFocus);
+
+    return () => {
+      cancelled = true;
+      clearInterval(deviceHeartbeatTimer);
+      document.removeEventListener('visibilitychange', handleVisibilityOrFocus);
+      window.removeEventListener('focus', handleVisibilityOrFocus);
+      stopWatch();
+    };
+  }, [supabase, user?.id, isLoading, isRecoveryMode]);
+
+  // Pastikan saluran Presence & Device Guard dibersihkan saat AuthProvider di-unmount
   useEffect(() => {
     return () => {
+      void stopDeviceSessionWatch(supabase);
       void stopUserPresenceSession(supabase, { touchServer: false });
     };
   }, [supabase]);
@@ -782,6 +1126,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     isLoading,
     error,
     isRecoveryMode,
+    deviceNotice,
+    clearDeviceNotice: () => setDeviceLoginNotice(null),
     signIn,
     signUp,
     signInWithGoogle,

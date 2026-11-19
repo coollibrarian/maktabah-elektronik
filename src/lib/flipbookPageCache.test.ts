@@ -10,7 +10,9 @@ import {
   saveCachedBookMeta,
   getCachedBookMeta,
   invalidateBookFlipbookCache,
-  clearAllFlipbookCache
+  clearAllFlipbookCache,
+  clearVolatileFlipbookRamCache,
+  PDF_STREAM_CHUNK_SIZE_BYTES
 } from './flipbookPageCache';
 
 test('flipbookPageCache: buildBookCacheKey normalizes storage path and binds to bookId', () => {
@@ -102,4 +104,20 @@ test('flipbookPageCache: saveCachedBookMeta attaches CACHE_RENDER_VERSION and su
   await clearAllFlipbookCache();
   const afterClear = await getCachedBookMeta(bookKey);
   assert.equal(afterClear, null);
+});
+
+test('flipbookPageCache: buildPdfDocumentInitParams configures 256KB HTTP Range streaming for signed URLs', () => {
+  const signedUrl = 'https://example.supabase.co/storage/v1/object/sign/ebooks-private/book-1/doc.pdf?token=abc';
+  const params = buildPdfDocumentInitParams({ url: signedUrl });
+
+  assert.equal(PDF_STREAM_CHUNK_SIZE_BYTES, 262144);
+  assert.equal(params.url, signedUrl);
+  assert.equal(params.rangeChunkSize, 262144);
+  assert.equal(params.disableAutoFetch, true);
+  assert.equal(params.disableRange, false);
+  assert.equal(params.disableStream, false);
+  assert.equal(params.withCredentials, false);
+  assert.equal(params.data, undefined);
+
+  assert.doesNotThrow(() => clearVolatileFlipbookRamCache());
 });

@@ -264,8 +264,8 @@ export function MemberShell() {
     try {
       const [colRes, libBooksRes, favBooksRes] = await Promise.all([
         catalogService.getUserCollections(currentUserId),
-        catalogService.getSavedLibraryBooks(currentUserId),
-        catalogService.getFavouriteBooks(currentUserId)
+        catalogService.getSavedLibraryBooks(currentUserId, { slim: true }),
+        catalogService.getFavouriteBooks(currentUserId, { slim: true })
       ]);
 
       setLibraryBookIds(colRes.libraryBookIds);
@@ -325,7 +325,7 @@ export function MemberShell() {
       return;
     }
 
-    catalogService.getBooksByIds(inProgressIds).then((fetched) => {
+    catalogService.getBooksByIds(inProgressIds, { slim: true }).then((fetched) => {
       if (!isMounted) return;
       setContinueReadingBooks(fetched);
       void applyCoverMapForBooks(fetched);
@@ -363,8 +363,8 @@ export function MemberShell() {
           setCategories(warm.categories);
           setLibraryBookIds(warm.libraryBookIds);
           setFavouriteBookIds(warm.favouriteBookIds);
-          setLibraryBooks(warm.libraryBooks);
-          setFavouriteBooks(warm.favouriteBooks);
+          if (warm.libraryBooks.length > 0) setLibraryBooks(warm.libraryBooks);
+          if (warm.favouriteBooks.length > 0) setFavouriteBooks(warm.favouriteBooks);
           setCoverUrls((prev) => ({ ...prev, ...warm.coverUrlMap }));
           setLoadingCatalog(false);
           return;
@@ -389,7 +389,8 @@ export function MemberShell() {
           ...readStatusIdFilter,
           status: 'published', // Pemustaka HANYA bisa membaca status published
           page: discoverPage,
-          pageSize: discoverPageSize
+          pageSize: discoverPageSize,
+          slim: true
         }),
         catalogService.getCategoriesWithBookCounts('published')
       ]);
@@ -407,7 +408,13 @@ export function MemberShell() {
       }
 
       if (user?.id) {
-        await loadCollections(user.id);
+        if (activeMenu === 'library' || activeMenu === 'favourites') {
+          await loadCollections(user.id);
+        } else {
+          const colRes = await catalogService.getUserCollections(user.id);
+          setLibraryBookIds(colRes.libraryBookIds);
+          setFavouriteBookIds(colRes.favouriteBookIds);
+        }
       }
     } catch (err) {
       setCatalogError(err instanceof Error ? err.message : 'Gagal memuat katalog');

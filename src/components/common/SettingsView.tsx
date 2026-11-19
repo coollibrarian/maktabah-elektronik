@@ -26,6 +26,7 @@ import { MemberCardModal } from './MemberCardModal';
 import { formatMemberNumber } from '../../services/memberCardService';
 import { extractSafeImageExtension } from '../../lib/catalog-helpers';
 import { batchResolveAvatarUrls, invalidateAvatarUrl } from '../../lib/mediaPreloadCache';
+import { compressImageForUpload } from '../../lib/imageCompression';
 import { invalidateMembersPrefetchCache } from '../../services/sessionWarmupService';
 import {
   formatHeaderSizeErrorMessage,
@@ -180,14 +181,16 @@ export function SettingsView() {
         });
       }
 
-      const fileExt = extractSafeImageExtension(file);
+      const compressedResult = await compressImageForUpload(file, 'avatar');
+      const uploadFile = compressedResult.file;
+      const fileExt = extractSafeImageExtension(uploadFile);
       const fileName = `${Date.now()}.${fileExt}`;
       const filePath = `${user.id}/${fileName}`;
 
       let { error: uploadErr } = await supabase.storage
         .from('avatars')
-        .upload(filePath, file, {
-          cacheControl: '3600',
+        .upload(filePath, uploadFile, {
+          cacheControl: '31536000',
           upsert: true
         });
 
@@ -201,8 +204,8 @@ export function SettingsView() {
         }
         const retryRes = await supabase.storage
           .from('avatars')
-          .upload(filePath, file, {
-            cacheControl: '3600',
+          .upload(filePath, uploadFile, {
+            cacheControl: '31536000',
             upsert: true
           });
         uploadErr = retryRes.error;

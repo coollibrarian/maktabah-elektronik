@@ -124,7 +124,7 @@ export function UserAvatar({
     if (!previewUrl && avatarPath && !isDirectMediaUrl(avatarPath) && !retriedRef.current) {
       retriedRef.current = true;
       invalidateAvatarUrl(avatarPath);
-      resolveAvatarSignedUrl(avatarPath).then((freshUrl) => {
+      ensurePreloadedAvatarUrl(avatarPath).then((freshUrl) => {
         if (freshUrl) {
           setResolvedUrl(freshUrl);
           setHasError(false);
@@ -155,7 +155,7 @@ export function UserAvatar({
             src={resolvedUrl}
             alt={name ? `Foto ${name}` : 'Avatar Pengguna'}
             className="w-full h-full object-cover rounded-full"
-            loading="eager"
+            loading={isImagePreloaded(resolvedUrl) ? 'eager' : 'lazy'}
             decoding={isImagePreloaded(resolvedUrl) ? 'sync' : 'async'}
             onError={handleImgError}
           />

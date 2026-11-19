@@ -64,6 +64,7 @@ import {
   formatReaderError
 } from '../../lib/pdf-resilience';
 import {
+  PDF_STREAM_CHUNK_SIZE_BYTES,
   buildBookCacheKey,
   buildPdfDocumentInitParams,
   getCachedBookMeta,
@@ -76,7 +77,7 @@ import {
   renderPdfPageDirectlyToCanvas,
   evictCachedPage,
   invalidateBookFlipbookCache,
-  clearAllFlipbookCache
+  clearVolatileFlipbookRamCache
 } from '../../lib/flipbookPageCache';
 import pdfWorker from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 
@@ -311,10 +312,19 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
     }
   }, [bookCacheKey]);
 
-  // Helper terpusat untuk mengambil & mem-parsing PDFDocumentProxy saat diperlukan
-  const fetchAndParsePdfDocument = useCallback(async (): Promise<any> => {
-    if (pdfDocRef.current) return pdfDocRef.current;
-    if (pdfDocLoadPromiseRef.current) return pdfDocLoadPromiseRef.current;
+  // Helper terpusat untuk mengambil & mem-parsing PDFDocumentProxy secara hemat Egress (HTTP Range 256 KB)
+  const fetchAndParsePdfDocument = useCallback(async (options?: { requireBlobUrl?: boolean }): Promise<any> => {
+    const requireBlobUrl = Boolean(options?.requireBlobUrl);
+
+    if (!requireBlobUrl && pdfDocRef.current) return pdfDocRef.current;
+    if (requireBlobUrl && pdfBlobUrlRef.current && pdfDocRef.current) return pdfDocRef.current;
+
+    if (pdfDocLoadPromiseRef.current) {
+      const existingDoc = await pdfDocLoadPromiseRef.current;
+      if (!requireBlobUrl || pdfBlobUrlRef.current) {
+        return existingDoc;
+      }
+    }
 
     const task = (async () => {
       if (!book.pdf_path) {
@@ -323,8 +333,27 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
 
       let arrayBuffer: ArrayBuffer | null = null;
       const rawPath = book.pdf_path.trim();
+      const isExternalUrl =
+        rawPath.startsWith('http://') ||
+        rawPath.startsWith('https://') ||
+        rawPath.startsWith('blob:') ||
+        rawPath.startsWith('data:');
 
-      if (rawPath.startsWith('http://') || rawPath.startsWith('https://') || rawPath.startsWith('blob:') || rawPath.startsWith('data:')) {
+      if (isExternalUrl) {
+        if (!requireBlobUrl && !pdfDocRef.current && (rawPath.startsWith('http://') || rawPath.startsWith('https://'))) {
+          try {
+            const rangeTask = pdfjsLib.getDocument(
+              buildPdfDocumentInitParams({ url: rawPath, rangeChunkSize: PDF_STREAM_CHUNK_SIZE_BYTES })
+            );
+            const streamedDoc = await rangeTask.promise;
+            pdfDocRef.current = streamedDoc;
+            setPdfDoc(streamedDoc);
+            return streamedDoc;
+          } catch {
+            // Fallback ke unduhan penuh bila server eksternal tidak mendukung CORS/Range
+          }
+        }
+
         const response = await fetch(rawPath);
         if (!response.ok) {
           throw new Error(`Gagal mengunduh berkas naskah dari sumber eksternal (HTTP ${response.status}).`);
@@ -332,30 +361,55 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
         arrayBuffer = await response.arrayBuffer();
       } else {
         const cleanStoragePath = rawPath.replace(/^\/?(ebooks-private\/)?/, '');
+        let signedUrl: string | null = activeSignedUrlRef.current;
 
-        try {
-          const signedUrl = await executeWithRetry(
-            async () => {
-              const url = await catalogService.getSignedMediaUrl('ebooks-private', cleanStoragePath, 3600);
-              if (!url) {
-                throw new Error('Akses ditolak atau sesi kedaluwarsa.');
-              }
-              return url;
-            },
-            { maxRetries: 2, initialDelayMs: 300 }
-          );
+        if (!signedUrl) {
+          try {
+            signedUrl = await executeWithRetry(
+              async () => {
+                const url = await catalogService.getSignedMediaUrl('ebooks-private', cleanStoragePath, 3600);
+                if (!url) {
+                  throw new Error('Akses ditolak atau sesi kedaluwarsa.');
+                }
+                return url;
+              },
+              { maxRetries: 2, initialDelayMs: 300 }
+            );
 
-          if (signedUrl) {
-            activeSignedUrlRef.current = signedUrl;
-            tokenIssuedAtRef.current = Date.now();
+            if (signedUrl) {
+              activeSignedUrlRef.current = signedUrl;
+              tokenIssuedAtRef.current = Date.now();
+            }
+          } catch (signedErr) {
+            console.warn('Percobaan tiket baca bertanda tangan dialihkan ke fallback:', signedErr);
+          }
+        }
 
+        // Prioritas 1: HTTP Range streaming (256 KB per chunk) agar file PDF besar tidak diunduh utuh sekaligus
+        if (!requireBlobUrl && signedUrl && !pdfDocRef.current) {
+          try {
+            const rangeTask = pdfjsLib.getDocument(
+              buildPdfDocumentInitParams({ url: signedUrl, rangeChunkSize: PDF_STREAM_CHUNK_SIZE_BYTES })
+            );
+            const streamedDoc = await rangeTask.promise;
+            pdfDocRef.current = streamedDoc;
+            setPdfDoc(streamedDoc);
+            return streamedDoc;
+          } catch (rangeErr) {
+            console.warn('HTTP Range streaming gagal, beralih ke unduhan penuh fallback:', rangeErr);
+          }
+        }
+
+        // Prioritas 2: Unduhan penuh fallback (hanya untuk Mode Standar iframe atau saat HTTP Range gagal)
+        if (signedUrl) {
+          try {
             const response = await fetch(signedUrl);
             if (response.ok) {
               arrayBuffer = await response.arrayBuffer();
             }
+          } catch {
+            // Lanjut ke fallback supabase.storage.download
           }
-        } catch (signedErr) {
-          console.warn('Percobaan tiket baca bertanda tangan dialihkan ke unduhan terautentikasi:', signedErr);
         }
 
         if (!arrayBuffer) {
@@ -392,6 +446,10 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
         } catch {
           // Abaikan bila lingkungan tidak mendukung Blob URL
         }
+      }
+
+      if (pdfDocRef.current) {
+        return pdfDocRef.current;
       }
 
       const loadingTask = pdfjsLib.getDocument(
@@ -746,8 +804,8 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event) => {
       if (event === 'SIGNED_OUT') {
-        clearAllFlipbookCache().catch(() => {});
-        bookmarkService.clearLocalBookmarkCache(userId);
+        clearVolatileFlipbookRamCache();
+        revokeLocalPdfBlobUrl();
         onClose();
       }
     });
@@ -994,7 +1052,9 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
   // Pastikan pdfBlobUrl siap apabila pengguna beralih ke Mode PDF Standar
   useEffect(() => {
     if (viewMode === 'standard' && !pdfBlobUrl && !loading && book.pdf_path) {
-      fetchAndParsePdfDocument().catch(() => {});
+      fetchAndParsePdfDocument({ requireBlobUrl: true }).catch((err) => {
+        setErrorMessage(formatReaderError(err));
+      });
     }
   }, [viewMode, pdfBlobUrl, loading, book.pdf_path, fetchAndParsePdfDocument]);
 

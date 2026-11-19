@@ -4,11 +4,13 @@ import {
   EyeOff, 
   LogIn, 
   AlertCircle, 
+  AlertTriangle,
   Loader2, 
   ShieldAlert, 
   Mail, 
   Lock, 
-  ArrowLeft
+  ArrowLeft,
+  X
 } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { useLanguage } from '../../contexts/LanguageContext';
@@ -27,7 +29,7 @@ export function LoginForm({
   onNavigateToForgotPassword,
   onNavigateToWelcome
 }: LoginFormProps) {
-  const { signIn, error: authContextError, clearError } = useAuth();
+  const { signIn, error: authContextError, clearError, deviceNotice, clearDeviceNotice } = useAuth();
   const { isIndonesian } = useLanguage();
 
   const [email, setEmail] = useState('');
@@ -54,6 +56,7 @@ export function LoginForm({
     e.preventDefault();
     setLocalError(null);
     clearError();
+    clearDeviceNotice();
 
     const emailCheck = validateEmail(email);
     if (!emailCheck.isValid) {
@@ -80,7 +83,9 @@ export function LoginForm({
         try {
           sessionStorage.removeItem('maktabah_login_transition');
         } catch {}
-        setLocalError(res.error || (isIndonesian ? 'Email atau kata sandi salah.' : 'Incorrect email or password.'));
+        if (!res.blockedByOtherDevice) {
+          setLocalError(res.error || (isIndonesian ? 'Email atau kata sandi salah.' : 'Incorrect email or password.'));
+        }
       } else {
         try {
           sessionStorage.removeItem('maktabah_session_locked');
@@ -156,8 +161,80 @@ export function LoginForm({
         </p>
       </div>
 
+      {/* Notifikasi Bar Keamanan Login Perangkat Ganda */}
+      {deviceNotice === 'intrusion_kicked' && (
+        <div
+          role="alert"
+          aria-live="assertive"
+          className="p-3.5 rounded-xl bg-rose-50/95 border border-rose-200 text-rose-950 text-xs shadow-xs"
+        >
+          <div className="flex items-start justify-between gap-2.5">
+            <div className="flex items-start gap-2.5">
+              <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5 text-rose-600" />
+              <div className="space-y-1">
+                <p className="font-bold text-rose-900">
+                  {isIndonesian ? 'Peringatan Keamanan Akun' : 'Account Security Alert'}
+                </p>
+                <p className="text-[11px] font-medium text-rose-900 leading-relaxed">
+                  {isIndonesian
+                    ? 'Ada upaya mencoba masuk akunmu. Silahkan login kembali atau ganti password.'
+                    : 'There was an attempt to sign in to your account. Please sign in again or change your password.'}
+                </p>
+                <p className="text-[11px] text-rose-800/90 leading-snug">
+                  {isIndonesian
+                    ? 'Rekomendasi: Segera ganti password Anda setelah masuk untuk menjaga keamanan akun.'
+                    : 'Recommendation: Please change your password immediately after signing in to keep your account secure.'}
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={clearDeviceNotice}
+              aria-label={isIndonesian ? 'Tutup notifikasi' : 'Dismiss notification'}
+              title={isIndonesian ? 'Tutup notifikasi' : 'Dismiss notification'}
+              className="shrink-0 min-h-[36px] min-w-[36px] -mt-1 -mr-1 rounded-lg flex items-center justify-center text-rose-700 hover:text-rose-950 hover:bg-rose-100/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400 transition-colors cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+      )}
+
+      {deviceNotice === 'blocked_other_device' && (
+        <div
+          role="alert"
+          aria-live="assertive"
+          className="p-3.5 rounded-xl bg-amber-50/95 border border-amber-200 text-amber-950 text-xs shadow-xs"
+        >
+          <div className="flex items-start justify-between gap-2.5">
+            <div className="flex items-start gap-2.5">
+              <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-amber-600" />
+              <div className="space-y-1">
+                <p className="font-bold text-amber-900">
+                  {isIndonesian ? 'Login Dibatalkan' : 'Sign In Blocked'}
+                </p>
+                <p className="text-[11px] font-medium text-amber-900 leading-relaxed">
+                  {isIndonesian
+                    ? 'Akun ini sudah login di device lain.'
+                    : 'This account is already logged in on another device.'}
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={clearDeviceNotice}
+              aria-label={isIndonesian ? 'Tutup notifikasi' : 'Dismiss notification'}
+              title={isIndonesian ? 'Tutup notifikasi' : 'Dismiss notification'}
+              className="shrink-0 min-h-[36px] min-w-[36px] -mt-1 -mr-1 rounded-lg flex items-center justify-center text-amber-700 hover:text-amber-950 hover:bg-amber-100/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 transition-colors cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Session Locked Notice */}
-      {isSessionLocked && (
+      {isSessionLocked && !deviceNotice && (
         <div className="p-3.5 rounded-xl bg-emerald-50/80 border border-emerald-200 text-emerald-900 text-xs space-y-1">
           <div className="flex items-start space-x-2.5">
             <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5 text-[#166554]" />

@@ -385,19 +385,30 @@ export function MemberDashboardView({
         }
         const warmAfter = getMemberWarmupSnapshot(user?.id);
 
+        const allProgress = readingProgressService.getAllProgress(user?.id);
+        const progressBookIds = Object.keys(allProgress).filter((id) => Boolean(allProgress[id]?.page > 1));
+
         let books: Book[] = [];
         let publishedIds: string[] = [];
         let idsErr: string | undefined;
 
         if (warmAfter && warmAfter.allPublishedBooks.length > 0) {
-          books = warmAfter.allPublishedBooks;
+          books = [...warmAfter.allPublishedBooks];
           publishedIds = warmAfter.publishedBookIds;
+          const warmIdSet = new Set(books.map((b) => b.id));
+          const missingIds = progressBookIds.filter((id) => !warmIdSet.has(id));
+          if (missingIds.length > 0) {
+            const extraBooks = await catalogService.getBooksByIds(missingIds, { slim: true });
+            books = books.concat(extraBooks);
+          }
         } else {
-          const [booksRes, idsRes] = await Promise.all([
-            catalogService.getBooks({ status: 'published', pageSize: 500 }),
+          const [targetedBooks, idsRes] = await Promise.all([
+            progressBookIds.length > 0
+              ? catalogService.getBooksByIds(progressBookIds, { slim: true })
+              : Promise.resolve([] as Book[]),
             catalogService.getPublishedBookIds()
           ]);
-          books = booksRes.books;
+          books = targetedBooks;
           publishedIds = idsRes.ids;
           idsErr = idsRes.error;
         }
@@ -416,7 +427,6 @@ export function MemberDashboardView({
             }
           }
         }
-        const allProgress = readingProgressService.getAllProgress(user?.id);
         const matchedBooks = books.filter((b) => {
           const prog = allProgress[b.id];
           return Boolean(prog && prog.page > 1);

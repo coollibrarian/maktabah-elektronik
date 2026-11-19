@@ -242,9 +242,96 @@ export const DDC_MAIN_CLASSES: DdcMainClassInfo[] = [
   }
 ];
 
-// Cache in-memory untuk menyimpan teks yang sudah di-fetch & diparse
+// Cache in-memory & L2 IndexedDB untuk menyimpan teks yang sudah di-fetch & diparse
 let cachedRawText: string | null = null;
 const parsedClassesCache = new Map<string, DdcPdfGroup[]>();
+
+const DDC_TEXT_IDB_NAME = 'maktabah_ddc_text_cache_v1';
+const DDC_TEXT_IDB_VERSION = 1;
+const DDC_TEXT_IDB_STORE = 'raw_texts';
+const DDC_TEXT_IDB_KEY = 'ddc_master_txt_v1';
+const DDC_TEXT_IDB_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 hari
+
+function openDdcTextIdb(): Promise<IDBDatabase | null> {
+  if (typeof window === 'undefined' || !('indexedDB' in window) || !window.indexedDB) {
+    return Promise.resolve(null);
+  }
+  return new Promise((resolve) => {
+    try {
+      const req = window.indexedDB.open(DDC_TEXT_IDB_NAME, DDC_TEXT_IDB_VERSION);
+      req.onupgradeneeded = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains(DDC_TEXT_IDB_STORE)) {
+          db.createObjectStore(DDC_TEXT_IDB_STORE);
+        }
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => resolve(null);
+    } catch {
+      resolve(null);
+    }
+  });
+}
+
+async function readDdcTextFromIdb(): Promise<string | null> {
+  const db = await openDdcTextIdb();
+  if (!db) return null;
+  return new Promise((resolve) => {
+    try {
+      const tx = db.transaction(DDC_TEXT_IDB_STORE, 'readonly');
+      const req = tx.objectStore(DDC_TEXT_IDB_STORE).get(DDC_TEXT_IDB_KEY);
+      req.onsuccess = () => {
+        const entry = req.result as { text?: string; updatedAt?: number } | undefined;
+        if (
+          entry &&
+          typeof entry.text === 'string' &&
+          entry.text.length > 0 &&
+          Date.now() - (entry.updatedAt || 0) < DDC_TEXT_IDB_TTL_MS
+        ) {
+          resolve(entry.text);
+        } else {
+          resolve(null);
+        }
+      };
+      req.onerror = () => resolve(null);
+    } catch {
+      resolve(null);
+    }
+  });
+}
+
+async function writeDdcTextToIdb(text: string): Promise<void> {
+  if (!text) return;
+  const db = await openDdcTextIdb();
+  if (!db) return;
+  return new Promise((resolve) => {
+    try {
+      const tx = db.transaction(DDC_TEXT_IDB_STORE, 'readwrite');
+      tx.objectStore(DDC_TEXT_IDB_STORE).put({ text, updatedAt: Date.now() }, DDC_TEXT_IDB_KEY);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => resolve();
+    } catch {
+      resolve();
+    }
+  });
+}
+
+export async function clearDdcTextCache(): Promise<void> {
+  cachedRawText = null;
+  parsedClassesCache.clear();
+  const db = await openDdcTextIdb();
+  if (!db) return;
+  return new Promise((resolve) => {
+    try {
+      const tx = db.transaction(DDC_TEXT_IDB_STORE, 'readwrite');
+      tx.objectStore(DDC_TEXT_IDB_STORE).clear();
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => resolve();
+    } catch {
+      resolve();
+    }
+  });
+}
 
 function cleanBulletMarker(str: string): string {
   return str.replace(/^[•o▪\?\*\uFFFD\s–-]+/g, '').trim();
@@ -391,6 +478,13 @@ export async function fetchRawDdcText(): Promise<string> {
     return cachedRawText;
   }
 
+  // Cek L2 IndexedDB lokal terlebih dahulu agar tidak mengunduh ulang naskah DDC privat dari Supabase Storage
+  const persistedText = await readDdcTextFromIdb();
+  if (persistedText) {
+    cachedRawText = persistedText;
+    return persistedText;
+  }
+
   const supabase = getSupabaseClient();
   if (!supabase) {
     throw new Error('Klien Supabase tidak tersedia. Silakan periksa sesi otentikasi Anda.');
@@ -406,6 +500,7 @@ export async function fetchRawDdcText(): Promise<string> {
     if (!downloadError && blob) {
       const text = await blob.text();
       cachedRawText = text;
+      void writeDdcTextToIdb(text);
       return text;
     }
 
@@ -420,6 +515,7 @@ export async function fetchRawDdcText(): Promise<string> {
       if (res.ok) {
         const text = await res.text();
         cachedRawText = text;
+        void writeDdcTextToIdb(text);
         return text;
       }
     }

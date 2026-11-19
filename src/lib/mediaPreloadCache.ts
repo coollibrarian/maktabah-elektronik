@@ -8,8 +8,24 @@ interface CachedMediaEntry {
 }
 
 const SIGNED_URL_CACHE_TTL_MS = 50 * 60 * 1000; // 50 menit (buffer aman sebelum TTL 60 menit)
-const MAX_CONCURRENT_IMAGE_PRELOADS = 6;
+const MAX_CONCURRENT_IMAGE_PRELOADS = 4;
 const IMAGE_PRELOAD_TIMEOUT_MS = 8000;
+
+const MEDIA_IDB_NAME = 'maktabah_media_blob_cache_v1';
+const MEDIA_IDB_VERSION = 1;
+const MEDIA_IDB_STORE = 'media_blobs';
+const MEDIA_IDB_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 hari
+const MEDIA_IDB_MAX_ENTRIES = 240;
+
+interface PersistentMediaRecord {
+  id: string; // `${bucket}:${cleanPath}`
+  bucket: MediaBucket;
+  cleanPath: string;
+  blob: Blob;
+  size: number;
+  createdAt: number;
+  lastAccessedAt: number;
+}
 
 const coverUrlCache = new Map<string, CachedMediaEntry>();
 const inflightCoverRequests = new Map<string, Promise<string | null>>();
@@ -19,7 +35,210 @@ const inflightAvatarRequests = new Map<string, Promise<string | null>>();
 
 const preloadedImageUrls = new Set<string>();
 const preloadedBlobUrlMap = new Map<string, string>();
+const persistentBlobUrlsByKey = new Map<string, string>();
 const inflightImagePreloads = new Map<string, Promise<void>>();
+
+function makePersistentKey(bucket: MediaBucket, cleanPath: string): string {
+  return `${bucket}:${cleanPath}`;
+}
+
+function openMediaBlobDb(): Promise<IDBDatabase | null> {
+  if (typeof window === 'undefined' || !('indexedDB' in window) || !window.indexedDB) {
+    return Promise.resolve(null);
+  }
+  return new Promise((resolve) => {
+    try {
+      const req = window.indexedDB.open(MEDIA_IDB_NAME, MEDIA_IDB_VERSION);
+      req.onupgradeneeded = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains(MEDIA_IDB_STORE)) {
+          const store = db.createObjectStore(MEDIA_IDB_STORE, { keyPath: 'id' });
+          store.createIndex('by_lastAccessedAt', 'lastAccessedAt', { unique: false });
+        }
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => resolve(null);
+    } catch {
+      resolve(null);
+    }
+  });
+}
+
+async function readPersistentMediaBlob(
+  bucket: MediaBucket,
+  cleanPath: string
+): Promise<Blob | null> {
+  const db = await openMediaBlobDb();
+  if (!db) return null;
+  const id = makePersistentKey(bucket, cleanPath);
+
+  return new Promise((resolve) => {
+    try {
+      const tx = db.transaction(MEDIA_IDB_STORE, 'readwrite');
+      const store = tx.objectStore(MEDIA_IDB_STORE);
+      const req = store.get(id);
+      req.onsuccess = () => {
+        const rec = req.result as PersistentMediaRecord | undefined;
+        if (!rec || !rec.blob || rec.blob.size === 0) {
+          resolve(null);
+          return;
+        }
+        if (Date.now() - (rec.createdAt || 0) > MEDIA_IDB_TTL_MS) {
+          try {
+            store.delete(id);
+          } catch {}
+          resolve(null);
+          return;
+        }
+        try {
+          store.put({
+            ...rec,
+            lastAccessedAt: Date.now()
+          });
+        } catch {}
+        resolve(rec.blob);
+      };
+      req.onerror = () => resolve(null);
+    } catch {
+      resolve(null);
+    }
+  });
+}
+
+async function writePersistentMediaBlob(
+  bucket: MediaBucket,
+  cleanPath: string,
+  blob: Blob
+): Promise<void> {
+  if (!blob || blob.size === 0 || blob.size > 3 * 1024 * 1024) return;
+  const db = await openMediaBlobDb();
+  if (!db) return;
+  const now = Date.now();
+  const id = makePersistentKey(bucket, cleanPath);
+
+  return new Promise((resolve) => {
+    try {
+      const tx = db.transaction(MEDIA_IDB_STORE, 'readwrite');
+      const store = tx.objectStore(MEDIA_IDB_STORE);
+      store.put({
+        id,
+        bucket,
+        cleanPath,
+        blob,
+        size: blob.size,
+        createdAt: now,
+        lastAccessedAt: now
+      } satisfies PersistentMediaRecord);
+
+      const countReq = store.count();
+      countReq.onsuccess = () => {
+        const total = countReq.result || 0;
+        if (total > MEDIA_IDB_MAX_ENTRIES) {
+          const toDelete = total - MEDIA_IDB_MAX_ENTRIES;
+          let deleted = 0;
+          const idx = store.index('by_lastAccessedAt');
+          const cursorReq = idx.openCursor();
+          cursorReq.onsuccess = () => {
+            const cursor = cursorReq.result;
+            if (cursor && deleted < toDelete) {
+              cursor.delete();
+              deleted += 1;
+              cursor.continue();
+            }
+          };
+        }
+      };
+
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => resolve();
+    } catch {
+      resolve();
+    }
+  });
+}
+
+async function deletePersistentMediaBlob(bucket: MediaBucket, cleanPath: string): Promise<void> {
+  const key = makePersistentKey(bucket, cleanPath);
+  const existingBlobUrl = persistentBlobUrlsByKey.get(key);
+  if (existingBlobUrl && typeof URL !== 'undefined' && typeof URL.revokeObjectURL === 'function') {
+    try {
+      URL.revokeObjectURL(existingBlobUrl);
+    } catch {}
+  }
+  persistentBlobUrlsByKey.delete(key);
+
+  const db = await openMediaBlobDb();
+  if (!db) return;
+  return new Promise((resolve) => {
+    try {
+      const tx = db.transaction(MEDIA_IDB_STORE, 'readwrite');
+      tx.objectStore(MEDIA_IDB_STORE).delete(key);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => resolve();
+    } catch {
+      resolve();
+    }
+  });
+}
+
+export async function clearPersistentMediaBlobCache(): Promise<void> {
+  if (typeof URL !== 'undefined' && typeof URL.revokeObjectURL === 'function') {
+    persistentBlobUrlsByKey.forEach((blobUrl) => {
+      try {
+        URL.revokeObjectURL(blobUrl);
+      } catch {}
+    });
+  }
+  persistentBlobUrlsByKey.clear();
+
+  const db = await openMediaBlobDb();
+  if (!db) return;
+  return new Promise((resolve) => {
+    try {
+      const tx = db.transaction(MEDIA_IDB_STORE, 'readwrite');
+      tx.objectStore(MEDIA_IDB_STORE).clear();
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => resolve();
+    } catch {
+      resolve();
+    }
+  });
+}
+
+async function tryHydrateBlobFromPersistentStore(
+  bucket: MediaBucket,
+  cleanPath: string
+): Promise<string | null> {
+  const key = makePersistentKey(bucket, cleanPath);
+  const memUrl = persistentBlobUrlsByKey.get(key);
+  if (memUrl) {
+    const { cache } = getBucketStores(bucket);
+    cache.set(cleanPath, { url: memUrl, expiresAt: Date.now() + SIGNED_URL_CACHE_TTL_MS });
+    preloadedImageUrls.add(memUrl);
+    return memUrl;
+  }
+
+  if (typeof URL === 'undefined' || typeof URL.createObjectURL !== 'function') {
+    return null;
+  }
+
+  const blob = await readPersistentMediaBlob(bucket, cleanPath);
+  if (!blob) return null;
+
+  const blobUrl = URL.createObjectURL(blob);
+  const decoded = await decodeViaHtmlImage(blobUrl);
+  if (!decoded) {
+    URL.revokeObjectURL(blobUrl);
+    void deletePersistentMediaBlob(bucket, cleanPath);
+    return null;
+  }
+
+  persistentBlobUrlsByKey.set(key, blobUrl);
+  const { cache } = getBucketStores(bucket);
+  cache.set(cleanPath, { url: blobUrl, expiresAt: Date.now() + SIGNED_URL_CACHE_TTL_MS });
+  preloadedImageUrls.add(blobUrl);
+  return blobUrl;
+}
 
 function revokeBlobForUrl(signedOrDirectUrl?: string | null): void {
   if (!signedOrDirectUrl) return;
@@ -41,8 +260,14 @@ function revokeAllPreloadedBlobs(): void {
         URL.revokeObjectURL(blobUrl);
       } catch {}
     });
+    persistentBlobUrlsByKey.forEach((blobUrl) => {
+      try {
+        URL.revokeObjectURL(blobUrl);
+      } catch {}
+    });
   }
   preloadedBlobUrlMap.clear();
+  persistentBlobUrlsByKey.clear();
 }
 
 export function normalizeMediaCachePath(bucket: MediaBucket, rawPath?: string | null): string | null {
@@ -90,6 +315,11 @@ export function getSyncCachedMediaUrl(bucket: MediaBucket, rawPath?: string | nu
     return preloadedBlobUrlMap.get(clean) || clean;
   }
 
+  const persistentUrl = persistentBlobUrlsByKey.get(makePersistentKey(bucket, clean));
+  if (persistentUrl) {
+    return persistentUrl;
+  }
+
   const { cache } = getBucketStores(bucket);
   const cached = cache.get(clean);
   if (cached && cached.expiresAt > Date.now()) {
@@ -124,6 +354,9 @@ export function invalidateMediaUrl(bucket: MediaBucket, rawPath?: string | null)
   }
   cache.delete(clean);
   inflight.delete(clean);
+  if (!isDirectMediaUrl(clean)) {
+    void deletePersistentMediaBlob(bucket, clean);
+  }
 }
 
 export function isImagePreloaded(url?: string | null): boolean {
@@ -174,10 +407,13 @@ function decodeViaHtmlImage(targetUrl: string): Promise<boolean> {
 }
 
 /**
- * Mengunduh & mendekode berkas gambar langsung ke Blob RAM + bitmap cache
- * sehingga komponen React yang muncul menerima blob: URL instan (0ms network & tanpa progressive scanline).
+ * Mengunduh & mendekode berkas gambar langsung ke Blob RAM + L2 IndexedDB (bila metadata bucket & path tersedia)
+ * sehingga kunjungan ulang maupun pemulihan setelah auto-lock 2 menit memakai 0 KB Egress Supabase.
  */
-export function preloadImageUrl(url?: string | null): Promise<void> {
+export function preloadImageUrl(
+  url?: string | null,
+  persistTarget?: { bucket: MediaBucket; cleanPath: string }
+): Promise<void> {
   if (!url) return Promise.resolve();
   if (url.startsWith('blob:') || url.startsWith('data:')) {
     preloadedImageUrls.add(url);
@@ -216,6 +452,9 @@ export function preloadImageUrl(url?: string | null): Promise<void> {
               blob.size > 0 &&
               (!blob.type || blob.type.startsWith('image/') || blob.type === 'application/octet-stream')
             ) {
+              if (persistTarget && !isDirectMediaUrl(persistTarget.cleanPath)) {
+                void writePersistentMediaBlob(persistTarget.bucket, persistTarget.cleanPath, blob);
+              }
               const blobUrl = URL.createObjectURL(blob);
               const decoded = await decodeViaHtmlImage(blobUrl);
               if (decoded) {
@@ -245,7 +484,10 @@ export function preloadImageUrl(url?: string | null): Promise<void> {
   return promise;
 }
 
-export async function preloadImageUrls(urls: (string | null | undefined)[]): Promise<void> {
+export async function preloadImageUrls(
+  urls: (string | null | undefined)[],
+  persistTargetsByUrl?: Map<string, { bucket: MediaBucket; cleanPath: string }>
+): Promise<void> {
   const uniqueUrls = Array.from(
     new Set(urls.filter((u): u is string => Boolean(u && !preloadedImageUrls.has(u) && !preloadedBlobUrlMap.has(u))))
   );
@@ -259,7 +501,8 @@ export async function preloadImageUrls(urls: (string | null | undefined)[]): Pro
       while (cursor < uniqueUrls.length) {
         const idx = cursor;
         cursor += 1;
-        await preloadImageUrl(uniqueUrls[idx]);
+        const targetUrl = uniqueUrls[idx];
+        await preloadImageUrl(targetUrl, persistTargetsByUrl?.get(targetUrl));
       }
     })
   );
@@ -294,25 +537,32 @@ export async function resolveMediaSignedUrl(
     return existingInflight;
   }
 
-  const requestPromise = catalogService
-    .getSignedMediaUrl(bucket, clean, 3600)
-    .then((url) => {
-      if (url) {
-        cache.set(clean, {
-          url,
-          expiresAt: Date.now() + SIGNED_URL_CACHE_TTL_MS
-        });
-        if (options?.preloadPixels) {
-          void preloadImageUrl(url);
+  const requestPromise = (async (): Promise<string | null> => {
+    // Cek L2 IndexedDB lokal terlebih dahulu sebelum meminta Signed URL baru dari Supabase
+    const persistentBlobUrl = await tryHydrateBlobFromPersistentStore(bucket, clean);
+    if (persistentBlobUrl) {
+      return persistentBlobUrl;
+    }
+
+    return catalogService
+      .getSignedMediaUrl(bucket, clean, 3600)
+      .then((url) => {
+        if (url) {
+          cache.set(clean, {
+            url,
+            expiresAt: Date.now() + SIGNED_URL_CACHE_TTL_MS
+          });
+          if (options?.preloadPixels) {
+            void preloadImageUrl(url, { bucket, cleanPath: clean });
+          }
+          return url;
         }
-        return url;
-      }
-      return null;
-    })
-    .catch(() => null)
-    .finally(() => {
-      inflight.delete(clean);
-    });
+        return null;
+      })
+      .catch(() => null);
+  })().finally(() => {
+    inflight.delete(clean);
+  });
 
   inflight.set(clean, requestPromise);
   return requestPromise;
@@ -353,13 +603,43 @@ export async function batchResolveMediaUrls(
     }
   }
 
+  // Hidrasi lebih dulu item yang tersedia di L2 IndexedDB lokal (0 KB network & tanpa createSignedUrls)
+  const stillMissingCleanPaths: string[] = [];
   if (missingCleanPaths.length > 0) {
-    const batchSigned = await catalogService.getBatchSignedMediaUrls(bucket, missingCleanPaths, 3600);
+    const idbLookups = await Promise.all(
+      missingCleanPaths.map(async (clean) => ({
+        clean,
+        blobUrl: await tryHydrateBlobFromPersistentStore(bucket, clean)
+      }))
+    );
+
+    for (const item of idbLookups) {
+      if (item.blobUrl) {
+        result[item.clean] = item.blobUrl;
+        const rawList = rawByClean.get(item.clean);
+        if (rawList) {
+          rawList.forEach((orig) => {
+            result[orig] = item.blobUrl!;
+          });
+        }
+      } else {
+        stillMissingCleanPaths.push(item.clean);
+      }
+    }
+  }
+
+  const persistTargetsByUrl = new Map<string, { bucket: MediaBucket; cleanPath: string }>();
+
+  if (stillMissingCleanPaths.length > 0) {
+    const batchSigned = await catalogService.getBatchSignedMediaUrls(bucket, stillMissingCleanPaths, 3600);
     primeMediaUrlCache(bucket, batchSigned);
 
     Object.entries(batchSigned).forEach(([cleanOrRaw, url]) => {
       if (!url) return;
       const clean = normalizeMediaCachePath(bucket, cleanOrRaw) || cleanOrRaw;
+      if (!isDirectMediaUrl(clean)) {
+        persistTargetsByUrl.set(url, { bucket, cleanPath: clean });
+      }
       result[clean] = url;
       const rawList = rawByClean.get(clean);
       if (rawList) {
@@ -373,16 +653,21 @@ export async function batchResolveMediaUrls(
   const urlsToPreload = Object.values(result);
   if (urlsToPreload.length > 0) {
     if (options?.waitForPixels) {
-      await preloadImageUrls(urlsToPreload);
-      // Segarkan result dengan blob URL lokal bila baru saja selesai diunduh ke RAM
+      await preloadImageUrls(urlsToPreload, persistTargetsByUrl);
       Object.entries(result).forEach(([k, val]) => {
         const blobUrl = preloadedBlobUrlMap.get(val);
         if (blobUrl) {
           result[k] = blobUrl;
         }
       });
-    } else {
-      void preloadImageUrls(urlsToPreload);
+    } else if (options?.waitForPixels === undefined && stillMissingCleanPaths.length > 0) {
+      // Hanya preload piksel secara asinkron untuk item yang baru di-sign & belum ada di cache lokal
+      const newlySignedUrls = Object.entries(result)
+        .filter(([, u]) => !u.startsWith('blob:') && !u.startsWith('data:'))
+        .map(([, u]) => u);
+      if (newlySignedUrls.length > 0) {
+        void preloadImageUrls(newlySignedUrls, persistTargetsByUrl);
+      }
     }
   }
 
@@ -393,10 +678,14 @@ export async function ensurePreloadedMediaUrl(
   bucket: MediaBucket,
   rawPath?: string | null
 ): Promise<string | null> {
+  const clean = normalizeMediaCachePath(bucket, rawPath);
   const url = await resolveMediaSignedUrl(bucket, rawPath);
   if (!url) return null;
   if (!isImagePreloaded(url)) {
-    await preloadImageUrl(url);
+    await preloadImageUrl(
+      url,
+      clean && !isDirectMediaUrl(clean) ? { bucket, cleanPath: clean } : undefined
+    );
   }
   return getPreferBlobUrl(url);
 }
@@ -462,10 +751,18 @@ export function clearAvatarUrlCache(): void {
   inflightAvatarRequests.clear();
 }
 
-export function clearAllMediaCaches(): void {
+/**
+ * Membersihkan cache RAM & Signed URL volatil saat Auto-Lock / pindah tab > 2 menit,
+ * TANPA menghapus cache blob persisten di IndexedDB milik pengguna aktif.
+ */
+export function clearVolatileMediaCaches(): void {
   clearCoverUrlCache();
   clearAvatarUrlCache();
   revokeAllPreloadedBlobs();
   preloadedImageUrls.clear();
   inflightImagePreloads.clear();
+}
+
+export function clearAllMediaCaches(): void {
+  clearVolatileMediaCaches();
 }

@@ -4,9 +4,9 @@ import { featuredBooksService } from './featuredBooksService';
 import {
   batchResolveAvatarUrls,
   batchResolveBookCoverUrls,
-  clearAllMediaCaches,
-  getPreferBlobUrl,
-  preloadImageUrls
+  clearPersistentMediaBlobCache,
+  clearVolatileMediaCaches,
+  getPreferBlobUrl
 } from '../lib/mediaPreloadCache';
 
 function readActiveReadingBookIds(userId: string): string[] {
@@ -110,7 +110,10 @@ export function invalidateMembersPrefetchCache(userId?: string | null): void {
   librarianMembersSnapshots.clear();
 }
 
-export function clearSessionWarmup(userId?: string | null): void {
+export function clearSessionWarmup(
+  userId?: string | null,
+  options?: { clearPersistentMedia?: boolean }
+): void {
   activeSessionGeneration += 1;
   activeSessionUserId = null;
   if (userId) {
@@ -125,7 +128,10 @@ export function clearSessionWarmup(userId?: string | null): void {
     librarianMembersSnapshots.clear();
     inflightWarmups.clear();
   }
-  clearAllMediaCaches();
+  clearVolatileMediaCaches();
+  if (options?.clearPersistentMedia) {
+    void clearPersistentMediaBlobCache();
+  }
 }
 
 export function waitForActiveWarmup(userId?: string | null, role?: UserRole | null): Promise<void> {
@@ -156,194 +162,141 @@ export async function startSessionMediaWarmup(params: {
 
   const runWarmup = async () => {
     try {
-      // 1. Segera batch-sign avatar pengguna sendiri lalu unduh pikselnya di latar belakang
+      // 1. Cek L2 IndexedDB atau batch-sign avatar pengguna sendiri (hanya 1 avatar terlihat di sidebar)
       const selfAvatarPromise = avatarPath
-        ? batchResolveAvatarUrls([avatarPath], { waitForPixels: false }).then((map) => {
-            if (waitForPixels && avatarPath && map[avatarPath]) {
-              void preloadImageUrls([map[avatarPath]]);
-            }
-            return map;
-          })
+        ? batchResolveAvatarUrls([avatarPath], { waitForPixels: Boolean(waitForPixels) })
         : Promise.resolve({});
 
       if (role === 'member') {
+        // Hanya muat Halaman 1 katalog (12 item slim) + ID terbit + kategori + ID koleksi pribadi
         const [
           ,
-          allPublishedRes,
+          page1Res,
           publishedIdsRes,
           catRes,
-          colRes,
-          libBooksRes,
-          favBooksRes
+          colRes
         ] = await Promise.all([
           selfAvatarPromise,
-          catalogService.getBooks({ status: 'published', page: 1, pageSize: 100, sortBy: 'newest' }),
+          catalogService.getBooks({
+            status: 'published',
+            page: 1,
+            pageSize: 12,
+            sortBy: 'newest',
+            slim: true
+          }),
           catalogService.getPublishedBookIds(),
           catalogService.getCategoriesWithBookCounts('published'),
-          catalogService.getUserCollections(userId),
-          catalogService.getSavedLibraryBooks(userId),
-          catalogService.getFavouriteBooks(userId)
+          catalogService.getUserCollections(userId)
         ]);
 
         if (!isGenerationValid(gen, userId)) return;
 
         // Jangan pernah menyimpan snapshot kosong atau gagal ke cache agar UI tetap melakukan fetch langsung
-        if (allPublishedRes.error) {
+        if (page1Res.error) {
           return;
         }
 
-        // Jika katalog terbit > 100 buku, lanjutkan prefetch halaman berikutnya di batch ringan
-        let allPublishedBooks = allPublishedRes.books || [];
-        const totalDiscoverCount = allPublishedRes.count || allPublishedBooks.length;
-        if (totalDiscoverCount > allPublishedBooks.length) {
-          const extraPages: Promise<{ books: Book[] }>[] = [];
-          const maxPrefetchTotal = Math.min(totalDiscoverCount, 500);
-          for (let p = 2; (p - 1) * 100 < maxPrefetchTotal; p++) {
-            extraPages.push(
-              catalogService.getBooks({ status: 'published', page: p, pageSize: 100, sortBy: 'newest' })
-            );
-          }
-          if (extraPages.length > 0) {
-            const extraResults = await Promise.all(extraPages);
-            if (!isGenerationValid(gen, userId)) return;
-            extraResults.forEach((r) => {
-              if (r.books?.length) {
-                allPublishedBooks = allPublishedBooks.concat(r.books);
-              }
-            });
-          }
-        }
+        const page1Books = page1Res.books || [];
+        const totalDiscoverCount = page1Res.count || page1Books.length;
 
-        if (allPublishedBooks.length === 0) {
+        if (page1Books.length === 0) {
           return;
         }
 
-        const libBooks = libBooksRes.books || [];
-        const favBooks = favBooksRes.books || [];
         const activeReadingSet = new Set(readActiveReadingBookIds(userId));
-        const activeReadingBooks = allPublishedBooks.filter((b) => activeReadingSet.has(b.id));
-
-        const uniqueCoverPaths = Array.from(
+        const activeReadingBooks = page1Books.filter((b) => activeReadingSet.has(b.id));
+        const visibleCoverPaths = Array.from(
           new Set(
-            [...activeReadingBooks, ...allPublishedBooks, ...libBooks, ...favBooks]
+            [...activeReadingBooks, ...page1Books]
+              .slice(0, 12)
               .map((b) => b.cover_path)
               .filter((p): p is string => Boolean(p))
           )
         );
 
-        // Tandatangani seluruh cover dalam 1 batch HTTP tanpa menunda ketersediaan data buku;
-        // pengunduhan piksel ke RAM blob berjalan paralel di latar belakang (selama transisi/idle)
-        const signedCoverMap = await batchResolveBookCoverUrls(uniqueCoverPaths, { waitForPixels: false });
+        // Hanya hidrasi L2 IndexedDB / sign URL sampul halaman pertama (tanpa preload massal 500 buku)
+        const signedCoverMap =
+          visibleCoverPaths.length > 0
+            ? await batchResolveBookCoverUrls(visibleCoverPaths, { waitForPixels: false })
+            : {};
         if (!isGenerationValid(gen, userId)) return;
 
-        const allKnownBooks = [...allPublishedBooks, ...libBooks, ...favBooks];
-        const buildCoverUrlMap = () => {
-          const map: Record<string, string> = {};
-          allKnownBooks.forEach((b) => {
-            if (b.cover_path && signedCoverMap[b.cover_path]) {
-              map[b.id] = getPreferBlobUrl(signedCoverMap[b.cover_path]) || signedCoverMap[b.cover_path];
-            }
-          });
-          return map;
-        };
+        const coverUrlMap: Record<string, string> = {};
+        page1Books.forEach((b) => {
+          if (b.cover_path && signedCoverMap[b.cover_path]) {
+            coverUrlMap[b.id] =
+              getPreferBlobUrl(signedCoverMap[b.cover_path]) || signedCoverMap[b.cover_path];
+          }
+        });
 
         memberSnapshots.set(userId, {
           userId,
-          books: allPublishedBooks.slice(0, 12),
+          books: page1Books,
           totalDiscoverCount,
-          allPublishedBooks,
+          allPublishedBooks: page1Books,
           publishedBookIds: publishedIdsRes.ids || [],
           categories: catRes.categories || [],
           libraryBookIds: colRes.libraryBookIds || [],
           favouriteBookIds: colRes.favouriteBookIds || [],
-          libraryBooks: libBooks,
-          favouriteBooks: favBooks,
-          coverUrlMap: buildCoverUrlMap(),
+          libraryBooks: [],
+          favouriteBooks: [],
+          coverUrlMap,
           warmedAt: Date.now()
         });
-
-        if (waitForPixels) {
-          const orderedUrls = uniqueCoverPaths
-            .map((p) => signedCoverMap[p])
-            .filter((u): u is string => Boolean(u));
-          void preloadImageUrls(orderedUrls).then(() => {
-            if (!isGenerationValid(gen, userId)) return;
-            const current = memberSnapshots.get(userId);
-            if (current) {
-              memberSnapshots.set(userId, {
-                ...current,
-                coverUrlMap: buildCoverUrlMap()
-              });
-            }
-          });
-        }
       } else if (role === 'librarian') {
-        const [, booksPage1Res, booksMoreRes, catRes, membersPage1Res, membersMoreRes] = await Promise.all([
+        // Hanya muat Halaman 1 buku (10 item slim) & Halaman 1 anggota (12 item)
+        const [, booksPage1Res, catRes, membersPage1Res] = await Promise.all([
           selfAvatarPromise,
-          catalogService.getBooks({ status: 'all', page: 1, pageSize: 10 }),
-          catalogService.getBooks({ status: 'all', page: 2, pageSize: 40 }),
+          catalogService.getBooks({ status: 'all', page: 1, pageSize: 10, slim: true }),
           catalogService.getCategories(),
-          catalogService.getMembers({ page: 1, pageSize: 12 }),
-          catalogService.getMembers({ page: 2, pageSize: 88 })
+          catalogService.getMembers({ page: 1, pageSize: 12 })
         ]);
 
         if (!isGenerationValid(gen, userId)) return;
 
         const firstBooks = booksPage1Res.books || [];
-        const moreBooks = booksMoreRes.books || [];
-        const allKnownLibBooks = [...firstBooks, ...moreBooks];
         const featuredIdSet = new Set(featuredBooksService.getFeaturedBookIds());
-        const featuredCoverPaths = Array.from(
+        const visibleCoverPaths = Array.from(
           new Set(
-            allKnownLibBooks
-              .filter((b) => featuredIdSet.has(b.id))
+            firstBooks
+              .filter((b) => featuredIdSet.has(b.id) || firstBooks.indexOf(b) < 10)
               .map((b) => b.cover_path)
               .filter((p): p is string => Boolean(p))
           )
         );
-        const allCoverPaths = Array.from(
-          new Set([
-            ...featuredCoverPaths,
-            ...allKnownLibBooks.map((b) => b.cover_path).filter((p): p is string => Boolean(p))
-          ])
-        );
 
         const firstMembers = membersPage1Res.members || [];
-        const moreMembers = membersMoreRes.members || [];
-        const allAvatarPaths = Array.from(
+        const visibleAvatarPaths = Array.from(
           new Set(
-            [
-              avatarPath,
-              ...firstMembers.map((m) => m.avatar_path),
-              ...moreMembers.map((m) => m.avatar_path)
-            ].filter((p): p is string => Boolean(p))
+            [avatarPath, ...firstMembers.map((m) => m.avatar_path)].filter(
+              (p): p is string => Boolean(p)
+            )
           )
         );
 
         const [signedCoverMap, signedAvatarMap] = await Promise.all([
-          batchResolveBookCoverUrls(allCoverPaths, { waitForPixels: false }),
-          batchResolveAvatarUrls(allAvatarPaths, { waitForPixels: false })
+          visibleCoverPaths.length > 0
+            ? batchResolveBookCoverUrls(visibleCoverPaths, { waitForPixels: false })
+            : Promise.resolve({} as Record<string, string>),
+          visibleAvatarPaths.length > 0
+            ? batchResolveAvatarUrls(visibleAvatarPaths, { waitForPixels: false })
+            : Promise.resolve({} as Record<string, string>)
         ]);
 
         if (!isGenerationValid(gen, userId)) return;
 
-        const buildLibrarianCoverMap = () => {
-          const map: Record<string, string> = {};
-          allKnownLibBooks.forEach((b) => {
-            if (b.cover_path && signedCoverMap[b.cover_path]) {
-              map[b.id] = getPreferBlobUrl(signedCoverMap[b.cover_path]) || signedCoverMap[b.cover_path];
-            }
-          });
-          return map;
-        };
+        const coverUrlMap: Record<string, string> = {};
+        firstBooks.forEach((b) => {
+          if (b.cover_path && signedCoverMap[b.cover_path]) {
+            coverUrlMap[b.id] =
+              getPreferBlobUrl(signedCoverMap[b.cover_path]) || signedCoverMap[b.cover_path];
+          }
+        });
 
-        const buildLibrarianAvatarMap = () => {
-          const map: Record<string, string> = {};
-          Object.entries(signedAvatarMap).forEach(([k, v]) => {
-            map[k] = getPreferBlobUrl(v) || v;
-          });
-          return map;
-        };
+        const avatarUrlMap: Record<string, string> = {};
+        Object.entries(signedAvatarMap).forEach(([k, v]) => {
+          avatarUrlMap[k] = getPreferBlobUrl(v) || v;
+        });
 
         if (!booksPage1Res.error && firstBooks.length > 0) {
           librarianBooksSnapshots.set(userId, {
@@ -351,7 +304,7 @@ export async function startSessionMediaWarmup(params: {
             books: firstBooks,
             totalCount: booksPage1Res.count || firstBooks.length,
             categories: catRes.categories || [],
-            coverUrlMap: buildLibrarianCoverMap(),
+            coverUrlMap,
             warmedAt: Date.now()
           });
         }
@@ -361,39 +314,8 @@ export async function startSessionMediaWarmup(params: {
             userId,
             members: firstMembers,
             totalCount: membersPage1Res.count || firstMembers.length,
-            avatarUrlMap: buildLibrarianAvatarMap(),
+            avatarUrlMap,
             warmedAt: Date.now()
-          });
-        }
-
-        if (waitForPixels) {
-          const selfAvatarUrl = avatarPath ? signedAvatarMap[avatarPath] : undefined;
-          const remainingCoverPaths = allCoverPaths.filter((p) => !featuredCoverPaths.includes(p));
-          const priorityFirst = [
-            selfAvatarUrl,
-            ...featuredCoverPaths.map((p) => signedCoverMap[p]),
-            ...remainingCoverPaths.slice(0, 10).map((p) => signedCoverMap[p]),
-            ...allAvatarPaths.slice(0, 13).map((p) => signedAvatarMap[p]),
-            ...remainingCoverPaths.slice(10).map((p) => signedCoverMap[p]),
-            ...allAvatarPaths.slice(13).map((p) => signedAvatarMap[p])
-          ].filter((u): u is string => Boolean(u));
-
-          void preloadImageUrls(priorityFirst).then(() => {
-            if (!isGenerationValid(gen, userId)) return;
-            const bSnap = librarianBooksSnapshots.get(userId);
-            if (bSnap) {
-              librarianBooksSnapshots.set(userId, {
-                ...bSnap,
-                coverUrlMap: buildLibrarianCoverMap()
-              });
-            }
-            const mSnap = librarianMembersSnapshots.get(userId);
-            if (mSnap) {
-              librarianMembersSnapshots.set(userId, {
-                ...mSnap,
-                avatarUrlMap: buildLibrarianAvatarMap()
-              });
-            }
           });
         }
       } else {

@@ -18,7 +18,16 @@ import { useLanguage } from '../../contexts/LanguageContext';
 import { LibraryReportModal, ReportTabType } from './LibraryReportModal';
 import { DashboardGuide } from './DashboardGuide';
 import { Librarian3DBook } from './Librarian3DBook';
+import { SessionSecurityIndicator } from './SessionSecurityIndicator';
 import { featuredBooksService } from '../../services/featuredBooksService';
+import {
+  RealtimeMonitorConnectionStatus,
+  SessionSecurityAlertItem,
+  acknowledgeSessionSecurityAlerts,
+  fetchUnacknowledgedSessionAlerts,
+  hydrateSessionSecurityAlert,
+  subscribeToSessionSecurityAlerts
+} from '../../services/sessionSecurityMonitorService';
 import { PdfReaderModal } from '../reader/PdfReaderModal';
 import { CoverPreviewModal } from './CoverPreviewModal';
 import { batchResolveBookCoverUrls } from '../../lib/mediaPreloadCache';
@@ -132,6 +141,12 @@ export function DashboardOverview({ onNavigateToTab }: DashboardOverviewProps) {
   const [readerBook, setReaderBook] = useState<Book | null>(null);
   const [coverModalBook, setCoverModalBook] = useState<Book | null>(null);
 
+  // State Pemantau Keamanan Sesi Real-Time (Indikator Header Dashboard)
+  const [securityAlerts, setSecurityAlerts] = useState<SessionSecurityAlertItem[]>([]);
+  const [realtimeConnStatus, setRealtimeConnStatus] = useState<RealtimeMonitorConnectionStatus>('connecting');
+  const [acknowledgingAlerts, setAcknowledgingAlerts] = useState(false);
+  const securityProfileCacheRef = useRef<Map<string, { id: string; display_name: string | null; email: string | null; role: 'member' | 'librarian' }>>(new Map());
+
   const resolveFeaturedCoverUrls = async (booksToResolve: Book[]) => {
     const coverPaths = Array.from(
       new Set(
@@ -143,29 +158,16 @@ export function DashboardOverview({ onNavigateToTab }: DashboardOverviewProps) {
     if (coverPaths.length === 0) return;
 
     try {
-      const signedByPath = await batchResolveBookCoverUrls(coverPaths, { waitForPixels: false });
-      const immediateMap: Record<string, string> = {};
+      const blobByPath = await batchResolveBookCoverUrls(coverPaths, { waitForPixels: true });
+      const blobMap: Record<string, string> = {};
       booksToResolve.forEach((b) => {
-        if (b.cover_path && signedByPath[b.cover_path]) {
-          immediateMap[b.id] = signedByPath[b.cover_path];
+        if (b.cover_path && blobByPath[b.cover_path]) {
+          blobMap[b.id] = blobByPath[b.cover_path];
         }
       });
-      if (Object.keys(immediateMap).length > 0) {
-        setShelfCoverUrls((prev) => ({ ...prev, ...immediateMap }));
+      if (Object.keys(blobMap).length > 0) {
+        setShelfCoverUrls((prev) => ({ ...prev, ...blobMap }));
       }
-
-      // Lanjutkan preloading piksel ke RAM blob di latar belakang lalu perbarui bila selesai
-      void batchResolveBookCoverUrls(coverPaths, { waitForPixels: true }).then((blobByPath) => {
-        const blobMap: Record<string, string> = {};
-        booksToResolve.forEach((b) => {
-          if (b.cover_path && blobByPath[b.cover_path]) {
-            blobMap[b.id] = blobByPath[b.cover_path];
-          }
-        });
-        if (Object.keys(blobMap).length > 0) {
-          setShelfCoverUrls((prev) => ({ ...prev, ...blobMap }));
-        }
-      });
     } catch {
       // Abaikan kegagalan prefetch agar daftar buku tetap tampil
     }
@@ -185,7 +187,7 @@ export function DashboardOverview({ onNavigateToTab }: DashboardOverviewProps) {
         supabase.from('book_activity').select('*').order('created_at', { ascending: false }).limit(5),
         supabase
           .from('books')
-          .select('*, category:categories(*)')
+          .select('id, title, author, publisher, publication_year, isbn, language, page_count, category_id, cover_path, pdf_path, ddc_reference_id, ddc_number, ddc_subject_label, ddc_status, ddc_source_name, status, deleted_at, created_at, updated_at, category:categories(id, name, slug, ddc_class_code, parent_id)')
           .is('deleted_at', null)
           .order('created_at', { ascending: false })
       ]);
@@ -223,7 +225,7 @@ export function DashboardOverview({ onNavigateToTab }: DashboardOverviewProps) {
       }
 
       if (shelfBooksRes.data) {
-        const loadedBooks = shelfBooksRes.data as Book[];
+        const loadedBooks = shelfBooksRes.data as unknown as Book[];
         const validFeaturedIds = featuredBooksService.syncValidFeaturedBooks(loadedBooks);
         const bookMap = new Map(loadedBooks.map((b) => [b.id, b]));
         const featuredList = validFeaturedIds
@@ -237,7 +239,6 @@ export function DashboardOverview({ onNavigateToTab }: DashboardOverviewProps) {
 
         setCatalogBooks(loadedBooks);
         setFeaturedBookIds(validFeaturedIds);
-        void batchResolveBookCoverUrls(loadedBooks.slice(0, 20).map((b) => b.cover_path), { waitForPixels: false });
       }
     } finally {
       setLoading(false);
@@ -247,9 +248,83 @@ export function DashboardOverview({ onNavigateToTab }: DashboardOverviewProps) {
   const [mobilePanelTab, setMobilePanelTab] = useState<'shelf3d' | 'categories' | 'activity' | 'guide'>('shelf3d');
   const [barsAnimated, setBarsAnimated] = useState(false);
 
+  const refreshSecurityAlerts = async () => {
+    if (!supabase || profile?.role !== 'librarian') return;
+    const { alerts } = await fetchUnacknowledgedSessionAlerts(supabase, securityProfileCacheRef.current);
+    setSecurityAlerts(alerts);
+  };
+
   useEffect(() => {
     loadDashboardData();
   }, [supabase]);
+
+  // Langganan Real-Time Kejadian Upaya Login dari Perangkat Lain (Member & Librarian)
+  useEffect(() => {
+    if (!supabase || profile?.role !== 'librarian') return;
+
+    let cancelled = false;
+    void fetchUnacknowledgedSessionAlerts(supabase, securityProfileCacheRef.current).then(({ alerts }) => {
+      if (!cancelled) {
+        setSecurityAlerts(alerts);
+      }
+    });
+
+    const unsubscribe = subscribeToSessionSecurityAlerts(supabase, {
+      onNewEvent: (row) => {
+        if (row.acknowledged_at) return;
+        void hydrateSessionSecurityAlert(supabase, row, securityProfileCacheRef.current).then((item) => {
+          if (cancelled) return;
+          setSecurityAlerts((prev) => {
+            if (prev.some((existing) => existing.id === item.id)) {
+              return prev;
+            }
+            return [item, ...prev].slice(0, 25);
+          });
+        });
+      },
+      onUpdatedEvent: (row) => {
+        if (row.acknowledged_at) {
+          setSecurityAlerts((prev) => prev.filter((item) => item.id !== row.id));
+        }
+      },
+      onConnectionStatusChange: (status) => {
+        if (!cancelled) {
+          setRealtimeConnStatus(status);
+        }
+      }
+    });
+
+    return () => {
+      cancelled = true;
+      unsubscribe();
+    };
+  }, [supabase, profile?.role]);
+
+  const handleAcknowledgeAllAlerts = async () => {
+    if (!supabase || securityAlerts.length === 0) return;
+    setAcknowledgingAlerts(true);
+    try {
+      const { ok } = await acknowledgeSessionSecurityAlerts(supabase);
+      if (ok) {
+        setSecurityAlerts([]);
+      }
+    } finally {
+      setAcknowledgingAlerts(false);
+    }
+  };
+
+  const handleAcknowledgeSingleAlert = async (eventId: number) => {
+    if (!supabase) return;
+    setAcknowledgingAlerts(true);
+    try {
+      const { ok } = await acknowledgeSessionSecurityAlerts(supabase, [eventId]);
+      if (ok) {
+        setSecurityAlerts((prev) => prev.filter((item) => item.id !== eventId));
+      }
+    } finally {
+      setAcknowledgingAlerts(false);
+    }
+  };
 
   // Animasi pengisian bertahap pada statistik bar Collection Distribution by Category
   useEffect(() => {
@@ -324,7 +399,15 @@ export function DashboardOverview({ onNavigateToTab }: DashboardOverviewProps) {
           </p>
         </div>
 
-        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 shrink-0">
+          <SessionSecurityIndicator
+            alerts={securityAlerts}
+            connectionStatus={realtimeConnStatus}
+            acknowledging={acknowledgingAlerts}
+            onAcknowledgeAll={handleAcknowledgeAllAlerts}
+            onAcknowledgeSingle={handleAcknowledgeSingleAlert}
+          />
+
           <button
             onClick={() => { setReportTab('executive'); setShowReportModal(true); }}
             className="inline-flex items-center space-x-1.5 py-1.5 px-3 rounded-xl bg-gradient-to-b from-[#1A7460] to-[#135446] hover:from-[#166554] hover:to-[#0D3222] border border-[#2EAF90]/40 text-white text-[11px] sm:text-xs font-semibold shadow-[0_3px_0_0_#0A281B,0_6px_12px_-3px_rgba(13,50,34,0.28)] hover:-translate-y-0.5 hover:shadow-[0_4px_0_0_#0A281B,0_8px_16px_-3px_rgba(13,50,34,0.32)] active:translate-y-0.5 active:shadow-[0_1px_0_0_#0A281B] transition-all duration-150 cursor-pointer motion-reduce:transform-none"
@@ -335,7 +418,10 @@ export function DashboardOverview({ onNavigateToTab }: DashboardOverviewProps) {
           </button>
 
           <button
-            onClick={loadDashboardData}
+            onClick={() => {
+              void loadDashboardData();
+              void refreshSecurityAlerts();
+            }}
             disabled={loading}
             className="inline-flex items-center space-x-1.5 py-1.5 px-3 rounded-xl bg-[#FAF7F0] border border-[#2EAF90]/30 text-[11px] sm:text-xs font-semibold text-[#166554] hover:bg-gray-100 shadow-[0_2px_0_0_rgba(22,101,84,0.16)] hover:-translate-y-0.5 active:translate-y-0.5 active:shadow-none transition-all duration-150 cursor-pointer motion-reduce:transform-none"
           >
