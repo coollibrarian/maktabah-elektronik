@@ -49,6 +49,9 @@ import {
   isImagePreloaded
 } from '../../lib/mediaPreloadCache';
 import { getMemberWarmupSnapshot, waitForActiveWarmup } from '../../services/sessionWarmupService';
+import { useViewportVisibility } from '../../hooks/useViewportVisibility';
+
+const DASHBOARD_CLOUD_SYNC_COOLDOWN_MS = 120_000;
 
 // Components 3D Interaktif
 import { Bookshelf3DCanvas } from '../3d/Bookshelf3DCanvas';
@@ -86,6 +89,10 @@ function ManuscriptBookCoverThumb({
     (initialPref && isImagePreloaded(initialPref) ? initialPref : null);
   const [coverUrl, setCoverUrl] = useState<string | null>(initialReady);
   const [imgError, setImgError] = useState(false);
+  const { ref: visibilityRef, isVisible } = useViewportVisibility<HTMLDivElement>({
+    rootMargin: '160px',
+    initiallyVisible: Boolean(initialReady)
+  });
 
   useEffect(() => {
     setImgError(false);
@@ -103,6 +110,9 @@ function ManuscriptBookCoverThumb({
       setCoverUrl(pref || null);
       return;
     }
+    if (!isVisible) {
+      return;
+    }
     let mounted = true;
     ensurePreloadedCoverUrl(coverPath).then((url) => {
       if (mounted) setCoverUrl(url || pref || null);
@@ -110,10 +120,13 @@ function ManuscriptBookCoverThumb({
     return () => {
       mounted = false;
     };
-  }, [coverPath, initialCoverUrl]);
+  }, [coverPath, initialCoverUrl, isVisible]);
 
   return (
-    <div className="relative w-12 h-[68px] sm:w-[52px] sm:h-[74px] shrink-0 select-none group-hover:-translate-y-0.5 transition-transform duration-300">
+    <div
+      ref={visibilityRef}
+      className="relative w-12 h-[68px] sm:w-[52px] sm:h-[74px] shrink-0 select-none group-hover:-translate-y-0.5 transition-transform duration-300"
+    >
       {/* Efek Ketebalan Kertas Kanan & Bawah (3D Book Page Block) */}
       <div
         className="absolute top-[2px] -right-[3.5px] bottom-[2px] w-[4px] rounded-r-[2px] pointer-events-none"
@@ -143,7 +156,7 @@ function ManuscriptBookCoverThumb({
             src={coverUrl}
             alt={title}
             onError={() => setImgError(true)}
-            loading="eager"
+            loading={isImagePreloaded(coverUrl) ? 'eager' : 'lazy'}
             decoding={isImagePreloaded(coverUrl) ? 'sync' : 'async'}
             className="w-full h-full object-cover select-none"
           />
@@ -226,6 +239,7 @@ export function MemberDashboardView({
     initialWarm?.publishedBookIds ? new Set(initialWarm.publishedBookIds) : undefined
   );
   const verifiedValidBookIdsRef = useRef<Set<string> | undefined>(verifiedValidBookIds);
+  const lastCloudSyncAtRef = useRef<number>(0);
   const [loadingRecent, setLoadingRecent] = useState(!initialWarm);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
@@ -325,8 +339,13 @@ export function MemberDashboardView({
       refreshStats();
     }
 
-    function syncFromCloud() {
+    function syncFromCloud(force = false) {
       if (!user?.id) return;
+      const now = Date.now();
+      if (!force && now - lastCloudSyncAtRef.current < DASHBOARD_CLOUD_SYNC_COOLDOWN_MS) {
+        return;
+      }
+      lastCloudSyncAtRef.current = now;
       dashboardService.fetchDashboardUserStats(user.id).then(dashStats => {
         if (dashStats) {
           if (Array.isArray(dashStats.validBookIds)) {
@@ -341,19 +360,24 @@ export function MemberDashboardView({
       }).catch(() => {});
     }
 
+    function handleFocus() {
+      syncFromCloud(false);
+    }
+
     function handleVisibilityChange() {
       if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
-        syncFromCloud();
+        syncFromCloud(false);
       }
     }
 
+    lastCloudSyncAtRef.current = 0;
     refreshStats();
-    syncFromCloud();
+    syncFromCloud(true);
 
     if (typeof window !== 'undefined') {
       window.addEventListener('maktabah:reading_progress_updated', handleStatsEvent);
       window.addEventListener('maktabah:streak_updated', handleStatsEvent);
-      window.addEventListener('focus', syncFromCloud);
+      window.addEventListener('focus', handleFocus);
     }
     if (typeof document !== 'undefined') {
       document.addEventListener('visibilitychange', handleVisibilityChange);
@@ -363,7 +387,7 @@ export function MemberDashboardView({
       if (typeof window !== 'undefined') {
         window.removeEventListener('maktabah:reading_progress_updated', handleStatsEvent);
         window.removeEventListener('maktabah:streak_updated', handleStatsEvent);
-        window.removeEventListener('focus', syncFromCloud);
+        window.removeEventListener('focus', handleFocus);
       }
       if (typeof document !== 'undefined') {
         document.removeEventListener('visibilitychange', handleVisibilityChange);
@@ -437,7 +461,7 @@ export function MemberDashboardView({
           .map((b) => b.cover_path)
           .filter((p): p is string => Boolean(p && !getSyncCachedCoverUrl(p)));
         const resolvedMap = missingCoverPaths.length > 0
-          ? await batchResolveBookCoverUrls(missingCoverPaths)
+          ? await batchResolveBookCoverUrls(missingCoverPaths, { waitForPixels: false })
           : {};
 
         const inProgressItems: { book: Book; progress: BookReadingProgress; coverUrl?: string | null }[] = matchedBooks.map((b) => {

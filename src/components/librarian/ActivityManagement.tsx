@@ -58,7 +58,10 @@ export function ActivityManagement() {
         const loadedActivities = res.activities || [];
         setActivities(loadedActivities);
         setTotalCount(res.count || 0);
-        void batchResolveBookCoverUrls(loadedActivities.map((a) => a.book?.cover_path));
+        void batchResolveBookCoverUrls(
+          loadedActivities.map((a) => a.book?.cover_path),
+          { waitForPixels: false }
+        );
       }
     } catch (err) {
       setErrorMessage(err instanceof Error ? err.message : (language === 'en' ? 'Failed to load activity logs' : 'Gagal memuat jejak aktivitas'));

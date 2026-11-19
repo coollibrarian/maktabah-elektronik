@@ -4,6 +4,7 @@ import { BookOpen } from 'lucide-react';
 import { getSyncCachedCoverUrl } from '../common/BookCoverImage';
 import { ensurePreloadedCoverUrl, getPreferBlobUrl, isImagePreloaded } from '../../lib/mediaPreloadCache';
 import { OFFICIAL_LOGO_3D_URL } from '../common/MaktabahLogo';
+import { useViewportVisibility } from '../../hooks/useViewportVisibility';
 
 export interface Css3DBookProps {
   book: Book;
@@ -43,7 +44,12 @@ export function Css3DBook({
     if (preferred && isImagePreloaded(preferred)) return preferred;
     return null;
   };
-  const [resolvedCoverUrl, setResolvedCoverUrl] = useState<string | null>(getInitialUrl);
+  const initialUrl = getInitialUrl();
+  const { ref: visibilityRef, isVisible } = useViewportVisibility<HTMLDivElement>({
+    rootMargin: '180px',
+    initiallyVisible: Boolean(initialUrl)
+  });
+  const [resolvedCoverUrl, setResolvedCoverUrl] = useState<string | null>(initialUrl);
   const [imageError, setImageError] = useState(false);
 
   useEffect(() => {
@@ -65,6 +71,10 @@ export function Css3DBook({
       return;
     }
 
+    if (!isVisible) {
+      return;
+    }
+
     let isMounted = true;
     if (book.cover_path) {
       ensurePreloadedCoverUrl(book.cover_path).then((url) => {
@@ -79,7 +89,7 @@ export function Css3DBook({
     return () => {
       isMounted = false;
     };
-  }, [coverUrl, book.cover_path]);
+  }, [coverUrl, book.cover_path, isVisible]);
 
   const pubYear = book.publication_year || 2026;
   const ddcCode = book.ddc_number || '297';
@@ -90,7 +100,7 @@ export function Css3DBook({
   const currentRotateY = baseAngle + customYAngle;
 
   return (
-    <div className="relative w-full h-full flex items-center justify-center select-none pointer-events-none">
+    <div ref={visibilityRef} className="relative w-full h-full flex items-center justify-center select-none pointer-events-none">
       <div
         className={`absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 flex items-center justify-center w-[200px] h-[300px] shrink-0 select-none pointer-events-none ${scaleClassName} transition-transform duration-500 ease-out`}
         style={{

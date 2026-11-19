@@ -64,9 +64,11 @@ import {
   formatReaderError
 } from '../../lib/pdf-resilience';
 import {
+  DEFAULT_BACKGROUND_PRELOAD_PAGES,
   PDF_STREAM_CHUNK_SIZE_BYTES,
   buildBookCacheKey,
   buildPdfDocumentInitParams,
+  shouldSkipInitialPdfNetworkFetch,
   getCachedBookMeta,
   saveCachedBookMeta,
   getMemoryCachedPageImage,
@@ -147,6 +149,8 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
   const [isPanning, setIsPanning] = useState<boolean>(false);
   const [theme, setTheme] = useState<ReaderTheme>(initialReaderTheme);
   const [viewMode, setViewMode] = useState<ViewMode>('flipbook');
+  const viewModeRef = useRef<ViewMode>(viewMode);
+  viewModeRef.current = viewMode;
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
   const [pageInput, setPageInput] = useState<string>('1');
   const [soundEnabled, setSoundEnabled] = useState<boolean>(true);
@@ -282,9 +286,9 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
   }, [scale]);
 
   /**
-   * Windowed Background Pre-Renderer:
-   * Memuat halaman di sekitar posisi baca saat ini (maks 20 halaman terdekat) ke IndexedDB & L1 RAM
-   * tanpa memonopoli worker PDF.js pada buku ratusan halaman.
+   * Windowed Background Pre-Renderer (Hemat Storage Egress):
+   * Memuat maksimal 4 halaman tetangga terdekat di sekitar posisi baca saat ini ke IndexedDB & L1 RAM
+   * agar navigasi halaman tetap instan tanpa menyedot chunk HTTP Range untuk puluhan halaman yang belum dibaca.
    */
   const startSilentFullBookPreload = useCallback(async (
     doc: any,
@@ -298,7 +302,12 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
     const existingSet = await getCachedPageNumbers(bookCacheKey);
     if (token.aborted) return;
 
-    const priorityQueue = buildPreloadPagePriorityQueue(numPages, startPage, existingSet, 20);
+    const priorityQueue = buildPreloadPagePriorityQueue(
+      numPages,
+      startPage,
+      existingSet,
+      DEFAULT_BACKGROUND_PRELOAD_PAGES
+    );
     const targetWidth = typeof window !== 'undefined' && window.innerWidth < 768 ? 960 : 1240;
 
     for (const pageNum of priorityQueue) {
@@ -489,6 +498,13 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
       const cachedMeta = await getCachedBookMeta(bookCacheKey);
       const cachedSet = await getCachedPageNumbers(bookCacheKey);
 
+      const canServeFromLocalCacheOnly = shouldSkipInitialPdfNetworkFetch({
+        cachedMeta,
+        cachedPages: cachedSet,
+        targetInitialPage,
+        viewMode: viewModeRef.current
+      });
+
       if (cachedMeta && cachedSet.has(targetInitialPage)) {
         basePageDimensionsRef.current = {
           width: cachedMeta.pageWidth || 595,
@@ -528,11 +544,18 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
 
         setLoading(false);
         autoFitBookScale();
+
+        // ZERO-EGRESS BYPASS: Halaman awal sudah lengkap di IndexedDB lokal.
+        // Hentikan penarikan Signed URL / HTTP Range dari Supabase sampai pengguna benar-benar membuka
+        // halaman yang belum ter-cache, Daftar Isi, Pencarian Teks, atau Mode PDF Standar.
+        if (canServeFromLocalCacheOnly) {
+          return;
+        }
       } else {
         setLoading(true);
       }
 
-      // LANGKAH B: Unduh PDF & jalankan Windowed Background Caching ke IndexedDB
+      // LANGKAH B: Tarik PDF via HTTP Range 256 KB & simpan halaman awal + tetangga terdekat ke IndexedDB
       const doc = await fetchAndParsePdfDocument();
       setTotalPages(doc.numPages);
 
@@ -748,14 +771,17 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
       const delay = calculateNextRenewalDelay(tokenIssuedAtRef.current || Date.now(), 3600, 300);
       renewalTimerRef.current = setTimeout(async () => {
         if (cancelled) return;
-        try {
-          const freshUrl = await catalogService.getSignedMediaUrl('ebooks-private', cleanStoragePath, 3600);
-          if (!cancelled && freshUrl) {
-            activeSignedUrlRef.current = freshUrl;
-            tokenIssuedAtRef.current = Date.now();
+        // Hanya perbarui Signed URL jika sesi pembaca ini memang sedang membuka stream PDF jaringan
+        if (activeSignedUrlRef.current) {
+          try {
+            const freshUrl = await catalogService.getSignedMediaUrl('ebooks-private', cleanStoragePath, 3600);
+            if (!cancelled && freshUrl) {
+              activeSignedUrlRef.current = freshUrl;
+              tokenIssuedAtRef.current = Date.now();
+            }
+          } catch (e) {
+            console.warn('Gagal memperbarui tiket baca latar belakang:', e);
           }
-        } catch (e) {
-          console.warn('Gagal memperbarui tiket baca latar belakang:', e);
         }
         if (!cancelled) {
           scheduleRenewal();
@@ -1306,9 +1332,9 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
     }
   }, [renderActivePages, currentPage, scale, viewMode, pdfDoc, totalPages, loading]);
 
-  // Lanjutkan windowed prefetch di sekitar halaman saat pengguna berpindah halaman jauh
+  // Lanjutkan windowed prefetch (maks 4 halaman tetangga) hanya saat stream PDF sudah dibuka
   useEffect(() => {
-    if (!loading && pdfDocRef.current && totalPages > 0 && viewMode !== 'standard') {
+    if (!loading && pdfDoc && pdfDocRef.current && totalPages > 0 && viewMode !== 'standard') {
       const timer = setTimeout(() => {
         if (pdfDocRef.current) {
           startSilentFullBookPreload(pdfDocRef.current, totalPages, currentPage);
@@ -1316,7 +1342,7 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
       }, 320);
       return () => clearTimeout(timer);
     }
-  }, [currentPage, loading, totalPages, viewMode, startSilentFullBookPreload]);
+  }, [currentPage, loading, pdfDoc, totalPages, viewMode, startSilentFullBookPreload]);
 
   // Reset posisi geser (pan) saat berpindah halaman atau mengganti mode baca
   useEffect(() => {

@@ -77,14 +77,12 @@ class DashboardService {
               is_completed,
               created_at,
               book:books (
-                id, title, author, cover_path, pdf_path, page_count, ddc_number, status, deleted_at
-              ),
-              profile:profiles (
-                id, display_name, email, avatar_path, role
+                id, title, author, cover_path, page_count, ddc_number, status, deleted_at
               )
             `)
             .eq('user_id', userId)
-            .order('created_at', { ascending: false }),
+            .order('created_at', { ascending: false })
+            .limit(500),
           supabase
             .from('my_library')
             .select(`
@@ -95,9 +93,6 @@ class DashboardService {
               added_at,
               book:books (
                 id, title, author, cover_path, page_count, ddc_number, status, deleted_at
-              ),
-              profile:profiles (
-                id, display_name, email, avatar_path, role
               )
             `)
             .eq('user_id', userId),
@@ -222,7 +217,7 @@ class DashboardService {
               is_completed: Boolean(isDone),
               created_at: row.created_at,
               book: row.book as unknown as Book,
-              profile: row.profile as unknown as Profile
+              profile: null
             });
           });
         }

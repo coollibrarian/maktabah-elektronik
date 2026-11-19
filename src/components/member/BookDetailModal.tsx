@@ -136,7 +136,10 @@ export function BookDetailModal({
         const coverPaths = matches
           .map((m) => m.book.cover_path)
           .filter((p): p is string => Boolean(p));
-        const resolvedByPath = coverPaths.length > 0 ? await batchResolveBookCoverUrls(coverPaths) : {};
+        const resolvedByPath =
+          coverPaths.length > 0
+            ? await batchResolveBookCoverUrls(coverPaths, { waitForPixels: false })
+            : {};
         const initialMap: Record<string, string | null> = {};
         matches.forEach((m) => {
           if (!m.book.cover_path) return;

@@ -95,11 +95,28 @@ export async function reconcileWithDatabase(): Promise<string[]> {
   const supabase = getSupabaseClient();
   if (!supabase) return getFeaturedBookIds();
 
+  const stored = readStoredIds();
+  if (stored !== null && stored.length === 0) {
+    return [];
+  }
+
   try {
-    const { data, error } = await supabase
-      .from('books')
-      .select('id, status, deleted_at')
-      .is('deleted_at', null);
+    const query =
+      stored !== null && stored.length > 0
+        ? supabase
+            .from('books')
+            .select('id, status, deleted_at')
+            .in('id', stored)
+            .is('deleted_at', null)
+        : supabase
+            .from('books')
+            .select('id, status, deleted_at')
+            .is('deleted_at', null)
+            .neq('status', 'archived')
+            .order('created_at', { ascending: false })
+            .limit(MAX_FEATURED_BOOKS);
+
+    const { data, error } = await query;
 
     if (!error && Array.isArray(data)) {
       return syncValidFeaturedBooks(data as Array<Pick<Book, 'id' | 'status' | 'deleted_at'>>);

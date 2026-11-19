@@ -8,6 +8,7 @@ import {
   isImagePreloaded,
   resolveBookCoverSignedUrl
 } from '../../lib/mediaPreloadCache';
+import { useViewportVisibility } from '../../hooks/useViewportVisibility';
 
 export { clearCoverUrlCache, getSyncCachedCoverUrl, resolveBookCoverSignedUrl };
 
@@ -32,6 +33,10 @@ export function BookCoverImage({
 }: BookCoverImageProps) {
   const initialCached = getSyncCachedCoverUrl(coverPath);
   const initialReadyUrl = initialCached && isImagePreloaded(initialCached) ? initialCached : null;
+  const { ref: visibilityRef, isVisible } = useViewportVisibility<HTMLDivElement>({
+    rootMargin: '180px',
+    initiallyVisible: Boolean(initialReadyUrl)
+  });
   const [imageUrl, setImageUrl] = useState<string | null>(initialReadyUrl);
   const [loading, setLoading] = useState(() => Boolean(coverPath && !initialReadyUrl));
   const [hasError, setHasError] = useState(false);
@@ -51,6 +56,13 @@ export function BookCoverImage({
     if (cached && isImagePreloaded(cached)) {
       setImageUrl(cached);
       setLoading(false);
+      setHasError(false);
+      return;
+    }
+
+    // Tunda unduhan jaringan hingga elemen sampul benar-benar mendekati atau masuk viewport
+    if (!isVisible) {
+      setLoading(true);
       setHasError(false);
       return;
     }
@@ -76,7 +88,7 @@ export function BookCoverImage({
     return () => {
       isMounted = false;
     };
-  }, [coverPath]);
+  }, [coverPath, isVisible]);
 
   const handleImgError = () => {
     if (coverPath && !retriedRef.current) {
@@ -97,6 +109,7 @@ export function BookCoverImage({
 
   return (
     <div
+      ref={visibilityRef}
       className={`${containerClassName} ${onClick ? 'cursor-pointer group' : ''}`}
       onClick={onClick}
       role={onClick ? 'button' : undefined}

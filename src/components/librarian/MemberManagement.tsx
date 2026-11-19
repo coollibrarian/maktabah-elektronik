@@ -128,7 +128,10 @@ export function MemberManagement() {
       if (res.members) {
         setMembers(res.members);
         setTotalCount(res.count);
-        void batchResolveAvatarUrls(res.members.map((m) => m.avatar_path));
+        void batchResolveAvatarUrls(
+          res.members.map((m) => m.avatar_path),
+          { waitForPixels: false }
+        );
       } else if (res.error) {
         setNotification({ type: 'error', message: res.error });
       }

@@ -12,7 +12,9 @@ import {
   invalidateBookFlipbookCache,
   clearAllFlipbookCache,
   clearVolatileFlipbookRamCache,
-  PDF_STREAM_CHUNK_SIZE_BYTES
+  PDF_STREAM_CHUNK_SIZE_BYTES,
+  DEFAULT_BACKGROUND_PRELOAD_PAGES,
+  shouldSkipInitialPdfNetworkFetch
 } from './flipbookPageCache';
 
 test('flipbookPageCache: buildBookCacheKey normalizes storage path and binds to bookId', () => {
@@ -121,3 +123,102 @@ test('flipbookPageCache: buildPdfDocumentInitParams configures 256KB HTTP Range 
 
   assert.doesNotThrow(() => clearVolatileFlipbookRamCache());
 });
+
+test('flipbookPageCache: DEFAULT_BACKGROUND_PRELOAD_PAGES is 4 and shouldSkipInitialPdfNetworkFetch avoids network egress when target pages are cached', () => {
+  assert.equal(DEFAULT_BACKGROUND_PRELOAD_PAGES, 4);
+
+  const meta = {
+    bookKey: 'book-1::book-1/doc.pdf',
+    bookId: 'book-1',
+    pdfPath: 'book-1/doc.pdf',
+    totalPages: 120,
+    pageWidth: 595,
+    pageHeight: 842,
+    updatedAt: Date.now()
+  };
+
+  // Tanpa metadata tidak boleh melewati fetch jaringan
+  assert.equal(
+    shouldSkipInitialPdfNetworkFetch({
+      cachedMeta: null,
+      cachedPages: new Set([1]),
+      targetInitialPage: 1,
+      viewMode: 'flipbook'
+    }),
+    false
+  );
+
+  // Mode standar selalu membutuhkan objek pdfDoc untuk render kanvas interaktif
+  assert.equal(
+    shouldSkipInitialPdfNetworkFetch({
+      cachedMeta: meta,
+      cachedPages: new Set([1, 2, 3]),
+      targetInitialPage: 1,
+      viewMode: 'standard'
+    }),
+    false
+  );
+
+  // Halaman sampul (1) di mode flipbook: cukup halaman 1 tersedia di IndexedDB
+  assert.equal(
+    shouldSkipInitialPdfNetworkFetch({
+      cachedMeta: meta,
+      cachedPages: new Set([1]),
+      targetInitialPage: 1,
+      viewMode: 'flipbook'
+    }),
+    true
+  );
+
+  // Mode satu halaman (mobile/single): cukup halaman target tersedia di IndexedDB
+  assert.equal(
+    shouldSkipInitialPdfNetworkFetch({
+      cachedMeta: meta,
+      cachedPages: new Set([4]),
+      targetInitialPage: 4,
+      viewMode: 'single'
+    }),
+    true
+  );
+
+  // Spread genap+ganjil (halaman 4 & 5): harus lengkap kedua sisinya agar zero-egress aman
+  assert.equal(
+    shouldSkipInitialPdfNetworkFetch({
+      cachedMeta: meta,
+      cachedPages: new Set([4]),
+      targetInitialPage: 4,
+      viewMode: 'flipbook'
+    }),
+    false
+  );
+  assert.equal(
+    shouldSkipInitialPdfNetworkFetch({
+      cachedMeta: meta,
+      cachedPages: new Set([4, 5]),
+      targetInitialPage: 4,
+      viewMode: 'flipbook'
+    }),
+    true
+  );
+  assert.equal(
+    shouldSkipInitialPdfNetworkFetch({
+      cachedMeta: meta,
+      cachedPages: new Set([4, 5]),
+      targetInitialPage: 5,
+      viewMode: 'flipbook'
+    }),
+    true
+  );
+
+  // Halaman terakhir genap (tidak punya pasangan kanan): cukup halaman terakhir saja
+  assert.equal(
+    shouldSkipInitialPdfNetworkFetch({
+      cachedMeta: meta,
+      cachedPages: new Set([120]),
+      targetInitialPage: 120,
+      viewMode: 'flipbook'
+    }),
+    true
+  );
+});
+

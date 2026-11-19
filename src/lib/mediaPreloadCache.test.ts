@@ -171,4 +171,24 @@ describe('mediaPreloadCache', () => {
     clearVolatileMediaCaches();
     assert.equal(getSyncCachedCoverUrl('book-lazy/cover.webp'), null);
   });
+
+  it('batchResolveBookCoverUrls defaults to signing URLs only without background pixel preloads when options are omitted', async () => {
+    mock.method(
+      catalogService,
+      'getBatchSignedMediaUrls',
+      async (_bucket: 'book-covers' | 'avatars' | 'ebooks-private', paths: (string | null | undefined)[]) => {
+        const cleanPaths = paths.filter((p): p is string => Boolean(p));
+        return Object.fromEntries(cleanPaths.map((p) => [p, `https://signed.local/${p}`]));
+      }
+    );
+
+    const resolved = await batchResolveBookCoverUrls(['book-default-lazy/cover.webp']);
+    assert.equal(resolved['book-default-lazy/cover.webp'], 'https://signed.local/book-default-lazy/cover.webp');
+    assert.equal(
+      isImagePreloaded(resolved['book-default-lazy/cover.webp']),
+      false,
+      'batchResolveBookCoverUrls tidak boleh mengunduh piksel di latar belakang secara diam-diam'
+    );
+  });
 });
+

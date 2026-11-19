@@ -8,6 +8,7 @@ import {
   isImagePreloaded,
   resolveBookCoverSignedUrl
 } from '../../lib/mediaPreloadCache';
+import { useViewportVisibility } from '../../hooks/useViewportVisibility';
 
 export interface Librarian3DBookProps {
   book: Book;
@@ -133,13 +134,18 @@ export function Librarian3DBook({
 
   const resolveImmediateUrl = () => {
     const syncCached = getSyncCachedCoverUrl(book.cover_path);
-    if (syncCached) return getPreferBlobUrl(syncCached) || syncCached;
+    if (syncCached && isImagePreloaded(syncCached)) return getPreferBlobUrl(syncCached) || syncCached;
     const preferredProp = getPreferBlobUrl(coverUrlProp);
-    if (preferredProp) return preferredProp;
+    if (preferredProp && isImagePreloaded(preferredProp)) return preferredProp;
     return null;
   };
 
-  const [coverUrl, setCoverUrl] = useState<string | null>(resolveImmediateUrl);
+  const initialReadyUrl = resolveImmediateUrl();
+  const { ref: visibilityRef, isVisible } = useViewportVisibility<HTMLDivElement>({
+    rootMargin: '180px',
+    initiallyVisible: Boolean(initialReadyUrl)
+  });
+  const [coverUrl, setCoverUrl] = useState<string | null>(initialReadyUrl);
   const [imageError, setImageError] = useState(false);
 
   useEffect(() => {
@@ -149,27 +155,20 @@ export function Librarian3DBook({
     const immediate = resolveImmediateUrl();
     if (immediate) {
       setCoverUrl(immediate);
-      if (book.cover_path && !isImagePreloaded(immediate)) {
-        let isMounted = true;
-        void ensurePreloadedCoverUrl(book.cover_path).then((blobOrUrl) => {
-          if (isMounted && blobOrUrl) {
-            setCoverUrl(blobOrUrl);
-          }
-        });
-        return () => {
-          isMounted = false;
-        };
-      }
       return;
     }
 
     if (!book.cover_path) {
-      setCoverUrl(null);
+      setCoverUrl(getPreferBlobUrl(coverUrlProp) || null);
+      return;
+    }
+
+    if (!isVisible) {
       return;
     }
 
     let isMounted = true;
-    resolveBookCoverSignedUrl(book.cover_path, { preloadPixels: true }).then((url) => {
+    ensurePreloadedCoverUrl(book.cover_path).then((url) => {
       if (isMounted && url) {
         setCoverUrl(getPreferBlobUrl(url) || url);
       }
@@ -178,7 +177,7 @@ export function Librarian3DBook({
     return () => {
       isMounted = false;
     };
-  }, [book.cover_path, coverUrlProp]);
+  }, [book.cover_path, coverUrlProp, isVisible]);
 
   const handleImgError = () => {
     if (book.cover_path && !retriedRef.current) {
@@ -239,6 +238,7 @@ export function Librarian3DBook({
 
   return (
     <div
+      ref={visibilityRef}
       onClick={onClick}
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
@@ -298,7 +298,7 @@ export function Librarian3DBook({
               <img
                 src={coverUrl!}
                 alt={book.title}
-                loading="eager"
+                loading={isImagePreloaded(coverUrl) ? 'eager' : 'lazy'}
                 decoding={isImagePreloaded(coverUrl) ? 'sync' : 'async'}
                 onError={handleImgError}
                 className="w-full h-full object-fill select-none pointer-events-none"

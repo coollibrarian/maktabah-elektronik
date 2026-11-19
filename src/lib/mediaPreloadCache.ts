@@ -651,24 +651,14 @@ export async function batchResolveMediaUrls(
   }
 
   const urlsToPreload = Object.values(result);
-  if (urlsToPreload.length > 0) {
-    if (options?.waitForPixels) {
-      await preloadImageUrls(urlsToPreload, persistTargetsByUrl);
-      Object.entries(result).forEach(([k, val]) => {
-        const blobUrl = preloadedBlobUrlMap.get(val);
-        if (blobUrl) {
-          result[k] = blobUrl;
-        }
-      });
-    } else if (options?.waitForPixels === undefined && stillMissingCleanPaths.length > 0) {
-      // Hanya preload piksel secara asinkron untuk item yang baru di-sign & belum ada di cache lokal
-      const newlySignedUrls = Object.entries(result)
-        .filter(([, u]) => !u.startsWith('blob:') && !u.startsWith('data:'))
-        .map(([, u]) => u);
-      if (newlySignedUrls.length > 0) {
-        void preloadImageUrls(newlySignedUrls, persistTargetsByUrl);
+  if (urlsToPreload.length > 0 && options?.waitForPixels === true) {
+    await preloadImageUrls(urlsToPreload, persistTargetsByUrl);
+    Object.entries(result).forEach(([k, val]) => {
+      const blobUrl = preloadedBlobUrlMap.get(val);
+      if (blobUrl) {
+        result[k] = blobUrl;
       }
-    }
+    });
   }
 
   return result;

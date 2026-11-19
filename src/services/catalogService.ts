@@ -570,17 +570,29 @@ export const catalogService = {
     if (!supabase || !targetBook?.id) return [];
 
     try {
-      const { data, error } = await supabase
+      let { data, error } = await supabase
         .from('books')
-        .select('*, category:categories(*)')
+        .select(BOOK_LIST_SELECT_COLUMNS as '*')
         .eq('status', 'published')
         .is('deleted_at', null)
         .neq('id', targetBook.id)
-        .limit(60);
+        .limit(24);
+
+      if (error && isMissingExtendedColumnError(error.message)) {
+        const retry = await supabase
+          .from('books')
+          .select(BOOK_LIST_SELECT_COLUMNS_BASE as '*')
+          .eq('status', 'published')
+          .is('deleted_at', null)
+          .neq('id', targetBook.id)
+          .limit(24);
+        data = retry.data;
+        error = retry.error;
+      }
 
       if (error || !data || data.length === 0) return [];
 
-      const candidates = enrichBooksWithExtendedMetadata(data as Book[]);
+      const candidates = enrichBooksWithExtendedMetadata(data as unknown as Book[]);
       const ranked = rankRelatedBooks(targetBook, candidates, limit);
       if (ranked.length > 0) {
         return ranked;
@@ -662,7 +674,11 @@ export const catalogService = {
 
         const { error: pdfErr } = await supabase.storage
           .from('ebooks-private')
-          .upload(pdfPath, pdfFile, { upsert: true, contentType: 'application/pdf' });
+          .upload(pdfPath, pdfFile, {
+            upsert: true,
+            contentType: 'application/pdf',
+            cacheControl: '31536000'
+          });
 
         if (pdfErr) {
           // Kompensasi hapus cover jika pdf gagal
@@ -861,7 +877,11 @@ export const catalogService = {
 
         const { error: pdfErr } = await supabase.storage
           .from('ebooks-private')
-          .upload(newPdfPath, pdfFile, { upsert: true, contentType: 'application/pdf' });
+          .upload(newPdfPath, pdfFile, {
+            upsert: true,
+            contentType: 'application/pdf',
+            cacheControl: '31536000'
+          });
 
         if (pdfErr) {
           await cleanupUploadedOrphans();

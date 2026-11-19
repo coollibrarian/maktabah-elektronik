@@ -70,6 +70,8 @@ import { triggerMaktabahRefresh } from '../../lib/navigation-helpers';
 import { MobileScreenScrollButtons } from '../common/MobileScreenScrollButtons';
 import { MaktabahLogo } from '../common/MaktabahLogo';
 
+const CATEGORIES_CACHE_TTL_MS = 5 * 60 * 1000;
+
 export function MemberShell() {
   const { user, profile, signOut, refreshProfile } = useAuth();
   const { theme, setTheme } = useTheme();
@@ -237,12 +239,22 @@ export function MemberShell() {
   const [coverUrls, setCoverUrls] = useState<Record<string, string>>(
     () => initialWarmup?.coverUrlMap || {}
   );
+  const categoriesCacheMetaRef = useRef<{ userId?: string; fetchedAt: number }>({
+    userId: initialWarmup?.categories?.length ? user?.id : undefined,
+    fetchedAt: initialWarmup?.categories?.length ? Date.now() : 0
+  });
+  const collectionsSyncedUserRef = useRef<string | undefined>(
+    initialWarmup ? user?.id : undefined
+  );
 
   const applyCoverMapForBooks = async (targetBooks: Book[]) => {
     const booksWithCover = targetBooks.filter((b) => Boolean(b.cover_path));
     if (booksWithCover.length === 0) return;
 
-    const signedByPath = await batchResolveBookCoverUrls(booksWithCover.map((b) => b.cover_path));
+    const signedByPath = await batchResolveBookCoverUrls(
+      booksWithCover.map((b) => b.cover_path),
+      { waitForPixels: false }
+    );
     setCoverUrls((prev) => {
       let changed = false;
       const next = { ...prev };
@@ -270,6 +282,7 @@ export function MemberShell() {
 
       setLibraryBookIds(colRes.libraryBookIds);
       setFavouriteBookIds(colRes.favouriteBookIds);
+      collectionsSyncedUserRef.current = currentUserId;
 
       if (libBooksRes.books) setLibraryBooks(libBooksRes.books);
       if (favBooksRes.books) setFavouriteBooks(favBooksRes.books);
@@ -346,13 +359,13 @@ export function MemberShell() {
     sortBy === 'newest' &&
     discoverPage === 1;
 
-  const loadData = async () => {
+  const loadData = async (options?: { forceRefreshMeta?: boolean }) => {
     setCatalogError(null);
     if (books.length === 0) {
       setLoadingCatalog(true);
     }
 
-    if (isDefaultDiscoverQuery && user?.id) {
+    if (!options?.forceRefreshMeta && isDefaultDiscoverQuery && user?.id) {
       await waitForActiveWarmup(user.id, 'member');
       const warm = getMemberWarmupSnapshot(user.id);
       if (warm && warm.allPublishedBooks.length > 0) {
@@ -361,8 +374,10 @@ export function MemberShell() {
           setBooks(pagedBooks);
           setTotalDiscoverCount(warm.totalDiscoverCount);
           setCategories(warm.categories);
+          categoriesCacheMetaRef.current = { userId: user.id, fetchedAt: Date.now() };
           setLibraryBookIds(warm.libraryBookIds);
           setFavouriteBookIds(warm.favouriteBookIds);
+          collectionsSyncedUserRef.current = user.id;
           if (warm.libraryBooks.length > 0) setLibraryBooks(warm.libraryBooks);
           if (warm.favouriteBooks.length > 0) setFavouriteBooks(warm.favouriteBooks);
           setCoverUrls((prev) => ({ ...prev, ...warm.coverUrlMap }));
@@ -379,6 +394,12 @@ export function MemberShell() {
           ? getBookIdsByReadStatus(readingProgressMap, selectedReadStatus)
           : {};
 
+      const shouldFetchCategories =
+        Boolean(options?.forceRefreshMeta) ||
+        categories.length === 0 ||
+        categoriesCacheMetaRef.current.userId !== user?.id ||
+        Date.now() - categoriesCacheMetaRef.current.fetchedAt >= CATEGORIES_CACHE_TTL_MS;
+
       const [bookRes, catRes] = await Promise.all([
         catalogService.getBooks({
           categoryId: selectedCategory,
@@ -392,7 +413,9 @@ export function MemberShell() {
           pageSize: discoverPageSize,
           slim: true
         }),
-        catalogService.getCategoriesWithBookCounts('published')
+        shouldFetchCategories
+          ? catalogService.getCategoriesWithBookCounts('published')
+          : Promise.resolve({ categories: null as (Category & { book_count?: number })[] | null })
       ]);
 
       if (bookRes.error) {
@@ -405,15 +428,20 @@ export function MemberShell() {
 
       if (catRes.categories) {
         setCategories(catRes.categories);
+        categoriesCacheMetaRef.current = { userId: user?.id, fetchedAt: Date.now() };
       }
 
       if (user?.id) {
         if (activeMenu === 'library' || activeMenu === 'favourites') {
           await loadCollections(user.id);
-        } else {
+        } else if (
+          Boolean(options?.forceRefreshMeta) ||
+          collectionsSyncedUserRef.current !== user.id
+        ) {
           const colRes = await catalogService.getUserCollections(user.id);
           setLibraryBookIds(colRes.libraryBookIds);
           setFavouriteBookIds(colRes.favouriteBookIds);
+          collectionsSyncedUserRef.current = user.id;
         }
       }
     } catch (err) {
@@ -1144,7 +1172,7 @@ export function MemberShell() {
                   </div>
                   <button
                     type="button"
-                    onClick={() => loadData()}
+                    onClick={() => loadData({ forceRefreshMeta: true })}
                     className="px-3 py-1.5 rounded-lg bg-amber-900 text-white text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer"
                   >
                     {isIndonesian ? 'Coba Lagi' : 'Retry'}

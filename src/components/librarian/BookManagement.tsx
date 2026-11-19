@@ -191,7 +191,10 @@ export function BookManagement({ initialCategoryFilter, onClearCategoryFilter }:
       } else {
         setBooks(bookRes.books);
         setTotalCount(bookRes.count);
-        void batchResolveBookCoverUrls(bookRes.books.map((b) => b.cover_path));
+        void batchResolveBookCoverUrls(
+          bookRes.books.map((b) => b.cover_path),
+          { waitForPixels: false }
+        );
         const reconciledIds = await featuredBooksService.reconcileWithDatabase();
         setFeaturedBookIds(
           reconciledIds.length > 0

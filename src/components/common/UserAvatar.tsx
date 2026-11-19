@@ -9,6 +9,7 @@ import {
   isImagePreloaded,
   resolveAvatarSignedUrl
 } from '../../lib/mediaPreloadCache';
+import { useViewportVisibility } from '../../hooks/useViewportVisibility';
 
 export { clearAvatarUrlCache, getSyncCachedAvatarUrl, resolveAvatarSignedUrl };
 
@@ -54,6 +55,10 @@ export function UserAvatar({
   const initialSync = initialDirect ? null : getSyncCachedAvatarUrl(avatarPath);
   const initialReady =
     initialDirect || (initialSync && isImagePreloaded(initialSync) ? initialSync : null);
+  const { ref: visibilityRef, isVisible } = useViewportVisibility<HTMLDivElement>({
+    rootMargin: '160px',
+    initiallyVisible: Boolean(initialReady)
+  });
   const [resolvedUrl, setResolvedUrl] = useState<string | null>(initialReady);
   const [loading, setLoading] = useState(() => Boolean(!previewUrl && avatarPath && !initialReady));
   const [hasError, setHasError] = useState(false);
@@ -94,6 +99,12 @@ export function UserAvatar({
       return;
     }
 
+    if (!isVisible) {
+      setLoading(true);
+      setHasError(false);
+      return;
+    }
+
     let isMounted = true;
     setLoading(true);
     setHasError(false);
@@ -118,7 +129,7 @@ export function UserAvatar({
     return () => {
       isMounted = false;
     };
-  }, [avatarPath, previewUrl]);
+  }, [avatarPath, previewUrl, isVisible]);
 
   const handleImgError = () => {
     if (!previewUrl && avatarPath && !isDirectMediaUrl(avatarPath) && !retriedRef.current) {
@@ -144,6 +155,7 @@ export function UserAvatar({
 
   return (
     <div
+      ref={visibilityRef}
       className={`relative rounded-full overflow-hidden shrink-0 flex items-center justify-center select-none bg-[#166554]/10 text-[#166554] font-bold ${dimensionClass} ${borderStyle} ${className}`}
     >
       {loading ? (

@@ -158,7 +158,7 @@ export function DashboardOverview({ onNavigateToTab }: DashboardOverviewProps) {
     if (coverPaths.length === 0) return;
 
     try {
-      const blobByPath = await batchResolveBookCoverUrls(coverPaths, { waitForPixels: true });
+      const blobByPath = await batchResolveBookCoverUrls(coverPaths, { waitForPixels: false });
       const blobMap: Record<string, string> = {};
       booksToResolve.forEach((b) => {
         if (b.cover_path && blobByPath[b.cover_path]) {
@@ -177,6 +177,25 @@ export function DashboardOverview({ onNavigateToTab }: DashboardOverviewProps) {
     if (!supabase) return;
     setLoading(true);
     try {
+      const storedFeaturedIds = featuredBooksService.getFeaturedBookIds();
+      const shelfBooksSelect =
+        'id, title, author, publisher, publication_year, isbn, language, page_count, category_id, cover_path, pdf_path, ddc_reference_id, ddc_number, ddc_subject_label, ddc_status, ddc_source_name, status, deleted_at, created_at, updated_at, category:categories(id, name, slug, ddc_class_code, parent_id)';
+      const shelfBooksQuery =
+        storedFeaturedIds.length > 0
+          ? supabase
+              .from('books')
+              .select(shelfBooksSelect)
+              .in('id', storedFeaturedIds)
+              .is('deleted_at', null)
+              .neq('status', 'archived')
+          : supabase
+              .from('books')
+              .select(shelfBooksSelect)
+              .is('deleted_at', null)
+              .neq('status', 'archived')
+              .order('created_at', { ascending: false })
+              .limit(featuredBooksService.MAX_FEATURED_BOOKS);
+
       const [pubRes, draftRes, archRes, memRes, catRes, allBooksRes, actRes, shelfBooksRes] = await Promise.all([
         supabase.from('books').select('*', { count: 'exact', head: true }).eq('status', 'published').is('deleted_at', null),
         supabase.from('books').select('*', { count: 'exact', head: true }).eq('status', 'draft').is('deleted_at', null),
@@ -185,11 +204,7 @@ export function DashboardOverview({ onNavigateToTab }: DashboardOverviewProps) {
         supabase.from('categories').select('*'),
         supabase.from('books').select('category_id, ddc_status').is('deleted_at', null).neq('status', 'archived'),
         supabase.from('book_activity').select('*').order('created_at', { ascending: false }).limit(5),
-        supabase
-          .from('books')
-          .select('id, title, author, publisher, publication_year, isbn, language, page_count, category_id, cover_path, pdf_path, ddc_reference_id, ddc_number, ddc_subject_label, ddc_status, ddc_source_name, status, deleted_at, created_at, updated_at, category:categories(id, name, slug, ddc_class_code, parent_id)')
-          .is('deleted_at', null)
-          .order('created_at', { ascending: false })
+        shelfBooksQuery
       ]);
 
       setActiveBooksCount(pubRes.count || 0);

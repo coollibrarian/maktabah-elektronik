@@ -50,6 +50,37 @@ const inFlightPageRenders = new Map<string, Promise<HTMLImageElement | null>>();
 
 export const PDF_STREAM_CHUNK_SIZE_BYTES = 262144; // 256 KB per HTTP Range request
 export const MAX_CACHED_FLIPBOOK_BOOKS = 12;
+export const DEFAULT_BACKGROUND_PRELOAD_PAGES = 4;
+
+/**
+ * Menentukan apakah pembukaan awal buku dapat langsung dilayani 100% dari IndexedDB lokal
+ * (0 KB Storage Egress) tanpa perlu meminta Signed URL atau membuka stream PDF ke Supabase.
+ * Jika pengguna kelak membuka halaman yang belum ter-cache, Daftar Isi, Pencarian, atau Mode Standar,
+ * PDF akan ditarik secara on-demand pada saat itu saja.
+ */
+export function shouldSkipInitialPdfNetworkFetch(params: {
+  cachedMeta: CachedBookMeta | null;
+  cachedPages: ReadonlySet<number>;
+  targetInitialPage: number;
+  viewMode: 'flipbook' | 'single' | 'standard';
+}): boolean {
+  const { cachedMeta, cachedPages, targetInitialPage, viewMode } = params;
+  if (viewMode === 'standard') return false;
+  if (!cachedMeta || cachedMeta.totalPages <= 0) return false;
+
+  const clampedPage = Math.max(1, Math.min(cachedMeta.totalPages, Math.floor(targetInitialPage || 1)));
+  if (!cachedPages.has(clampedPage)) return false;
+
+  // Untuk Mode Flipbook di halaman isi (> 1), cek apakah pasangan halaman spread-nya juga sudah tersedia
+  if (viewMode === 'flipbook' && clampedPage > 1) {
+    const leftPage = clampedPage % 2 === 0 ? clampedPage : clampedPage - 1;
+    const rightPage = leftPage + 1 <= cachedMeta.totalPages ? leftPage + 1 : null;
+    if (leftPage >= 1 && !cachedPages.has(leftPage)) return false;
+    if (rightPage !== null && !cachedPages.has(rightPage)) return false;
+  }
+
+  return true;
+}
 
 /**
  * Buat parameter standar pdfjsLib.getDocument lengkap dengan dukungan HTTP Range streaming
