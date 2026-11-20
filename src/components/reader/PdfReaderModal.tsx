@@ -1685,15 +1685,27 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
     const res = await bookmarkService.upsertBookmark(book.id, pageNumber, label, userId);
     setBookmarks(res.bookmarks);
     setBookmarksSyncedWithCloud(res.syncedWithCloud);
-    setBookmarkError(res.error ? 'Tersimpan di perangkat sesi ini (sinkronisasi server tertunda).' : null);
-  }, [book.id, userId]);
+    setBookmarkError(
+      res.error
+        ? isEn
+          ? 'Saved for this device session (server sync pending).'
+          : 'Tersimpan di perangkat sesi ini (sinkronisasi server tertunda).'
+        : null
+    );
+  }, [book.id, userId, isEn]);
 
   const handleDeleteBookmark = useCallback(async (pageNumber: number) => {
     const res = await bookmarkService.deleteBookmark(book.id, pageNumber, userId);
     setBookmarks(res.bookmarks);
     setBookmarksSyncedWithCloud(res.syncedWithCloud);
-    setBookmarkError(res.error ? 'Perubahan disimpan di perangkat sesi ini.' : null);
-  }, [book.id, userId]);
+    setBookmarkError(
+      res.error
+        ? isEn
+          ? 'Changes saved for this device session.'
+          : 'Perubahan disimpan di perangkat sesi ini.'
+        : null
+    );
+  }, [book.id, userId, isEn]);
 
   const openNavigationTab = useCallback((tab: ReaderNavTab) => {
     setNavTab(tab);
@@ -2549,7 +2561,7 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
             <button
               type="button"
               onClick={() => openNavigationTab('toc')}
-              aria-label="Daftar Isi"
+              aria-label={isEn ? 'Table of Contents' : 'Daftar Isi'}
               className={`p-1 rounded-lg border border-current/10 cursor-pointer ${
                 navDrawerOpen && navTab === 'toc' ? themeConfig.btnActive : themeConfig.btnHover
               }`}
@@ -2560,7 +2572,7 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
             <button
               type="button"
               onClick={() => openNavigationTab('search')}
-              aria-label="Cari Kata"
+              aria-label={isEn ? 'Search Inside Book' : 'Cari Kata'}
               className={`p-1 rounded-lg border border-current/10 cursor-pointer ${
                 navDrawerOpen && navTab === 'search' ? themeConfig.btnActive : themeConfig.btnHover
               }`}
@@ -2571,7 +2583,7 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
             <button
               type="button"
               onClick={() => openNavigationTab('bookmarks')}
-              aria-label="Bookmark Halaman"
+              aria-label={isEn ? 'Page Bookmarks' : 'Bookmark Halaman'}
               className={`p-1 rounded-lg border border-current/10 cursor-pointer ${
                 navDrawerOpen && navTab === 'bookmarks'
                   ? themeConfig.btnActive

@@ -1,168 +1,168 @@
-# Rencana Implementasi Mobile Android Native (Tauri v2 Mobile) — Maktabah Elektronik
+# Rencana Pembaruan Maktabah Elektronik v3.0 (Mobile UX, Navigasi Pembaca & Stabilitas Sesi)
 
-Menghadirkan aplikasi **Android Native (`.apk`)** untuk **Maktabah Elektronik (`مَكْتَبَةٌ إِلِكْتُرُونِيَّةٌ`)** menggunakan satu stack **Tauri v2 + React** yang sama dengan versi Desktop dan Web (Vercel), lengkap dengan Brankas PDF Terenkripsi AES-256-GCM di penyimpanan internal Android, pengalaman baca layar sentuh 1 halaman dengan gestur swipe, Bottom Tab Bar ergonomis, serta pipeline build APK gratis via GitHub Actions Releases.
+Pembaruan **Maktabah Elektronik (`مَكْتَبَةٌ إِلِكْتُرُونِيَّةٌ`) v3.0** menyempurnakan pengalaman layar sentuh di Android Native & Web Mobile secara menyeluruh: memperbaiki form pemulihan kata sandi dari email, menuntaskan bug penutupan buku pada laci navigasi naskah, merapikan header serta navigasi bawah Pemustaka & Pustakawan tanpa menu hamburger, menghaluskan animasi sentuh bebas lag, memastikan rak kategori mengisi layar mobile secara proporsional, menyatukan terjemahan penuh Bahasa Indonesia & Inggris, serta menghilangkan kedipan ke halaman login saat refresh halaman.
 
 ---
 
 ## Tinjauan Pengguna & Keputusan Kritis
 
 > [!IMPORTANT]
-> Seluruh arah utama Mobile telah dikonfirmasi pada tahap wawancara dan menjadi acuan wajib implementasi. Proyek tetap 100% berbasis **Supabase Free + GitHub Actions Free + Vercel Hobby** tanpa layanan berbayar dan tanpa Firebase.
+> Seluruh keputusan tata letak mobile dan perilaku sesi pada rilis v3.0 telah dikonfirmasi oleh pemilik proyek dan menjadi acuan wajib implementasi tanpa mengubah arsitektur tunggal **Supabase** (`Auth`, `PostgreSQL + RLS`, `Storage`), tanpa Firebase, serta tetap menjaga 2 role (`member`, `librarian`) dan 100% layanan tier gratis.
 
-- **Target OS (Terkonfirmasi)**: **Android APK gratis via GitHub Actions** (mendukung Android 7.0+ / API 24 ke atas, arsitektur `aarch64` & `armv7`).
-- **Teknologi Mobile (Terkonfirmasi)**: **Tauri v2 Mobile** — berbagi satu inti Rust & frontend React yang sama dengan aplikasi Desktop yang sudah berjalan.
-- **Peningkatan UX Mobile (Terkonfirmasi)**: **PDF Reader 1 halaman sebagai default di HP + gestur swipe pindah halaman + Bottom Tab Bar ergonomis** di area jangkauan ibu jari (*thumb zone*).
-- **Distribusi Installer (Terkonfirmasi)**: **Unduh file `.apk` gratis melalui GitHub Releases** (tanpa biaya pendaftaran Google Play Store).
-- **Keputusan Default yang Direkomendasikan (Penandatanganan APK)**:
-  - Workflow GitHub Actions mendukung **Signed Release APK** (jika pemilik proyek menambahkan *free self-signed keystore* di GitHub Secrets) dan otomatis menyediakan fallback **Universal Installable APK** (signed debug/test key) bila keystore belum disiapkan, sehingga build pertama langsung bisa diunduh dan dipasang di HP Android tanpa hambatan.
-
-> [!NOTE]
-> Karena APK didistribusikan langsung lewat GitHub Releases (bukan Google Play Store), saat pemasangan pertama kali Android akan meminta izin standar *"Install unknown apps"* dari browser/File Manager. Ini perilaku normal Android untuk instalasi APK langsung.
+- **Akses DDC Management & Activity History di Mobile Pustakawan (Terkonfirmasi)**: Karena menu hamburger mobile dihapus dan tombol bawah ke-5 diubah menjadi **Pengaturan / Settings**, akses cepat menuju **Manajemen DDC** dan **Riwayat Aktivitas** ditempatkan sebagai **kartu pintasan khusus di halaman Beranda Pustakawan (`DashboardOverview`)**.
+- **Pengatur Tema di Header Mobile Pemustaka (Terkonfirmasi)**: Di sisi kanan header mobile (di samping ikon Suka / Favourites), pengaturan mode **Terang — Sepia (Coklat) — Gelap** menggunakan **1 tombol siklus ganti mode sekali ketuk** agar header tetap ringkas dan lapang.
+- **Penempatan Tombol Keluar / Logout di Mobile (Terkonfirmasi)**: Karena drawer menu hamburger ditiadakan di mobile baik untuk Pemustaka maupun Pustakawan, tombol **Keluar / Logout** ditempatkan secara jelas dan aman di dalam halaman **Pengaturan (`SettingsView`)**.
+- **Perilaku Refresh Halaman pada Sesi Aktif (Terkonfirmasi)**: Saat pengguna me-refresh halaman (F5, tarik layar WebView, atau klik logo), **sesi tetap bertahan di dashboard tanpa berkedip ke halaman Login**, sementara penutupan tab/aplikasi, batas idle tab **2 menit**, atau tombol **Keluar** tetap mengunci sesi ke gerbang autentikasi.
 
 ---
 
 ## 1. Gambaran Umum & Konsep Inti
 
-- **Apa yang Dibangun**:
-  - Aplikasi Android Native Maktabah Elektronik yang menyimpan seluruh PDF terenkripsi AES-256-GCM langsung ke direktori privat aplikasi Android (`AppLocalData`), sehingga pemustaka dapat membaca koleksi secara **offline penuh** dengan **0 KB Supabase Egress** pada pembacaan ulang.
-  - Antarmuka khusus layar sentuh smartphone (360px–430px) tanpa mengubah atau menyempitkan pengalaman Desktop (1440px) maupun Web Vercel.
-- **Target Pengguna & Konteks Penggunaan**:
-  - **Pemustaka (`member`)** yang membaca kitab/naskah di perjalanan, kampus, masjid, atau area sinyal lemah menggunakan HP Android satu tangan.
-  - **Pustakawan (`librarian`)** yang memantau dashboard, aktivitas, dan katalog secara cepat dari perangkat mobile.
-- **Nilai Utama**:
-  - Memangkas konsumsi kuota **Supabase Egress** dari pengguna HP (yang biasanya paling sering membuka ulang buku & terkena pembersihan cache browser mobile).
-  - Memberikan rasa aplikasi native sejati: navigasi ibu jari di bawah, baca 1 halaman yang tajam & responsif, dukungan tombol *Back* Android, dan sinkronisasi otomatis progres baca serta bookmark ketika internet tersambung kembali.
+- **Apa yang Diperbaiki & Ditingkatkan pada v3.0**:
+  1. **Alur Pemulihan Kata Sandi Email yang Andal**: Memastikan tautan pemulihan kata sandi yang diklik dari email (baik di Web Vercel maupun diarahkan ke Desktop/Android Tauri) langsung membuka **Form Atur Kata Sandi Baru** tanpa tergelincir masuk ke dashboard atau tertolak oleh pengecekan sesi tab.
+  2. **Stabilitas Laci Navigasi Pembaca PDF (`Daftar Isi`, `Cari Naskah`, `Bookmark`)**: Memperbaiki bug di mana menekan tombol tutup `(X)` atau mengetuk hasil pencarian kata pada mode mobile justru menutup total pembaca PDF dan melempar pengguna kembali ke beranda.
+  3. **Header Mobile Ringkas Bebas Hamburger (`MemberShell` & `LibrarianShell`)**: Menghilangkan tombol hamburger yang redundan karena navigasi utama sudah berada di bilah tab bawah (*bottom tab bar*).
+  4. **Pustakawan Mobile Bottom Bar Terlokalisasi**: Mempertahankan `Beranda, Buku, Kategori, Anggota` dan mengubah tombol ke-5 `Lainnya` menjadi **`Pengaturan` / `Settings`** yang mengikuti bahasa pilihan pengguna.
+  5. **Animasi & Respons Sentuh Halus (60fps)**: Menghilangkan delay/patah-patah saat mengetuk kartu, tombol, maupun berpindah tab di smartphone dengan membatasi efek khusus pointer mouse desktop agar tidak memicu reflow paksa atau transisi non-kompositor di layar sentuh.
+  6. **Rak Kategori Mobile Responsif Penuh**: Menyesuaikan tinggi dan fleksibilitas rak folder 3D di mobile agar memenuhi area layar secara proporsional di berbagai rasio HP (kecil hingga tinggi) tanpa menyisakan ruang kosong besar di bawahnya dan tanpa bertabrakan dengan bilah bawah.
+  7. **Audit Total Terjemahan ID / EN**: Memastikan 100% menu, header, tab bawah, tombol aksi, form autentikasi, pembaca PDF, laci navigasi, hingga modal pustakawan berubah sempurna mengikuti bahasa Indonesia atau Inggris.
+  8. **Refresh Halaman Mulus Tanpa Kedipan Login**: Menjaga kontinuitas dashboard ketika browser atau WebView di-refresh.
+
+- **Target Pengguna & Nilai Utama**:
+  - **Pemustaka (`member`)** mendapatkan pengalaman membaca yang mulus, pencarian kata dalam naskah yang langsung melompat ke halaman target tanpa keluar buku, header super bersih, dan respons sentuhan instan seperti aplikasi native.
+  - **Pustakawan (`librarian`)** memperoleh navigasi mobile yang rapi dengan akses langsung ke `Pengaturan`, pintasan cepat `DDC` dan `Aktivitas` dari Beranda, serta konsistensi bahasa di seluruh layar administrasi.
 
 ---
 
-## 2. Pengalaman Pengguna (UX) & Desain Visual Mobile
+## 2. Pengalaman Pengguna (UX) & Desain Visual
 
-### Alur Pengguna Utama di Android
-1. **Peluncuran & Gate Autentikasi Privat**:
-   - Aplikasi terbuka penuh (*edge-to-edge* aman terhadap notch/status bar) menuju Halaman Selamat Datang / Login. Katalog tetap terkunci 3 lapis hingga sesi Supabase valid.
-2. **Navigasi Satu Tangan via Bottom Tab Bar**:
-   - Setelah masuk sebagai Pemustaka, pengguna langsung menavigasi 5 tujuan utama di area jangkauan ibu jari bagian bawah: **Beranda (Dashboard)**, **Jelajah (Discover)**, **Kategori**, **Koleksi (My Library)**, dan **Pengaturan**. Akses **Favorit** dan **Keluar** tetap mudah dijangkau dari drawer/header ringkas tanpa menambah menu di luar PRD.
-   - Pustakawan tetap mendapatkan navigasi mobile ringkas untuk **Dashboard**, **Buku**, **Kategori**, **Pemustaka**, serta drawer untuk **DDC**, **Aktivitas**, dan **Pengaturan**.
-3. **Membaca Naskah di HP (1 Halaman + Gestur Sentuh)**:
-   - Saat membuka buku di viewport mobile (`< 768px`), **PDF Reader otomatis masuk ke mode 1 halaman (`single`)** yang memaksimalkan lebar layar HP — pengguna tetap bisa beralih ke mode Standar jika diinginkan.
-   - **Swipe kiri/kanan** pada kanvas untuk berpindah halaman berikutnya/sebelumnya secara mulus, disertai **pinch-to-zoom** dan **double-tap zoom** (tanpa memicu pindah halaman tidak sengaja saat sedang zoom).
-   - **Tap sekali di area tengah** men-toggle bar alat atas/bawah (*immersive reading mode*) agar layar baca lapang tanpa gangguan.
-   - Buku otomatis tersimpan terenkripsi ke Brankas Lokal pada pembukaan pertama, atau dapat diunduh lebih dulu lewat tombol **"Simpan Offline"** di Detail Buku.
-4. **Tombol Back Android yang Natural**:
-   - Menekan tombol *Back* fisik/gestur Android menutup lapisan aktif secara berurutan (Panel Navigasi Pembaca → Modal Sitasi/Kartu → PDF Reader → Detail Buku → Drawer Menu) dan tidak langsung menutup paksa aplikasi secara tiba-tiba.
-5. **Mode Offline & Sinkronisasi Otomatis**:
-   - Saat sinyal hilang atau Airplane Mode aktif, aplikasi menampilkan katalog naskah tersimpan di Brankas Lokal (dalam masa tenggang 7 hari). Progres halaman, durasi baca, dan bookmark yang diubah saat offline otomatis masuk antrean dan tersinkron ke Supabase begitu terhubung internet.
+### Alur Pengguna Utama v3.0
+1. **Alur Lupa & Perbaikan Kata Sandi dari Email**:
+   - Pengguna meminta pemulihan kata sandi di halaman *Forgot Password* (`AuthCardLayout` → `ForgotPasswordForm`).
+   - Saat pengguna mengetuk tautan pemulihan dari inbox email (mendukung implicit hash `#type=recovery`, PKCE `?code=...` dengan penanda recovery yang terjaga, maupun deep-link native `maktabah://auth-callback`), sistem langsung mengenali status pemulihan (*recovery mode*) dan menampilkan **Form Perbaikan Kata Sandi Baru** (`ResetPasswordForm`) lengkap dengan input kata sandi baru, konfirmasi kata sandi, toggle lihat/sembunyikan sandi, validasi kekuatan sandi minimal 8 karakter, serta umpan balik error jika tautan sudah kedaluwarsa.
+   - Setelah kata sandi baru berhasil disimpan ke Supabase Auth, sistem membersihkan mode pemulihan secara aman dan mengarahkan pengguna kembali masuk atau langsung terautentikasi sesuai gerbang keamanan perangkat tunggal.
 
-### Identitas Visual & Ergonomi Layar Sentuh
-- **Arah Estetika**: Tenang, berwibawa, bersih, dan hangat — meneruskan identitas **Maktabah Elektronik (`مَكْتَبَةٌ إِلِكْتُرُونِيَّةٌ`)** tanpa perubahan merek atau ornamen berlebihan.
-- **Palet Warna (60-30-10)**:
-  - **60% Kanvas Netral**: Putih gading/krem hangat (`#FAF7F0`) pada mode terang, cokelat hangat pada mode sepia, dan hijau-hitam gelap (`#071B12`) pada mode gelap.
-  - **30% Permukaan Struktural**: Kartu bersih (`#FFFFFF` / permukaan gelap lembut) dengan garis pemisah tipis (*hairline border*) dan elevasi tunggal.
-  - **10% Aksen Aksi**: Hijau tua zamrud (`#166554` / `#0D3222`) dan aksen emas/toska halus (`#2EAF90` / `#C8A04A`) khusus pada tab aktif, tombol aksi utama, dan indikator progres.
-- **Tipografi & Hierarki**:
-  - Mempertahankan pasangan huruf proyek: **Amiri** (logo & aksen Arab/serif editorial) dan **Plus Jakarta Sans** (antarmuka & bacaan modern), dengan angka tabular (`tabular-nums`) untuk nomor halaman, kuota MB/GB, dan statistik.
-  - Metadata kartu buku tampil bersih tanpa tumpukan kapsul/pill berlebihan (*zero-pill discipline*).
-- **Standar Ergonomi & Tata Letak Mobile**:
-  - **Target Sentuh Minimum**: Seluruh tombol tab, kontrol pembaca, dan baris daftar memiliki bidang sentuh minimal **$44 \times 44\text{px}$** ($48\text{px}$ untuk CTA utama).
-  - **Batas Tinggi Elemen Tetap ($\le 15\%$ Viewport)**: Gabungan top bar ringkas (`52px`) dan Bottom Tab Bar (`60px` + `env(safe-area-inset-bottom)`) dijaga ramping agar minimal **85% layar** terbuka untuk katalog dan halaman buku.
-  - **Safe-Area Insets**: Dukungan `viewport-fit=cover` serta padding otomatis untuk poni kamera (*notch*) dan bilah gestur bawah Android modern.
-  - **Umpan Balik Interaksi ($\le 200\text{ms}$)**: Transisi aktif tab, swipe halaman, indikator progres unduhan offline, serta status *loading*, *empty*, *error*, dan *sync* yang jelas tanpa popup mengganggu.
+2. **Alur Laci Navigasi Pembaca PDF di Mobile (`PdfReaderModal` & `ReaderNavigationDrawer`)**:
+   - Saat membaca buku lalu membuka laci **Daftar Isi / Cari Naskah / Bookmark**:
+     - Mengetuk tombol **`(X)`** hanya menutup laci navigasi (`navDrawerOpen = false`) dan pengguna tetap bertahan pada halaman PDF yang sedang dibaca.
+     - Mengetuk salah satu **hasil pencarian kata**, **item Daftar Isi**, atau **Bookmark** langsung memindahkan kanvas PDF ke nomor halaman tujuan (dan menyoroti kata kunci bila tersedia), menutup laci secara halus di mobile agar halaman langsung terlihat penuh, dan **sama sekali tidak keluar dari buku**.
+     - Menekan tombol *Back* fisik Android menutup laci terlebih dahulu; menekan *Back* sekali lagi saat laci sudah tertutup barulah menutup `PdfReaderModal`.
+
+3. **Desain Ulang Header & Bottom Bar Mobile**:
+   - **Header Mobile Pemustaka** (`< 768px`, tinggi ringkas `56px` + `pt-safe`):
+     - **Kiri**: Logo kaligrafi Arab resmi `مَكْتَبَةٌ إِلِكْتُرُونِيَّةٌ` (tap untuk memuat ulang halaman).
+     - **Kanan**: Hanya **2 tombol ergonomi sentuh** ($\ge 40 \times 40\text{px}$): tombol **Suka / Favourites** (ikon hati, menyala hijau zamrud saat berada di menu Favorit) dan **1 tombol siklus tema** (*Terang / Sepia / Gelap*) sekali ketuk dengan ikon jelas serta *tooltip/aria-label* terlokalisasi. Tombol hamburger dan drawer samping mobile dihapus.
+   - **Header & Bottom Bar Mobile Pustakawan** (`< 768px`):
+     - **Header Atas**: Tombol hamburger kanan atas dihapus; menyisakan Logo Arab di kiri dan pengatur mode tema ringkas di kanan.
+     - **Bottom Tab Bar (5 Kolom Seimbang, Tinggi `56px` + `pb-safe`)**: **`Beranda` (`Home`)**, **`Buku` (`Books`)**, **`Kategori` (`Categories`)**, **`Anggota` (`Members`)**, dan **`Pengaturan` (`Settings`)** yang labelnya otomatis mengikuti kamus Bahasa Indonesia / Inggris.
+     - **Pintasan di Beranda Pustakawan (`DashboardOverview`)**: Di bawah kartu statistik ringkas (atau di bagian kartu pintasan mobile), Pustakawan dapat mengetuk kartu pintasan **Klasifikasi DDC** dan **Riwayat Aktivitas** untuk langsung berpindah ke halaman masing-masing dengan 1 ketukan.
+   - **Tombol Keluar (`Logout`) di Halaman Pengaturan (`SettingsView`)**:
+     - Baik Pemustaka maupun Pustakawan memiliki kartu/tombol **Keluar dari Akun (`Logout`)** berdesain tegas dan aman di tab Keamanan / bagian bawah Pengaturan agar tetap dapat keluar dari sesi secara sadar kapan saja (memicu pencabutan kunci sesi perangkat, pembersihan brankas privat, dan kembali ke Halaman Selamat Datang).
+
+4. **Rak Kategori Mobile yang Memenuhi Layar Secara Proporsional**:
+   - Di halaman **Kategori** mobile Pemustaka, kontainer rak arsip 3D mengadopsi tata letak fleksibel tinggi penuh yang menghitung ruang tersedia di antara header atas, judul halaman, dan bilah tab bawah (`100dvh` dikurangi chrome tetap dan *safe-area*).
+   - Jumlah tingkat/tinggi baris rak menyesuaikan ruang vertikal sehingga bagian kayu rak terlihat hampir memenuhi tinggi layar HP secara elegan pada layar kecil (360×640), standar (390×844), maupun layar panjang (430×932), tanpa terpotong tab bawah dan tanpa menyisakan area kosong berlebih di bawah rak.
+
+5. **Refresh Halaman Mulus Tanpa Kedipan ke Login**:
+   - Ketika halaman di-refresh (`F5` / tarik muat ulang), browser mempertahankan sesi tab aktif (`sessionStorage`) dan menunda keputusan tampilan di belakang layar splash/pemeriksaan sesi sampai validasi Supabase selesai. Pengguna langsung kembali melihat shell dashboard atau katalog tempat ia berada, tanpa sempat melihat kedipan formulir Login maupun Halaman Selamat Datang.
+   - Sebaliknya, ketika tab/aplikasi benar-benar **ditutup** (yang otomatis menghapus `sessionStorage`), **berpindah tab > 2 menit**, atau pengguna menekan **Logout**, gerbang 3 lapis langsung mengunci dan memulai dari halaman publik yang sesuai.
+
+### Identitas Visual, Ergonomi & Kelancaran Gerak
+- **Palet Warna (60-30-10)**: Mempertahankan putih gading/krem hangat (`#FAF7F0`), kertas sepia (`#F3EDE0`), dan hijau-hitam gelap (`#071B12`) sebagai 60% kanvas; kartu bersih dengan garis batas halus sebagai 30% struktur; serta hijau zamrud tua (`#166554` / `#0D3222`) dan mint/emas halus (`#2EAF90`) sebagai 10% aksen.
+- **Tipografi**: Mempertahankan pasangan **Amiri** (logo & judul editorial) + **Plus Jakarta Sans** (antarmuka & metadata) dengan angka tabular (`tabular-nums`).
+- **Kinerja Animasi Mobile ($\le 150\text{ms}$, Bebas Layout Reflow)**:
+  - Menonaktifkan efek *tilt* mouse 3D, listener `pointermove` global, dan animasi riak CSS yang memicu *synchronous layout reflow* (`offsetWidth` / `getBoundingClientRect`) pada perangkat layar sentuh (`pointer: coarse` / `< 768px`).
+  - Membatasi transisi komponen mobile hanya pada properti kompositor GPU (`transform` dan `opacity`) dengan kurva lembut `cubic-bezier(0.22, 1, 0.36, 1)` berdurasi singkat `120–160ms`, menghapus sticky `:hover` lift di layar sentuh, dan menghilangkan jeda gulir halus paksa saat berpindah menu.
 
 ---
 
 ## 3. Keputusan Produk & Trade-Off Utama
 
-- **Keputusan 1: Tauri v2 Mobile (Satu Inti Rust dengan Desktop) vs Capacitor**
-  - *Pendekatan Terpilih*: Memperluas proyek Tauri v2 yang sudah ada agar membangun **Desktop (Windows/macOS/Linux)** sekaligus **Android (`.apk`)** dari satu inti Rust.
-  - *Alasan*: 7 command Rust Brankas PDF Terenkripsi AES-256-GCM (`AppLocalData`), validasi anti path-traversal, dan handler deep-link `maktabah://auth-callback` langsung dapat dipakai ulang di Android tanpa menulis ulang plugin Java/Kotlin dari nol.
-  - *Alternatif yang Ditinggalkan*: Capacitor memerlukan proyek Android terpisah dengan konfigurasi Gradle/plugin JS terpisah dan pemeliharaan dua jembatan native berbeda.
+- **Keputusan 1: Memperbaiki Sinkronisasi Stack Tombol Back vs Penutupan UI Secara Deterministik**
+  - *Pendekatan Terpilih*: Membedakan secara eksplisit antara penutupan layer lewat tombol UI `(X)` / klik hasil pencarian (yang melakukan *cleanup* state React + membersihkan entri history miliknya sendiri) dengan penekanan tombol *Back* Android fisik. Ketika `useMobileBackHandler` memanggil `window.history.back()` sebagai pembersih entri history akibat penutupan UI, event `popstate` asinkron pasangannya **dilewati/diredam oleh token identitas layer** sehingga tidak merembet menutup `PdfReaderModal` di bawahnya.
+  - *Mengapa*: Bug keluar buku terjadi karena `unregister(layerId)` berjalan sinkron saat unmount laci, lalu `window.history.back()` memicu `popstate` asinkron satu tick setelahnya dan menghantam layer induk (`PdfReaderModal`). Solusi token deterministik ini menuntaskan masalah untuk seluruh modal bersarang (`ReaderNavigationDrawer`, `CitationModal`, `BookDetailModal`) sekaligus.
+  - *Alternatif yang Ditinggalkan*: Mematikan hook Back Android di laci navigasi (buruk karena tombol Back fisik HP akan langsung menutup seluruh buku saat laci sedang dibuka).
 
-- **Keputusan 2: Penyimpanan Internal Privat Aplikasi Android (`AppLocalData`)**
-  - *Pendekatan Terpilih*: Menyimpan berkas `.mkb` terenkripsi dan kunci AES-256-GCM di direktori internal privat aplikasi Android.
-  - *Alasan*: Tidak memerlukan permintaan izin penyimpanan eksternal yang ketat di Android 13–15, tidak terlihat di galeri/File Manager publik, dan otomatis bersih saat aplikasi di-uninstall atau pengguna melakukan Logout manual.
-  - *Alternatif yang Ditinggalkan*: Folder `Downloads` / penyimpanan publik berisiko membocorkan naskah privat di luar kendali aplikasi.
+- **Keputusan 2: Mengandalkan Siklus Hidup Alami `sessionStorage` untuk Refresh vs Tutup Aplikasi**
+  - *Pendekatan Terpilih*: Berhenti menghapus penanda sesi tab aktif di event `beforeunload` / `pagehide`, karena event tersebut juga terpanggil saat **refresh halaman biasa**. Di web modern dan Android WebView, `sessionStorage` secara alami **bertahan saat refresh tab yang sama** dan **otomatis terhapus saat tab/jendela/aplikasi ditutup** — dikombinasikan dengan timer latar `2 menit` (`visibilitychange`) dan penjaga sesi perangkat tunggal di database.
+  - *Mengapa*: Menjaga keamanan agar menutup browser/aplikasi dan idle > 2 menit tetap wajib login ulang, sekaligus menghilangkan pemicu palsu yang menyebabkan kedipan ke halaman Login saat pengguna hanya menekan refresh.
+  - *Alternatif yang Ditinggalkan*: Mempertahankan `beforeunload` dengan pengecualian logo Arab saja (membuat refresh bawaan browser atau pull-to-refresh WebView selalu memutus sesi dan berkedip ke Login).
 
-- **Keputusan 3: Mode Baca Default 1 Halaman (`single`) di Smartphone + Immersive Tap**
-  - *Pendekatan Terpilih*: Pada layar `< 768px`, pembaca PDF otomatis menggunakan mode 1 halaman dengan gestur swipe kiri/kanan dan toggle toolbar saat mengetuk tengah layar, sementara tablet/desktop tetap mempertahankan Flipbook 2 halaman.
-  - *Alasan*: Spread 2 halaman di layar HP sempit membuat teks terlalu kecil dan memaksa zoom terus-menerus; mode 1 halaman jauh lebih nyaman dibaca sekaligus lebih hemat RAM WebView Android.
+- **Keputusan 3: Memisahkan Interaksi Efek 3D Desktop (`pointer: fine`) vs Mobile (`pointer: coarse`)**
+  - *Pendekatan Terpilih*: Efek *pointer spotlight*, pengukuran koordinat sentuh paksa, dan transisi `box-shadow`/`filter` berat hanya aktif pada perangkat desktop dengan hover presisi, sementara perangkat mobile menggunakan umpan balik tekan cepat berbasis `transform: scale3d(...)` + `opacity` berakselerasi GPU.
+  - *Mengapa*: WebView Android dan browser HP mengalami *frame drop* saat setiap ketukan memaksa penghitungan ulang layout (`offsetWidth`) dan animasi *paint* ulang bayangan/gradient di banyak kartu sekaligus.
 
-- **Keputusan 4: Kuota Default Brankas Mobile `500 MB` (Tetap Dapat Diubah Hingga `5 GB`)**
-  - *Pendekatan Terpilih*: Pada perangkat Android/mobile baru, default kuota Brankas Lokal ditetapkan `500 MB` (bukan `1 GB` seperti Desktop), tetap dapat diubah bebas oleh pemustaka di Pengaturan (`500 MB / 1 GB / 2 GB / 5 GB`) dengan pembersihan LRU otomatis.
-  - *Alasan*: Ruang penyimpanan internal HP cenderung lebih terbatas dibanding laptop; default `500 MB` cukup menampung puluhan buku terenkripsi tanpa membuat penyimpanan HP cepat penuh.
-
-- **Keputusan 5: Workflow GitHub Actions Terpisah untuk Android APK**
-  - *Pendekatan Terpilih*: Memisahkan workflow build **Android APK** dari workflow **Desktop Installers**.
-  - *Alasan*: Build Android membutuhkan Android SDK, NDK, Java JDK 17, dan Rust Android targets (`aarch64-linux-android`, `armv7-linux-androideabi`). Pemisahan ini membuat build Desktop tetap cepat (~10 menit) dan memungkinkan rilis atau perbaikan Android secara independen kapan saja (tetap 100% gratis di kuota GitHub Actions).
+- **Keputusan 4: Penyaluran Pemulihan Kata Sandi Lintas PKCE & Implicit Flow**
+  - *Pendekatan Terpilih*: Menandai intent pemulihan secara eksplisit pada URL callback (`redirectTo` dengan parameter recovery + fallback penanda recovery sementara di storage lokal saat permintaan reset dikirim) sekaligus mengenali `PASSWORD_RECOVERY` pada `onAuthStateChange` maupun callback `code` / `token_hash` / deep-link native agar `isRecoveryMode` selalu aktif sebelum rute dashboard sempat merender.
+  - *Mengapa*: Supabase PKCE kadang mengarahkan balik dengan `?code=...` atau menukar sesi terlebih dahulu sebelum event terpisah selesai diproses; penandaan eksplisit menjamin Form Perbaikan Kata Sandi selalu tampil dengan benar dan pesan error tautan kedaluwarsa tersampaikan jelas.
 
 ---
 
 ## 4. Arsitektur Teknis & Strategi Data *(Referensi Teknis)*
 
-### Diagram Arsitektur Hybrid 3-Platform (Web + Desktop + Android)
+### Diagram Alur Komponen, Sesi & Penanganan Layer v3.0
 
 ```
 ┌────────────────────────────────────────────────────────────────────────────┐
-│                   ONE REACT + TYPESCRIPT + TAILWIND UI                     │
-│  ┌─────────────────────┐  ┌─────────────────────┐  ┌────────────────────┐  │
-│  │ MemberShell Mobile  │  │  PdfReaderModal     │  │ Settings & Vault   │  │
-│  │ • Bottom Tab Bar    │  │  • Default 1-Page   │  │ • Quota 500MB–5GB  │  │
-│  │ • Android Back Hook │  │  • Swipe & Pinch    │  │ • Platform Badge   │  │
-│  │ • Offline Catalog   │  │  • Immersive Toggle │  │ • Sync Queue Panel │  │
-│  └──────────┬──────────┘  └──────────┬──────────┘  └─────────┬──────────┘  │
-└─────────────┼────────────────────────┼───────────────────────┼─────────────┘
-              └────────────────────────┼───────────────────────┘
-                                       ▼
-              ┌────────────────────────────────────────────────┐
-              │       Platform Bridge & Encrypted Vault        │
-              │  • Runtime Detect: Android / Desktop / Web     │
-              │  • AES-256-GCM Encrypt & Decrypt in RAM        │
-              │  • LRU Quota Manager & 7-Day Grace Window      │
-              │  • Offline Sync Queue (Progress/Session/Mark)  │
-              └──────────┬─────────────────────────┬───────────┘
-                         │                         │
-         ┌───────────────▼──────────────┐   ┌──────▼────────────────────────┐
-         │   Tauri v2 Native Core       │   │   Web Browser (Vercel PWA)    │
-         │   (Desktop & Android APK)    │   │   • IndexedDB Encrypted Store │
-         │   • Rust Vault Commands      │   │   • Service Worker Shell      │
-         │   • Android AppLocalData FS  │   └──────────────┬────────────────┘
-         │   • Deep-Link Intent Filter  │                  │
-         │     (maktabah://auth-callback│                  │
-         └───────────────┬──────────────┘                  │
-                         └────────────────┬────────────────┘
-                                          ▼
-              ┌────────────────────────────────────────────────┐
-              │           SUPABASE (SINGLE BACKEND)            │
-              │  • Auth + RLS + Single-Device Session Guard    │
-              │  • PostgreSQL (books, my_library, bookmarks,   │
-              │    reading_sessions, profiles, ddc, activity)  │
-              │  • 3 Private Buckets (ebooks-private, covers,  │
-              │    avatars) — Accessed via Short Signed URLs   │
-              └────────────────────────────────────────────────┘
+│                        AUTH & REFRESH LIFECYCLE                            │
+│                                                                            │
+│  [Page Load / Refresh] ──► AuthContext (checkingSession Splash, NO blink)  │
+│         │                                                                  │
+│         ├──► Recovery Signal? (?type=recovery / PASSWORD_RECOVERY / Link)  │
+│         │         └──► AuthCardLayout ──► ResetPasswordForm (New Pass)     │
+│         │                                                                  │
+│         ├──► Valid Tab Session (sessionStorage alive & idle < 2m & Valid)? │
+│         │         └──► Stay Smoothly in MemberShell / LibrarianShell       │
+│         │                                                                  │
+│         └──► Tab Closed / Idle >= 2m / Explicit Logout?                    │
+│                   └──► 3-Layer Auth Gate ──► Welcome / Login Screen        │
+└───────────────────────────────────────┬────────────────────────────────────┘
+                                        │ Authenticated Session
+              ┌─────────────────────────┴──────────────────────────┐
+              ▼                                                    ▼
+┌───────────────────────────────────────────┐  ┌─────────────────────────────┐
+│        MEMBER MOBILE SHELL (< 768px)      │  │   LIBRARIAN MOBILE SHELL    │
+│  • Header: Logo [Kiri] | ♥ + Siklus Tema  │  │  • Header: Logo | Tema      │
+│  • Bottom 5 Tabs: Home, Discover, Topics, │  │    (Tanpa Hamburger)        │
+│    Library, Settings (ID/EN Synced)       │  │  • Bottom 5 Tabs:           │
+│  • Category Shelf: Flex 100dvh Viewport   │  │    Beranda, Buku, Kategori, │
+│    Proportional Height (No Blank Gap)     │  │    Anggota, Pengaturan      │
+│  • SettingsView: Profil + Bahasa + Logout │  │  • DashboardOverview:       │
+└───────────────────┬───────────────────────┘  │    Kartu Pintasan DDC & Log │
+                    │ Buka Buku PDF            │  • SettingsView: + Logout   │
+                    ▼                          └─────────────────────────────┘
+┌────────────────────────────────────────────────────────────────────────────┐
+│              PDF READER & ANDROID BACK STACK CONTROLLER                    │
+│                                                                            │
+│  Stack Layer [Prioritas 30]: PdfReaderModal                                │
+│  Stack Layer [Prioritas 40]: ReaderNavigationDrawer (TOC / Search / Mark)  │
+│                                                                            │
+│  • Klik (X) atau Hasil Pencarian Kata ──► Tutup Drawer [40] secara UI      │
+│       └──► Programmatic history.back() dibubuhi suppression token          │
+│       └──► Event popstate TIDAK menutup PdfReaderModal [30] ──► Lompat Hal │
+│  • Tombol Back Fisik Android ──► Pop Top Layer [40] dulu, baru [30]        │
+└────────────────────────────────────────────────────────────────────────────┘
 ```
 
-### Model Data & State Mobile
-- **Deteksi Platform & Identitas Runtime**:
-  - Memperluas tipe runtime menjadi tiga status jelas: `android_tauri`, `desktop_tauri`, dan `web`, sehingga UI Pengaturan, kuota default brankas (`500 MB` di Android vs `1 GB` di Desktop/Web), dan perilaku navigasi otomatis menyesuaikan perangkat tanpa konfigurasi manual pengguna.
-- **State Navigasi & History Stack Mobile**:
-  - Setiap modal/layer aktif (`PdfReaderModal`, `BookDetailModal`, `ReaderNavigationDrawer`, `CitationModal`, `MemberCardModal`, mobile drawer) terdaftar pada penangan *history/back stack* terpusat sehingga tombol Back Android selalu menutup lapisan paling atas terlebih dahulu.
-- **Siklus Keamanan Brankas di Android**:
-  - Sama ketat dengan Desktop: Auto-Lock 2 menit mempertahankan berkas terenkripsi di `AppLocalData` agar tidak mengunduh ulang; Logout manual, ganti akun, atau deteksi penyusupan perangkat langsung memanggil command Rust untuk memusnahkan seluruh berkas `.mkb`, manifest, antrean offline, dan kunci AES-256-GCM.
+### Model Data & State Kunci yang Diperbarui
+- **State Pemulihan Kata Sandi (`AuthContext`)**:
+  - Mendeteksi secara konsisten mode recovery dari tiga jalur: parameter URL (`type=recovery`), event resmi Supabase `PASSWORD_RECOVERY`, serta deep-link `maktabah://auth-callback`. Memastikan `isRecoveryMode` tidak tertimpa oleh event `SIGNED_IN` atau pengecekan tab tertutup, sehingga `ResetPasswordForm` tampil utuh sampai pembaruan sandi berhasil atau pengguna membatalkan secara eksplisit.
+- **State Kontinuitas Refresh (`AuthContext` & `App`)**:
+  - Menghilangkan penghapusan paksa penanda sesi tab pada `beforeunload`/`pagehide` agar refresh F5/pull-to-refresh tidak dianggap keluar aplikasi.
+  - Selama `isLoading === true`, gerbang awal menampilkan layar pemeriksa sesi yang tenang (`checkingSession`) dan mempertahankan kondisi transisi tanpa merender rute publik `Welcome`/`Login` secara prematur.
+- **Tumpukan Navigasi Mobile (`MobileBackStack` & `useMobileBackHandler`)**:
+  - Menambah mekanisme *suppression token* (penghitung/ID penutupan terprogram) setiap kali layer ditutup lewat tombol antarmuka `(X)` atau aksi internal (seperti memilih halaman dari hasil pencarian kata atau daftar isi), agar `window.history.back()` yang menyertainya hanya menyelaraskan riwayat URL browser dan tidak memicu penutupan layer di bawahnya (`PdfReaderModal`).
+- **Kamus & State Bahasa (`LanguageContext` + `translations`)**:
+  - Menyeragamkan seluruh string UI baru dan lama (header mobile, tombol siklus tema *Terang/Sepia/Gelap*, bilah navigasi bawah Pemustaka & Pustakawan termasuk `Pengaturan`/`Settings`, pintasan `DDC` & `Aktivitas` di Beranda Pustakawan, tombol `Logout` di `SettingsView`, kontrol laci `PdfReaderModal`, serta label form `Auth` dan modal manajemen) agar 100% mengikuti perubahan bahasa `id` dan `en` secara instan.
 
-### Pemetaan Interaksi Komponen & State
-- **Bottom Tab Bar (`MemberShell` Mobile `< 1024px`)**:
-  - Mengubah `activeMenu` secara instan (`dashboard`, `discover`, `categories`, `library`, `settings`), otomatis menggulir konten ke atas, menyisakan ruang aman bawah (`pb-20` + safe-area) agar kartu terakhir tidak pernah tertutup tab bar, serta menampilkan lencana jumlah buku tersimpan/offline secara tenang tanpa dot berkedip dekoratif.
-- **PDF Reader Mobile (`PdfReaderModal`)**:
-  - Mendeteksi viewport mobile saat mount dan memilih `viewMode = 'single'` secara otomatis.
-  - Gestur *touch swipe* horizontal (ambang jarak + sudut dominan horizontal, nonaktif saat `textZoom > 1` agar *panning* saat zoom tetap mulus) langsung memicu pindah halaman berikutnya/sebelumnya.
-  - Tap ringan pada area baca men-toggle visibilitas bar kontrol atas/bawah (*immersive mode*) dengan transisi cepat ($\le 200\text{ms}$).
-- **Pipeline Build Android APK Gratis (GitHub Actions)**:
-  - Menyiapkan workflow khusus **Build Android APK (Tauri v2 Mobile)** (`workflow_dispatch` dan tag `android-v*`) yang secara otomatis:
-    1. Menyiapkan Node.js 22, Java JDK 17, Android SDK & NDK, serta target Rust Android (`aarch64-linux-android` & `armv7-linux-androideabi`).
-    2. Menginstal dependensi frontend (`--legacy-peer-deps`) dan `@tauri-apps/cli@^2`.
-    3. Menjalankan inisialisasi Android Tauri (`npx tauri android init --ci`), menanamkan ikon resmi Maktabah Elektronik, dan memastikan `intent-filter` deep-link `maktabah://auth-callback` terpasang.
-    4. Mem-build APK rilis (`npx tauri android build --apk`) dengan dukungan signing keystore opsional dari GitHub Secrets (`ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`) atau fallback APK siap pasang bila keystore belum diisi.
-    5. Mengunggah file `.apk` final ke **GitHub Releases (Draft)** untuk langsung diunduh ke HP Android secara gratis.
-
-### Ringkasan Rencana Verifikasi
-- **Otomatis (Lokal)**: Build produksi Vite (`compile_applet`), pemeriksaan tipe TypeScript (`lint_applet`), dan seluruh unit test (`npm test`) termasuk pengujian baru untuk deteksi platform `android_tauri`, kuota default mobile `500 MB`, logika gestur swipe pembaca mobile, serta penangan prioritas tombol Back.
-- **CI & Perangkat Nyata (Setelah Push ke GitHub)**: Eksekusi workflow **Build Android APK (Tauri v2 Mobile)** di GitHub Actions dan pengujian pemasangan file `.apk` langsung di HP Android (login, Simpan Offline, baca 1 halaman + swipe saat Airplane Mode, bookmark offline, lalu sinkronisasi ulang saat online).
+### Pemetaan Interaksi Komponen & Verifikasi
+- **Interaksi Header & Tab Bawah Mobile (`MemberShell`, `LibrarianShell`, `SettingsView`)**:
+  - Ketuk ikon Hati di header mobile Pemustaka langsung mengarahkan ke tampilan `Favourites`.
+  - Ketuk tombol siklus tema di header mobile menggilir `light` → `brown` (Sepia) → `dark` → `light` dan menyimpan preferensi ke `ThemeContext`.
+  - Ketuk tab ke-5 Pustakawan (`Pengaturan`/`Settings`) langsung membuka `SettingsView` dengan tombol **Keluar / Logout** yang mudah dijangkau.
+  - Ketuk kartu pintasan **DDC** atau **Aktivitas** pada Beranda Pustakawan langsung mengarahkan ke masing-masing modul tanpa perlu drawer samping.
+- **Interaksi Rak Kategori Mobile (`MemberShell` + `Category3DShelfStack`)**:
+  - Menggunakan tata letak flex vertikal (`flex-1 min-h-0`) dengan tinggi rak responsif berbasis `dvh` dan ruang aman bawah agar rak kategori memenuhi layar HP secara proporsional di seluruh ukuran perangkat.
+- **Rencana Pengujian & Verifikasi**:
+  - Pengujian unit terotomatisasi mencakup skenario `useMobileBackHandler` (menutup laci via UI `(X)` maupun klik hasil pencarian tetap mempertahankan `PdfReaderModal`, sedangkan `popstate` fisik hanya menutup lapisan teratas), kelengkapan pasangan kunci kamus `id` & `en` di `translations`, serta logika alur refresh vs timeout/tutup tab di sesi autentikasi.
+  - Verifikasi build produksi Vite (`compile_applet`), pemeriksaan TypeScript (`lint_applet`), seluruh unit test (`npm test`), serta pemeriksaan langsung di antarmuka dev browser pada viewport mobile (360×640, 390×844, 430×932) dan desktop.

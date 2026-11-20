@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   detectPlatformKind,
+  getPasswordResetRedirectUrl,
   getPlatformDisplayLabel,
   isMobileViewport
 } from './platform/runtime';
@@ -17,6 +18,7 @@ import {
   resolveMobileSwipeAction
 } from './reader-helpers';
 import { MobileBackStack } from './mobileBackStack';
+import { createMobileBackCoordinator } from '../hooks/useMobileBackHandler';
 
 test('detectPlatformKind membedakan Android Tauri, Desktop Tauri, dan Web Browser secara akurat', () => {
   const androidUa =
@@ -207,4 +209,84 @@ test('MobileBackStack menggunakan urutan LIFO saat dua lapisan memiliki priorita
   assert.equal(stack.handleBack(), true);
   assert.equal(stack.handleBack(), true);
   assert.deepEqual(closed, ['modal-b', 'modal-a']);
+});
+
+test('createMobileBackCoordinator mencegah popstate drawer menutup pdf-reader di bawahnya', () => {
+  const stack = new MobileBackStack();
+  const coordinator = createMobileBackCoordinator(stack);
+  const closed: string[] = [];
+  let historyBackCalls = 0;
+
+  stack.register('pdf-reader', 30, () => closed.push('pdf-reader'));
+  stack.register('reader-nav-drawer', 40, () => closed.push('reader-nav-drawer'));
+
+  // Simulasikan penutupan drawer lewat tombol (X) atau klik hasil pencarian kata:
+  // layer teratas di-unregister, lalu programmatic history.back() dipanggil.
+  stack.unregister('reader-nav-drawer');
+  coordinator.scheduleProgrammaticBack(
+    'drawer-layer-id',
+    () => {
+      historyBackCalls += 1;
+    },
+    'drawer-layer-id'
+  );
+
+  assert.equal(historyBackCalls, 1);
+  assert.equal(coordinator.getPendingProgrammaticBackCount(), 1);
+
+  // Event popstate asinkron dari history.back() harus diserap dan TIDAK menutup pdf-reader
+  assert.equal(coordinator.handlePopState(), false);
+  assert.equal(coordinator.getPendingProgrammaticBackCount(), 0);
+  assert.equal(closed.length, 0);
+
+  // Saat pengguna menekan tombol Back hardware berikutnya, pdf-reader baru ikut tertutup
+  assert.equal(coordinator.handlePopState(), true);
+  assert.deepEqual([...closed], ['pdf-reader']);
+
+  // Layer ID yang tidak cocok tidak boleh memicu backFn atau menelan popstate berikutnya
+  stack.register('book-detail', 25, () => closed.push('book-detail'));
+  coordinator.scheduleProgrammaticBack(
+    'drawer-layer-id',
+    () => {
+      historyBackCalls += 1;
+    },
+    'other-layer-id'
+  );
+  assert.equal(historyBackCalls, 1);
+  assert.equal(coordinator.getPendingProgrammaticBackCount(), 0);
+  assert.equal(coordinator.handlePopState(), true);
+  assert.deepEqual([...closed], ['pdf-reader', 'book-detail']);
+
+  coordinator.reset();
+});
+
+test('getPasswordResetRedirectUrl mengembalikan URL pemulihan kata sandi yang sesuai platform', () => {
+  // Di lingkungan SSR/Node tanpa window -> aman mengembalikan string kosong
+  assert.equal(getPasswordResetRedirectUrl(), '');
+
+  const originalWindow = (globalThis as Record<string, unknown>).window;
+  try {
+    (globalThis as Record<string, unknown>).window = {
+      location: { origin: 'https://maktabah.vercel.app' }
+    };
+    assert.equal(
+      getPasswordResetRedirectUrl(),
+      'https://maktabah.vercel.app/?type=recovery'
+    );
+
+    (globalThis as Record<string, unknown>).window = {
+      __TAURI_INTERNALS__: { invoke: async () => undefined },
+      location: { origin: 'http://localhost:3000' }
+    };
+    assert.equal(
+      getPasswordResetRedirectUrl(),
+      'maktabah://auth-callback?type=recovery'
+    );
+  } finally {
+    if (originalWindow === undefined) {
+      delete (globalThis as Record<string, unknown>).window;
+    } else {
+      (globalThis as Record<string, unknown>).window = originalWindow;
+    }
+  }
 });

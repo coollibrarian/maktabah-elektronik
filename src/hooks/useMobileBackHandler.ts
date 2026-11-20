@@ -1,16 +1,69 @@
 import { useEffect, useId, useRef } from 'react';
-import { sharedMobileBackStack } from '../lib/mobileBackStack';
+import { MobileBackStack, sharedMobileBackStack } from '../lib/mobileBackStack';
 
 const HISTORY_MARKER_KEY = '__maktabahBackLayerId';
+
+export interface MobileBackCoordinator {
+  handlePopState: () => boolean;
+  scheduleProgrammaticBack: (layerId: string, backFn: () => void, currentHistoryLayerId?: unknown) => void;
+  getPendingProgrammaticBackCount: () => number;
+  reset: () => void;
+}
+
+export function createMobileBackCoordinator(
+  stack: MobileBackStack = sharedMobileBackStack
+): MobileBackCoordinator {
+  let pendingProgrammaticBackCount = 0;
+  const pendingTimers: Array<ReturnType<typeof setTimeout>> = [];
+
+  const clearOldestTimer = () => {
+    const timer = pendingTimers.shift();
+    if (timer !== undefined) {
+      clearTimeout(timer);
+    }
+  };
+
+  return {
+    handlePopState: () => {
+      if (pendingProgrammaticBackCount > 0) {
+        pendingProgrammaticBackCount = Math.max(0, pendingProgrammaticBackCount - 1);
+        clearOldestTimer();
+        return false;
+      }
+      if (stack.size() > 0) {
+        return stack.handleBack();
+      }
+      return false;
+    },
+    scheduleProgrammaticBack: (layerId, backFn, currentHistoryLayerId) => {
+      if (currentHistoryLayerId !== layerId) return;
+      pendingProgrammaticBackCount += 1;
+      const timer = setTimeout(() => {
+        pendingProgrammaticBackCount = Math.max(0, pendingProgrammaticBackCount - 1);
+        const idx = pendingTimers.indexOf(timer);
+        if (idx !== -1) pendingTimers.splice(idx, 1);
+      }, 300);
+      pendingTimers.push(timer);
+      backFn();
+    },
+    getPendingProgrammaticBackCount: () => pendingProgrammaticBackCount,
+    reset: () => {
+      pendingProgrammaticBackCount = 0;
+      while (pendingTimers.length > 0) {
+        clearOldestTimer();
+      }
+    }
+  };
+}
+
+const defaultBackCoordinator = createMobileBackCoordinator(sharedMobileBackStack);
 let popstateBound = false;
 
 function ensurePopstateListener(): void {
   if (popstateBound || typeof window === 'undefined') return;
   popstateBound = true;
   window.addEventListener('popstate', () => {
-    if (sharedMobileBackStack.size() > 0) {
-      sharedMobileBackStack.handleBack();
-    }
+    defaultBackCoordinator.handlePopState();
   });
 }
 
@@ -59,9 +112,11 @@ export function useMobileBackHandler(
       sharedMobileBackStack.unregister(layerId);
       if (!closedViaPopstate) {
         try {
-          if (window.history.state?.[HISTORY_MARKER_KEY] === layerId) {
-            window.history.back();
-          }
+          defaultBackCoordinator.scheduleProgrammaticBack(
+            layerId,
+            () => window.history.back(),
+            window.history.state?.[HISTORY_MARKER_KEY]
+          );
         } catch {
           // Abaikan error history saat unmount
         }

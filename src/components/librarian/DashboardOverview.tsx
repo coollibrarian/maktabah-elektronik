@@ -48,7 +48,11 @@ function Kpi3DCard({ onClick, children }: Kpi3DCardProps) {
   const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
     const el = cardRef.current;
     if (!el) return;
-    if (typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+    if (
+      typeof window !== 'undefined' &&
+      (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ||
+        window.matchMedia?.('(hover: none), (pointer: coarse)').matches)
+    ) {
       return;
     }
     const rect = el.getBoundingClientRect();
@@ -505,6 +509,47 @@ export function DashboardOverview({ onNavigateToTab }: DashboardOverviewProps) {
             {ddcStats.verified} {t('success')}
           </p>
         </Kpi3DCard>
+      </div>
+
+      {/* Kartu Pintasan Cepat Mobile & Tablet (< 1024px) menuju DDC Management & Activity History */}
+      <div className="lg:hidden grid grid-cols-2 gap-2 shrink-0" data-testid="librarian-mobile-shortcuts">
+        <button
+          type="button"
+          onClick={() => onNavigateToTab('ddc')}
+          className="p-3 rounded-2xl bg-[#0D3222] text-white border border-[#2EAF90]/35 flex items-center justify-between gap-2 text-left cursor-pointer"
+        >
+          <div className="min-w-0">
+            <div className="flex items-center gap-1.5 text-[#2EAF90] text-[11px] font-bold">
+              <Binary className="w-3.5 h-3.5 shrink-0" />
+              <span className="truncate">{isIndonesian ? 'Kelola DDC' : 'DDC Management'}</span>
+            </div>
+            <p className="text-[10px] text-gray-300 mt-0.5 truncate">
+              {isIndonesian
+                ? `${ddcStats.verified} terverifikasi • ${ddcStats.unverified} menunggu`
+                : `${ddcStats.verified} verified • ${ddcStats.unverified} pending`}
+            </p>
+          </div>
+          <ArrowUpRight className="w-4 h-4 text-[#2EAF90] shrink-0" />
+        </button>
+
+        <button
+          type="button"
+          onClick={() => onNavigateToTab('activity')}
+          className="p-3 rounded-2xl bg-white text-[#0D3222] border border-[#2EAF90]/30 flex items-center justify-between gap-2 text-left cursor-pointer"
+        >
+          <div className="min-w-0">
+            <div className="flex items-center gap-1.5 text-[#166554] text-[11px] font-bold">
+              <Activity className="w-3.5 h-3.5 shrink-0 text-[#2EAF90]" />
+              <span className="truncate">{isIndonesian ? 'Riwayat Aktivitas' : 'Activity History'}</span>
+            </div>
+            <p className="text-[10px] text-[#2E5244] mt-0.5 truncate">
+              {isIndonesian
+                ? `${recentActivities.length} catatan terbaru`
+                : `${recentActivities.length} recent records`}
+            </p>
+          </div>
+          <ArrowUpRight className="w-4 h-4 text-[#166554] shrink-0" />
+        </button>
       </div>
 
       {/* Segmented Panel Switcher untuk Mobile & Tablet (< 1024px) */}

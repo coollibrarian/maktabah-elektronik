@@ -81,10 +81,16 @@
   }
 
   html {
-    scroll-behavior: smooth;
+    scroll-behavior: auto;
     overflow-x: clip;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+  }
+
+  @media (prefers-reduced-motion: no-preference) and (hover: hover) and (pointer: fine) {
+    html {
+      scroll-behavior: smooth;
+    }
   }
 
   body {
@@ -404,17 +410,24 @@
 }
 
 @layer components {
-  /* 1. Dasar Ergonomi & Transisi 3D untuk Semua Button */
+  /* 1. Dasar Ergonomi & Transisi untuk Semua Button */
   :where(button:not([data-no-3d="true"])) {
     touch-action: manipulation;
     -webkit-tap-highlight-color: transparent;
-    transition-property: transform, scale, box-shadow, background-color, border-color, color, opacity, filter;
-    transition-duration: 165ms;
+    transition-property: transform, opacity, background-color, border-color, color;
+    transition-duration: 130ms;
     transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
   }
 
   :where(button:not(.fixed):not(.absolute):not(.sticky):not([data-no-3d="true"])) {
     position: relative;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    :where(button:not([data-no-3d="true"])) {
+      transition-property: transform, scale, box-shadow, background-color, border-color, color, opacity, filter;
+      transition-duration: 165ms;
+    }
   }
 
   /* 1a. Logo Maktabah Transparan: Efek 3D Drop-Shadow & Press Scale Tanpa Kotak */
@@ -423,10 +436,12 @@
     background-color: transparent !important;
     border-color: transparent !important;
   }
-  :where(button[aria-label="مَكْتَبَةٌ إِلِكْتُرُونِيَّةٌ"]:hover),
-  :where(button[aria-label="مَكْتَبَةٌ إِلِكْتُرُونِيَّةٌ"][data-ui-hover="true"]) {
-    scale: 1.035;
-    filter: drop-shadow(0 8px 16px rgba(13, 50, 34, 0.28)) brightness(1.03);
+  @media (hover: hover) and (pointer: fine) {
+    :where(button[aria-label="مَكْتَبَةٌ إِلِكْتُرُونِيَّةٌ"]:hover),
+    :where(button[aria-label="مَكْتَبَةٌ إِلِكْتُرُونِيَّةٌ"][data-ui-hover="true"]) {
+      scale: 1.035;
+      filter: drop-shadow(0 8px 16px rgba(13, 50, 34, 0.28)) brightness(1.03);
+    }
   }
   :where(button[aria-label="مَكْتَبَةٌ إِلِكْتُرُونِيَّةٌ"]:active),
   :where(button[aria-label="مَكْتَبَةٌ إِلِكْتُرُونِيَّةٌ"][data-ui-pressed="true"]) {
@@ -434,8 +449,10 @@
   }
 
   /* 1b. Tombol Posisi Absolut dengan Offset Translate (mis. Toggle Eye Password): Scale Saja Tanpa Menggeser Posisi */
-  :where(button[class*="translate-"]):not(:disabled):hover {
-    scale: 1.08;
+  @media (hover: hover) and (pointer: fine) {
+    :where(button[class*="translate-"]):not(:disabled):hover {
+      scale: 1.08;
+    }
   }
   :where(button[class*="translate-"]):not(:disabled):active,
   :where(button[class*="translate-"][data-ui-pressed="true"]):not(:disabled) {
@@ -461,37 +478,39 @@
       0 8px 16px -6px rgba(13, 50, 34, 0.34);
   }
 
-  :where(
-    button:not(:disabled):not([data-no-3d="true"]):not([aria-label="مَكْتَبَةٌ إِلِكْتُرُونِيَّةٌ"]):not([class*="translate-"])
-  ):is(
-    [class*="bg-[#166554]"]:not([class*="bg-[#166554]/"]),
-    [class*="bg-[#0D3222]"]:not([class*="bg-[#0D3222]/"]),
-    [class*="bg-[#2EAF90]"]:not([class*="bg-[#2EAF90]/"]),
-    [class*="bg-emerald-600"],
-    [class*="bg-emerald-700"],
-    [class*="bg-teal-600"],
-    [class*="bg-gradient-to-"]
-  ):hover {
-    transform: translateY(-1.5px);
-    filter: brightness(1.04);
-  }
+  @media (hover: hover) and (pointer: fine) {
+    :where(
+      button:not(:disabled):not([data-no-3d="true"]):not([aria-label="مَكْتَبَةٌ إِلِكْتُرُونِيَّةٌ"]):not([class*="translate-"])
+    ):is(
+      [class*="bg-[#166554]"]:not([class*="bg-[#166554]/"]),
+      [class*="bg-[#0D3222]"]:not([class*="bg-[#0D3222]/"]),
+      [class*="bg-[#2EAF90]"]:not([class*="bg-[#2EAF90]/"]),
+      [class*="bg-emerald-600"],
+      [class*="bg-emerald-700"],
+      [class*="bg-teal-600"],
+      [class*="bg-gradient-to-"]
+    ):hover {
+      transform: translateY(-1.5px);
+      filter: brightness(1.04);
+    }
 
-  :where(
-    button:not(:disabled):not([data-no-3d="true"]):not([aria-label="مَكْتَبَةٌ إِلِكْتُرُونِيَّةٌ"]):not([class*="translate-"]):not([class*="shadow-["])
-  ):is(
-    [class*="bg-[#166554]"]:not([class*="bg-[#166554]/"]),
-    [class*="bg-[#0D3222]"]:not([class*="bg-[#0D3222]/"]),
-    [class*="bg-[#2EAF90]"]:not([class*="bg-[#2EAF90]/"]),
-    [class*="bg-emerald-600"],
-    [class*="bg-emerald-700"],
-    [class*="bg-teal-600"],
-    [class*="bg-gradient-to-"]
-  ):hover {
-    box-shadow:
-      inset 0 1px 0 0 rgba(255, 255, 255, 0.36),
-      inset 0 -1px 0 0 rgba(0, 0, 0, 0.18),
-      0 4.5px 0 0 rgba(7, 29, 20, 0.56),
-      0 12px 22px -6px rgba(13, 50, 34, 0.42);
+    :where(
+      button:not(:disabled):not([data-no-3d="true"]):not([aria-label="مَكْتَبَةٌ إِلِكْتُرُونِيَّةٌ"]):not([class*="translate-"]):not([class*="shadow-["])
+    ):is(
+      [class*="bg-[#166554]"]:not([class*="bg-[#166554]/"]),
+      [class*="bg-[#0D3222]"]:not([class*="bg-[#0D3222]/"]),
+      [class*="bg-[#2EAF90]"]:not([class*="bg-[#2EAF90]/"]),
+      [class*="bg-emerald-600"],
+      [class*="bg-emerald-700"],
+      [class*="bg-teal-600"],
+      [class*="bg-gradient-to-"]
+    ):hover {
+      box-shadow:
+        inset 0 1px 0 0 rgba(255, 255, 255, 0.36),
+        inset 0 -1px 0 0 rgba(0, 0, 0, 0.18),
+        0 4.5px 0 0 rgba(7, 29, 20, 0.56),
+        0 12px 22px -6px rgba(13, 50, 34, 0.42);
+    }
   }
 
   :where(
@@ -505,24 +524,26 @@
     [class*="bg-teal-600"],
     [class*="bg-gradient-to-"]
   ):is(:active, [data-ui-pressed="true"]) {
-    transform: translateY(2px) scale(0.975);
+    transform: translate3d(0, 1.5px, 0) scale(0.975);
   }
 
-  :where(
-    button:not(:disabled):not([data-no-3d="true"]):not([aria-label="مَكْتَبَةٌ إِلِكْتُرُونِيَّةٌ"]):not([class*="translate-"]):not([class*="shadow-["])
-  ):is(
-    [class*="bg-[#166554]"]:not([class*="bg-[#166554]/"]),
-    [class*="bg-[#0D3222]"]:not([class*="bg-[#0D3222]/"]),
-    [class*="bg-[#2EAF90]"]:not([class*="bg-[#2EAF90]/"]),
-    [class*="bg-emerald-600"],
-    [class*="bg-emerald-700"],
-    [class*="bg-teal-600"],
-    [class*="bg-gradient-to-"]
-  ):is(:active, [data-ui-pressed="true"]) {
-    box-shadow:
-      inset 0 2px 4px 0 rgba(0, 0, 0, 0.22),
-      0 1px 0 0 rgba(7, 29, 20, 0.55),
-      0 3px 8px -3px rgba(13, 50, 34, 0.34);
+  @media (hover: hover) and (pointer: fine) {
+    :where(
+      button:not(:disabled):not([data-no-3d="true"]):not([aria-label="مَكْتَبَةٌ إِلِكْتُرُونِيَّةٌ"]):not([class*="translate-"]):not([class*="shadow-["])
+    ):is(
+      [class*="bg-[#166554]"]:not([class*="bg-[#166554]/"]),
+      [class*="bg-[#0D3222]"]:not([class*="bg-[#0D3222]/"]),
+      [class*="bg-[#2EAF90]"]:not([class*="bg-[#2EAF90]/"]),
+      [class*="bg-emerald-600"],
+      [class*="bg-emerald-700"],
+      [class*="bg-teal-600"],
+      [class*="bg-gradient-to-"]
+    ):is(:active, [data-ui-pressed="true"]) {
+      box-shadow:
+        inset 0 2px 4px 0 rgba(0, 0, 0, 0.22),
+        0 1px 0 0 rgba(7, 29, 20, 0.55),
+        0 3px 8px -3px rgba(13, 50, 34, 0.34);
+    }
   }
 
   /* 1d. Tombol Danger (Rose / Red) */
@@ -534,16 +555,18 @@
       0 3px 0 0 rgba(136, 19, 55, 0.52),
       0 8px 16px -6px rgba(190, 18, 60, 0.3);
   }
-  :where(
-    button:not(:disabled):not([data-no-3d="true"]):not([class*="translate-"])
-  ):is([class*="bg-rose-600"], [class*="bg-red-600"], [class*="bg-red-700"]):hover {
-    transform: translateY(-1.5px);
-    filter: brightness(1.04);
+  @media (hover: hover) and (pointer: fine) {
+    :where(
+      button:not(:disabled):not([data-no-3d="true"]):not([class*="translate-"])
+    ):is([class*="bg-rose-600"], [class*="bg-red-600"], [class*="bg-red-700"]):hover {
+      transform: translateY(-1.5px);
+      filter: brightness(1.04);
+    }
   }
   :where(
     button:not(:disabled):not([data-no-3d="true"]):not([class*="translate-"])
   ):is([class*="bg-rose-600"], [class*="bg-red-600"], [class*="bg-red-700"]):is(:active, [data-ui-pressed="true"]) {
-    transform: translateY(2px) scale(0.975);
+    transform: translate3d(0, 1.5px, 0) scale(0.975);
   }
 
   /* 1e. Tombol Surface / Cream / Outline (bg-white, bg-[#FAF7F0], border non-transparan; tidak untuk tombol solid atau hover-only) */
@@ -564,38 +587,40 @@
   ) {
     box-shadow: var(--ui-btn-light-shadow);
   }
-  :where(
-    button:not(:disabled):not([data-no-3d="true"]):not([aria-label="مَكْتَبَةٌ إِلِكْتُرُونِيَّةٌ"]):not([class*="translate-"]):not(.ui-btn-dark-3d)
-  ):is(
-    [class~="bg-white"],
-    [class~="bg-[#FAF7F0]"],
-    [class~="bg-gray-50"],
-    [class~="bg-gray-100"],
-    [class~="bg-stone-50"],
-    [class~="bg-stone-100"],
-    [class~="bg-emerald-50"],
-    [class~="bg-amber-50"],
-    [class~="bg-rose-50"],
-    [class~="bg-red-50"]
-  ):hover {
-    transform: translateY(-1.5px);
-  }
-  :where(
-    button:not(:disabled):not([data-no-3d="true"]):not([aria-label="مَكْتَبَةٌ إِلِكْتُرُونِيَّةٌ"]):not([class*="translate-"]):not([class*="shadow-["]):not(.ui-btn-dark-3d):not(.border-transparent)
-  ):is(
-    [class~="bg-white"],
-    [class~="bg-[#FAF7F0]"],
-    [class~="bg-gray-50"],
-    [class~="bg-gray-100"],
-    [class~="bg-stone-50"],
-    [class~="bg-stone-100"],
-    [class~="bg-emerald-50"],
-    [class~="bg-amber-50"],
-    [class~="bg-rose-50"],
-    [class~="bg-red-50"],
-    [class~="border"]:not([class*="bg-[#166554]"]):not([class*="bg-[#0D3222]"]):not([class*="bg-[#2EAF90]"]):not([class*="bg-emerald-6"]):not([class*="bg-emerald-7"]):not([class*="bg-teal-6"]):not([class*="bg-rose-6"]):not([class*="bg-red-6"]):not([class*="bg-red-7"]):not([class*="bg-gradient-to-"])
-  ):hover {
-    box-shadow: var(--ui-btn-light-shadow-hover);
+  @media (hover: hover) and (pointer: fine) {
+    :where(
+      button:not(:disabled):not([data-no-3d="true"]):not([aria-label="مَكْتَبَةٌ إِلِكْتُرُونِيَّةٌ"]):not([class*="translate-"]):not(.ui-btn-dark-3d)
+    ):is(
+      [class~="bg-white"],
+      [class~="bg-[#FAF7F0]"],
+      [class~="bg-gray-50"],
+      [class~="bg-gray-100"],
+      [class~="bg-stone-50"],
+      [class~="bg-stone-100"],
+      [class~="bg-emerald-50"],
+      [class~="bg-amber-50"],
+      [class~="bg-rose-50"],
+      [class~="bg-red-50"]
+    ):hover {
+      transform: translateY(-1.5px);
+    }
+    :where(
+      button:not(:disabled):not([data-no-3d="true"]):not([aria-label="مَكْتَبَةٌ إِلِكْتُرُونِيَّةٌ"]):not([class*="translate-"]):not([class*="shadow-["]):not(.ui-btn-dark-3d):not(.border-transparent)
+    ):is(
+      [class~="bg-white"],
+      [class~="bg-[#FAF7F0]"],
+      [class~="bg-gray-50"],
+      [class~="bg-gray-100"],
+      [class~="bg-stone-50"],
+      [class~="bg-stone-100"],
+      [class~="bg-emerald-50"],
+      [class~="bg-amber-50"],
+      [class~="bg-rose-50"],
+      [class~="bg-red-50"],
+      [class~="border"]:not([class*="bg-[#166554]"]):not([class*="bg-[#0D3222]"]):not([class*="bg-[#2EAF90]"]):not([class*="bg-emerald-6"]):not([class*="bg-emerald-7"]):not([class*="bg-teal-6"]):not([class*="bg-rose-6"]):not([class*="bg-red-6"]):not([class*="bg-red-7"]):not([class*="bg-gradient-to-"])
+    ):hover {
+      box-shadow: var(--ui-btn-light-shadow-hover);
+    }
   }
   :where(
     button:not(:disabled):not([data-no-3d="true"]):not([aria-label="مَكْتَبَةٌ إِلِكْتُرُونِيَّةٌ"]):not([class*="translate-"]):not(.ui-btn-dark-3d)
@@ -611,24 +636,26 @@
     [class~="bg-rose-50"],
     [class~="bg-red-50"]
   ):is(:active, [data-ui-pressed="true"]) {
-    transform: translateY(1.5px) scale(0.975);
+    transform: translate3d(0, 1.5px, 0) scale(0.975);
   }
-  :where(
-    button:not(:disabled):not([data-no-3d="true"]):not([aria-label="مَكْتَبَةٌ إِلِكْتُرُونِيَّةٌ"]):not([class*="translate-"]):not([class*="shadow-["]):not(.ui-btn-dark-3d):not(.border-transparent)
-  ):is(
-    [class~="bg-white"],
-    [class~="bg-[#FAF7F0]"],
-    [class~="bg-gray-50"],
-    [class~="bg-gray-100"],
-    [class~="bg-stone-50"],
-    [class~="bg-stone-100"],
-    [class~="bg-emerald-50"],
-    [class~="bg-amber-50"],
-    [class~="bg-rose-50"],
-    [class~="bg-red-50"],
-    [class~="border"]:not([class*="bg-[#166554]"]):not([class*="bg-[#0D3222]"]):not([class*="bg-[#2EAF90]"]):not([class*="bg-emerald-6"]):not([class*="bg-emerald-7"]):not([class*="bg-teal-6"]):not([class*="bg-rose-6"]):not([class*="bg-red-6"]):not([class*="bg-red-7"]):not([class*="bg-gradient-to-"])
-  ):is(:active, [data-ui-pressed="true"]) {
-    box-shadow: var(--ui-btn-light-shadow-active);
+  @media (hover: hover) and (pointer: fine) {
+    :where(
+      button:not(:disabled):not([data-no-3d="true"]):not([aria-label="مَكْتَبَةٌ إِلِكْتُرُونِيَّةٌ"]):not([class*="translate-"]):not([class*="shadow-["]):not(.ui-btn-dark-3d):not(.border-transparent)
+    ):is(
+      [class~="bg-white"],
+      [class~="bg-[#FAF7F0]"],
+      [class~="bg-gray-50"],
+      [class~="bg-gray-100"],
+      [class~="bg-stone-50"],
+      [class~="bg-stone-100"],
+      [class~="bg-emerald-50"],
+      [class~="bg-amber-50"],
+      [class~="bg-rose-50"],
+      [class~="bg-red-50"],
+      [class~="border"]:not([class*="bg-[#166554]"]):not([class*="bg-[#0D3222]"]):not([class*="bg-[#2EAF90]"]):not([class*="bg-emerald-6"]):not([class*="bg-emerald-7"]):not([class*="bg-teal-6"]):not([class*="bg-rose-6"]):not([class*="bg-red-6"]):not([class*="bg-red-7"]):not([class*="bg-gradient-to-"])
+    ):is(:active, [data-ui-pressed="true"]) {
+      box-shadow: var(--ui-btn-light-shadow-active);
+    }
   }
 
   /* 1e-dark. Tombol 3D Tanpa Border Terlihat pada Area Gelap (#0D3222 Sidebar & Mobile Header) */
@@ -661,44 +688,44 @@
       0 10px 18px -6px rgba(0, 0, 0, 0.48);
   }
 
-  :is(.ui-btn-dark-3d, .ui-btn-dark-3d-active):not(:disabled):is(:hover, [data-ui-hover="true"]) {
-    border-color: transparent !important;
-    transform: translateY(-1.5px);
-    box-shadow:
-      inset 0 1px 0 0 rgba(46, 175, 144, 0.26),
-      inset 0 -1px 0 0 rgba(0, 0, 0, 0.25),
-      0 4.5px 0 0 rgba(2, 12, 8, 0.72),
-      0 12px 22px -6px rgba(0, 0, 0, 0.56);
+  @media (hover: hover) and (pointer: fine) {
+    :is(.ui-btn-dark-3d, .ui-btn-dark-3d-active):not(:disabled):is(:hover, [data-ui-hover="true"]) {
+      border-color: transparent !important;
+      transform: translateY(-1.5px);
+      box-shadow:
+        inset 0 1px 0 0 rgba(46, 175, 144, 0.26),
+        inset 0 -1px 0 0 rgba(0, 0, 0, 0.25),
+        0 4.5px 0 0 rgba(2, 12, 8, 0.72),
+        0 12px 22px -6px rgba(0, 0, 0, 0.56);
+    }
+
+    :is(.ui-btn-dark-3d, .ui-btn-dark-3d-active)::after {
+      background-image: radial-gradient(
+        circle 110px at var(--ui-mx, 50%) var(--ui-my, 50%),
+        rgba(46, 175, 144, 0.24),
+        transparent 72%
+      ) !important;
+    }
   }
 
   :is(.ui-btn-dark-3d, .ui-btn-dark-3d-active):not(:disabled):is(:active, [data-ui-pressed="true"]) {
     border-color: transparent !important;
-    transform: translateY(2px) scale(0.975);
-    box-shadow:
-      inset 0 2px 4px 0 rgba(0, 0, 0, 0.35),
-      0 1px 0 0 rgba(2, 12, 8, 0.7),
-      0 2px 6px -2px rgba(0, 0, 0, 0.44);
-  }
-
-  :is(.ui-btn-dark-3d, .ui-btn-dark-3d-active)::after {
-    background-image: radial-gradient(
-      circle 110px at var(--ui-mx, 50%) var(--ui-my, 50%),
-      rgba(46, 175, 144, 0.24),
-      transparent 72%
-    ) !important;
+    transform: translate3d(0, 1.5px, 0) scale(0.975);
   }
 
   /* 1f. Tombol Pill/Nav/Icon Tanpa Latar Solid & Link Inline Teks */
-  :where(
-    button:not(:disabled):not([data-no-3d="true"]):not([aria-label="مَكْتَبَةٌ إِلِكْتُرُونِيَّةٌ"]):not([class*="translate-"])
-  ):is([class*="rounded-xl"], [class*="rounded-lg"], [class*="rounded-full"]):not(
-    [class*="bg-[#166554]"]:not([class*="bg-[#166554]/"]),
-    [class*="bg-[#0D3222]"]:not([class*="bg-[#0D3222]/"]),
-    [class*="bg-[#2EAF90]"]:not([class*="bg-[#2EAF90]/"]),
-    [class*="bg-white"],
-    [class*="bg-[#FAF7F0]"]
-  ):hover {
-    transform: translateY(-1px);
+  @media (hover: hover) and (pointer: fine) {
+    :where(
+      button:not(:disabled):not([data-no-3d="true"]):not([aria-label="مَكْتَبَةٌ إِلِكْتُرُونِيَّةٌ"]):not([class*="translate-"])
+    ):is([class*="rounded-xl"], [class*="rounded-lg"], [class*="rounded-full"]):not(
+      [class*="bg-[#166554]"]:not([class*="bg-[#166554]/"]),
+      [class*="bg-[#0D3222]"]:not([class*="bg-[#0D3222]/"]),
+      [class*="bg-[#2EAF90]"]:not([class*="bg-[#2EAF90]/"]),
+      [class*="bg-white"],
+      [class*="bg-[#FAF7F0]"]
+    ):hover {
+      transform: translateY(-1px);
+    }
   }
   :where(
     button:not(:disabled):not([data-no-3d="true"]):not([aria-label="مَكْتَبَةٌ إِلِكْتُرُونِيَّةٌ"]):not([class*="translate-"])
@@ -712,41 +739,43 @@
     scale: 1 !important;
   }
 
-  /* 1g. Lapisan Specular Pointer & Touch Ripple pada Semua Button Berbentuk Kotak/Pill */
-  :where(
-    button:not(:disabled):not(.fixed):not(.absolute):not(.sticky):not([data-no-3d="true"]):not([aria-label="مَكْتَبَةٌ إِلِكْتُرُونِيَّةٌ"]):not([class*="translate-"])
-  ):is([class*="rounded-"], [class*="px-"], [class*="py-"], [class*="p-"])::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-    border-radius: inherit;
-    pointer-events: none;
-    opacity: 0;
-    background-image: radial-gradient(
-      circle 90px at var(--ui-mx, 50%) var(--ui-my, 50%),
-      rgba(255, 255, 255, 0.26),
-      transparent 70%
-    );
-    transition: opacity 200ms ease;
-    z-index: 2;
-  }
+  /* 1g. Lapisan Specular Pointer & Touch Ripple khusus Desktop Fine-Pointer (Mencegah Lag Paint di Mobile) */
+  @media (hover: hover) and (pointer: fine) {
+    :where(
+      button:not(:disabled):not(.fixed):not(.absolute):not(.sticky):not([data-no-3d="true"]):not([aria-label="مَكْتَبَةٌ إِلِكْتُرُونِيَّةٌ"]):not([class*="translate-"])
+    ):is([class*="rounded-"], [class*="px-"], [class*="py-"], [class*="p-"])::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      pointer-events: none;
+      opacity: 0;
+      background-image: radial-gradient(
+        circle 90px at var(--ui-mx, 50%) var(--ui-my, 50%),
+        rgba(255, 255, 255, 0.26),
+        transparent 70%
+      );
+      transition: opacity 200ms ease;
+      z-index: 2;
+    }
 
-  :where(
-    button:not(:disabled):not(.fixed):not(.absolute):not(.sticky):not([data-no-3d="true"]):not([aria-label="مَكْتَبَةٌ إِلِكْتُرُونِيَّةٌ"]):not([class*="translate-"])
-  ):is([class*="rounded-"], [class*="px-"], [class*="py-"], [class*="p-"]):is(:hover, [data-ui-hover="true"])::after {
-    opacity: 0.9;
-  }
+    :where(
+      button:not(:disabled):not(.fixed):not(.absolute):not(.sticky):not([data-no-3d="true"]):not([aria-label="مَكْتَبَةٌ إِلِكْتُرُونِيَّةٌ"]):not([class*="translate-"])
+    ):is([class*="rounded-"], [class*="px-"], [class*="py-"], [class*="p-"]):is(:hover, [data-ui-hover="true"])::after {
+      opacity: 0.9;
+    }
 
-  :where(
-    button:not(:disabled):not(.fixed):not(.absolute):not(.sticky):not([data-no-3d="true"]):not([aria-label="مَكْتَبَةٌ إِلِكْتُرُونِيَّةٌ"]):not([class*="translate-"])
-  ):is([class*="rounded-"], [class*="px-"], [class*="py-"], [class*="p-"])[data-touch-pulse="true"]::after {
-    animation: ui-touch-ripple 340ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    :where(
+      button:not(:disabled):not(.fixed):not(.absolute):not(.sticky):not([data-no-3d="true"]):not([aria-label="مَكْتَبَةٌ إِلِكْتُرُونِيَّةٌ"]):not([class*="translate-"])
+    ):is([class*="rounded-"], [class*="px-"], [class*="py-"], [class*="p-"])[data-touch-pulse="true"]::after {
+      animation: ui-touch-ripple 340ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
   }
 
   /* ============================================================================
      2. SISTEM GLOBAL 3D & GAYA SENTUH INTERAKTIF UNTUK SEMUA CARD
      ============================================================================ */
-  /* 2a. Semua Card Container / Panel (Elevasi 3D + Kilau Sentuh Halus Tanpa Melompat) */
+  /* 2a. Semua Card Container / Panel (Ringan di Mobile, Elevasi 3D di Desktop) */
   :where(
     [data-ui-card],
     article:is([class*="rounded-2xl"], [class*="rounded-3xl"], [class*="rounded-xl"]),
@@ -756,8 +785,8 @@
     div[role="button"][class*="rounded-"],
     a:is([class*="rounded-2xl"], [class*="rounded-xl"])[class*="border"]
   ):not([data-no-3d="true"]):not(#digital-member-card):not(#digital-member-card-render):not(.aspect-\[3\/4\]) {
-    transition-property: transform, scale, box-shadow, border-color, background-color;
-    transition-duration: 210ms;
+    transition-property: transform, opacity, border-color, background-color;
+    transition-duration: 140ms;
     transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
     -webkit-tap-highlight-color: transparent;
   }
@@ -786,56 +815,101 @@
     box-shadow: var(--ui-card-shadow);
   }
 
-  /* Spotlight & Touch Ripple Layer untuk Card */
-  :where(
-    [data-ui-card],
-    article:is([class*="rounded-2xl"], [class*="rounded-3xl"], [class*="rounded-xl"]),
-    section:is([class*="rounded-2xl"], [class*="rounded-3xl"])[class*="border"],
-    main:is([class*="rounded-2xl"], [class*="rounded-3xl"])[class*="border"],
-    div:is([class*="rounded-2xl"], [class*="rounded-3xl"])[class*="border"]:not(.fixed):not(.inset-0):not([class*="w-7"]):not([class*="w-8"]):not([class*="w-9"]):not([class*="w-10"]),
-    div[role="button"][class*="rounded-"],
-    a:is([class*="rounded-2xl"], [class*="rounded-xl"])[class*="border"]
-  ):not(.fixed):not(.absolute):not(.sticky):not([data-no-3d="true"]):not(#digital-member-card):not(#digital-member-card-render):not(.aspect-\[3\/4\])::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-    border-radius: inherit;
-    pointer-events: none;
-    opacity: 0;
-    background-image: radial-gradient(
-      circle 240px at var(--ui-mx, 50%) var(--ui-my, 50%),
-      var(--ui-sheen-color, rgba(46, 175, 144, 0.14)),
-      transparent 68%
-    );
-    transition: opacity 240ms ease;
-    z-index: 15;
+  /* Spotlight & 3D Tilt Layer untuk Card hanya pada Desktop Fine-Pointer */
+  @media (hover: hover) and (pointer: fine) {
+    :where(
+      [data-ui-card],
+      article:is([class*="rounded-2xl"], [class*="rounded-3xl"], [class*="rounded-xl"]),
+      section:is([class*="rounded-2xl"], [class*="rounded-3xl"])[class*="border"],
+      main:is([class*="rounded-2xl"], [class*="rounded-3xl"])[class*="border"],
+      div:is([class*="rounded-2xl"], [class*="rounded-3xl"])[class*="border"]:not(.fixed):not(.inset-0):not([class*="w-7"]):not([class*="w-8"]):not([class*="w-9"]):not([class*="w-10"]),
+      div[role="button"][class*="rounded-"],
+      a:is([class*="rounded-2xl"], [class*="rounded-xl"])[class*="border"]
+    ):not([data-no-3d="true"]):not(#digital-member-card):not(#digital-member-card-render):not(.aspect-\[3\/4\]) {
+      transition-property: transform, scale, box-shadow, border-color, background-color;
+      transition-duration: 210ms;
+    }
+
+    :where(
+      [data-ui-card],
+      article:is([class*="rounded-2xl"], [class*="rounded-3xl"], [class*="rounded-xl"]),
+      section:is([class*="rounded-2xl"], [class*="rounded-3xl"])[class*="border"],
+      main:is([class*="rounded-2xl"], [class*="rounded-3xl"])[class*="border"],
+      div:is([class*="rounded-2xl"], [class*="rounded-3xl"])[class*="border"]:not(.fixed):not(.inset-0):not([class*="w-7"]):not([class*="w-8"]):not([class*="w-9"]):not([class*="w-10"]),
+      div[role="button"][class*="rounded-"],
+      a:is([class*="rounded-2xl"], [class*="rounded-xl"])[class*="border"]
+    ):not(.fixed):not(.absolute):not(.sticky):not([data-no-3d="true"]):not(#digital-member-card):not(#digital-member-card-render):not(.aspect-\[3\/4\])::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      pointer-events: none;
+      opacity: 0;
+      background-image: radial-gradient(
+        circle 240px at var(--ui-mx, 50%) var(--ui-my, 50%),
+        var(--ui-sheen-color, rgba(46, 175, 144, 0.14)),
+        transparent 68%
+      );
+      transition: opacity 240ms ease;
+      z-index: 15;
+    }
+
+    :where(
+      [data-ui-card],
+      article:is([class*="rounded-2xl"], [class*="rounded-3xl"], [class*="rounded-xl"]),
+      section:is([class*="rounded-2xl"], [class*="rounded-3xl"])[class*="border"],
+      main:is([class*="rounded-2xl"], [class*="rounded-3xl"])[class*="border"],
+      div:is([class*="rounded-2xl"], [class*="rounded-3xl"])[class*="border"]:not(.fixed):not(.inset-0):not([class*="w-7"]):not([class*="w-8"]):not([class*="w-9"]):not([class*="w-10"]),
+      div[role="button"][class*="rounded-"],
+      a:is([class*="rounded-2xl"], [class*="rounded-xl"])[class*="border"]
+    ):not(.fixed):not(.absolute):not(.sticky):not([data-no-3d="true"]):not(#digital-member-card):not(#digital-member-card-render):not(.aspect-\[3\/4\]):is(:hover, [data-ui-hover="true"])::after {
+      opacity: 0.72;
+    }
+
+    :where(
+      [data-ui-card],
+      article:is([class*="rounded-2xl"], [class*="rounded-3xl"], [class*="rounded-xl"]),
+      section:is([class*="rounded-2xl"], [class*="rounded-3xl"])[class*="border"],
+      main:is([class*="rounded-2xl"], [class*="rounded-3xl"])[class*="border"],
+      div:is([class*="rounded-2xl"], [class*="rounded-3xl"])[class*="border"]:not(.fixed):not(.inset-0):not([class*="w-7"]):not([class*="w-8"]):not([class*="w-9"]):not([class*="w-10"]),
+      div[role="button"][class*="rounded-"],
+      a:is([class*="rounded-2xl"], [class*="rounded-xl"])[class*="border"]
+    ):not(.fixed):not(.absolute):not(.sticky):not([data-no-3d="true"]):not(#digital-member-card):not(#digital-member-card-render):not(.aspect-\[3\/4\])[data-touch-pulse="true"]::after {
+      animation: ui-touch-ripple 360ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    :where(
+      [data-ui-card="interactive"],
+      article[role="button"],
+      div[role="button"][class*="rounded-"],
+      [class*="cursor-pointer"]:is([class*="rounded-2xl"], [class*="rounded-3xl"], [class*="rounded-xl"]):not(button):not(.fixed):not(.inset-0):not([class*="w-7"]):not([class*="w-8"]):not([class*="w-9"]):not([class*="w-10"]),
+      a:is([class*="rounded-2xl"], [class*="rounded-xl"])[class*="border"]
+    ):not([data-no-3d="true"]):not([class*="hover:[transform"]):is(:hover, [data-ui-hover="true"]) {
+      transform: perspective(1000px) rotateX(var(--ui-rx, 1.1deg)) rotateY(var(--ui-ry, 0deg)) translateY(-3px);
+    }
+
+    :where(
+      [data-ui-card="interactive"],
+      article[role="button"],
+      div[role="button"][class*="rounded-"],
+      [class*="cursor-pointer"]:is([class*="rounded-2xl"], [class*="rounded-3xl"], [class*="rounded-xl"]):not(button):not(.fixed):not(.inset-0):not([class*="w-7"]):not([class*="w-8"]):not([class*="w-9"]):not([class*="w-10"]),
+      a:is([class*="rounded-2xl"], [class*="rounded-xl"])[class*="border"]
+    ):not([class*="shadow-["]):not(.shadow-2xl):not(.shadow-xl):not([data-no-3d="true"]):is(:hover, [data-ui-hover="true"]) {
+      box-shadow: var(--ui-card-shadow-hover);
+    }
+
+    :where(
+      [data-ui-card="interactive"],
+      article[role="button"],
+      div[role="button"][class*="rounded-"],
+      [class*="cursor-pointer"]:is([class*="rounded-2xl"], [class*="rounded-3xl"], [class*="rounded-xl"]):not(button):not(.fixed):not(.inset-0):not([class*="w-7"]):not([class*="w-8"]):not([class*="w-9"]):not([class*="w-10"]),
+      a:is([class*="rounded-2xl"], [class*="rounded-xl"])[class*="border"]
+    ):not([data-no-3d="true"]):is(:hover, [data-ui-hover="true"])::after {
+      opacity: 1;
+    }
   }
 
-  :where(
-    [data-ui-card],
-    article:is([class*="rounded-2xl"], [class*="rounded-3xl"], [class*="rounded-xl"]),
-    section:is([class*="rounded-2xl"], [class*="rounded-3xl"])[class*="border"],
-    main:is([class*="rounded-2xl"], [class*="rounded-3xl"])[class*="border"],
-    div:is([class*="rounded-2xl"], [class*="rounded-3xl"])[class*="border"]:not(.fixed):not(.inset-0):not([class*="w-7"]):not([class*="w-8"]):not([class*="w-9"]):not([class*="w-10"]),
-    div[role="button"][class*="rounded-"],
-    a:is([class*="rounded-2xl"], [class*="rounded-xl"])[class*="border"]
-  ):not(.fixed):not(.absolute):not(.sticky):not([data-no-3d="true"]):not(#digital-member-card):not(#digital-member-card-render):not(.aspect-\[3\/4\]):is(:hover, [data-ui-hover="true"])::after {
-    opacity: 0.72;
-  }
-
-  :where(
-    [data-ui-card],
-    article:is([class*="rounded-2xl"], [class*="rounded-3xl"], [class*="rounded-xl"]),
-    section:is([class*="rounded-2xl"], [class*="rounded-3xl"])[class*="border"],
-    main:is([class*="rounded-2xl"], [class*="rounded-3xl"])[class*="border"],
-    div:is([class*="rounded-2xl"], [class*="rounded-3xl"])[class*="border"]:not(.fixed):not(.inset-0):not([class*="w-7"]):not([class*="w-8"]):not([class*="w-9"]):not([class*="w-10"]),
-    div[role="button"][class*="rounded-"],
-    a:is([class*="rounded-2xl"], [class*="rounded-xl"])[class*="border"]
-  ):not(.fixed):not(.absolute):not(.sticky):not([data-no-3d="true"]):not(#digital-member-card):not(#digital-member-card-render):not(.aspect-\[3\/4\])[data-touch-pulse="true"]::after {
-    animation: ui-touch-ripple 360ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
-  }
-
-  /* 2b. Card Interaktif (Book Cards, Category Cards, Member Cards, KPI Cards, Option Cards) */
+  /* 2b. Card Interaktif */
   :where(
     [data-ui-card="interactive"],
     article[role="button"],
@@ -844,40 +918,9 @@
     a:is([class*="rounded-2xl"], [class*="rounded-xl"])[class*="border"]
   ):not([data-no-3d="true"]) {
     touch-action: manipulation;
-    will-change: transform, box-shadow;
   }
 
-  :where(
-    [data-ui-card="interactive"],
-    article[role="button"],
-    div[role="button"][class*="rounded-"],
-    [class*="cursor-pointer"]:is([class*="rounded-2xl"], [class*="rounded-3xl"], [class*="rounded-xl"]):not(button):not(.fixed):not(.inset-0):not([class*="w-7"]):not([class*="w-8"]):not([class*="w-9"]):not([class*="w-10"]),
-    a:is([class*="rounded-2xl"], [class*="rounded-xl"])[class*="border"]
-  ):not([data-no-3d="true"]):not([class*="hover:[transform"]):is(:hover, [data-ui-hover="true"]) {
-    transform: perspective(1000px) rotateX(var(--ui-rx, 1.1deg)) rotateY(var(--ui-ry, 0deg)) translateY(-3px);
-  }
-
-  :where(
-    [data-ui-card="interactive"],
-    article[role="button"],
-    div[role="button"][class*="rounded-"],
-    [class*="cursor-pointer"]:is([class*="rounded-2xl"], [class*="rounded-3xl"], [class*="rounded-xl"]):not(button):not(.fixed):not(.inset-0):not([class*="w-7"]):not([class*="w-8"]):not([class*="w-9"]):not([class*="w-10"]),
-    a:is([class*="rounded-2xl"], [class*="rounded-xl"])[class*="border"]
-  ):not([class*="shadow-["]):not(.shadow-2xl):not(.shadow-xl):not([data-no-3d="true"]):is(:hover, [data-ui-hover="true"]) {
-    box-shadow: var(--ui-card-shadow-hover);
-  }
-
-  :where(
-    [data-ui-card="interactive"],
-    article[role="button"],
-    div[role="button"][class*="rounded-"],
-    [class*="cursor-pointer"]:is([class*="rounded-2xl"], [class*="rounded-3xl"], [class*="rounded-xl"]):not(button):not(.fixed):not(.inset-0):not([class*="w-7"]):not([class*="w-8"]):not([class*="w-9"]):not([class*="w-10"]),
-    a:is([class*="rounded-2xl"], [class*="rounded-xl"])[class*="border"]
-  ):not([data-no-3d="true"]):is(:hover, [data-ui-hover="true"])::after {
-    opacity: 1;
-  }
-
-  /* Kompresi Sentuh / Klik Taktil Card Interaktif */
+  /* Kompresi Sentuh / Klik Taktil Card Interaktif (GPU Compositor Only di Mobile) */
   :where(
     [data-ui-card="interactive"],
     article[role="button"],
@@ -885,17 +928,27 @@
     [class*="cursor-pointer"]:is([class*="rounded-2xl"], [class*="rounded-3xl"], [class*="rounded-xl"]):not(button):not(.fixed):not(.inset-0):not([class*="w-7"]):not([class*="w-8"]):not([class*="w-9"]):not([class*="w-10"]),
     a:is([class*="rounded-2xl"], [class*="rounded-xl"])[class*="border"]
   ):not([data-no-3d="true"])[data-ui-pressed="true"] {
-    transform: perspective(1000px) translateY(1.5px) scale(0.984);
+    transform: translate3d(0, 1px, 0) scale(0.985);
   }
 
-  :where(
-    [data-ui-card="interactive"],
-    article[role="button"],
-    div[role="button"][class*="rounded-"],
-    [class*="cursor-pointer"]:is([class*="rounded-2xl"], [class*="rounded-3xl"], [class*="rounded-xl"]):not(button):not(.fixed):not(.inset-0):not([class*="w-7"]):not([class*="w-8"]):not([class*="w-9"]):not([class*="w-10"]),
-    a:is([class*="rounded-2xl"], [class*="rounded-xl"])[class*="border"]
-  ):not([class*="shadow-["]):not(.shadow-2xl):not([data-no-3d="true"])[data-ui-pressed="true"] {
-    box-shadow: var(--ui-card-shadow-active);
+  /* Optimasi Khusus Layar Sentuh Mobile: Mulus, Tanpa Sticky Hover, Tanpa Heavy Repaint */
+  @media (hover: none), (pointer: coarse) {
+    .animate-float-slow,
+    .animate-float-reverse,
+    .animate-spin-arabesque,
+    .animate-pulse-glow {
+      animation: none !important;
+    }
+
+    :where(button, [role="button"], [data-ui-card], article, a):not([data-no-3d="true"]) {
+      will-change: auto !important;
+    }
+
+    :where(button, [role="button"], [data-ui-card], article)::after {
+      display: none !important;
+      content: none !important;
+      animation: none !important;
+    }
   }
 }
 
@@ -926,12 +979,14 @@
     box-shadow: var(--ui-card-shadow);
   }
 
-  :where(
-    article[role="button"],
-    div[role="button"],
-    [class*="cursor-pointer"][class*="rounded-2xl"]
-  ):is(.shadow-xs, .shadow-sm):not([class*="shadow-["]):not([data-no-3d="true"]):is(:hover, [data-ui-hover="true"]) {
-    box-shadow: var(--ui-card-shadow-hover);
+  @media (hover: hover) and (pointer: fine) {
+    :where(
+      article[role="button"],
+      div[role="button"],
+      [class*="cursor-pointer"][class*="rounded-2xl"]
+    ):is(.shadow-xs, .shadow-sm):not([class*="shadow-["]):not([data-no-3d="true"]):is(:hover, [data-ui-hover="true"]) {
+      box-shadow: var(--ui-card-shadow-hover);
+    }
   }
 }
 

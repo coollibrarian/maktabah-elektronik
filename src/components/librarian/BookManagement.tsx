@@ -718,7 +718,11 @@ export function BookManagement({ initialCategoryFilter, onClearCategoryFilter }:
           <button
             onClick={() => setShowReportModal(true)}
             className="inline-flex items-center justify-center space-x-1.5 py-1.5 sm:py-2.5 px-2.5 sm:px-3.5 rounded-xl bg-white border border-[#2EAF90]/25 text-[11px] sm:text-xs font-semibold text-[#166554] hover:bg-gray-50 transition-colors cursor-pointer"
-            title="Cetak atau unduh laporan inventaris katalog buku"
+            title={
+              isIndonesian
+                ? 'Cetak atau unduh laporan inventaris katalog buku'
+                : 'Print or download book catalog inventory report'
+            }
           >
             <Printer className="w-3.5 h-3.5 text-[#2EAF90]" />
             <span className="hidden sm:inline">{t('exportPrintBtn')}</span>

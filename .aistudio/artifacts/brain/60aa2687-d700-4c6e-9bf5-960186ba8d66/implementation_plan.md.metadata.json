@@ -1,6 +1,6 @@
 {
-  "summary":  "Rencana implementasi aplikasi Mobile Android Native (Tauri v2 Mobile) untuk Maktabah Elektronik dengan UX khusus layar sentuh (Bottom Tab Bar ergonomis, PDF Reader 1 halaman + gestur swipe, tombol Back Android, Safe-Area), Brankas PDF Terenkripsi AES-256-GCM di penyimpanan internal Android, dan pipeline build APK gratis melalui GitHub Actions Releases.",
-  "updatedAt":  "2026-11-19T21:49:14.559898785Z",
+  "summary":  "Rencana pembaruan Maktabah Elektronik v3.0 untuk penyempurnaan antarmuka mobile, perbaikan navigasi pembaca PDF, pemulihan kata sandi email, optimasi kelancaran animasi sentuh, konsistensi terjemahan ID/EN, rak kategori responsif, dan eliminasi kedipan refresh ke login.",
+  "updatedAt":  "2026-11-20T00:38:58.548217030Z",
   "requestFeedback":  true,
   "userFacing":  true
 }

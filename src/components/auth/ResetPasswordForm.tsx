@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { KeyRound, Eye, EyeOff, CheckCircle2, AlertCircle, Loader2 } from 'lucide-react';
+import { KeyRound, Eye, EyeOff, CheckCircle2, AlertCircle, Loader2, ArrowLeft, ShieldCheck } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { useLanguage } from '../../contexts/LanguageContext';
 import { LanguageSwitcher } from '../common/LanguageSwitcher';
@@ -7,10 +7,11 @@ import { validatePassword } from '../../lib/auth-validation';
 
 interface ResetPasswordFormProps {
   onSuccess: () => void;
+  onCancel?: () => void;
 }
 
-export function ResetPasswordForm({ onSuccess }: ResetPasswordFormProps) {
-  const { updatePassword, error: authContextError, clearError } = useAuth();
+export function ResetPasswordForm({ onSuccess, onCancel }: ResetPasswordFormProps) {
+  const { updatePassword, cancelRecoveryMode, error: authContextError, clearError } = useAuth();
   const { isIndonesian } = useLanguage();
 
   const [newPassword, setNewPassword] = useState('');
@@ -19,6 +20,16 @@ export function ResetPasswordForm({ onSuccess }: ResetPasswordFormProps) {
   const [localError, setLocalError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const handleBackToLogin = () => {
+    clearError();
+    cancelRecoveryMode();
+    if (onCancel) {
+      onCancel();
+    } else {
+      onSuccess();
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -43,7 +54,7 @@ export function ResetPasswordForm({ onSuccess }: ResetPasswordFormProps) {
         setSuccess(true);
         setTimeout(() => {
           onSuccess();
-        }, 2000);
+        }, 1600);
       } else {
         setLocalError(res.error || (isIndonesian ? 'Gagal mengatur kata sandi baru.' : 'Failed to set new password.'));
       }
@@ -56,19 +67,34 @@ export function ResetPasswordForm({ onSuccess }: ResetPasswordFormProps) {
 
   return (
     <div className="space-y-4">
-      {/* Bar Atas: Toggle Bahasa */}
-      <div className="flex items-center justify-end pb-3 border-b border-[#2EAF90]/15">
+      {/* Bar Atas: Kembali ke Masuk & Toggle Bahasa */}
+      <div className="flex items-center justify-between pb-3 border-b border-[#2EAF90]/15">
+        <button
+          type="button"
+          onClick={handleBackToLogin}
+          className="inline-flex items-center space-x-1.5 text-xs font-semibold text-[#2E5244] hover:text-[#166554] transition-colors duration-150 cursor-pointer"
+        >
+          <ArrowLeft className="w-3.5 h-3.5" />
+          <span>{isIndonesian ? 'Ke Halaman Masuk' : 'Back to Sign In'}</span>
+        </button>
+
         <LanguageSwitcher />
       </div>
 
       <div>
+        <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#166554]/10 text-[#166554] text-[11px] font-semibold mb-2">
+          <ShieldCheck className="w-3.5 h-3.5 text-[#2EAF90]" />
+          <span>
+            {isIndonesian ? 'Tautan Pemulihan Terverifikasi' : 'Recovery Link Verified'}
+          </span>
+        </div>
         <h2 className="text-2xl font-bold text-[#0D3222] tracking-tight">
           {isIndonesian ? 'Atur Kata Sandi Baru' : 'Set New Password'}
         </h2>
         <p className="text-xs text-[#2E5244] mt-1 leading-relaxed">
-          {isIndonesian 
-            ? 'Masukkan kata sandi baru yang kuat untuk akun Maktabah Elektronik Anda.'
-            : 'Enter a strong new password for your Maktabah Elektronik account.'}
+          {isIndonesian
+            ? 'Masukkan kata sandi baru yang kuat untuk menggantikan kata sandi lama akun Maktabah Elektronik Anda.'
+            : 'Enter a strong new password to replace the old password for your Maktabah Elektronik account.'}
         </p>
       </div>
 
@@ -88,7 +114,7 @@ export function ResetPasswordForm({ onSuccess }: ResetPasswordFormProps) {
             </p>
           </div>
           <p className="text-emerald-800 text-[11px]">
-            {isIndonesian ? 'Mengarahkan Anda ke katalog...' : 'Redirecting you to the catalog...'}
+            {isIndonesian ? 'Mengarahkan Anda ke halaman berikutnya...' : 'Redirecting you to your workspace...'}
           </p>
         </div>
       ) : (
@@ -102,6 +128,8 @@ export function ResetPasswordForm({ onSuccess }: ResetPasswordFormProps) {
                 id="new-password"
                 type={showPassword ? 'text' : 'password'}
                 required
+                minLength={8}
+                autoComplete="new-password"
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
                 placeholder="••••••••"
@@ -111,7 +139,11 @@ export function ResetPasswordForm({ onSuccess }: ResetPasswordFormProps) {
                 type="button"
                 onClick={() => setShowPassword(!showPassword)}
                 className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-[#166554] focus:outline-none p-1 rounded-md transition-colors cursor-pointer"
-                aria-label={showPassword ? 'Sembunyikan password' : 'Tampilkan password'}
+                aria-label={
+                  showPassword
+                    ? isIndonesian ? 'Sembunyikan kata sandi' : 'Hide password'
+                    : isIndonesian ? 'Tampilkan kata sandi' : 'Show password'
+                }
               >
                 {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
               </button>
@@ -126,6 +158,8 @@ export function ResetPasswordForm({ onSuccess }: ResetPasswordFormProps) {
               id="confirm-new-password"
               type={showPassword ? 'text' : 'password'}
               required
+              minLength={8}
+              autoComplete="new-password"
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
               placeholder="••••••••"

@@ -125,6 +125,19 @@ export function getOAuthRedirectUrl(): string {
 }
 
 /**
+ * Redirect URL pemulihan kata sandi (reset password) lintas platform.
+ */
+export function getPasswordResetRedirectUrl(): string {
+  if (isTauriRuntime()) {
+    return 'maktabah://auth-callback?type=recovery';
+  }
+  if (typeof window !== 'undefined' && window.location?.origin) {
+    return `${window.location.origin}/?type=recovery`;
+  }
+  return '';
+}
+
+/**
  * Memanggil command Rust pada Tauri v2 secara aman melalui global bridge.
  */
 export async function invokeTauriCommand<T = unknown>(

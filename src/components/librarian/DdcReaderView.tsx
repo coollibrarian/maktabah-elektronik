@@ -22,6 +22,20 @@ import {
   getDdcClassDivisions 
 } from '../../services/ddcReaderService';
 import { DdcReference } from '../../types/database';
+import { useLanguage } from '../../contexts/LanguageContext';
+
+const DDC_MAIN_CLASS_DESC_EN: Record<string, string> = {
+  '000': 'Computer science, data processing systems, bibliography, library & information sciences, general encyclopedias, periodicals, museology, journalism, publishing, and rare manuscripts.',
+  '100': 'Theory of philosophy, metaphysics, epistemology, causality, parapsychology, philosophical schools, psychology of conscious/unconscious processes, logic, ethics, ancient and modern philosophy.',
+  '200': 'Comparative religion, mythology, natural theology, Scriptures, Christian theology and church history, world religions (Hinduism, Buddhism, Judaism), and Islamic studies (DDC 23, National Library adaptation, and 2X Kemenag).',
+  '300': 'Sociology, social anthropology, public statistics, political science, macro/micro economics, national and international law, public administration, social services, education, commerce, customs, and folklore.',
+  '400': 'General linguistics, writing systems and phonology, sign languages, English, Germanic, Romance, Classical Latin and Greek, Afro-Asiatic (Arabic, Hebrew), East Asian, Austronesian, and Indonesian languages.',
+  '500': 'Pure sciences and natural history, mathematics, algebra, calculus, mathematical statistics, astronomy, classical and modern physics, chemistry, earth sciences, paleontology, biology, botany, and zoology.',
+  '600': 'Technology and applied sciences, medicine and health, engineering, agriculture and forestry, home economics and management, manufacturing, chemical technology, and building construction.',
+  '700': 'Arts and recreation, civic and landscape art, architecture, sculpture, drawing, painting, printmaking, photography, music, and performing and recreational sports.',
+  '800': 'Literature and rhetoric, literary theory, collections, American, English, German, French, Italian, Spanish, Latin, Greek, Arabic, and Indonesian literature.',
+  '900': 'History, geography, travel, biography, genealogy, ancient world history, and modern histories of Europe, Asia, Africa, the Americas, and the Indonesian archipelago.'
+};
 
 interface DdcReaderViewProps {
   /**
@@ -32,6 +46,7 @@ interface DdcReaderViewProps {
 }
 
 export function DdcReaderView({ dbReferences = [] }: DdcReaderViewProps) {
+  const { isIndonesian } = useLanguage();
   // State: Kelas utama yang sedang dibuka (null = halaman utama 10 kelas)
   const [selectedClass, setSelectedClass] = useState<DdcMainClassInfo | null>(null);
 
@@ -74,7 +89,13 @@ export function DdcReaderView({ dbReferences = [] }: DdcReaderViewProps) {
       })
       .catch(err => {
         if (isMounted) {
-          setErrorLoading(err instanceof Error ? err.message : 'Gagal memuat naskah DDC');
+          setErrorLoading(
+            err instanceof Error
+              ? err.message
+              : isIndonesian
+              ? 'Gagal memuat naskah DDC'
+              : 'Failed to load DDC compilation text'
+          );
           setLoadingDivisions(false);
         }
       });
@@ -129,23 +150,41 @@ export function DdcReaderView({ dbReferences = [] }: DdcReaderViewProps) {
             <div>
               <div className="flex items-center space-x-2 text-[#166554] font-bold text-sm sm:text-base">
                 <BookOpen className="w-5 h-5 text-[#2EAF90]" />
-                <span>10 Kelas Utama Dewey Decimal Classification (DDC 000–900)</span>
+                <span>
+                  {isIndonesian
+                    ? '10 Kelas Utama Dewey Decimal Classification (DDC 000–900)'
+                    : '10 Main Classes of Dewey Decimal Classification (DDC 000–900)'}
+                </span>
               </div>
               <p className="text-xs text-[#2E5244] mt-1 max-w-2xl leading-relaxed">
-                Tampilan referensi bacaan sistem klasifikasi DDC Maktabah Elektronik berdasarkan naskah kompilasi 
-                lengkap <em>DDC 000–900</em>. Pilih kelas utama di bawah dan tekan <strong>Buka Divisi</strong> untuk membaca 
-                seluruh kelompok subdivisi, catatan cakupan, dan penjelasannya secara utuh.
+                {isIndonesian ? (
+                  <>
+                    Tampilan referensi bacaan sistem klasifikasi DDC Maktabah Elektronik berdasarkan naskah kompilasi 
+                    lengkap <em>DDC 000–900</em>. Pilih kelas utama di bawah dan tekan <strong>Buka Divisi</strong> untuk membaca 
+                    seluruh kelompok subdivisi, catatan cakupan, dan penjelasannya secara utuh.
+                  </>
+                ) : (
+                  <>
+                    Reading reference view of Maktabah Elektronik DDC classification system based on the complete <em>DDC 000–900</em> compilation. Choose a main class below and click <strong>Open Division</strong> to read its subdivision groups, scope notes, and full explanations.
+                  </>
+                )}
               </p>
             </div>
             <div className="flex items-center space-x-2 shrink-0 self-start md:self-auto bg-[#FAF7F0] px-3 py-1.5 rounded-xl border border-[#2EAF90]/20 text-[11px] text-[#2E5244] font-medium">
               <FileText className="w-3.5 h-3.5 text-[#166554]" />
-              <span>Sumber: Naskah Kompilasi 395 Halaman</span>
+              <span>
+                {isIndonesian ? 'Sumber: Naskah Kompilasi 395 Halaman' : 'Source: 395-Page DDC Compilation'}
+              </span>
             </div>
           </div>
 
           <div className="text-[11px] text-[#2E5244] flex items-center space-x-1.5 text-stone-500">
             <Info className="w-3.5 h-3.5 text-[#2EAF90] shrink-0" />
-            <span>Setiap kelas utama memuat ringkasan 10 kelompok subdivisi standar dengan teks statis yang dapat digulir penuh.</span>
+            <span>
+              {isIndonesian
+                ? 'Setiap kelas utama memuat ringkasan 10 kelompok subdivisi standar dengan teks statis yang dapat digulir penuh.'
+                : 'Each main class contains a summary of 10 standard subdivision groups in full scrollable reference text.'}
+            </span>
           </div>
         </div>
 
@@ -164,31 +203,31 @@ export function DdcReaderView({ dbReferences = [] }: DdcReaderViewProps) {
                       {mc.range}
                     </span>
                     <span className="text-[11px] font-semibold text-stone-400">
-                      Kelas Utama #{idx + 1}
+                      {isIndonesian ? `Kelas Utama #${idx + 1}` : `Main Class #${idx + 1}`}
                     </span>
                   </div>
                   <span className="text-[10px] text-stone-400 font-medium bg-stone-50 px-2 py-0.5 rounded-md">
-                    Hlm. {mc.startPage}–{mc.endPage}
+                    {isIndonesian ? 'Hlm.' : 'Pp.'} {mc.startPage}–{mc.endPage}
                   </span>
                 </div>
 
                 <div>
                   <h3 className="font-bold text-sm sm:text-base text-[#166554] leading-snug">
-                    {mc.titleId}
+                    {isIndonesian ? mc.titleId : mc.titleEn}
                   </h3>
                   <p className="text-xs text-stone-400 italic">
-                    {mc.titleEn}
+                    {isIndonesian ? mc.titleEn : mc.titleId}
                   </p>
                 </div>
 
                 <p className="text-xs text-[#2E5244] leading-relaxed line-clamp-3">
-                  {mc.description}
+                  {isIndonesian ? mc.description : DDC_MAIN_CLASS_DESC_EN[mc.code] || mc.description}
                 </p>
 
                 {/* Cuplikan Kelompok Divisi */}
                 <div className="pt-2 border-t border-stone-100">
                   <span className="text-[10px] font-bold text-stone-400 uppercase tracking-wider block mb-1.5">
-                    Kelompok Subdivisi:
+                    {isIndonesian ? 'Kelompok Subdivisi:' : 'Subdivision Groups:'}
                   </span>
                   <div className="flex flex-wrap gap-1.5">
                     {mc.divisionOverview.slice(0, 4).map((div, i) => (
@@ -201,7 +240,7 @@ export function DdcReaderView({ dbReferences = [] }: DdcReaderViewProps) {
                     ))}
                     {mc.divisionOverview.length > 4 && (
                       <span className="text-[10px] px-1.5 py-0.5 text-stone-400 font-semibold self-center">
-                        +{mc.divisionOverview.length - 4} lainnya
+                        +{mc.divisionOverview.length - 4} {isIndonesian ? 'lainnya' : 'more'}
                       </span>
                     )}
                   </div>
@@ -215,7 +254,7 @@ export function DdcReaderView({ dbReferences = [] }: DdcReaderViewProps) {
                   onClick={() => setSelectedClass(mc)}
                   className="w-full py-2.5 px-4 rounded-xl bg-[#166554] hover:bg-[#0D3222] active:scale-[0.99] text-white text-xs sm:text-sm font-semibold flex items-center justify-center space-x-2 transition-all shadow-2xs group cursor-pointer"
                 >
-                  <span>Buka Divisi</span>
+                  <span>{isIndonesian ? 'Buka Divisi' : 'Open Division'}</span>
                   <ArrowRight className="w-4 h-4 text-[#2EAF90] group-hover:translate-x-0.5 transition-transform" />
                 </button>
               </div>
@@ -241,13 +280,17 @@ export function DdcReaderView({ dbReferences = [] }: DdcReaderViewProps) {
             className="self-start py-2 px-3.5 rounded-xl bg-[#FAF7F0] hover:bg-stone-200/70 border border-[#2EAF90]/30 text-xs font-semibold text-[#166554] flex items-center space-x-2 transition-all cursor-pointer"
           >
             <ArrowLeft className="w-4 h-4 text-[#2EAF90]" />
-            <span>Kembali ke 10 Kelas Utama</span>
+            <span>{isIndonesian ? 'Kembali ke 10 Kelas Utama' : 'Back to 10 Main Classes'}</span>
           </button>
 
           {/* Indikator Halaman PDF Asal */}
           <div className="flex items-center space-x-2 text-[11px] text-[#2E5244] bg-[#FAF7F0] px-3 py-1.5 rounded-xl border border-stone-200">
             <Bookmark className="w-3.5 h-3.5 text-[#2EAF90]" />
-            <span>Sumber: Naskah PDF Halaman {selectedClass.startPage}–{selectedClass.endPage}</span>
+            <span>
+              {isIndonesian
+                ? `Sumber: Naskah PDF Halaman ${selectedClass.startPage}–${selectedClass.endPage}`
+                : `Source: PDF Pages ${selectedClass.startPage}–${selectedClass.endPage}`}
+            </span>
           </div>
         </div>
 
@@ -259,14 +302,14 @@ export function DdcReaderView({ dbReferences = [] }: DdcReaderViewProps) {
                 {selectedClass.range}
               </span>
               <span className="text-xs text-stone-400 font-semibold uppercase tracking-wider">
-                Daftar Subdivisi Referensi Lengkap
+                {isIndonesian ? 'Daftar Subdivisi Referensi Lengkap' : 'Complete Subdivision Reference List'}
               </span>
             </div>
             <h2 className="text-base sm:text-xl font-bold text-[#166554] leading-snug">
-              {selectedClass.titleId}
+              {isIndonesian ? selectedClass.titleId : selectedClass.titleEn}
             </h2>
             <p className="text-xs text-stone-400 italic">
-              {selectedClass.titleEn}
+              {isIndonesian ? selectedClass.titleEn : selectedClass.titleId}
             </p>
           </div>
 
@@ -277,7 +320,7 @@ export function DdcReaderView({ dbReferences = [] }: DdcReaderViewProps) {
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Cari nomor notasi atau istilah..."
+              placeholder={isIndonesian ? 'Cari nomor notasi atau istilah...' : 'Search notation or term...'}
               className="w-full pl-9 pr-8 py-2 rounded-xl border border-stone-200 bg-[#FAF7F0] text-xs text-[#0D3222] placeholder:text-stone-400 focus:outline-none focus:border-[#166554] focus:bg-white transition-all"
             />
             {searchQuery && (
@@ -285,7 +328,8 @@ export function DdcReaderView({ dbReferences = [] }: DdcReaderViewProps) {
                 type="button"
                 onClick={() => setSearchQuery('')}
                 className="absolute right-2.5 top-1/2 -translate-y-1/2 text-stone-400 hover:text-stone-600 p-0.5"
-                title="Bersihkan pencarian"
+                title={isIndonesian ? 'Bersihkan pencarian' : 'Clear search'}
+                aria-label={isIndonesian ? 'Bersihkan pencarian' : 'Clear search'}
               >
                 <X className="w-3.5 h-3.5" />
               </button>
@@ -297,14 +341,22 @@ export function DdcReaderView({ dbReferences = [] }: DdcReaderViewProps) {
         {searchQuery.trim() && (
           <div className="text-xs text-[#2E5244] flex items-center justify-between bg-stone-50 p-2.5 rounded-xl border border-stone-200/60">
             <span>
-              Hasil pencarian untuk <strong>"{searchQuery}"</strong>: {totalMatchingItems} notasi / entri cocok ditemukan
+              {isIndonesian ? (
+                <>
+                  Hasil pencarian untuk <strong>"{searchQuery}"</strong>: {totalMatchingItems} notasi / entri cocok ditemukan
+                </>
+              ) : (
+                <>
+                  Search results for <strong>"{searchQuery}"</strong>: {totalMatchingItems} matching entries found
+                </>
+              )}
             </span>
             <button
               type="button"
               onClick={() => setSearchQuery('')}
               className="text-[#166554] font-semibold hover:underline text-[11px]"
             >
-              Tampilkan Semua
+              {isIndonesian ? 'Tampilkan Semua' : 'Show All'}
             </button>
           </div>
         )}
@@ -314,8 +366,16 @@ export function DdcReaderView({ dbReferences = [] }: DdcReaderViewProps) {
       {loadingDivisions && (
         <div className="bg-white rounded-3xl p-12 text-center border border-[#2EAF90]/20 space-y-3">
           <Loader2 className="w-7 h-7 animate-spin text-[#166554] mx-auto" />
-          <p className="font-semibold text-sm text-[#166554]">Memuat Naskah Subdivisi Kelas {selectedClass.range}...</p>
-          <p className="text-xs text-stone-400">Menyusun informasi, catatan, dan pengelompokan sesuai urutan PDF.</p>
+          <p className="font-semibold text-sm text-[#166554]">
+            {isIndonesian
+              ? `Memuat Naskah Subdivisi Kelas ${selectedClass.range}...`
+              : `Loading Class ${selectedClass.range} Subdivisions...`}
+          </p>
+          <p className="text-xs text-stone-400">
+            {isIndonesian
+              ? 'Menyusun informasi, catatan, dan pengelompokan sesuai urutan PDF.'
+              : 'Organizing entries, scope notes, and grouping in PDF sequence.'}
+          </p>
         </div>
       )}
 
@@ -324,7 +384,7 @@ export function DdcReaderView({ dbReferences = [] }: DdcReaderViewProps) {
         <div className="bg-amber-50 rounded-3xl p-6 border border-amber-200 text-amber-900 space-y-2">
           <div className="flex items-center space-x-2 font-bold text-sm">
             <AlertCircle className="w-4 h-4 text-amber-700" />
-            <span>Gagal Memuat Naskah Kelas</span>
+            <span>{isIndonesian ? 'Gagal Memuat Naskah Kelas' : 'Failed to Load Class Text'}</span>
           </div>
           <p className="text-xs">{errorLoading}</p>
         </div>
@@ -338,8 +398,14 @@ export function DdcReaderView({ dbReferences = [] }: DdcReaderViewProps) {
           {filteredGroups.length === 0 ? (
             <div className="bg-white rounded-3xl p-10 text-center border border-dashed border-[#2EAF90]/40 text-[#2E5244] space-y-2">
               <Search className="w-8 h-8 text-[#2EAF90] mx-auto opacity-70" />
-              <p className="font-bold text-sm text-[#166554]">Tidak ada notasi yang cocok</p>
-              <p className="text-xs text-stone-500">Coba gunakan kata kunci nomor notasi lain atau istilah yang lebih umum.</p>
+              <p className="font-bold text-sm text-[#166554]">
+                {isIndonesian ? 'Tidak ada notasi yang cocok' : 'No matching notations found'}
+              </p>
+              <p className="text-xs text-stone-500">
+                {isIndonesian
+                  ? 'Coba gunakan kata kunci nomor notasi lain atau istilah yang lebih umum.'
+                  : 'Try another DDC number or a broader term.'}
+              </p>
             </div>
           ) : (
             filteredGroups.map((group, grpIdx) => (
@@ -359,7 +425,7 @@ export function DdcReaderView({ dbReferences = [] }: DdcReaderViewProps) {
                   </div>
                   {group.page && (
                     <span className="text-[11px] text-stone-400 font-medium bg-white px-2.5 py-1 rounded-md border border-stone-200/60 self-start sm:self-auto">
-                      Sumber PDF: Halaman {group.page}
+                      {isIndonesian ? `Sumber PDF: Halaman ${group.page}` : `PDF Source: Page ${group.page}`}
                     </span>
                   )}
                 </div>
@@ -405,7 +471,7 @@ export function DdcReaderView({ dbReferences = [] }: DdcReaderViewProps) {
                               {/* Label Khusus "Tidak digunakan" */}
                               {item.isNotUsed && (
                                 <span className="text-[10px] px-2 py-0.5 rounded-full bg-stone-200 text-stone-600 font-semibold">
-                                  Tidak digunakan
+                                  {isIndonesian ? 'Tidak digunakan' : 'Not in use'}
                                 </span>
                               )}
 
@@ -413,10 +479,14 @@ export function DdcReaderView({ dbReferences = [] }: DdcReaderViewProps) {
                               {isDbAvailable && (
                                 <span 
                                   className="text-[10px] px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 font-medium flex items-center space-x-1"
-                                  title={`Tersedia di database: ${dbRef?.authority_scope} (${dbRef?.reference_status})`}
+                                  title={
+                                    isIndonesian
+                                      ? `Tersedia di database: ${dbRef?.authority_scope} (${dbRef?.reference_status})`
+                                      : `Available in database: ${dbRef?.authority_scope} (${dbRef?.reference_status})`
+                                  }
                                 >
                                   <CheckCircle2 className="w-2.5 h-2.5" />
-                                  <span>Tersimpan di DB</span>
+                                  <span>{isIndonesian ? 'Tersimpan di DB' : 'Saved in DB'}</span>
                                 </span>
                               )}
                             </div>
@@ -425,7 +495,7 @@ export function DdcReaderView({ dbReferences = [] }: DdcReaderViewProps) {
                           {/* Halaman PDF jika tercatat */}
                           {item.page && (
                             <span className="text-[10px] text-stone-400 shrink-0 font-medium">
-                              Hlm. {item.page}
+                              {isIndonesian ? 'Hlm.' : 'P.'} {item.page}
                             </span>
                           )}
                         </div>
@@ -473,7 +543,7 @@ export function DdcReaderView({ dbReferences = [] }: DdcReaderViewProps) {
           className="py-2.5 px-6 rounded-xl bg-[#166554] hover:bg-[#0D3222] text-white text-xs sm:text-sm font-semibold flex items-center space-x-2 transition-all shadow-sm cursor-pointer"
         >
           <ArrowLeft className="w-4 h-4 text-[#2EAF90]" />
-          <span>Kembali ke Halaman 10 Kelas Utama</span>
+          <span>{isIndonesian ? 'Kembali ke Halaman 10 Kelas Utama' : 'Back to 10 Main Classes'}</span>
         </button>
       </div>
     </div>

@@ -86,7 +86,6 @@ export function MemberShell() {
   const isOnline = useOnlineStatus();
 
   const [activeMenu, setActiveMenu] = useState<'dashboard' | 'discover' | 'categories' | 'library' | 'favourites' | 'settings'>('dashboard');
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [desktopSidebarOpen, setDesktopSidebarOpen] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [recentSearches, setRecentSearches] = useState<string[]>(() =>
@@ -181,20 +180,18 @@ export function MemberShell() {
     }
   }, [activeMenu]);
 
-  useEffect(() => {
-    if (!mobileMenuOpen) return;
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    return () => {
-      document.body.style.overflow = prevOverflow;
-    };
-  }, [mobileMenuOpen]);
-
   const cycleTheme = () => {
     if (theme === 'light') setTheme('brown');
     else if (theme === 'brown') setTheme('dark');
     else setTheme('light');
   };
+
+  const activeThemeLabel =
+    theme === 'light'
+      ? isIndonesian ? 'Terang' : 'Light'
+      : theme === 'brown'
+      ? 'Sepia'
+      : isIndonesian ? 'Gelap' : 'Dark';
 
 
   const [books, setBooks] = useState<Book[]>(() => initialWarmup?.books || []);
@@ -232,7 +229,6 @@ export function MemberShell() {
   const [readingProgressMap, setReadingProgressMap] = useState<Record<string, BookReadingProgress>>({});
 
   // Penangan tombol Back Android (menutup lapisan paling atas secara berurutan)
-  useMobileBackHandler(mobileMenuOpen, () => setMobileMenuOpen(false), 10);
   useMobileBackHandler(Boolean(openedMemberFolder), () => setOpenedMemberFolder(null), 20);
   useMobileBackHandler(Boolean(selectedBookForDetail), () => setSelectedBookForDetail(null), 25);
 
@@ -634,71 +630,65 @@ export function MemberShell() {
 
   return (
     <div className="min-h-[100dvh] bg-[#FAF7F0] flex flex-col md:flex-row text-[#0D3222] font-sans">
-      {/* Mobile Drawer Backdrop */}
-      {mobileMenuOpen && (
-        <div 
-          className="fixed inset-0 bg-black/50 z-40 md:hidden transition-opacity"
-          onClick={() => setMobileMenuOpen(false)}
-          aria-hidden="true"
-        />
-      )}
-
-      {/* Mobile Header (Compact Sticky Top Bar + Safe Area) */}
+      {/* Mobile Header (Compact Sticky Top Bar: Logo kiri, Suka & 1 Tombol Siklus Tema kanan) */}
       <header className="md:hidden sticky top-0 z-30 pt-safe bg-white border-b border-[#2EAF90]/20 shrink-0">
         <div className="flex items-center justify-between px-3 py-1.5 h-14">
           <MaktabahLogo
             size="sm"
             imageClassName="h-11 sm:h-12 w-auto"
             onClick={triggerMaktabahRefresh}
-            title="Klik untuk memuat ulang halaman (Refresh)"
+            title={isIndonesian ? 'Klik untuk memuat ulang halaman (Refresh)' : 'Click to reload page (Refresh)'}
           />
-          <div className="flex items-center space-x-1.5">
+          <div className="flex items-center space-x-2">
             <button
               type="button"
-              onClick={() => {
-                setActiveMenu('favourites');
-                setMobileMenuOpen(false);
-              }}
+              onClick={() => setActiveMenu('favourites')}
               aria-label={t('navFavourites')}
               title={t('navFavourites')}
-              className={`min-h-[38px] min-w-[38px] p-1.5 rounded-lg border flex items-center justify-center transition-colors cursor-pointer ${
+              aria-pressed={activeMenu === 'favourites'}
+              className={`min-h-[40px] min-w-[40px] px-2.5 rounded-xl border flex items-center justify-center transition-colors cursor-pointer ${
                 activeMenu === 'favourites'
                   ? 'bg-[#166554] text-white border-[#166554]'
                   : 'bg-[#FAF7F0] text-[#166554] border-[#2EAF90]/25'
               }`}
             >
-              <Heart className="w-4 h-4" />
+              <Heart className={`w-4 h-4 ${activeMenu === 'favourites' ? 'fill-current text-[#2EAF90]' : ''}`} />
             </button>
             <button
               type="button"
               onClick={cycleTheme}
-              className="min-h-[38px] min-w-[38px] p-1.5 rounded-lg bg-[#FAF7F0] text-[#166554] border border-[#2EAF90]/25 flex items-center justify-center space-x-1 text-xs font-semibold cursor-pointer"
-              title={`Mode saat ini: ${theme}. Klik untuk mengganti tema.`}
+              aria-label={
+                isIndonesian
+                  ? `Tema saat ini: ${activeThemeLabel}. Ketuk untuk mengganti mode tampilan.`
+                  : `Current theme: ${activeThemeLabel}. Tap to switch display mode.`
+              }
+              title={
+                isIndonesian
+                  ? `Mode saat ini: ${activeThemeLabel}. Ketuk untuk ganti (Terang / Sepia / Gelap).`
+                  : `Current mode: ${activeThemeLabel}. Tap to switch (Light / Sepia / Dark).`
+              }
+              className="min-h-[40px] px-2.5 rounded-xl bg-[#FAF7F0] text-[#166554] border border-[#2EAF90]/25 flex items-center justify-center space-x-1.5 text-[11px] font-semibold cursor-pointer"
             >
-              {theme === 'light' ? <Sun className="w-4 h-4 text-[#166554]" /> : theme === 'brown' ? <Palette className="w-4 h-4 text-[#166554]" /> : <Moon className="w-4 h-4 text-[#2EAF90]" />}
-              <span className="capitalize text-[10px] hidden sm:inline">{theme}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              className="min-h-[38px] min-w-[38px] p-1.5 rounded-lg text-[#0D3222] hover:bg-[#FAF7F0] flex items-center justify-center cursor-pointer"
-              aria-label="Buka Menu"
-            >
-              {mobileMenuOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
+              {theme === 'light' ? (
+                <Sun className="w-4 h-4 text-[#166554] shrink-0" />
+              ) : theme === 'brown' ? (
+                <Palette className="w-4 h-4 text-[#166554] shrink-0" />
+              ) : (
+                <Moon className="w-4 h-4 text-[#2EAF90] shrink-0" />
+              )}
+              <span className="leading-none">{activeThemeLabel}</span>
             </button>
           </div>
         </div>
       </header>
 
-      {/* Sidebar Desktop & Mobile Drawer */}
+      {/* Sidebar Desktop (>= 768px) */}
       <aside className={`
-        ${mobileMenuOpen 
-          ? 'fixed inset-y-0 left-0 z-50 w-72 max-w-[85vw] h-[100dvh] shadow-xl flex' 
-          : desktopSidebarOpen 
+        ${desktopSidebarOpen 
           ? 'hidden md:flex md:w-64 md:sticky md:top-0 md:h-[100dvh]' 
           : 'hidden'
         }
-        bg-white border-r border-[#2EAF90]/20 p-4 flex-col justify-between shrink-0 overflow-y-auto overscroll-contain transition-all duration-200
+        bg-white border-r border-[#2EAF90]/20 p-4 flex-col justify-between shrink-0 overflow-y-auto overscroll-contain transition-colors duration-200
       `}>
         <div className="space-y-4">
           {/* Logo & Collapse Button */}
@@ -707,21 +697,15 @@ export function MemberShell() {
               size="md"
               imageClassName="h-16 sm:h-20 w-auto"
               onClick={triggerMaktabahRefresh}
-              title="Klik untuk memuat ulang halaman (Refresh)"
+              title={isIndonesian ? 'Klik untuk memuat ulang halaman (Refresh)' : 'Click to reload page (Refresh)'}
             />
 
             <button
               type="button"
-              onClick={() => {
-                if (window.innerWidth < 768) {
-                  setMobileMenuOpen(false);
-                } else {
-                  setDesktopSidebarOpen(false);
-                }
-              }}
+              onClick={() => setDesktopSidebarOpen(false)}
               className="p-1.5 rounded-lg text-[#166554] hover:bg-[#FAF7F0] transition-colors cursor-pointer border border-[#2EAF90]/25 hover:border-[#166554] shrink-0"
-              title={isIndonesian ? "Tutup Sidebar Menu" : "Collapse Sidebar Menu"}
-              aria-label="Tutup Sidebar Menu"
+              title={isIndonesian ? 'Tutup Sidebar Menu' : 'Collapse Sidebar Menu'}
+              aria-label={isIndonesian ? 'Tutup Sidebar Menu' : 'Collapse Sidebar Menu'}
             >
               <Menu className="w-4 h-4 text-[#166554]" />
             </button>
@@ -731,7 +715,7 @@ export function MemberShell() {
           <nav className="space-y-1">
             <button
               type="button"
-              onClick={() => { setActiveMenu('dashboard'); setMobileMenuOpen(false); }}
+              onClick={() => setActiveMenu('dashboard')}
               className={`w-full flex items-center space-x-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
                 activeMenu === 'dashboard'
                   ? 'bg-[#166554] text-white'
@@ -744,7 +728,7 @@ export function MemberShell() {
 
             <button
               type="button"
-              onClick={() => { setActiveMenu('discover'); setMobileMenuOpen(false); }}
+              onClick={() => setActiveMenu('discover')}
               className={`w-full flex items-center space-x-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
                 activeMenu === 'discover'
                   ? 'bg-[#166554] text-white'
@@ -757,7 +741,7 @@ export function MemberShell() {
 
             <button
               type="button"
-              onClick={() => { setActiveMenu('categories'); setMobileMenuOpen(false); }}
+              onClick={() => setActiveMenu('categories')}
               className={`w-full flex items-center space-x-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
                 activeMenu === 'categories'
                   ? 'bg-[#166554] text-white'
@@ -770,7 +754,7 @@ export function MemberShell() {
 
             <button
               type="button"
-              onClick={() => { setActiveMenu('library'); setMobileMenuOpen(false); }}
+              onClick={() => setActiveMenu('library')}
               className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
                 activeMenu === 'library'
                   ? 'bg-[#166554] text-white'
@@ -792,7 +776,7 @@ export function MemberShell() {
 
             <button
               type="button"
-              onClick={() => { setActiveMenu('favourites'); setMobileMenuOpen(false); }}
+              onClick={() => setActiveMenu('favourites')}
               className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
                 activeMenu === 'favourites'
                   ? 'bg-[#166554] text-white'
@@ -815,7 +799,7 @@ export function MemberShell() {
             <div className="pt-3 mt-2 border-t border-[#2EAF90]/15">
               <button
                 type="button"
-                onClick={() => { setActiveMenu('settings'); setMobileMenuOpen(false); }}
+                onClick={() => setActiveMenu('settings')}
                 className={`w-full flex items-center space-x-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
                   activeMenu === 'settings'
                     ? 'bg-[#166554] text-white'
@@ -886,12 +870,9 @@ export function MemberShell() {
           {/* Gambar & Nama Profil Interaktif */}
           <button
             type="button"
-            onClick={() => {
-              setActiveMenu('settings');
-              setMobileMenuOpen(false);
-            }}
+            onClick={() => setActiveMenu('settings')}
             className="w-full flex items-center space-x-3 p-2 rounded-xl bg-white border border-[#2EAF90]/20 hover:border-[#166554]/50 transition-colors cursor-pointer group text-left"
-            title={isIndonesian ? "Klik untuk menuju Pengaturan Profil" : "Click to go to Profile Settings"}
+            title={isIndonesian ? 'Klik untuk menuju Pengaturan Profil' : 'Click to go to Profile Settings'}
           >
             <div className="relative shrink-0">
               <UserAvatar
@@ -918,7 +899,7 @@ export function MemberShell() {
             type="button"
             onClick={() => refreshProfile()}
             className="w-full py-1.5 px-2 rounded-lg bg-white hover:bg-[#FAF7F0] text-[10px] font-semibold text-[#166554] border border-[#2EAF90]/20 flex items-center justify-center space-x-1.5 transition-colors cursor-pointer"
-            title="Klik untuk memuat ulang status role dari database"
+            title={isIndonesian ? 'Klik untuk memuat ulang status role dari database' : 'Click to reload role status from database'}
           >
             <RefreshCw className="w-3 h-3 text-[#166554]" />
             <span>{t('checkRoleUpdateBtn')}</span>
@@ -1471,7 +1452,7 @@ export function MemberShell() {
               </div>
 
               {/* Rak Arsip Dokumen & Folder Keilmuan 3D Bertingkat */}
-              <div className="sm:flex-1 flex flex-col justify-start rounded-2xl bg-[#19120D] border border-[#2EAF90]/25 p-3 sm:p-6 space-y-3 sm:space-y-5">
+              <div className="flex-1 min-h-0 flex flex-col justify-between rounded-2xl bg-[#19120D] border border-[#2EAF90]/25 p-3 sm:p-6 gap-3 sm:gap-5">
                 <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2 sm:gap-3 pb-2.5 sm:pb-4 border-b border-white/10">
                   <div className="flex items-start sm:items-center space-x-2.5 sm:space-x-3.5">
                     <div className="w-8 h-8 sm:w-11 sm:h-11 rounded-lg sm:rounded-xl bg-[#166554] border border-[#2EAF90]/40 flex items-center justify-center text-[#2EAF90] shrink-0">
@@ -1739,20 +1720,20 @@ export function MemberShell() {
       <nav
         aria-label={isIndonesian ? 'Navigasi Utama Mobile' : 'Mobile Primary Navigation'}
         data-testid="member-mobile-bottom-nav"
-        className="md:hidden fixed bottom-0 inset-x-0 z-30 pb-safe bg-white/95 backdrop-blur-md border-t border-[#2EAF90]/20"
+        className="md:hidden fixed bottom-0 inset-x-0 z-30 pb-safe bg-white/98 border-t border-[#2EAF90]/20"
       >
         <div className="grid grid-cols-5 h-[56px]">
           {([
             { id: 'dashboard' as const, label: isIndonesian ? 'Beranda' : 'Home', icon: LayoutDashboard },
             { id: 'discover' as const, label: isIndonesian ? 'Jelajah' : 'Discover', icon: Compass },
-            { id: 'categories' as const, label: isIndonesian ? 'Kategori' : 'Topics', icon: Tag },
+            { id: 'categories' as const, label: isIndonesian ? 'Kategori' : 'Categories', icon: Tag },
             {
               id: 'library' as const,
               label: isIndonesian ? 'Koleksi' : 'Library',
               icon: Bookmark,
               count: libraryBookIds.length
             },
-            { id: 'settings' as const, label: isIndonesian ? 'Setelan' : 'Settings', icon: Settings }
+            { id: 'settings' as const, label: isIndonesian ? 'Pengaturan' : 'Settings', icon: Settings }
           ]).map((tab) => {
             const Icon = tab.icon;
             const active = activeMenu === tab.id;
@@ -1761,10 +1742,7 @@ export function MemberShell() {
                 key={tab.id}
                 type="button"
                 data-no-3d="true"
-                onClick={() => {
-                  setActiveMenu(tab.id);
-                  setMobileMenuOpen(false);
-                }}
+                onClick={() => setActiveMenu(tab.id)}
                 aria-current={active ? 'page' : undefined}
                 className={`relative flex flex-col items-center justify-center gap-0.5 min-h-[44px] min-w-[44px] px-1 transition-colors cursor-pointer ${
                   active

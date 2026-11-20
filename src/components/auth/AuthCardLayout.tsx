@@ -39,7 +39,7 @@ export function AuthCardLayout({
       <main className="w-full max-w-4xl lg:max-w-5xl bg-white rounded-2xl shadow-sm overflow-hidden border border-[#2EAF90]/25 flex flex-col md:flex-row sm:min-h-[580px] justify-between transition-colors duration-200">
         
         {/* Panel Kiri: Formulir Autentikasi */}
-        <section aria-label="Formulir Autentikasi" className="w-full md:w-7/12 p-5 sm:p-8 md:p-11 flex-1 flex flex-col justify-between bg-white">
+        <section aria-label={isIndonesian ? 'Formulir Autentikasi' : 'Authentication Form'} className="w-full md:w-7/12 p-5 sm:p-8 md:p-11 flex-1 flex flex-col justify-between bg-white">
           <div className="flex-1 flex flex-col justify-center">
             {/* Header: Logo Resmi Maktabah Elektronik */}
             <div className="flex items-center justify-start mb-4 sm:mb-5">
@@ -63,11 +63,11 @@ export function AuthCardLayout({
 
         {/* Panel Kanan: Visual Minimalis atau Dekorasi Bawaan */}
         {customRightPanel ? (
-          <section aria-label="Visual Interaktif Maktabah" className="w-full md:w-5/12 flex flex-col overflow-hidden shrink-0">
+          <section aria-label={isIndonesian ? 'Visual Interaktif Maktabah' : 'Interactive Maktabah Visual'} className="w-full md:w-5/12 flex flex-col overflow-hidden shrink-0">
             {customRightPanel}
           </section>
         ) : (
-          <section aria-label="Dekorasi Maktabah" className="w-full md:w-5/12 bg-[#0D3222] p-6 sm:p-8 md:p-10 flex flex-col justify-between text-white relative overflow-hidden shrink-0">
+          <section aria-label={isIndonesian ? 'Dekorasi Maktabah' : 'Maktabah Decoration'} className="w-full md:w-5/12 bg-[#0D3222] p-6 sm:p-8 md:p-10 flex flex-col justify-between text-white relative overflow-hidden shrink-0">
             {/* Motif Garis Geometris Statis Halus */}
             <svg
               aria-hidden="true"

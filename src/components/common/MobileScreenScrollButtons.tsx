@@ -1,5 +1,6 @@
 import React, { useEffect, useState, useCallback, useRef } from 'react';
 import { ChevronUp, ChevronDown, ChevronsUp, ChevronsDown } from 'lucide-react';
+import { useLanguage } from '../../contexts/LanguageContext';
 
 interface MobileScreenScrollButtonsProps {
   /** Ref opsional ke kontainer scroll khusus; bila tidak ada atau pakai window scroll, gunakan document scroll */
@@ -18,6 +19,7 @@ export const MobileScreenScrollButtons: React.FC<MobileScreenScrollButtonsProps>
   activeViewKey,
   variant = 'librarian',
 }) => {
+  const { isIndonesian } = useLanguage();
   const [canScrollUp, setCanScrollUp] = useState(false);
   const [canScrollDown, setCanScrollDown] = useState(false);
   const [isScrollable, setIsScrollable] = useState(false);
@@ -222,15 +224,15 @@ export const MobileScreenScrollButtons: React.FC<MobileScreenScrollButtonsProps>
   return (
     <div
       className="lg:hidden fixed right-1.5 bottom-mobile-tabbar md:bottom-3 z-30 flex flex-col items-center select-none pointer-events-none"
-      aria-label="Kontrol Scroll Layar Mobile"
+      aria-label={isIndonesian ? 'Kontrol Scroll Layar Mobile' : 'Mobile Screen Scroll Controls'}
     >
       <div
-        className={`pointer-events-auto flex flex-col items-center rounded-xl p-0.5 shadow-[0_4px_14px_rgba(0,0,0,0.32)] backdrop-blur-md border transition-all duration-200 ${
+        className={`pointer-events-auto flex flex-col items-center rounded-xl p-0.5 shadow-[0_4px_14px_rgba(0,0,0,0.32)] border transition-opacity duration-150 ${
           isInteracting ? 'opacity-100 scale-100' : 'opacity-70 hover:opacity-100'
         } ${
           isLibrarian
-            ? 'bg-[#0D3222]/85 border-[#2EAF90]/40 text-[#F5E6C8]'
-            : 'bg-[#123B2A]/85 border-[#2EAF90]/40 text-[#FAF7F0]'
+            ? 'bg-[#0D3222]/90 border-[#2EAF90]/40 text-[#F5E6C8]'
+            : 'bg-[#123B2A]/90 border-[#2EAF90]/40 text-[#FAF7F0]'
         }`}
       >
         {/* Tombol Cepat ke Puncak Layar (Muncul saat sudah scroll > 35%) */}
@@ -238,8 +240,8 @@ export const MobileScreenScrollButtons: React.FC<MobileScreenScrollButtonsProps>
           <button
             type="button"
             onClick={() => scrollToEdge('top')}
-            title="Ke Puncak Halaman"
-            aria-label="Kembali ke puncak halaman"
+            title={isIndonesian ? 'Ke Puncak Halaman' : 'Jump to Top'}
+            aria-label={isIndonesian ? 'Kembali ke puncak halaman' : 'Back to top of page'}
             className="w-6 h-4 flex items-center justify-center rounded-t-lg text-[#2EAF90] hover:bg-white/10 active:scale-90 transition-all border-b border-white/10 cursor-pointer"
           >
             <ChevronsUp className="w-3 h-3 stroke-[2.25]" />
@@ -258,8 +260,8 @@ export const MobileScreenScrollButtons: React.FC<MobileScreenScrollButtonsProps>
           onMouseUp={stopHoldScroll}
           onMouseLeave={stopHoldScroll}
           disabled={!canScrollUp}
-          title="Scroll ke Atas"
-          aria-label="Scroll layar ke atas"
+          title={isIndonesian ? 'Scroll ke Atas' : 'Scroll Up'}
+          aria-label={isIndonesian ? 'Scroll layar ke atas' : 'Scroll screen up'}
           className={`w-6 h-6 flex items-center justify-center rounded-lg transition-all ${
             canScrollUp
               ? 'text-[#F5E6C8] hover:bg-[#2EAF90]/20 active:bg-[#2EAF90] active:text-[#0D3222] active:scale-90 cursor-pointer'
@@ -289,8 +291,8 @@ export const MobileScreenScrollButtons: React.FC<MobileScreenScrollButtonsProps>
           onMouseUp={stopHoldScroll}
           onMouseLeave={stopHoldScroll}
           disabled={!canScrollDown}
-          title="Scroll ke Bawah"
-          aria-label="Scroll layar ke bawah"
+          title={isIndonesian ? 'Scroll ke Bawah' : 'Scroll Down'}
+          aria-label={isIndonesian ? 'Scroll layar ke bawah' : 'Scroll screen down'}
           className={`w-6 h-6 flex items-center justify-center rounded-lg transition-all ${
             canScrollDown
               ? 'text-[#F5E6C8] hover:bg-[#2EAF90]/20 active:bg-[#2EAF90] active:text-[#0D3222] active:scale-90 cursor-pointer'
@@ -305,8 +307,8 @@ export const MobileScreenScrollButtons: React.FC<MobileScreenScrollButtonsProps>
           <button
             type="button"
             onClick={() => scrollToEdge('bottom')}
-            title="Ke Bawah Halaman"
-            aria-label="Langsung ke bawah halaman"
+            title={isIndonesian ? 'Ke Bawah Halaman' : 'Jump to Bottom'}
+            aria-label={isIndonesian ? 'Langsung ke bawah halaman' : 'Jump to bottom of page'}
             className="w-6 h-4 flex items-center justify-center rounded-b-lg text-[#2EAF90] hover:bg-white/10 active:scale-90 transition-all border-t border-white/10 cursor-pointer"
           >
             <ChevronsDown className="w-3 h-3 stroke-[2.25]" />

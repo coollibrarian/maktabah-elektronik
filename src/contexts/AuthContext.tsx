@@ -44,10 +44,52 @@ import { localFileVault } from '../lib/platform/localFileVault';
 import { offlineSyncService } from '../services/offlineSyncService';
 import {
   getOAuthRedirectUrl,
+  getPasswordResetRedirectUrl,
   isTauriRuntime,
   isNetworkOnline,
   listenTauriEvent
 } from '../lib/platform/runtime';
+
+const RECOVERY_PENDING_STORAGE_KEY = 'maktabah_password_recovery_pending';
+const RECOVERY_PENDING_TTL_MS = 60 * 60 * 1000;
+
+function markPasswordRecoveryPending(): void {
+  try {
+    localStorage.setItem(RECOVERY_PENDING_STORAGE_KEY, JSON.stringify({ requestedAt: Date.now() }));
+    sessionStorage.setItem('maktabah_recovery_pending', '1');
+  } catch {}
+}
+
+function hasValidPasswordRecoveryPending(): boolean {
+  try {
+    if (sessionStorage.getItem('maktabah_recovery_pending') === '1') return true;
+    const raw = localStorage.getItem(RECOVERY_PENDING_STORAGE_KEY);
+    if (!raw) return false;
+    const parsed = JSON.parse(raw) as { requestedAt?: number };
+    if (typeof parsed?.requestedAt === 'number' && Date.now() - parsed.requestedAt <= RECOVERY_PENDING_TTL_MS) {
+      return true;
+    }
+    localStorage.removeItem(RECOVERY_PENDING_STORAGE_KEY);
+  } catch {}
+  return false;
+}
+
+function clearPasswordRecoveryPending(): void {
+  try {
+    localStorage.removeItem(RECOVERY_PENDING_STORAGE_KEY);
+    sessionStorage.removeItem('maktabah_recovery_pending');
+  } catch {}
+}
+
+function cleanRecoveryUrlParams(): void {
+  if (typeof window === 'undefined') return;
+  try {
+    const cleanPath = window.location.pathname || '/';
+    if (window.location.search || window.location.hash) {
+      window.history.replaceState({}, document.title, cleanPath);
+    }
+  } catch {}
+}
 
 const PROFILE_SELECT_COLUMNS =
   'id, email, display_name, avatar_path, role, last_seen_at, created_at, updated_at';
@@ -106,6 +148,7 @@ interface AuthContextType {
   signOut: (options?: { isAutoLock?: boolean }) => Promise<void>;
   resetPassword: (email: string) => Promise<{ success: boolean; error?: string }>;
   updatePassword: (newPassword: string) => Promise<{ success: boolean; error?: string }>;
+  cancelRecoveryMode: () => Promise<void>;
   updateProfile: (displayName: string, avatarPath?: string | null) => Promise<{ success: boolean; error?: string }>;
   refreshProfile: () => Promise<void>;
   clearError: () => void;
@@ -128,7 +171,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const verifyingSignInRef = useRef<boolean>(false);
   const isHandlingIntrusionRef = useRef<boolean>(false);
   const isAutoLockSignOutRef = useRef<boolean>(false);
+  const isRecoveryModeRef = useRef<boolean>(false);
   const lastProfileRefreshAtRef = useRef<number>(0);
+
+  const setRecoveryModeState = (next: boolean) => {
+    isRecoveryModeRef.current = next;
+    setIsRecoveryMode(next);
+  };
 
   const setDeviceLoginNotice = (notice: DeviceLoginNoticeType | null) => {
     writeStoredDeviceNotice(notice);
@@ -263,7 +312,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setUser(null);
       setSession(null);
       setProfile(null);
-      setIsRecoveryMode(false);
+      setRecoveryModeState(false);
       setIsLoading(false);
       isHandlingIntrusionRef.current = false;
     }
@@ -338,17 +387,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     const handleBeforeUnloadOrPageHide = () => {
       try {
-        const isManualRefresh = sessionStorage.getItem('maktabah_manual_refresh') === '1';
-        const isOAuthRedirect = sessionStorage.getItem('maktabah_oauth_pending') === '1';
-        if (!isManualRefresh && !isOAuthRedirect) {
-          // Tandai bahwa tab/browser/aplikasi ditutup agar saat dibuka kembali wajib mulai dari Login
-          sessionStorage.removeItem('maktabah_active_tab_session');
-          if (activeUserRef.current) {
-            localStorage.setItem('maktabah_browser_closed', 'true');
-            localStorage.setItem('maktabah_had_prior_login', 'true');
-            void untrackCurrentPresence();
-            void touchLastSeen(supabase, { force: true });
-          }
+        // Jangan hapus maktabah_active_tab_session pada beforeunload/pagehide agar refresh (F5/pull-to-refresh)
+        // tetap mempertahankan sesi di dashboard; sessionStorage otomatis terhapus saat tab/aplikasi benar-benar ditutup.
+        if (activeUserRef.current) {
+          localStorage.setItem('maktabah_had_prior_login', 'true');
+          void untrackCurrentPresence();
+          void touchLastSeen(supabase, { force: true });
         }
       } catch {}
     };
@@ -387,11 +431,32 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       return;
     }
 
-    // Periksa apakah URL memuat callback Supabase (implicit hash maupun PKCE ?code= / token_hash / OAuth redirect)
+    // Periksa apakah URL memuat callback Supabase (implicit hash maupun PKCE ?code= / token_hash / OAuth / recovery)
     const searchParams = new URLSearchParams(window.location.search);
+    const hashString = window.location.hash.replace(/^#/, '');
+    const hashParams = new URLSearchParams(hashString);
+    const urlErrorDesc = searchParams.get('error_description') || hashParams.get('error_description');
+    const urlErrorCode = searchParams.get('error_code') || hashParams.get('error_code') || searchParams.get('error') || hashParams.get('error');
+
+    const hasTokenOrCodeCallback =
+      window.location.hash.includes('access_token=') ||
+      searchParams.has('code') ||
+      searchParams.has('token_hash');
+
     const isRecoveryCallback =
-      window.location.hash.includes('type=recovery') ||
-      searchParams.get('type') === 'recovery';
+      hashParams.get('type') === 'recovery' ||
+      searchParams.get('type') === 'recovery' ||
+      (hasTokenOrCodeCallback && hasValidPasswordRecoveryPending());
+
+    if (urlErrorDesc || urlErrorCode) {
+      setError(
+        urlErrorDesc
+          ? decodeURIComponent(urlErrorDesc.replace(/\+/g, ' '))
+          : 'Tautan autentikasi atau pemulihan kata sandi tidak valid atau telah kedaluwarsa.'
+      );
+      clearPasswordRecoveryPending();
+      cleanRecoveryUrlParams();
+    }
 
     let isOAuthPendingRecent = false;
     try {
@@ -405,42 +470,52 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     const isAuthHashCallback =
       isRecoveryCallback ||
-      window.location.hash.includes('access_token=') ||
-      searchParams.has('code') ||
-      searchParams.has('token_hash') ||
+      hasTokenOrCodeCallback ||
       isOAuthPendingRecent;
 
     if (isRecoveryCallback) {
-      setIsRecoveryMode(true);
+      setRecoveryModeState(true);
     }
 
-    // Cek apakah ini hasil refresh resmi dari logo Arab (مَكْتَبَةٌ إِلِكْتُرُونِيَّةٌ)
+    // Cek flag refresh dan bersihkan sisa flag browser_closed lama agar refresh berjalan mulus
     let isWhitelistedRefresh = false;
     try {
+      localStorage.removeItem('maktabah_browser_closed');
       if (sessionStorage.getItem('maktabah_manual_refresh') === '1') {
         isWhitelistedRefresh = true;
         sessionStorage.removeItem('maktabah_manual_refresh');
         sessionStorage.setItem('maktabah_active_tab_session', '1');
-        localStorage.removeItem('maktabah_browser_closed');
       } else if (isAuthHashCallback) {
         sessionStorage.setItem('maktabah_active_tab_session', '1');
-        localStorage.removeItem('maktabah_browser_closed');
       }
     } catch {}
 
-    // Ambil sesi awal dan periksa gerbang penutupan browser/aplikasi
-    supabase.auth.getSession().then(async ({ data: { session: initialSession }, error: sessionError }) => {
+    const bootstrapInitialSession = async () => {
+      // Tangani alur link email recovery berbasis token_hash secara eksplisit bila tersedia
+      const tokenHash = searchParams.get('token_hash');
+      if (tokenHash && searchParams.get('type') === 'recovery') {
+        setRecoveryModeState(true);
+        const { error: otpErr } = await supabase.auth.verifyOtp({
+          token_hash: tokenHash,
+          type: 'recovery'
+        });
+        if (otpErr) {
+          setError(otpErr.message);
+          setRecoveryModeState(false);
+          clearPasswordRecoveryPending();
+        }
+      }
+
+      const { data: { session: initialSession }, error: sessionError } = await supabase.auth.getSession();
       if (sessionError) {
         setError(sessionError.message);
       }
 
       let hasActiveTabSession = false;
-      let wasBrowserClosed = false;
       let exceededTabTimeout = false;
 
       try {
         hasActiveTabSession = sessionStorage.getItem('maktabah_active_tab_session') === '1';
-        wasBrowserClosed = localStorage.getItem('maktabah_browser_closed') === 'true';
         const hiddenAtStr = localStorage.getItem('maktabah_tab_hidden_at');
         if (hiddenAtStr) {
           const elapsed = Date.now() - Number(hiddenAtStr);
@@ -451,13 +526,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         }
       } catch {}
 
-      // Jika pengguna keluar dari browser/app (walaupun < 2 menit) atau melewati batas 2 menit pindah tab:
-      // wajib mulai kembali dari halaman publik awal (Selamat Datang / Login jika timeout tab aktif)
+      // Jika aplikasi/tab benar-benar ditutup (sessionStorage kosong) atau idle >= 2 menit:
+      // wajib mulai kembali dari halaman publik awal. Refresh biasa mempertahankan sessionStorage sehingga tetap di dashboard.
       if (
         initialSession?.user &&
         !isWhitelistedRefresh &&
         !isAuthHashCallback &&
-        (!hasActiveTabSession || wasBrowserClosed || exceededTabTimeout)
+        !isRecoveryModeRef.current &&
+        (!hasActiveTabSession || exceededTabTimeout)
       ) {
         try {
           if (exceededTabTimeout && hasActiveTabSession) {
@@ -468,7 +544,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             sessionStorage.removeItem('maktabah_lock_reason');
           }
           sessionStorage.removeItem('maktabah_active_tab_session');
-          localStorage.removeItem('maktabah_browser_closed');
           clearPrivateClientCaches(initialSession.user.id, { preservePersistentMedia: true });
           await releaseDeviceSession(supabase, deviceIdRef.current, 'manual_logout');
           activeSessionNonceRef.current = null;
@@ -485,8 +560,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return;
       }
 
-      if (initialSession?.user && !isRecoveryCallback) {
-        // Klaim/verifikasi kunci sesi perangkat tunggal SEBELUM membuka akses katalog/dashboard
+      if (initialSession?.user && !isRecoveryCallback && !isRecoveryModeRef.current) {
         const claimRes = await claimDeviceSession(supabase, deviceIdRef.current);
         if (!claimRes.allowed && claimRes.reason === 'active_on_other_device') {
           await handleBlockedDeviceAttempt(initialSession.user.id);
@@ -504,11 +578,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         try {
           sessionStorage.setItem('maktabah_active_tab_session', '1');
           localStorage.setItem('maktabah_had_prior_login', 'true');
-          localStorage.removeItem('maktabah_browser_closed');
         } catch {}
         const p = await fetchProfile(
-          initialSession.user.id, 
-          initialSession.user.email, 
+          initialSession.user.id,
+          initialSession.user.email,
           initialSession.user.user_metadata
         );
         setProfile(p);
@@ -524,7 +597,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             }
           });
         }
-        if (p && !isRecoveryCallback) {
+        if (p && !isRecoveryCallback && !isRecoveryModeRef.current) {
           void startSessionMediaWarmup({
             userId: p.id,
             role: p.role,
@@ -533,13 +606,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         }
       }
       setIsLoading(false);
-    });
+    };
+
+    void bootstrapInitialSession();
 
     // Pasang listener perubahan status auth
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
       (event, currentSession) => {
+        // Biarkan bootstrapInitialSession memegang kendali penuh setIsLoading(false) awal
+        // agar refresh halaman tidak sempat berkedip ke Login/Welcome.
+        if (event === 'INITIAL_SESSION') {
+          return;
+        }
+
         if (event === 'PASSWORD_RECOVERY') {
-          setIsRecoveryMode(true);
+          setRecoveryModeState(true);
           setSession(currentSession);
           setUser(currentSession?.user ?? null);
           setIsLoading(false);
@@ -556,13 +637,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           setSession(null);
           setUser(null);
           setProfile(null);
-          setIsRecoveryMode(false);
+          setRecoveryModeState(false);
           setIsLoading(false);
           return;
         }
 
         if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED' || event === 'USER_UPDATED') {
-          // Jika proses signIn/signUp sedang memverifikasi klaim perangkat, biarkan alur utama yang menentukan promosi state
           if (verifyingSignInRef.current) {
             return;
           }
@@ -577,14 +657,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           const sessionUser = currentSession.user;
           const isAlreadyVerifiedSameUser =
             activeUserRef.current?.id === sessionUser.id && Boolean(activeSessionNonceRef.current);
+          const inRecoveryFlow = isRecoveryCallback || isRecoveryModeRef.current;
 
-          if (isAlreadyVerifiedSameUser || isRecoveryCallback) {
+          if (isAlreadyVerifiedSameUser || inRecoveryFlow) {
+            if (inRecoveryFlow) {
+              setRecoveryModeState(true);
+            }
             setSession(currentSession);
             setUser(sessionUser);
             try {
               sessionStorage.setItem('maktabah_active_tab_session', '1');
               localStorage.setItem('maktabah_had_prior_login', 'true');
-              localStorage.removeItem('maktabah_browser_closed');
             } catch {}
 
             window.setTimeout(async () => {
@@ -606,7 +689,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                 sessionUser.user_metadata
               );
               setProfile(p);
-              if (p && !isRecoveryCallback) {
+              if (p && !inRecoveryFlow) {
                 void startSessionMediaWarmup({
                   userId: p.id,
                   role: p.role,
@@ -638,7 +721,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             try {
               sessionStorage.setItem('maktabah_active_tab_session', '1');
               localStorage.setItem('maktabah_had_prior_login', 'true');
-              localStorage.removeItem('maktabah_browser_closed');
             } catch {}
 
             setSession(currentSession);
@@ -673,8 +755,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           }, 0);
           return;
         }
-
-        setIsLoading(false);
       }
     );
 
@@ -880,7 +960,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setUser(null);
       setSession(null);
       setProfile(null);
-      setIsRecoveryMode(false);
+      setRecoveryModeState(false);
     }
   };
   signOutRef.current = signOut;
@@ -891,14 +971,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
     setError(null);
     try {
+      markPasswordRecoveryPending();
       const { error: resetErr } = await supabase.auth.resetPasswordForEmail(email.trim(), {
-        redirectTo: `${window.location.origin}/?type=recovery`
+        redirectTo: getPasswordResetRedirectUrl() || `${window.location.origin}/?type=recovery`
       });
       if (resetErr) {
+        clearPasswordRecoveryPending();
         return { success: false, error: resetErr.message };
       }
       return { success: true };
     } catch (err) {
+      clearPasswordRecoveryPending();
       const msg = err instanceof Error ? err.message : 'Gagal mengirim email reset password.';
       return { success: false, error: msg };
     }
@@ -910,18 +993,48 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
     setError(null);
     try {
-      const { error: updateErr } = await supabase.auth.updateUser({
+      const { data: updateData, error: updateErr } = await supabase.auth.updateUser({
         password: newPassword
       });
       if (updateErr) {
         return { success: false, error: updateErr.message };
       }
-      setIsRecoveryMode(false);
+
+      clearPasswordRecoveryPending();
+      cleanRecoveryUrlParams();
+
+      const updatedUser = updateData?.user || activeUserRef.current;
+      if (isRecoveryModeRef.current && updatedUser?.id) {
+        const claimRes = await claimDeviceSession(supabase, deviceIdRef.current);
+        if (!claimRes.allowed && claimRes.reason === 'active_on_other_device') {
+          await handleBlockedDeviceAttempt(updatedUser.id);
+          setRecoveryModeState(false);
+          return { success: true };
+        }
+        await reconcilePersistentCacheOwner(updatedUser.id, PERSISTENT_CACHE_HOOKS);
+        activeSessionNonceRef.current = claimRes.sessionNonce ?? null;
+        setDeviceLoginNotice(null);
+        try {
+          sessionStorage.setItem('maktabah_active_tab_session', '1');
+          localStorage.setItem('maktabah_had_prior_login', 'true');
+        } catch {}
+        const p = await fetchProfile(updatedUser.id, updatedUser.email, updatedUser.user_metadata);
+        setProfile(p);
+      }
+
+      setRecoveryModeState(false);
       return { success: true };
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Gagal memperbarui password.';
       return { success: false, error: msg };
     }
+  };
+
+  const cancelRecoveryMode = async () => {
+    clearPasswordRecoveryPending();
+    cleanRecoveryUrlParams();
+    setRecoveryModeState(false);
+    await signOut();
   };
 
   const updateProfile = async (displayName: string, avatarPath?: string | null) => {
@@ -1141,7 +1254,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     };
   }, [user?.id, isLoading, isRecoveryMode]);
 
-  // Tangani deep-link OAuth callback pada aplikasi Native Tauri Desktop & Android (`maktabah://auth-callback`)
+  // Tangani deep-link OAuth & Recovery callback pada aplikasi Native Tauri Desktop & Android (`maktabah://auth-callback`)
   useEffect(() => {
     if (!supabase || !isTauriRuntime()) return;
     let unlisten: (() => void) | null = null;
@@ -1150,12 +1263,35 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (!callbackUrl || typeof callbackUrl !== 'string') return;
       try {
         const parsed = new URL(callbackUrl);
+        const hashParams = new URLSearchParams(parsed.hash.replace(/^#/, ''));
+        const cbError = parsed.searchParams.get('error_description') || hashParams.get('error_description');
+        if (cbError) {
+          setError(decodeURIComponent(cbError.replace(/\+/g, ' ')));
+          clearPasswordRecoveryPending();
+          setRecoveryModeState(false);
+          return;
+        }
+
+        const isRecoveryDeepLink =
+          parsed.searchParams.get('type') === 'recovery' ||
+          hashParams.get('type') === 'recovery' ||
+          hasValidPasswordRecoveryPending();
+
+        if (isRecoveryDeepLink) {
+          setRecoveryModeState(true);
+        }
+
+        const tokenHash = parsed.searchParams.get('token_hash');
+        if (tokenHash && parsed.searchParams.get('type') === 'recovery') {
+          await supabase.auth.verifyOtp({ token_hash: tokenHash, type: 'recovery' });
+          return;
+        }
+
         const code = parsed.searchParams.get('code');
         if (code) {
           await supabase.auth.exchangeCodeForSession(code);
           return;
         }
-        const hashParams = new URLSearchParams(parsed.hash.replace(/^#/, ''));
         const accessToken = hashParams.get('access_token');
         const refreshToken = hashParams.get('refresh_token');
         if (accessToken && refreshToken) {
@@ -1165,7 +1301,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           });
         }
       } catch (err) {
-        console.warn('Gagal memproses callback OAuth Desktop Tauri:', err);
+        console.warn('Gagal memproses callback OAuth/Recovery Tauri:', err);
       }
     }).then((fn) => {
       unlisten = fn;
@@ -1200,6 +1336,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     signOut,
     resetPassword,
     updatePassword,
+    cancelRecoveryMode,
     updateProfile,
     refreshProfile,
     clearError: () => setError(null)

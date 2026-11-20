@@ -105,7 +105,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
                 type="button"
                 onClick={() => setShowGuideModal(false)}
                 className="p-1.5 rounded-lg bg-white hover:bg-gray-100 text-[#2E5244] border border-gray-200 transition-colors cursor-pointer"
-                aria-label="Tutup"
+                aria-label={isIndonesian ? 'Tutup' : 'Close'}
               >
                 <X className="w-4 h-4" />
               </button>

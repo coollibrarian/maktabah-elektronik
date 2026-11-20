@@ -124,19 +124,19 @@ export const Category3DShelfStack: React.FC<Category3DShelfStackProps> = ({
   };
 
   return (
-    <div>
+    <div className="flex-1 min-h-0 flex flex-col">
       {/* =================================================================== */}
-      {/* 1. TAMPILAN MOBILE (< 640px): MINIATUR RAK 3D DESKTOP (3 FOLDER/RAK)*/}
+      {/* 1. TAMPILAN MOBILE (< 640px): MINIATUR RAK 3D RESPONSIF LAYAR PENUH */}
       {/* =================================================================== */}
       <div
-        className="sm:hidden rounded-2xl bg-[#0F0B08] border border-white/5 shadow-inner overflow-hidden"
+        className="sm:hidden flex-1 flex flex-col rounded-2xl bg-[#0F0B08] border border-white/5 shadow-inner overflow-hidden min-h-[calc(100dvh-21rem)] max-h-[calc(100dvh-14.5rem)]"
         data-testid="category-3d-shelf-mobile-single"
       >
         <div
-          className={`${
+          className={`flex-1 flex flex-col ${
             totalMobileTiers > 2
-              ? 'max-h-[348px] overflow-y-auto overscroll-contain snap-y snap-mandatory scroll-smooth scrollbar-thin scrollbar-thumb-[#2EAF90]/40'
-              : ''
+              ? 'justify-start overflow-y-auto overscroll-contain snap-y snap-mandatory scrollbar-thin scrollbar-thumb-[#2EAF90]/40'
+              : 'justify-evenly'
           }`}
         >
           {mobileShelfTiers.map((tierCategories, tierIdx) => {
@@ -145,9 +145,11 @@ export const Category3DShelfStack: React.FC<Category3DShelfStackProps> = ({
             return (
               <div
                 key={`mobile-shelf-tier-${tierNumber}`}
-                className="w-full snap-start shrink-0 pt-3 pb-2.5 px-1.5 flex flex-col justify-end"
+                className={`w-full snap-start shrink-0 pt-3 pb-2.5 px-1.5 flex flex-col justify-end ${
+                  totalMobileTiers <= 2 ? 'flex-1' : 'min-h-[164px]'
+                }`}
               >
-                <div className="grid grid-cols-3 gap-1 items-end justify-items-center w-full pb-1">
+                <div className="grid grid-cols-3 gap-1.5 items-end justify-items-center w-full pb-1">
                   {tierCategories.map((c) => (
                     <Category3DArchiveFolder
                       key={c.id}

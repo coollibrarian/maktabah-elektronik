@@ -13,7 +13,8 @@ import {
   Check,
   CreditCard,
   Languages,
-  Globe2
+  Globe2,
+  LogOut
 } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { useTheme } from '../../contexts/ThemeContext';
@@ -37,7 +38,7 @@ import {
 } from '../../lib/authHeaderGuard';
 
 export function SettingsView() {
-  const { user, profile, role, updateProfile, updatePassword } = useAuth();
+  const { user, profile, role, updateProfile, updatePassword, signOut } = useAuth();
   const { theme, setTheme } = useTheme();
   const { language, setLanguage, t, isIndonesian, currentOption } = useLanguage();
   const supabase = getSupabaseClient();
@@ -721,6 +722,31 @@ export function SettingsView() {
           <LocalVaultSettingsCard
             className={mobileSettingsTab === 'security' ? 'block' : 'hidden lg:block'}
           />
+
+          {/* Card Keluar dari Akun (Logout) — Selalu tampil di mobile karena hamburger menu dihapus */}
+          <div className="p-4 sm:p-5 rounded-2xl bg-white border border-rose-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="space-y-0.5 min-w-0">
+              <div className="flex items-center space-x-2">
+                <LogOut className="w-4 h-4 text-rose-600 shrink-0" />
+                <h3 className="text-xs sm:text-sm font-bold text-[#0D3222]">
+                  {isIndonesian ? 'Keluar dari Akun' : 'Sign Out of Account'}
+                </h3>
+              </div>
+              <p className="text-[11px] text-[#2E5244] leading-relaxed">
+                {isIndonesian
+                  ? 'Akhiri sesi aktif pada perangkat ini dengan aman dan kunci kembali katalog privat.'
+                  : 'Safely end your active session on this device and lock the private catalog.'}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => void signOut()}
+              className="min-h-[42px] py-2.5 px-5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold flex items-center justify-center space-x-2 transition-colors duration-150 shrink-0 cursor-pointer"
+            >
+              <LogOut className="w-4 h-4" />
+              <span>{t('navLogout')}</span>
+            </button>
+          </div>
         </div>
       </div>
     </div>

@@ -26,7 +26,7 @@ import { Book, Profile } from './types/database';
 type PublicRoute = 'welcome' | 'login' | 'register' | 'forgot-password';
 
 function MainApp() {
-  const { user, role, isLoading, isRecoveryMode, deviceNotice } = useAuth();
+  const { user, role, isLoading, isRecoveryMode, cancelRecoveryMode, error: authError, deviceNotice } = useAuth();
   const { t, isIndonesian } = useLanguage();
   const [publicRoute, setPublicRoute] = useState<PublicRoute>(() => {
     try {
@@ -36,6 +36,13 @@ function MainApp() {
       }
       if (sessionStorage.getItem('maktabah_lock_reason') === 'tab_timeout_2m') {
         return 'login';
+      }
+      if (typeof window !== 'undefined') {
+        const search = new URLSearchParams(window.location.search);
+        const hash = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+        if (search.get('type') === 'recovery' || hash.get('type') === 'recovery') {
+          return 'login';
+        }
       }
     } catch {}
     return 'welcome';
@@ -85,6 +92,12 @@ function MainApp() {
       setPublicRoute('login');
     }
   }, [user, deviceNotice]);
+
+  useEffect(() => {
+    if (!user && !isRecoveryMode && authError && publicRoute === 'welcome') {
+      setPublicRoute('login');
+    }
+  }, [user, isRecoveryMode, authError, publicRoute]);
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
@@ -201,7 +214,13 @@ function MainApp() {
             : 'Valid password recovery link verified. Please set your new password.'
         }
       >
-        <ResetPasswordForm onSuccess={() => setPublicRoute('login')} />
+        <ResetPasswordForm
+          onSuccess={() => setPublicRoute('login')}
+          onCancel={() => {
+            cancelRecoveryMode();
+            setPublicRoute('login');
+          }}
+        />
       </AuthCardLayout>
     );
   }

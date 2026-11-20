@@ -180,6 +180,17 @@ export function resolveInteractiveTargets(target: EventTarget | null): ResolvedI
   };
 }
 
+export function isCoarsePointerDevice(): boolean {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+    return false;
+  }
+  try {
+    return window.matchMedia('(hover: none), (pointer: coarse)').matches;
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Menginisialisasi sistem efek 3D & mikro-interaksi sentuh global tanpa re-render React.
  * Mengembalikan fungsi cleanup untuk unmount.
@@ -195,6 +206,9 @@ export function initGlobalInteractive3DEffects(doc: Document = document): () => 
   let hoveredButton: HTMLElement | null = null;
   let rafId = 0;
   let pendingPointerEvent: PointerEvent | null = null;
+
+  const isTouchLikeEvent = (ev: PointerEvent): boolean =>
+    ev.pointerType === 'touch' || isCoarsePointerDevice();
 
   const prefersReducedMotion = (): boolean => {
     try {
@@ -249,7 +263,7 @@ export function initGlobalInteractive3DEffects(doc: Document = document): () => 
       window.clearTimeout(prevTimer);
     }
     el.removeAttribute('data-touch-pulse');
-    // Force reflow ringan agar tap berturut-turut memicu animasi ulang secara konsisten
+    // Force reflow ringan khusus pointer mouse desktop
     void el.offsetWidth;
     el.setAttribute('data-touch-pulse', 'true');
 
@@ -264,7 +278,7 @@ export function initGlobalInteractive3DEffects(doc: Document = document): () => 
     rafId = 0;
     const ev = pendingPointerEvent;
     pendingPointerEvent = null;
-    if (!ev) return;
+    if (!ev || isTouchLikeEvent(ev)) return;
 
     const { button, card } = resolveInteractiveTargets(ev.target);
 
@@ -287,12 +301,13 @@ export function initGlobalInteractive3DEffects(doc: Document = document): () => 
       }
     }
     if (card) {
-      const canTilt = isInteractiveCardElement(card) && ev.pointerType !== 'touch';
+      const canTilt = isInteractiveCardElement(card);
       updateSpotVars(card, ev.clientX, ev.clientY, canTilt);
     }
   };
 
   const handlePointerMove = (ev: PointerEvent) => {
+    if (isTouchLikeEvent(ev)) return;
     pendingPointerEvent = ev;
     if (!rafId) {
       rafId = window.requestAnimationFrame(flushPointerMove);
@@ -301,16 +316,19 @@ export function initGlobalInteractive3DEffects(doc: Document = document): () => 
 
   const handlePointerDown = (ev: PointerEvent) => {
     clearPressed();
+    const touchOnly = isTouchLikeEvent(ev);
     const { button, card, isButtonInsideCard } = resolveInteractiveTargets(ev.target);
 
     if (button) {
       pressedTarget = button;
       button.setAttribute('data-ui-pressed', 'true');
-      updateSpotVars(button, ev.clientX, ev.clientY, false);
-      triggerTouchPulse(button);
-      if (isButtonInsideCard && card) {
-        // Tetap perbarui koordinat sorotan kartu tanpa menekan badan kartu
-        updateSpotVars(card, ev.clientX, ev.clientY, false);
+      if (!touchOnly) {
+        updateSpotVars(button, ev.clientX, ev.clientY, false);
+        triggerTouchPulse(button);
+        if (isButtonInsideCard && card) {
+          // Tetap perbarui koordinat sorotan kartu tanpa menekan badan kartu
+          updateSpotVars(card, ev.clientX, ev.clientY, false);
+        }
       }
       return;
     }
@@ -318,8 +336,10 @@ export function initGlobalInteractive3DEffects(doc: Document = document): () => 
     if (card) {
       pressedTarget = card;
       card.setAttribute('data-ui-pressed', 'true');
-      updateSpotVars(card, ev.clientX, ev.clientY, false);
-      triggerTouchPulse(card);
+      if (!touchOnly) {
+        updateSpotVars(card, ev.clientX, ev.clientY, false);
+        triggerTouchPulse(card);
+      }
     }
   };
 
@@ -338,6 +358,7 @@ export function initGlobalInteractive3DEffects(doc: Document = document): () => 
   doc.addEventListener('pointerdown', handlePointerDown, { passive: true });
   doc.addEventListener('pointerup', handlePointerRelease, { passive: true });
   doc.addEventListener('pointercancel', handlePointerRelease, { passive: true });
+  doc.addEventListener('scroll', clearPressed, { passive: true, capture: true });
   doc.addEventListener('pointerleave', handleDocumentLeave, { passive: true });
   window.addEventListener('blur', handleDocumentLeave, { passive: true });
 
@@ -353,6 +374,7 @@ export function initGlobalInteractive3DEffects(doc: Document = document): () => 
     doc.removeEventListener('pointerdown', handlePointerDown);
     doc.removeEventListener('pointerup', handlePointerRelease);
     doc.removeEventListener('pointercancel', handlePointerRelease);
+    doc.removeEventListener('scroll', clearPressed, true);
     doc.removeEventListener('pointerleave', handleDocumentLeave);
     window.removeEventListener('blur', handleDocumentLeave);
   };
