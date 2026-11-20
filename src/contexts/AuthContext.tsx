@@ -32,13 +32,20 @@ import {
   DEVICE_SESSION_HEARTBEAT_INTERVAL_MS,
   DeviceLoginNoticeType,
   claimDeviceSession,
+  clearLocalLastActiveAt,
   getOrCreateDeviceId,
   heartbeatDeviceSession,
+  isInactivityExpired,
+  readLastActiveAt,
   readStoredDeviceNotice,
+  readStoredSessionNonce,
   releaseDeviceSession,
   startDeviceSessionWatch,
   stopDeviceSessionWatch,
-  writeStoredDeviceNotice
+  touchLocalLastActiveAt,
+  verifyPersistentDeviceSession,
+  writeStoredDeviceNotice,
+  writeStoredSessionNonce
 } from '../services/deviceSessionService';
 import { localFileVault } from '../lib/platform/localFileVault';
 import { offlineSyncService } from '../services/offlineSyncService';
@@ -145,7 +152,7 @@ interface AuthContextType {
   signIn: (email: string, password: string) => Promise<{ success: boolean; error?: string; blockedByOtherDevice?: boolean }>;
   signUp: (fullName: string, email: string, password: string) => Promise<{ success: boolean; error?: string; message?: string }>;
   signInWithGoogle: () => Promise<{ success: boolean; error?: string }>;
-  signOut: (options?: { isAutoLock?: boolean }) => Promise<void>;
+  signOut: () => Promise<void>;
   resetPassword: (email: string) => Promise<{ success: boolean; error?: string }>;
   updatePassword: (newPassword: string) => Promise<{ success: boolean; error?: string }>;
   cancelRecoveryMode: () => Promise<void>;
@@ -170,8 +177,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const activeSessionNonceRef = useRef<string | null>(null);
   const verifyingSignInRef = useRef<boolean>(false);
   const isHandlingIntrusionRef = useRef<boolean>(false);
-  const isAutoLockSignOutRef = useRef<boolean>(false);
   const isRecoveryModeRef = useRef<boolean>(false);
+  const verifiedOnlineThisLaunchRef = useRef<boolean>(false);
   const lastProfileRefreshAtRef = useRef<number>(0);
 
   const setRecoveryModeState = (next: boolean) => {
@@ -255,17 +262,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     activeUserRef.current = user;
   }, [user]);
 
-  const signOutRef = useRef<(options?: { isAutoLock?: boolean }) => Promise<void>>(async () => {});
+  const signOutRef = useRef<() => Promise<void>>(async () => {});
 
   const handleBlockedDeviceAttempt = async (userId?: string | null) => {
     clearPrivateClientCaches(userId);
+    if (userId) {
+      writeStoredSessionNonce(userId, null);
+      clearLocalLastActiveAt(userId);
+    }
     activeSessionNonceRef.current = null;
+    verifiedOnlineThisLaunchRef.current = false;
     try {
       sessionStorage.removeItem('maktabah_login_transition');
       sessionStorage.removeItem('maktabah_active_tab_session');
       sessionStorage.removeItem('maktabah_session_locked');
       sessionStorage.removeItem('maktabah_lock_reason');
       localStorage.removeItem('maktabah_tab_hidden_at');
+      localStorage.removeItem('maktabah_browser_closed');
     } catch {}
     setDeviceLoginNotice('blocked_other_device');
     if (supabase) {
@@ -280,27 +293,40 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setProfile(null);
   };
 
-  const handleSessionRevokedOnActiveDevice = async (kind: 'intrusion_kicked' | 'revoked') => {
+  const handleSessionRevokedOnActiveDevice = async (
+    kind: 'intrusion_kicked' | 'inactivity_14d' | 'revoked'
+  ) => {
     if (isHandlingIntrusionRef.current) return;
     isHandlingIntrusionRef.current = true;
     try {
       const prevUserId = activeUserRef.current?.id;
       clearPrivateClientCaches(prevUserId);
+      if (prevUserId) {
+        writeStoredSessionNonce(prevUserId, null);
+        clearLocalLastActiveAt(prevUserId);
+      }
       activeSessionNonceRef.current = null;
+      verifiedOnlineThisLaunchRef.current = false;
       try {
         sessionStorage.removeItem('maktabah_active_tab_session');
         sessionStorage.removeItem('maktabah_login_transition');
         sessionStorage.removeItem('maktabah_session_locked');
         sessionStorage.removeItem('maktabah_lock_reason');
         localStorage.removeItem('maktabah_tab_hidden_at');
+        localStorage.removeItem('maktabah_browser_closed');
       } catch {}
 
       if (kind === 'intrusion_kicked') {
         setDeviceLoginNotice('intrusion_kicked');
+      } else if (kind === 'inactivity_14d') {
+        setDeviceLoginNotice('inactivity_14d');
       }
 
       if (supabase) {
         await stopDeviceSessionWatch(supabase);
+        if (kind === 'inactivity_14d') {
+          await releaseDeviceSession(supabase, deviceIdRef.current, 'inactivity_14d');
+        }
         await stopUserPresenceSession(supabase, { touchServer: false });
         try {
           await supabase.auth.signOut({ scope: 'local' });
@@ -331,65 +357,54 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     };
   }, [user]);
 
-  // 1. Sistem Keamanan Sesi:
-  // - Pindah tab dan tidak kembali dalam waktu <= 2 menit (120.000 ms) -> Otomatis kunci sesi & kembali ke halaman Login.
-  // - Keluar dari browser atau aplikasi -> Wajib mulai dari halaman Login tanpa terkecuali (walaupun kembali < 2 menit).
-  // - Refresh halaman melalui logo Arab (مَكْتَبَةٌ إِلِكْتُرُونِيَّةٌ) -> Sesi tetap terjaga.
+  // Kebijakan Sesi Persisten 14 Hari (Web, Desktop, Android):
+  // - Login cukup sekali saat pertama masuk; keluar/tutup aplikasi tetap mempertahankan sesi di dashboard.
+  // - Sesi hanya berakhir otomatis bila tidak aktif >= 14 hari, terjadi tabrakan perangkat lain, atau logout manual di Pengaturan.
   useEffect(() => {
-    let backgroundTimer: ReturnType<typeof setTimeout> | null = null;
-    const TAB_INACTIVITY_LIMIT_MS = 2 * 60 * 1000; // 2 Menit (120.000 ms)
+    let lastInteractionTouchMs = 0;
 
-    const lockAndSignOut = (reason: 'tab_timeout_2m' | 'browser_closed') => {
-      try {
-        sessionStorage.setItem('maktabah_session_locked', 'true');
-        sessionStorage.setItem('maktabah_lock_reason', reason);
-        sessionStorage.removeItem('maktabah_active_tab_session');
-        localStorage.removeItem('maktabah_tab_hidden_at');
-      } catch {}
-      signOutRef.current({ isAutoLock: true });
+    const verifyOrTouchActivity = () => {
+      const currentUserId = activeUserRef.current?.id;
+      if (!currentUserId || isRecoveryModeRef.current) return;
+
+      const lastActiveAt = readLastActiveAt(currentUserId);
+      if (isInactivityExpired(lastActiveAt)) {
+        void handleSessionRevokedRef.current('inactivity_14d');
+        return;
+      }
+
+      touchLocalLastActiveAt(currentUserId);
+      if (document.visibilityState === 'visible') {
+        void refreshPresenceTrack();
+        void touchLastSeen(supabase);
+      }
     };
 
     const handleVisibilityChange = () => {
-      if (document.visibilityState === 'hidden') {
-        if (activeUserRef.current) {
-          const leaveTime = Date.now();
-          try {
-            localStorage.setItem('maktabah_tab_hidden_at', leaveTime.toString());
-          } catch {}
-
-          if (backgroundTimer) clearTimeout(backgroundTimer);
-          backgroundTimer = setTimeout(() => {
-            lockAndSignOut('tab_timeout_2m');
-          }, TAB_INACTIVITY_LIMIT_MS);
-        }
-      } else if (document.visibilityState === 'visible') {
-        if (backgroundTimer) {
-          clearTimeout(backgroundTimer);
-          backgroundTimer = null;
-        }
-        try {
-          const hiddenAtStr = localStorage.getItem('maktabah_tab_hidden_at');
-          if (hiddenAtStr && activeUserRef.current) {
-            const elapsedMs = Date.now() - Number(hiddenAtStr);
-            if (elapsedMs >= TAB_INACTIVITY_LIMIT_MS) {
-              lockAndSignOut('tab_timeout_2m');
-              return;
-            }
-          }
-          localStorage.removeItem('maktabah_tab_hidden_at');
-          if (activeUserRef.current) {
-            void refreshPresenceTrack();
-            void touchLastSeen(supabase);
-          }
-        } catch {}
+      if (document.visibilityState === 'visible') {
+        verifyOrTouchActivity();
       }
+    };
+
+    const handleUserInteraction = () => {
+      const now = Date.now();
+      if (now - lastInteractionTouchMs < 60_000) return;
+      lastInteractionTouchMs = now;
+      const currentUserId = activeUserRef.current?.id;
+      if (!currentUserId || isRecoveryModeRef.current) return;
+      const lastActiveAt = readLastActiveAt(currentUserId);
+      if (isInactivityExpired(lastActiveAt)) {
+        void handleSessionRevokedRef.current('inactivity_14d');
+        return;
+      }
+      touchLocalLastActiveAt(currentUserId);
     };
 
     const handleBeforeUnloadOrPageHide = () => {
       try {
-        // Jangan hapus maktabah_active_tab_session pada beforeunload/pagehide agar refresh (F5/pull-to-refresh)
-        // tetap mempertahankan sesi di dashboard; sessionStorage otomatis terhapus saat tab/aplikasi benar-benar ditutup.
-        if (activeUserRef.current) {
+        const currentUserId = activeUserRef.current?.id;
+        if (currentUserId) {
+          touchLocalLastActiveAt(currentUserId);
           localStorage.setItem('maktabah_had_prior_login', 'true');
           void untrackCurrentPresence();
           void touchLastSeen(supabase, { force: true });
@@ -397,33 +412,36 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       } catch {}
     };
 
-    const handlePageShow = () => {
-      try {
-        const hiddenAtStr = localStorage.getItem('maktabah_tab_hidden_at');
-        if (hiddenAtStr && activeUserRef.current) {
-          const elapsedMs = Date.now() - Number(hiddenAtStr);
-          if (elapsedMs >= TAB_INACTIVITY_LIMIT_MS) {
-            lockAndSignOut('tab_timeout_2m');
-            return;
-          }
-        }
-        localStorage.removeItem('maktabah_tab_hidden_at');
-      } catch {}
-    };
+    const inactivityMonitorTimer = window.setInterval(() => {
+      const currentUserId = activeUserRef.current?.id;
+      if (!currentUserId || isRecoveryModeRef.current) return;
+      const lastActiveAt = readLastActiveAt(currentUserId);
+      if (isInactivityExpired(lastActiveAt)) {
+        void handleSessionRevokedRef.current('inactivity_14d');
+      } else if (document.visibilityState === 'visible') {
+        touchLocalLastActiveAt(currentUserId);
+      }
+    }, 60_000);
 
     document.addEventListener('visibilitychange', handleVisibilityChange);
+    window.addEventListener('focus', verifyOrTouchActivity);
+    window.addEventListener('pageshow', verifyOrTouchActivity);
     window.addEventListener('pagehide', handleBeforeUnloadOrPageHide);
     window.addEventListener('beforeunload', handleBeforeUnloadOrPageHide);
-    window.addEventListener('pageshow', handlePageShow);
+    window.addEventListener('pointerdown', handleUserInteraction, { passive: true });
+    window.addEventListener('keydown', handleUserInteraction, { passive: true });
 
     return () => {
-      if (backgroundTimer) clearTimeout(backgroundTimer);
+      window.clearInterval(inactivityMonitorTimer);
       document.removeEventListener('visibilitychange', handleVisibilityChange);
+      window.removeEventListener('focus', verifyOrTouchActivity);
+      window.removeEventListener('pageshow', verifyOrTouchActivity);
       window.removeEventListener('pagehide', handleBeforeUnloadOrPageHide);
       window.removeEventListener('beforeunload', handleBeforeUnloadOrPageHide);
-      window.removeEventListener('pageshow', handlePageShow);
+      window.removeEventListener('pointerdown', handleUserInteraction);
+      window.removeEventListener('keydown', handleUserInteraction);
     };
-  }, []);
+  }, [supabase]);
 
   useEffect(() => {
     if (!supabase) {
@@ -477,17 +495,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setRecoveryModeState(true);
     }
 
-    // Cek flag refresh dan bersihkan sisa flag browser_closed lama agar refresh berjalan mulus
-    let isWhitelistedRefresh = false;
+    // Bersihkan bendera kunci lama (browser_closed / 2m timeout) agar sesi persisten 14 hari berjalan mulus
     try {
       localStorage.removeItem('maktabah_browser_closed');
-      if (sessionStorage.getItem('maktabah_manual_refresh') === '1') {
-        isWhitelistedRefresh = true;
-        sessionStorage.removeItem('maktabah_manual_refresh');
-        sessionStorage.setItem('maktabah_active_tab_session', '1');
-      } else if (isAuthHashCallback) {
-        sessionStorage.setItem('maktabah_active_tab_session', '1');
-      }
+      localStorage.removeItem('maktabah_tab_hidden_at');
+      sessionStorage.removeItem('maktabah_manual_refresh');
+      sessionStorage.removeItem('maktabah_session_locked');
+      sessionStorage.removeItem('maktabah_lock_reason');
     } catch {}
 
     const bootstrapInitialSession = async () => {
@@ -511,48 +525,25 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setError(sessionError.message);
       }
 
-      let hasActiveTabSession = false;
-      let exceededTabTimeout = false;
-
-      try {
-        hasActiveTabSession = sessionStorage.getItem('maktabah_active_tab_session') === '1';
-        const hiddenAtStr = localStorage.getItem('maktabah_tab_hidden_at');
-        if (hiddenAtStr) {
-          const elapsed = Date.now() - Number(hiddenAtStr);
-          if (elapsed >= 2 * 60 * 1000) {
-            exceededTabTimeout = true;
-          }
-          localStorage.removeItem('maktabah_tab_hidden_at');
-        }
-      } catch {}
-
-      // Jika aplikasi/tab benar-benar ditutup (sessionStorage kosong) atau idle >= 2 menit:
-      // wajib mulai kembali dari halaman publik awal. Refresh biasa mempertahankan sessionStorage sehingga tetap di dashboard.
+      // 1. Cek batas tidak aktif lokal 14 hari sebelum mengizinkan sesi masuk dashboard
       if (
         initialSession?.user &&
-        !isWhitelistedRefresh &&
-        !isAuthHashCallback &&
+        !isRecoveryCallback &&
         !isRecoveryModeRef.current &&
-        (!hasActiveTabSession || exceededTabTimeout)
+        isInactivityExpired(readLastActiveAt(initialSession.user.id))
       ) {
         try {
-          if (exceededTabTimeout && hasActiveTabSession) {
-            sessionStorage.setItem('maktabah_session_locked', 'true');
-            sessionStorage.setItem('maktabah_lock_reason', 'tab_timeout_2m');
-          } else {
-            sessionStorage.removeItem('maktabah_session_locked');
-            sessionStorage.removeItem('maktabah_lock_reason');
+          clearPrivateClientCaches(initialSession.user.id);
+          writeStoredSessionNonce(initialSession.user.id, null);
+          clearLocalLastActiveAt(initialSession.user.id);
+          if (isNetworkOnline()) {
+            await releaseDeviceSession(supabase, deviceIdRef.current, 'inactivity_14d');
           }
-          sessionStorage.removeItem('maktabah_active_tab_session');
-          clearPrivateClientCaches(initialSession.user.id, { preservePersistentMedia: true });
-          await releaseDeviceSession(supabase, deviceIdRef.current, 'manual_logout');
           activeSessionNonceRef.current = null;
-          isAutoLockSignOutRef.current = true;
+          verifiedOnlineThisLaunchRef.current = false;
+          setDeviceLoginNotice('inactivity_14d');
           await supabase.auth.signOut({ scope: 'local' });
-          isAutoLockSignOutRef.current = false;
-        } catch {
-          isAutoLockSignOutRef.current = false;
-        }
+        } catch {}
         setSession(null);
         setUser(null);
         setProfile(null);
@@ -560,23 +551,61 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return;
       }
 
+      // 2. Verifikasi sesi perangkat persisten (jika online; bila sedang offline dalam masa aktif 14 hari, tetap izinkan akses lokal & verifikasi ulang saat online)
       if (initialSession?.user && !isRecoveryCallback && !isRecoveryModeRef.current) {
-        const claimRes = await claimDeviceSession(supabase, deviceIdRef.current);
-        if (!claimRes.allowed && claimRes.reason === 'active_on_other_device') {
-          await handleBlockedDeviceAttempt(initialSession.user.id);
-          setIsLoading(false);
-          return;
+        const storedNonce = readStoredSessionNonce(initialSession.user.id);
+        if (isNetworkOnline()) {
+          const verifyRes = await verifyPersistentDeviceSession(
+            supabase,
+            deviceIdRef.current,
+            storedNonce
+          );
+          if (!verifyRes.allowed) {
+            if (verifyRes.reason === 'intrusion_attempt') {
+              activeUserRef.current = initialSession.user;
+              await handleSessionRevokedOnActiveDevice('intrusion_kicked');
+              setIsLoading(false);
+              return;
+            }
+            if (verifyRes.reason === 'inactivity_14d') {
+              activeUserRef.current = initialSession.user;
+              await handleSessionRevokedOnActiveDevice('inactivity_14d');
+              setIsLoading(false);
+              return;
+            }
+            if (verifyRes.reason === 'active_on_other_device') {
+              await handleBlockedDeviceAttempt(initialSession.user.id);
+              setIsLoading(false);
+              return;
+            }
+            if (verifyRes.reason === 'revoked') {
+              activeUserRef.current = initialSession.user;
+              await handleSessionRevokedOnActiveDevice('revoked');
+              setIsLoading(false);
+              return;
+            }
+          }
+
+          await reconcilePersistentCacheOwner(initialSession.user.id, PERSISTENT_CACHE_HOOKS);
+          const resolvedNonce = verifyRes.sessionNonce ?? storedNonce ?? null;
+          activeSessionNonceRef.current = resolvedNonce;
+          if (resolvedNonce) {
+            writeStoredSessionNonce(initialSession.user.id, resolvedNonce);
+          }
+          verifiedOnlineThisLaunchRef.current = true;
+          setDeviceLoginNotice(null);
+        } else {
+          await reconcilePersistentCacheOwner(initialSession.user.id, PERSISTENT_CACHE_HOOKS);
+          activeSessionNonceRef.current = storedNonce;
+          verifiedOnlineThisLaunchRef.current = false;
         }
-        await reconcilePersistentCacheOwner(initialSession.user.id, PERSISTENT_CACHE_HOOKS);
-        activeSessionNonceRef.current = claimRes.sessionNonce ?? null;
-        setDeviceLoginNotice(null);
       }
 
       setSession(initialSession);
       setUser(initialSession?.user ?? null);
       if (initialSession?.user) {
+        touchLocalLastActiveAt(initialSession.user.id);
         try {
-          sessionStorage.setItem('maktabah_active_tab_session', '1');
           localStorage.setItem('maktabah_had_prior_login', 'true');
         } catch {}
         const p = await fetchProfile(
@@ -628,12 +657,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         }
 
         if (event === 'SIGNED_OUT') {
-          const preserveForAutoLock = isAutoLockSignOutRef.current;
-          isAutoLockSignOutRef.current = false;
+          const prevUserId = activeUserRef.current?.id;
           activeSessionNonceRef.current = null;
-          clearPrivateClientCaches(activeUserRef.current?.id, {
-            preservePersistentMedia: preserveForAutoLock
-          });
+          verifiedOnlineThisLaunchRef.current = false;
+          if (prevUserId) {
+            writeStoredSessionNonce(prevUserId, null);
+            clearLocalLastActiveAt(prevUserId);
+          }
+          clearPrivateClientCaches(prevUserId);
           setSession(null);
           setUser(null);
           setProfile(null);
@@ -665,8 +696,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             }
             setSession(currentSession);
             setUser(sessionUser);
+            touchLocalLastActiveAt(sessionUser.id);
             try {
-              sessionStorage.setItem('maktabah_active_tab_session', '1');
               localStorage.setItem('maktabah_had_prior_login', 'true');
             } catch {}
 
@@ -716,10 +747,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             }
             await reconcilePersistentCacheOwner(sessionUser.id, PERSISTENT_CACHE_HOOKS);
             activeSessionNonceRef.current = claimRes.sessionNonce ?? null;
+            writeStoredSessionNonce(sessionUser.id, claimRes.sessionNonce ?? null);
+            verifiedOnlineThisLaunchRef.current = true;
+            touchLocalLastActiveAt(sessionUser.id);
             setDeviceLoginNotice(null);
 
             try {
-              sessionStorage.setItem('maktabah_active_tab_session', '1');
               localStorage.setItem('maktabah_had_prior_login', 'true');
             } catch {}
 
@@ -794,10 +827,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
         await reconcilePersistentCacheOwner(data.user.id, PERSISTENT_CACHE_HOOKS);
         activeSessionNonceRef.current = claimRes.sessionNonce ?? null;
+        writeStoredSessionNonce(data.user.id, claimRes.sessionNonce ?? null);
+        verifiedOnlineThisLaunchRef.current = true;
+        touchLocalLastActiveAt(data.user.id);
         setDeviceLoginNotice(null);
 
         try {
-          sessionStorage.setItem('maktabah_active_tab_session', '1');
           sessionStorage.removeItem('maktabah_session_locked');
           sessionStorage.removeItem('maktabah_lock_reason');
           localStorage.setItem('maktabah_had_prior_login', 'true');
@@ -865,10 +900,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         }
         await reconcilePersistentCacheOwner(data.user.id, PERSISTENT_CACHE_HOOKS);
         activeSessionNonceRef.current = claimRes.sessionNonce ?? null;
+        writeStoredSessionNonce(data.user.id, claimRes.sessionNonce ?? null);
+        verifiedOnlineThisLaunchRef.current = true;
+        touchLocalLastActiveAt(data.user.id);
         setDeviceLoginNotice(null);
 
         try {
-          sessionStorage.setItem('maktabah_active_tab_session', '1');
           localStorage.setItem('maktabah_had_prior_login', 'true');
           localStorage.removeItem('maktabah_browser_closed');
         } catch {}
@@ -931,20 +968,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
-  const signOut = async (options?: { isAutoLock?: boolean }) => {
+  const signOut = async () => {
     const prevUserId = activeUserRef.current?.id;
-    const isAutoLock = Boolean(options?.isAutoLock);
-    isAutoLockSignOutRef.current = isAutoLock;
-    clearPrivateClientCaches(prevUserId, { preservePersistentMedia: isAutoLock });
+    clearPrivateClientCaches(prevUserId);
+    if (prevUserId) {
+      writeStoredSessionNonce(prevUserId, null);
+      clearLocalLastActiveAt(prevUserId);
+    }
+    verifiedOnlineThisLaunchRef.current = false;
     try {
       sessionStorage.removeItem('maktabah_active_tab_session');
-      if (!isAutoLock) {
-        sessionStorage.removeItem('maktabah_session_locked');
-        sessionStorage.removeItem('maktabah_lock_reason');
-        localStorage.removeItem('maktabah_browser_closed');
-        localStorage.removeItem('maktabah_tab_hidden_at');
-        setDeviceLoginNotice(null);
-      }
+      sessionStorage.removeItem('maktabah_session_locked');
+      sessionStorage.removeItem('maktabah_lock_reason');
+      localStorage.removeItem('maktabah_browser_closed');
+      localStorage.removeItem('maktabah_tab_hidden_at');
+      setDeviceLoginNotice(null);
     } catch {}
     if (!supabase) return;
     try {
@@ -956,7 +994,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     } catch (err) {
       console.warn('Sign out warning:', err);
     } finally {
-      isAutoLockSignOutRef.current = false;
       setUser(null);
       setSession(null);
       setProfile(null);
@@ -1013,9 +1050,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         }
         await reconcilePersistentCacheOwner(updatedUser.id, PERSISTENT_CACHE_HOOKS);
         activeSessionNonceRef.current = claimRes.sessionNonce ?? null;
+        writeStoredSessionNonce(updatedUser.id, claimRes.sessionNonce ?? null);
+        verifiedOnlineThisLaunchRef.current = true;
+        touchLocalLastActiveAt(updatedUser.id);
         setDeviceLoginNotice(null);
         try {
-          sessionStorage.setItem('maktabah_active_tab_session', '1');
           localStorage.setItem('maktabah_had_prior_login', 'true');
         } catch {}
         const p = await fetchProfile(updatedUser.id, updatedUser.email, updatedUser.user_metadata);
@@ -1185,16 +1224,24 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const currentDeviceId = deviceIdRef.current;
 
     const verifyHeartbeat = async () => {
-      if (cancelled) return;
+      if (cancelled || !isNetworkOnline()) return;
       const hb = await heartbeatDeviceSession(
         supabase,
         currentDeviceId,
         activeSessionNonceRef.current
       );
-      if (cancelled || hb.unavailable || hb.valid) return;
+      if (cancelled || hb.unavailable) return;
+
+      if (hb.valid) {
+        touchLocalLastActiveAt(user.id);
+        verifiedOnlineThisLaunchRef.current = true;
+        return;
+      }
 
       if (hb.reason === 'intrusion_attempt' || hb.reason === 'device_mismatch') {
         void handleSessionRevokedRef.current('intrusion_kicked');
+      } else if (hb.reason === 'inactivity_14d') {
+        void handleSessionRevokedRef.current('inactivity_14d');
       } else if (
         hb.reason === 'session_replaced' ||
         hb.reason === 'manual_logout' ||
@@ -1237,22 +1284,53 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     };
   }, [supabase, user?.id, isLoading, isRecoveryMode]);
 
-  // Perpanjang masa tenggang Brankas Offline 7 hari & jalankan auto-flush Offline Sync Queue saat online
+  // Perpanjang masa tenggang Brankas Offline, verifikasi sesi tertunda bila sebelumnya dibuka offline, & flush Offline Sync Queue saat online
   useEffect(() => {
     if (!user?.id || isLoading || isRecoveryMode) return;
 
-    const handleOnlineSync = () => {
+    const handleOnlineSync = async () => {
       if (!isNetworkOnline()) return;
+      if (!verifiedOnlineThisLaunchRef.current) {
+        const storedNonce = activeSessionNonceRef.current ?? readStoredSessionNonce(user.id);
+        const verifyRes = await verifyPersistentDeviceSession(
+          supabase,
+          deviceIdRef.current,
+          storedNonce
+        );
+        if (!verifyRes.allowed) {
+          if (verifyRes.reason === 'intrusion_attempt') {
+            await handleSessionRevokedRef.current('intrusion_kicked');
+            return;
+          }
+          if (verifyRes.reason === 'inactivity_14d') {
+            await handleSessionRevokedRef.current('inactivity_14d');
+            return;
+          }
+          if (verifyRes.reason === 'active_on_other_device') {
+            await handleBlockedDeviceAttempt(user.id);
+            return;
+          }
+          await handleSessionRevokedRef.current('revoked');
+          return;
+        }
+        const resolvedNonce = verifyRes.sessionNonce ?? storedNonce ?? null;
+        activeSessionNonceRef.current = resolvedNonce;
+        if (resolvedNonce) {
+          writeStoredSessionNonce(user.id, resolvedNonce);
+        }
+        verifiedOnlineThisLaunchRef.current = true;
+      }
+      touchLocalLastActiveAt(user.id);
       localFileVault.recordOnlineVerification(user.id);
       void offlineSyncService.flushOfflineSyncQueue(user.id);
     };
 
-    handleOnlineSync();
+    void handleOnlineSync();
     window.addEventListener('online', handleOnlineSync);
     return () => {
       window.removeEventListener('online', handleOnlineSync);
     };
-  }, [user?.id, isLoading, isRecoveryMode]);
+  }, [supabase, user?.id, isLoading, isRecoveryMode]);
 
   // Tangani deep-link OAuth & Recovery callback pada aplikasi Native Tauri Desktop & Android (`maktabah://auth-callback`)
   useEffect(() => {

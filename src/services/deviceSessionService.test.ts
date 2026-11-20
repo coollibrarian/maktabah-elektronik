@@ -2,13 +2,16 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import {
+  INACTIVITY_LOGOUT_MS,
   claimDeviceSession,
   evaluateDeviceSessionRowStatus,
   getOrCreateDeviceId,
   heartbeatDeviceSession,
+  isInactivityExpired,
   releaseDeviceSession,
   startDeviceSessionWatch,
-  stopDeviceSessionWatch
+  stopDeviceSessionWatch,
+  verifyPersistentDeviceSession
 } from './deviceSessionService';
 
 test('getOrCreateDeviceId returns a non-empty UUID-like device identifier', () => {
@@ -17,7 +20,16 @@ test('getOrCreateDeviceId returns a non-empty UUID-like device identifier', () =
   assert.ok(id.length >= 8 && id.length <= 128);
 });
 
-test('evaluateDeviceSessionRowStatus handles active same-browser tabs, intrusion, and manual revocations', () => {
+test('isInactivityExpired enforces 14-day inactivity threshold accurately', () => {
+  const now = 1_800_000_000_000;
+  assert.equal(isInactivityExpired(null, now), false);
+  assert.equal(isInactivityExpired(undefined, now), false);
+  assert.equal(isInactivityExpired(now - (INACTIVITY_LOGOUT_MS - 1_000), now), false);
+  assert.equal(isInactivityExpired(now - INACTIVITY_LOGOUT_MS, now), true);
+  assert.equal(isInactivityExpired(now - (INACTIVITY_LOGOUT_MS + 60_000), now), true);
+});
+
+test('evaluateDeviceSessionRowStatus handles active same-browser tabs, intrusion, 14-day expiry, and manual revocations', () => {
   // Same device and matching session nonce -> ok (multi-tab same browser allowed)
   assert.equal(
     evaluateDeviceSessionRowStatus(
@@ -48,6 +60,22 @@ test('evaluateDeviceSessionRowStatus handles active same-browser tabs, intrusion
       'nonce-1'
     ),
     'intrusion_kicked'
+  );
+
+  // 14-day inactivity triggers inactivity_14d
+  assert.equal(
+    evaluateDeviceSessionRowStatus(
+      {
+        user_id: 'u1',
+        active_device_id: null,
+        session_nonce: null,
+        revoked_at: '2026-11-19T00:00:00Z',
+        revocation_reason: 'inactivity_14d'
+      },
+      'dev-a',
+      'nonce-1'
+    ),
+    'inactivity_14d'
   );
 
   // Another active device ID triggers intrusion_kicked
@@ -97,6 +125,43 @@ test('evaluateDeviceSessionRowStatus handles active same-browser tabs, intrusion
     ),
     'revoked'
   );
+});
+
+test('verifyPersistentDeviceSession preserves intrusion & 14-day revocation on app reopen and falls back to claim on no_session', async () => {
+  const intrusionReopenClient = {
+    rpc: async (fn: string) => {
+      assert.equal(fn, 'heartbeat_device_session');
+      return { data: { valid: false, reason: 'intrusion_attempt' }, error: null };
+    }
+  } as unknown as SupabaseClient;
+
+  const intrusionRes = await verifyPersistentDeviceSession(intrusionReopenClient, 'dev-a', 'nonce-1');
+  assert.equal(intrusionRes.allowed, false);
+  assert.equal(intrusionRes.reason, 'intrusion_attempt');
+
+  const expiredReopenClient = {
+    rpc: async () => ({ data: { valid: false, reason: 'inactivity_14d' }, error: null })
+  } as unknown as SupabaseClient;
+
+  const expiredRes = await verifyPersistentDeviceSession(expiredReopenClient, 'dev-a', 'nonce-1');
+  assert.equal(expiredRes.allowed, false);
+  assert.equal(expiredRes.reason, 'inactivity_14d');
+
+  let calledFns: string[] = [];
+  const fallbackClaimClient = {
+    rpc: async (fn: string) => {
+      calledFns.push(fn);
+      if (fn === 'heartbeat_device_session') {
+        return { data: { valid: false, reason: 'no_session' }, error: null };
+      }
+      return { data: { allowed: true, reason: 'ok', session_nonce: 'nonce-fresh' }, error: null };
+    }
+  } as unknown as SupabaseClient;
+
+  const freshRes = await verifyPersistentDeviceSession(fallbackClaimClient, 'dev-a', 'nonce-old');
+  assert.equal(freshRes.allowed, true);
+  assert.equal(freshRes.sessionNonce, 'nonce-fresh');
+  assert.deepEqual(calledFns, ['heartbeat_device_session', 'claim_device_session']);
 });
 
 test('claimDeviceSession returns allowed, blocked conflict, and rpc_unavailable states accurately', async () => {

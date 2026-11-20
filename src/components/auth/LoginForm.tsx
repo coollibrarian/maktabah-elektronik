@@ -37,20 +37,6 @@ export function LoginForm({
   const [showPassword, setShowPassword] = useState(false);
   const [localError, setLocalError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [isSessionLocked] = useState(() => {
-    try {
-      return sessionStorage.getItem('maktabah_session_locked') === 'true';
-    } catch {
-      return false;
-    }
-  });
-  const [lockReason] = useState(() => {
-    try {
-      return sessionStorage.getItem('maktabah_lock_reason') || 'browser_closed';
-    } catch {
-      return 'browser_closed';
-    }
-  });
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -233,25 +219,37 @@ export function LoginForm({
         </div>
       )}
 
-      {/* Session Locked Notice */}
-      {isSessionLocked && !deviceNotice && (
-        <div className="p-3.5 rounded-xl bg-emerald-50/80 border border-emerald-200 text-emerald-900 text-xs space-y-1">
-          <div className="flex items-start space-x-2.5">
-            <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5 text-[#166554]" />
-            <div className="space-y-0.5">
-              <p className="font-bold text-[#166554]">
-                {isIndonesian ? 'Kunci Keamanan Sesi Aktif' : 'Active Session Lock'}
-              </p>
-              <p className="text-[11px] text-emerald-800 leading-snug">
-                {lockReason === 'tab_timeout_2m'
-                  ? (isIndonesian
-                      ? 'Anda berpindah tab selama 2 menit atau lebih. Demi keamanan akun, silakan masuk kembali.'
-                      : 'You switched tabs for 2 minutes or longer. For account security, please sign back in.')
-                  : (isIndonesian 
-                      ? 'Sesi ditutup saat keluar dari browser atau aplikasi. Silakan masuk kembali untuk memulihkan akses.'
-                      : 'Your session ended when exiting the browser or app. Please sign back in to restore access.')}
-              </p>
+      {deviceNotice === 'inactivity_14d' && (
+        <div
+          role="alert"
+          aria-live="polite"
+          className="p-3.5 rounded-xl bg-emerald-50/90 border border-emerald-200 text-emerald-950 text-xs shadow-xs"
+        >
+          <div className="flex items-start justify-between gap-2.5">
+            <div className="flex items-start gap-2.5">
+              <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5 text-[#166554]" />
+              <div className="space-y-1">
+                <p className="font-bold text-[#166554]">
+                  {isIndonesian
+                    ? 'Sesi Berakhir (14 Hari Tidak Aktif)'
+                    : 'Session Expired (14 Days Inactive)'}
+                </p>
+                <p className="text-[11px] text-emerald-900 leading-snug">
+                  {isIndonesian
+                    ? 'Akun Anda tidak aktif selama 14 hari berturut-turut sehingga sesi keluar otomatis demi keamanan. Silakan masuk kembali.'
+                    : 'Your account was inactive for 14 consecutive days, so your session was signed out for security. Please sign in again.'}
+                </p>
+              </div>
             </div>
+            <button
+              type="button"
+              onClick={clearDeviceNotice}
+              aria-label={isIndonesian ? 'Tutup notifikasi' : 'Dismiss notification'}
+              title={isIndonesian ? 'Tutup notifikasi' : 'Dismiss notification'}
+              className="shrink-0 min-h-[36px] min-w-[36px] -mt-1 -mr-1 rounded-lg flex items-center justify-center text-emerald-700 hover:text-emerald-950 hover:bg-emerald-100/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 transition-colors cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
           </div>
         </div>
       )}

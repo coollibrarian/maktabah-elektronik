@@ -7,9 +7,7 @@ import {
   Binary, 
   History, 
   Settings, 
-  LogOut, 
   Menu,
-  X,
   Sun,
   Moon,
   Palette,
@@ -33,7 +31,7 @@ import { MaktabahLogo } from '../common/MaktabahLogo';
 import { PWAInstallButton } from '../common/PWAInstallButton';
 
 export function LibrarianShell() {
-  const { user, profile, signOut } = useAuth();
+  const { user, profile } = useAuth();
   const { theme, setTheme } = useTheme();
   const { t, isIndonesian } = useLanguage();
   const [activeMenu, setActiveMenu] = useState<'dashboard' | 'books' | 'categories' | 'members' | 'ddc' | 'activity' | 'settings'>('dashboard');
@@ -219,14 +217,6 @@ export function LibrarianShell() {
               >
                 <Settings className="w-4 h-4 text-[#2EAF90]" />
                 <span>{t('navSettings')}</span>
-              </button>
-
-              <button
-                onClick={() => signOut()}
-                className="w-full flex items-center space-x-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold text-red-400 hover:text-red-300 hover:bg-red-950/40 transition-colors mt-1 cursor-pointer"
-              >
-                <LogOut className="w-4 h-4" />
-                <span>{t('navLogout')}</span>
               </button>
             </div>
           </nav>

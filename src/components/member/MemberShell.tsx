@@ -5,7 +5,6 @@ import {
   Bookmark, 
   Heart, 
   Settings, 
-  LogOut, 
   Search, 
   BookOpen, 
   AlertCircle,
@@ -80,7 +79,7 @@ import { useMobileBackHandler } from '../../hooks/useMobileBackHandler';
 const CATEGORIES_CACHE_TTL_MS = 5 * 60 * 1000;
 
 export function MemberShell() {
-  const { user, profile, signOut, refreshProfile } = useAuth();
+  const { user, profile, refreshProfile } = useAuth();
   const { theme, setTheme } = useTheme();
   const { t, language, isIndonesian } = useLanguage();
   const isOnline = useOnlineStatus();
@@ -808,15 +807,6 @@ export function MemberShell() {
               >
                 <Settings className="w-4 h-4" />
                 <span>{t('navSettings')}</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => signOut()}
-                className="w-full flex items-center space-x-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold text-red-600 hover:bg-red-50 transition-colors mt-1 cursor-pointer"
-              >
-                <LogOut className="w-4 h-4" />
-                <span>{t('navLogout')}</span>
               </button>
             </div>
           </nav>

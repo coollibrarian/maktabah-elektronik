@@ -322,8 +322,9 @@ export function SettingsView() {
       </div>
 
       <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-3 gap-4 lg:gap-6 items-start">
-        {/* Kolom Kiri: Kartu Identitas Profil & Avatar */}
-        <div className={`${mobileSettingsTab === 'profile' ? 'flex' : 'hidden lg:flex'} p-4 sm:p-5 lg:p-6 rounded-2xl bg-white border border-[#2EAF90]/20 flex-col sm:flex-row lg:flex-col items-center justify-between lg:justify-start text-center sm:text-left lg:text-center gap-4 lg:space-y-4`}>
+        {/* Kolom Kiri (Tab Profil & Kartu): Kartu Identitas Profil, Kartu Anggota, dan Tombol Logout Eksklusif */}
+        <div className={`${mobileSettingsTab === 'profile' ? 'flex' : 'hidden lg:flex'} flex-col gap-4`}>
+          <div className="p-4 sm:p-5 lg:p-6 rounded-2xl bg-white border border-[#2EAF90]/20 flex flex-col sm:flex-row lg:flex-col items-center justify-between lg:justify-start text-center sm:text-left lg:text-center gap-4 lg:space-y-4">
           <div className="flex flex-col sm:flex-row lg:flex-col items-center gap-3.5">
             <div className="relative group shrink-0">
               <div className="relative">
@@ -413,6 +414,35 @@ export function SettingsView() {
               <span>{t('avatarUploading')}</span>
             </div>
           )}
+          </div>
+
+          {/* Card Keluar dari Akun (Logout) — Eksklusif hanya di menu Setting > Profil & Kartu */}
+          <div
+            data-testid="settings-logout-card"
+            className="p-4 sm:p-5 rounded-2xl bg-white border border-rose-200/80 flex flex-col justify-between gap-3"
+          >
+            <div className="space-y-1 min-w-0">
+              <div className="flex items-center space-x-2">
+                <LogOut className="w-4 h-4 text-rose-600 shrink-0" />
+                <h3 className="text-xs sm:text-sm font-bold text-[#0D3222]">
+                  {isIndonesian ? 'Keluar dari Akun' : 'Sign Out of Account'}
+                </h3>
+              </div>
+              <p className="text-[11px] text-[#2E5244] leading-relaxed">
+                {isIndonesian
+                  ? 'Akhiri sesi aktif pada perangkat ini secara manual dan kunci kembali katalog privat.'
+                  : 'Manually end your active session on this device and lock the private catalog.'}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => void signOut()}
+              className="w-full min-h-[44px] py-2.5 px-4 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold flex items-center justify-center space-x-2 transition-colors duration-150 cursor-pointer"
+            >
+              <LogOut className="w-4 h-4" />
+              <span>{t('navLogout')}</span>
+            </button>
+          </div>
         </div>
 
         {/* Modal Cetak Kartu Anggota Digital */}
@@ -722,31 +752,6 @@ export function SettingsView() {
           <LocalVaultSettingsCard
             className={mobileSettingsTab === 'security' ? 'block' : 'hidden lg:block'}
           />
-
-          {/* Card Keluar dari Akun (Logout) — Selalu tampil di mobile karena hamburger menu dihapus */}
-          <div className="p-4 sm:p-5 rounded-2xl bg-white border border-rose-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="space-y-0.5 min-w-0">
-              <div className="flex items-center space-x-2">
-                <LogOut className="w-4 h-4 text-rose-600 shrink-0" />
-                <h3 className="text-xs sm:text-sm font-bold text-[#0D3222]">
-                  {isIndonesian ? 'Keluar dari Akun' : 'Sign Out of Account'}
-                </h3>
-              </div>
-              <p className="text-[11px] text-[#2E5244] leading-relaxed">
-                {isIndonesian
-                  ? 'Akhiri sesi aktif pada perangkat ini dengan aman dan kunci kembali katalog privat.'
-                  : 'Safely end your active session on this device and lock the private catalog.'}
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => void signOut()}
-              className="min-h-[42px] py-2.5 px-5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold flex items-center justify-center space-x-2 transition-colors duration-150 shrink-0 cursor-pointer"
-            >
-              <LogOut className="w-4 h-4" />
-              <span>{t('navLogout')}</span>
-            </button>
-          </div>
         </div>
       </div>
     </div>

@@ -2,10 +2,16 @@ import type { RealtimeChannel, SupabaseClient } from '@supabase/supabase-js';
 
 export const DEVICE_ID_STORAGE_KEY = 'maktabah_browser_device_id';
 export const DEVICE_NOTICE_STORAGE_KEY = 'maktabah_device_notice';
+export const DEVICE_SESSION_NONCE_PREFIX = 'maktabah_device_session_nonce_';
+export const LAST_ACTIVE_AT_PREFIX = 'maktabah_last_active_at_';
 export const DEVICE_SESSION_HEARTBEAT_INTERVAL_MS = 45_000;
-export const DEVICE_SESSION_TTL_MINUTES = 5;
+export const INACTIVITY_LOGOUT_DAYS = 14;
+export const INACTIVITY_LOGOUT_MS = INACTIVITY_LOGOUT_DAYS * 24 * 60 * 60 * 1000;
 
-export type DeviceLoginNoticeType = 'blocked_other_device' | 'intrusion_kicked';
+export type DeviceLoginNoticeType =
+  | 'blocked_other_device'
+  | 'intrusion_kicked'
+  | 'inactivity_14d';
 
 export interface DeviceSessionRow {
   user_id: string;
@@ -13,13 +19,33 @@ export interface DeviceSessionRow {
   session_nonce: string | null;
   last_heartbeat_at: string;
   revoked_at: string | null;
-  revocation_reason: 'intrusion_attempt' | 'manual_logout' | 'password_changed' | null;
+  revocation_reason:
+    | 'intrusion_attempt'
+    | 'manual_logout'
+    | 'password_changed'
+    | 'inactivity_14d'
+    | null;
   updated_at?: string;
 }
 
 export interface ClaimDeviceSessionResult {
   allowed: boolean;
   reason: 'ok' | 'active_on_other_device' | 'rpc_unavailable' | 'error';
+  sessionNonce?: string | null;
+  unavailable?: boolean;
+  errorMessage?: string;
+}
+
+export interface VerifyPersistentDeviceSessionResult {
+  allowed: boolean;
+  reason:
+    | 'ok'
+    | 'active_on_other_device'
+    | 'intrusion_attempt'
+    | 'inactivity_14d'
+    | 'revoked'
+    | 'rpc_unavailable'
+    | 'error';
   sessionNonce?: string | null;
   unavailable?: boolean;
   errorMessage?: string;
@@ -44,7 +70,7 @@ function generateFallbackUuidV4(): string {
 
 /**
  * Mengambil atau membuat UUID perangkat/browser persisten di localStorage
- * sehingga multi-tab pada browser yang sama berbagi satu identitas perangkat.
+ * sehingga multi-tab pada browser atau aplikasi yang sama berbagi satu identitas perangkat.
  */
 export function getOrCreateDeviceId(): string {
   const createNewId = () => {
@@ -75,7 +101,11 @@ export function readStoredDeviceNotice(): DeviceLoginNoticeType | null {
   if (typeof window === 'undefined') return null;
   try {
     const val = window.sessionStorage.getItem(DEVICE_NOTICE_STORAGE_KEY);
-    if (val === 'blocked_other_device' || val === 'intrusion_kicked') {
+    if (
+      val === 'blocked_other_device' ||
+      val === 'intrusion_kicked' ||
+      val === 'inactivity_14d'
+    ) {
       return val;
     }
     return null;
@@ -97,7 +127,74 @@ export function writeStoredDeviceNotice(notice: DeviceLoginNoticeType | null): v
   }
 }
 
-function isMissingDeviceRpcError(error: { code?: string; message?: string } | null | undefined, fnName: string): boolean {
+export function readStoredSessionNonce(userId: string): string | null {
+  if (typeof window === 'undefined' || !userId) return null;
+  try {
+    const raw = window.localStorage.getItem(`${DEVICE_SESSION_NONCE_PREFIX}${userId}`);
+    return raw && raw.trim().length > 0 ? raw.trim() : null;
+  } catch {
+    return null;
+  }
+}
+
+export function writeStoredSessionNonce(userId: string, nonce: string | null): void {
+  if (typeof window === 'undefined' || !userId) return;
+  try {
+    const key = `${DEVICE_SESSION_NONCE_PREFIX}${userId}`;
+    if (nonce && nonce.trim()) {
+      window.localStorage.setItem(key, nonce.trim());
+    } else {
+      window.localStorage.removeItem(key);
+    }
+  } catch {
+    // Abaikan error storage
+  }
+}
+
+export function readLastActiveAt(userId: string): number | null {
+  if (typeof window === 'undefined' || !userId) return null;
+  try {
+    const raw = window.localStorage.getItem(`${LAST_ACTIVE_AT_PREFIX}${userId}`);
+    if (!raw) return null;
+    const parsed = Number(raw);
+    return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+export function touchLocalLastActiveAt(userId: string, nowMs = Date.now()): void {
+  if (typeof window === 'undefined' || !userId) return;
+  try {
+    window.localStorage.setItem(`${LAST_ACTIVE_AT_PREFIX}${userId}`, String(nowMs));
+  } catch {
+    // Abaikan error storage
+  }
+}
+
+export function clearLocalLastActiveAt(userId: string): void {
+  if (typeof window === 'undefined' || !userId) return;
+  try {
+    window.localStorage.removeItem(`${LAST_ACTIVE_AT_PREFIX}${userId}`);
+  } catch {
+    // Abaikan error storage
+  }
+}
+
+export function isInactivityExpired(
+  lastActiveAtMs: number | null | undefined,
+  nowMs = Date.now()
+): boolean {
+  if (typeof lastActiveAtMs !== 'number' || !Number.isFinite(lastActiveAtMs) || lastActiveAtMs <= 0) {
+    return false;
+  }
+  return nowMs - lastActiveAtMs >= INACTIVITY_LOGOUT_MS;
+}
+
+function isMissingDeviceRpcError(
+  error: { code?: string; message?: string } | null | undefined,
+  fnName: string
+): boolean {
   if (!error) return false;
   const msg = `${error.code ?? ''} ${error.message ?? ''}`.toLowerCase();
   return (
@@ -111,17 +208,21 @@ function isMissingDeviceRpcError(error: { code?: string; message?: string } | nu
 
 /**
  * Mengevaluasi pembaruan baris user_active_sessions untuk menentukan apakah sesi
- * perangkat saat ini masih sah atau dicabut akibat upaya masuk perangkat lain.
+ * perangkat saat ini masih sah, kedaluwarsa 14 hari, atau dicabut akibat tabrakan perangkat lain.
  */
 export function evaluateDeviceSessionRowStatus(
   row: Partial<DeviceSessionRow> | null | undefined,
   currentDeviceId: string,
   currentSessionNonce?: string | null
-): 'ok' | 'intrusion_kicked' | 'revoked' {
+): 'ok' | 'intrusion_kicked' | 'inactivity_14d' | 'revoked' {
   if (!row) return 'ok';
 
   if (row.revocation_reason === 'intrusion_attempt') {
     return 'intrusion_kicked';
+  }
+
+  if (row.revocation_reason === 'inactivity_14d') {
+    return 'inactivity_14d';
   }
 
   if (row.revoked_at) {
@@ -161,7 +262,7 @@ export async function claimDeviceSession(
 
     if (error) {
       if (isMissingDeviceRpcError(error, 'claim_device_session')) {
-        console.warn('Migration 34 (claim_device_session) belum dijalankan di Supabase:', error.message);
+        console.warn('Migration 34/36 (claim_device_session) belum dijalankan di Supabase:', error.message);
         return { allowed: true, reason: 'rpc_unavailable', unavailable: true };
       }
       return {
@@ -173,7 +274,6 @@ export async function claimDeviceSession(
 
     const payload = (data && typeof data === 'object' ? data : {}) as Record<string, unknown>;
     const allowed = Boolean(payload.allowed);
-    const reason = typeof payload.reason === 'string' ? payload.reason : allowed ? 'ok' : 'active_on_other_device';
     const sessionNonce = typeof payload.session_nonce === 'string' ? payload.session_nonce : null;
 
     if (!allowed) {
@@ -198,8 +298,71 @@ export async function claimDeviceSession(
 }
 
 /**
- * Mengirim sinyal aktif (heartbeat) berkala agar kunci sesi 5 menit tetap terjaga
- * sekaligus memeriksa apakah sesi telah dicabut oleh perangkat lain.
+ * Memverifikasi sesi persisten yang sudah pernah masuk sebelumnya saat aplikasi dibuka ulang.
+ * Menggunakan heartbeat dengan session_nonce lebih dahulu agar bila Perangkat A sempat ditutup
+ * saat terjadi tabrakan dengan Perangkat B, Perangkat A tetap menerima pencabutan 'intrusion_attempt'.
+ */
+export async function verifyPersistentDeviceSession(
+  supabase: SupabaseClient | null,
+  deviceId: string,
+  storedNonce?: string | null
+): Promise<VerifyPersistentDeviceSessionResult> {
+  if (!supabase || !deviceId.trim()) {
+    return { allowed: true, reason: 'rpc_unavailable', unavailable: true };
+  }
+
+  if (storedNonce && storedNonce.trim()) {
+    const hb = await heartbeatDeviceSession(supabase, deviceId, storedNonce.trim());
+    if (hb.unavailable) {
+      return {
+        allowed: true,
+        reason: 'rpc_unavailable',
+        sessionNonce: storedNonce.trim(),
+        unavailable: true
+      };
+    }
+
+    if (hb.valid) {
+      return {
+        allowed: true,
+        reason: 'ok',
+        sessionNonce: storedNonce.trim()
+      };
+    }
+
+    if (hb.reason === 'intrusion_attempt' || hb.reason === 'device_mismatch') {
+      return { allowed: false, reason: 'intrusion_attempt' };
+    }
+
+    if (hb.reason === 'inactivity_14d') {
+      return { allowed: false, reason: 'inactivity_14d' };
+    }
+
+    if (
+      hb.reason === 'session_replaced' ||
+      hb.reason === 'manual_logout' ||
+      hb.reason === 'password_changed' ||
+      hb.reason === 'revoked'
+    ) {
+      return { allowed: false, reason: 'revoked' };
+    }
+
+    // Jika no_session (misalnya belum pernah dibuat baris sesi di migration 34/36), lanjutkan klaim baru
+  }
+
+  const claimRes = await claimDeviceSession(supabase, deviceId);
+  return {
+    allowed: claimRes.allowed,
+    reason: claimRes.reason,
+    sessionNonce: claimRes.sessionNonce,
+    unavailable: claimRes.unavailable,
+    errorMessage: claimRes.errorMessage
+  };
+}
+
+/**
+ * Mengirim sinyal aktif (heartbeat) berkala agar masa aktif 14 hari tetap diperbarui
+ * sekaligus memeriksa apakah sesi telah dicabut oleh perangkat lain atau kedaluwarsa 14 hari.
  */
 export async function heartbeatDeviceSession(
   supabase: SupabaseClient | null,
@@ -234,12 +397,12 @@ export async function heartbeatDeviceSession(
 }
 
 /**
- * Melepaskan kunci sesi perangkat di server saat logout normal atau penguncian lokal.
+ * Melepaskan kunci sesi perangkat di server saat logout manual, ganti sandi, atau kedaluwarsa 14 hari.
  */
 export async function releaseDeviceSession(
   supabase: SupabaseClient | null,
   deviceId: string,
-  reason: 'manual_logout' | 'password_changed' = 'manual_logout'
+  reason: 'manual_logout' | 'password_changed' | 'inactivity_14d' = 'manual_logout'
 ): Promise<boolean> {
   if (!supabase || !deviceId.trim()) return false;
 
@@ -289,7 +452,7 @@ export function startDeviceSessionWatch(
     userId: string;
     deviceId: string;
     sessionNonce?: string | null;
-    onSessionRevoked: (kind: 'intrusion_kicked' | 'revoked') => void;
+    onSessionRevoked: (kind: 'intrusion_kicked' | 'inactivity_14d' | 'revoked') => void;
   }
 ): () => void {
   if (!supabase || !params.userId || !params.deviceId) {
@@ -328,6 +491,8 @@ export function startDeviceSessionWatch(
         );
         if (status === 'intrusion_kicked') {
           params.onSessionRevoked('intrusion_kicked');
+        } else if (status === 'inactivity_14d') {
+          params.onSessionRevoked('inactivity_14d');
         } else if (status === 'revoked') {
           params.onSessionRevoked('revoked');
         }

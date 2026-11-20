@@ -87,7 +87,7 @@ export const AppFooter: React.FC<AppFooterProps> = ({
 
   return (
     <footer
-      className={`flex items-center gap-2.5 sm:gap-3.5 text-xs text-[#2E5244] border-t border-[#2EAF90]/20 pt-3 sm:pt-4 pb-2 sm:pb-3 mt-4 sm:mt-6 w-full shrink-0 select-none transition-colors duration-200 px-1 ${className}`}
+      className={`hidden md:flex items-center gap-2.5 sm:gap-3.5 text-xs text-[#2E5244] border-t border-[#2EAF90]/20 pt-3 sm:pt-4 pb-2 sm:pb-3 mt-4 sm:mt-6 w-full shrink-0 select-none transition-colors duration-200 px-1 ${className}`}
       aria-label={isIndonesian ? 'Footer Maktabah Elektronik' : 'Maktabah Elektronik Footer'}
     >
       <MaktabahLogo

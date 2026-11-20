@@ -129,7 +129,7 @@ export const Category3DShelfStack: React.FC<Category3DShelfStackProps> = ({
       {/* 1. TAMPILAN MOBILE (< 640px): MINIATUR RAK 3D RESPONSIF LAYAR PENUH */}
       {/* =================================================================== */}
       <div
-        className="sm:hidden flex-1 flex flex-col rounded-2xl bg-[#0F0B08] border border-white/5 shadow-inner overflow-hidden min-h-[calc(100dvh-21rem)] max-h-[calc(100dvh-14.5rem)]"
+        className="sm:hidden flex-1 flex flex-col rounded-2xl bg-[#0F0B08] border border-white/5 shadow-inner overflow-hidden min-h-[calc(100dvh-19rem)] max-h-[calc(100dvh-12rem)]"
         data-testid="category-3d-shelf-mobile-single"
       >
         <div

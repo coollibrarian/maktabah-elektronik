@@ -1,6 +1,6 @@
 {
-  "summary":  "Rencana pembaruan Maktabah Elektronik v3.0 untuk penyempurnaan antarmuka mobile, perbaikan navigasi pembaca PDF, pemulihan kata sandi email, optimasi kelancaran animasi sentuh, konsistensi terjemahan ID/EN, rak kategori responsif, dan eliminasi kedipan refresh ke login.",
-  "updatedAt":  "2026-11-20T00:38:58.548217030Z",
+  "summary":  "Rencana pembaruan Maktabah Elektronik v3.0.0 mencakup penempatan tombol Logout eksklusif di Setting > Profil & Kartu, penghapusan footer mobile dengan penyesuaian tata letak responsif, serta kebijakan login sekali lintas platform (Web, Desktop, Android) dengan auto-logout hanya untuk logout manual, tabrakan perangkat ganda, dan inaktivitas 14 hari.",
+  "updatedAt":  "2026-11-20T05:55:02.426225606Z",
   "requestFeedback":  true,
   "userFacing":  true
 }

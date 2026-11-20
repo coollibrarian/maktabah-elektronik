@@ -31,10 +31,11 @@ function MainApp() {
   const [publicRoute, setPublicRoute] = useState<PublicRoute>(() => {
     try {
       const notice = sessionStorage.getItem('maktabah_device_notice');
-      if (notice === 'blocked_other_device' || notice === 'intrusion_kicked') {
-        return 'login';
-      }
-      if (sessionStorage.getItem('maktabah_lock_reason') === 'tab_timeout_2m') {
+      if (
+        notice === 'blocked_other_device' ||
+        notice === 'intrusion_kicked' ||
+        notice === 'inactivity_14d'
+      ) {
         return 'login';
       }
       if (typeof window !== 'undefined') {
@@ -69,12 +70,11 @@ function MainApp() {
     }
     if (prevUserRef.current && !user) {
       try {
-        const lockReason = sessionStorage.getItem('maktabah_lock_reason');
         const storedNotice = sessionStorage.getItem('maktabah_device_notice');
         if (
-          lockReason === 'tab_timeout_2m' ||
           storedNotice === 'blocked_other_device' ||
-          storedNotice === 'intrusion_kicked'
+          storedNotice === 'intrusion_kicked' ||
+          storedNotice === 'inactivity_14d'
         ) {
           setPublicRoute('login');
         } else {
@@ -88,7 +88,12 @@ function MainApp() {
   }, [user]);
 
   useEffect(() => {
-    if (!user && (deviceNotice === 'blocked_other_device' || deviceNotice === 'intrusion_kicked')) {
+    if (
+      !user &&
+      (deviceNotice === 'blocked_other_device' ||
+        deviceNotice === 'intrusion_kicked' ||
+        deviceNotice === 'inactivity_14d')
+    ) {
       setPublicRoute('login');
     }
   }, [user, deviceNotice]);
