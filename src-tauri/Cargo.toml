@@ -1,6 +1,6 @@
 [package]
 name = "maktabah-elektronik"
-version = "2.0.0"
+version = "3.0.0"
 description = "Maktabah Elektronik — Perpustakaan Digital Hybrid Local-First"
 authors = ["Maktabah Elektronik"]
 edition = "2021"

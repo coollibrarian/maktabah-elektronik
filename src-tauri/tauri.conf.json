@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Maktabah Elektronik",
-  "version": "2.0.0",
+  "version": "3.0.0",
   "identifier": "id.maktabah.elektronik",
   "build": {
     "beforeDevCommand": "npm run dev",
