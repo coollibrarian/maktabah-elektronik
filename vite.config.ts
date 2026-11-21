@@ -9,12 +9,19 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 export default defineConfig(() => {
+  const isTauriBuild = Boolean(
+    process.env.TAURI_ENV_PLATFORM || process.env.TAURI_BUILD === 'true'
+  );
+
   return {
     plugins: [
       react(),
       tailwindcss(),
       VitePWA({
         registerType: 'autoUpdate',
+        // Pada build native Tauri (Desktop & Android), hasilkan sw.js self-destroying agar
+        // Service Worker peninggalan v3.0.0 di WebView2 otomatis terhapus saat upgrade ke v4.0.0.
+        selfDestroying: isTauriBuild,
         includeAssets: [
           'apple-touch-icon.png',
           'icon.svg',
@@ -57,6 +64,9 @@ export default defineConfig(() => {
           ],
         },
         workbox: {
+          skipWaiting: true,
+          clientsClaim: true,
+          cleanupOutdatedCaches: true,
           maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
           globPatterns: ['**/*.{js,mjs,css,html,ico,svg,woff,woff2}'],
           navigateFallback: '/index.html',

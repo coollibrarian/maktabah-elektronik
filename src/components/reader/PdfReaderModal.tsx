@@ -2371,23 +2371,23 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
           </div>
 
           {/* Kanan: Timer Card, Kontrol Desktop, & Tombol Tutup (X) yang Selalu Terlihat di Semua Ukuran Layar */}
-          <div className="flex items-center space-x-1.5 sm:space-x-2 shrink-0">
+          <div className="flex items-center space-x-1 sm:space-x-1.5 2xl:space-x-2 shrink-0">
             {/* Mode Switcher Desktop/Tablet */}
             <div className="hidden md:flex items-center bg-black/10 p-0.5 rounded-lg border border-current/10">
               <button
                 onClick={() => setViewMode('flipbook')}
                 title={isEn ? '3D Flipbook Mode (Open Book & Page Flip) [Press M]' : 'Mode Flipbook 3D (Buku Terbuka & Efek Balik Halaman) [Tekan M]'}
-                className={`px-2 py-1 rounded-md text-[10px] font-semibold flex items-center gap-1 transition-colors cursor-pointer ${
+                className={`px-1.5 2xl:px-2 py-1 rounded-md text-[10px] font-semibold flex items-center gap-1 transition-colors cursor-pointer ${
                   viewMode === 'flipbook' ? themeConfig.btnActive : themeConfig.btnHover
                 }`}
               >
                 <BookText className="w-3 h-3" />
-                <span>Flipbook 3D</span>
+                <span>Flipbook<span className="hidden 2xl:inline"> 3D</span></span>
               </button>
               <button
                 onClick={() => setViewMode('single')}
                 title={isEn ? 'Single Page Mode (Focus View) [Press M]' : 'Mode Halaman Tunggal (Fokus Baca) [Tekan M]'}
-                className={`px-2 py-1 rounded-md text-[10px] font-semibold flex items-center gap-1 transition-colors cursor-pointer ${
+                className={`px-1.5 2xl:px-2 py-1 rounded-md text-[10px] font-semibold flex items-center gap-1 transition-colors cursor-pointer ${
                   viewMode === 'single' ? themeConfig.btnActive : themeConfig.btnHover
                 }`}
               >
@@ -2398,12 +2398,12 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
                 onClick={() => setViewMode('standard')}
                 data-testid="reader-mode-standard-btn"
                 title={isEn ? 'Standard PDF Viewer (Fallback for complex scanned PDFs)' : 'Mode PDF Standar (Solusi cadangan untuk PDF hasil scan kompleks)'}
-                className={`px-2 py-1 rounded-md text-[10px] font-semibold flex items-center gap-1 transition-colors cursor-pointer ${
+                className={`px-1.5 2xl:px-2 py-1 rounded-md text-[10px] font-semibold flex items-center gap-1 transition-colors cursor-pointer ${
                   viewMode === 'standard' ? themeConfig.btnActive : themeConfig.btnHover
                 }`}
               >
                 <FileText className="w-3 h-3" />
-                <span>{isEn ? 'Standard PDF' : 'PDF Standar'}</span>
+                <span>PDF<span className="hidden 2xl:inline"> {isEn ? 'Standard' : 'Standar'}</span></span>
               </button>
             </div>
 
@@ -2420,7 +2420,7 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
                   className="hidden sm:inline-flex items-center space-x-1 px-2 py-1.5 rounded-lg border border-emerald-500/35 bg-emerald-500/10 text-emerald-400 text-[10px] font-semibold"
                 >
                   <Lock className="w-3 h-3 shrink-0" />
-                  <span className="hidden xl:inline">{isEn ? 'Offline Ready' : 'Siap Offline'}</span>
+                  <span className="hidden 2xl:inline">{isEn ? 'Offline Ready' : 'Siap Offline'}</span>
                 </span>
               ) : (
                 <button
@@ -2440,7 +2440,7 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
                   ) : (
                     <Download className="w-3.5 h-3.5 text-[#2EAF90]" />
                   )}
-                  <span className="hidden xl:inline">
+                  <span className="hidden 2xl:inline">
                     {savingToVault
                       ? isEn
                         ? 'Saving...'
@@ -2470,7 +2470,7 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
                 }`}
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${refreshingCache ? 'animate-spin text-[#2EAF90]' : ''}`} />
-                <span className="hidden xl:inline">{isEn ? 'Refresh' : 'Segarkan'}</span>
+                <span className="hidden 2xl:inline">{isEn ? 'Refresh' : 'Segarkan'}</span>
               </button>
 
               {showRecoveryMenu && (
@@ -2764,11 +2764,11 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
             <button
               onClick={() => setShowCitationModal(true)}
               data-testid="reader-citation-btn"
-              className={`hidden md:flex p-1.5 sm:p-2 rounded-lg transition-colors cursor-pointer ${themeConfig.btnHover} items-center space-x-1`}
+              className={`hidden md:flex p-1.5 rounded-lg transition-colors cursor-pointer ${themeConfig.btnHover} items-center space-x-1`}
               title={isEn ? 'Cite this page (APA, Chicago, MLA, Turats, BibTeX)' : 'Kutip naskah ilmiah / salin sitasi halaman ini (APA, Chicago, MLA, Turats, BibTeX)'}
             >
               <Quote className="w-4 h-4 text-[#2EAF90]" />
-              <span className="hidden xl:inline text-[11px] font-semibold text-[#2EAF90]">{isEn ? 'Cite' : 'Kutip'}</span>
+              <span className="hidden 2xl:inline text-[11px] font-semibold text-[#2EAF90]">{isEn ? 'Cite' : 'Kutip'}</span>
             </button>
 
             {/* Mode Fokus Bebas Gangguan (Desktop/Tablet) */}
@@ -2782,7 +2782,7 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
               title={isEn ? 'Focus Mode (Hide toolbars) [Press Z]' : 'Mode Fokus (Sembunyikan toolbar) [Tekan Z]'}
             >
               <Focus className="w-3.5 h-3.5 text-[#C5A059]" />
-              <span className="hidden xl:inline">{isEn ? 'Focus' : 'Fokus'}</span>
+              <span className="hidden 2xl:inline">{isEn ? 'Focus' : 'Fokus'}</span>
             </button>
 
             {/* Panduan Pintasan Keyboard (?) */}

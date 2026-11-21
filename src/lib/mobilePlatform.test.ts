@@ -309,3 +309,20 @@ test('APP_VERSION (v4.0.0) sinkron di seluruh target Web (package.json), Desktop
   assert.equal(cargoMatch?.[1], APP_VERSION);
 });
 
+test('tauriSwCleanup menonaktifkan PWA Service Worker di Tauri Desktop/Android dan hanya menargetkan cache Workbox', async () => {
+  const { shouldRegisterPwaServiceWorker, isWorkboxPrecacheName } = await import(
+    './platform/tauriSwCleanup'
+  );
+
+  // Web browser tetap mendaftarkan PWA SW; Desktop & Android Tauri tidak
+  assert.equal(shouldRegisterPwaServiceWorker(false), true);
+  assert.equal(shouldRegisterPwaServiceWorker(true), false);
+
+  // Hanya menghapus cache precache Workbox/VitePWA, tidak menyentuh cache lain
+  assert.equal(isWorkboxPrecacheName('workbox-precache-v2-http://tauri.localhost/'), true);
+  assert.equal(isWorkboxPrecacheName('vite-pwa-assets'), true);
+  assert.equal(isWorkboxPrecacheName('maktabah-user-vault'), false);
+  assert.equal(isWorkboxPrecacheName('google-fonts-cache'), false);
+});
+
+
