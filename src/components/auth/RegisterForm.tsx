@@ -153,8 +153,11 @@ export function RegisterForm({ onNavigateToLogin, onNavigateToWelcome }: Registe
               </div>
               <input
                 id="reg-fullname"
+                name="full-name"
                 type="text"
                 required
+                autoComplete="name"
+                enterKeyHint="next"
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
                 placeholder={isIndonesian ? 'Contoh: Ahmad Al-Farisi' : 'e.g. Ahmad Al-Farisi'}
@@ -174,8 +177,12 @@ export function RegisterForm({ onNavigateToLogin, onNavigateToWelcome }: Registe
               </div>
               <input
                 id="reg-email"
+                name="email"
                 type="email"
                 required
+                autoComplete="username"
+                spellCheck={false}
+                enterKeyHint="next"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="nama@email.com"
@@ -195,8 +202,12 @@ export function RegisterForm({ onNavigateToLogin, onNavigateToWelcome }: Registe
               </div>
               <input
                 id="reg-password"
+                name="new-password"
                 type={showPassword ? 'text' : 'password'}
                 required
+                minLength={8}
+                autoComplete="new-password"
+                enterKeyHint="next"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••••"
@@ -232,8 +243,12 @@ export function RegisterForm({ onNavigateToLogin, onNavigateToWelcome }: Registe
               </div>
               <input
                 id="reg-confirm-password"
+                name="confirm-password"
                 type={showPassword ? 'text' : 'password'}
                 required
+                minLength={8}
+                autoComplete="new-password"
+                enterKeyHint="done"
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
                 placeholder="••••••••"

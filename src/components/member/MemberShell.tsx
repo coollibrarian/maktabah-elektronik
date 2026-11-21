@@ -63,6 +63,8 @@ import {
   getContinueReadingStripItems,
   getVisiblePaginationPages,
   hasActiveDiscoverFilters,
+  matchesBookExtendedSearch,
+  normalizeBookLanguageCode,
   recentSearchService
 } from '../../lib/catalog-helpers';
 import { triggerMaktabahRefresh } from '../../lib/navigation-helpers';
@@ -87,6 +89,7 @@ export function MemberShell() {
   const [activeMenu, setActiveMenu] = useState<'dashboard' | 'discover' | 'categories' | 'library' | 'favourites' | 'settings'>('dashboard');
   const [desktopSidebarOpen, setDesktopSidebarOpen] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
+  const [debouncedSearchQuery, setDebouncedSearchQuery] = useState('');
   const [recentSearches, setRecentSearches] = useState<string[]>(() =>
     recentSearchService.getRecentSearches(user?.id)
   );
@@ -160,6 +163,21 @@ export function MemberShell() {
     setRecentSearches([]);
   };
 
+  const catalogLoadSeqRef = useRef(0);
+
+  // Debounce pencarian katalog (250ms) agar pengetikan cepat tidak membanjiri query ke Supabase; reset instan saat dikosongkan
+  useEffect(() => {
+    const trimmed = searchQuery.trim();
+    if (!trimmed) {
+      setDebouncedSearchQuery('');
+      return;
+    }
+    const timer = setTimeout(() => {
+      setDebouncedSearchQuery(searchQuery);
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [searchQuery]);
+
   useEffect(() => {
     const checkViewport = () => {
       setIsDesktopViewport(window.innerWidth >= 1024);
@@ -171,7 +189,7 @@ export function MemberShell() {
 
   useEffect(() => {
     setDiscoverPage(1);
-  }, [searchQuery, selectedCategory, selectedLanguage, selectedDdcClass, selectedReadStatus, sortBy, isDesktopViewport]);
+  }, [debouncedSearchQuery, selectedCategory, selectedLanguage, selectedDdcClass, selectedReadStatus, sortBy, isDesktopViewport]);
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
@@ -360,7 +378,7 @@ export function MemberShell() {
   // Muat data buku terpaginasi dan kategori
   const isDefaultDiscoverQuery =
     selectedCategory === 'all' &&
-    !searchQuery.trim() &&
+    !debouncedSearchQuery.trim() &&
     selectedLanguage === 'all' &&
     selectedDdcClass === 'all' &&
     selectedReadStatus === 'all' &&
@@ -368,6 +386,7 @@ export function MemberShell() {
     discoverPage === 1;
 
   const loadData = async (options?: { forceRefreshMeta?: boolean }) => {
+    const requestSeq = ++catalogLoadSeqRef.current;
     setCatalogError(null);
     if (books.length === 0) {
       setLoadingCatalog(true);
@@ -375,6 +394,7 @@ export function MemberShell() {
 
     if (!options?.forceRefreshMeta && isDefaultDiscoverQuery && user?.id) {
       await waitForActiveWarmup(user.id, 'member');
+      if (requestSeq !== catalogLoadSeqRef.current) return;
       const warm = getMemberWarmupSnapshot(user.id);
       if (warm && warm.allPublishedBooks.length > 0) {
         const pagedBooks = warm.allPublishedBooks.slice(0, discoverPageSize);
@@ -400,14 +420,22 @@ export function MemberShell() {
       const savedBooks = offlineAllowed
         ? localFileVault.listVaultEntries(user.id).map(vaultEntryToBook)
         : [];
-      const q = searchQuery.trim().toLowerCase();
-      const filteredOffline = q
-        ? savedBooks.filter(
-            (b) =>
-              b.title.toLowerCase().includes(q) ||
-              b.author.toLowerCase().includes(q)
-          )
-        : savedBooks;
+      const filteredOffline = savedBooks.filter((b) => {
+        if (!matchesBookExtendedSearch(b, debouncedSearchQuery)) return false;
+        if (selectedCategory !== 'all' && b.category_id !== selectedCategory) return false;
+        if (selectedLanguage !== 'all' && normalizeBookLanguageCode(b.language) !== normalizeBookLanguageCode(selectedLanguage)) {
+          return false;
+        }
+        if (selectedDdcClass !== 'all') {
+          const firstDigit = (b.ddc_number || '').trim().charAt(0);
+          if (firstDigit !== selectedDdcClass) return false;
+        }
+        if (selectedReadStatus !== 'all' && classifyBookReadStatus(readingProgressMap[b.id]) !== selectedReadStatus) {
+          return false;
+        }
+        return true;
+      });
+      if (requestSeq !== catalogLoadSeqRef.current) return;
       setBooks(filteredOffline);
       setTotalDiscoverCount(filteredOffline.length);
       if (savedBooks.length > 0) {
@@ -440,7 +468,7 @@ export function MemberShell() {
       const [bookRes, catRes] = await Promise.all([
         catalogService.getBooks({
           categoryId: selectedCategory,
-          searchQuery,
+          searchQuery: debouncedSearchQuery,
           language: selectedLanguage,
           ddcMainClass: selectedDdcClass,
           sortBy,
@@ -454,6 +482,9 @@ export function MemberShell() {
           ? catalogService.getCategoriesWithBookCounts('published')
           : Promise.resolve({ categories: null as (Category & { book_count?: number })[] | null })
       ]);
+
+      // Abaikan respons kadaluwarsa jika pengguna sudah mengubah pencarian/filter/halaman
+      if (requestSeq !== catalogLoadSeqRef.current) return;
 
       if (bookRes.error) {
         setCatalogError(bookRes.error);
@@ -476,15 +507,19 @@ export function MemberShell() {
           collectionsSyncedUserRef.current !== user.id
         ) {
           const colRes = await catalogService.getUserCollections(user.id);
+          if (requestSeq !== catalogLoadSeqRef.current) return;
           setLibraryBookIds(colRes.libraryBookIds);
           setFavouriteBookIds(colRes.favouriteBookIds);
           collectionsSyncedUserRef.current = user.id;
         }
       }
     } catch (err) {
+      if (requestSeq !== catalogLoadSeqRef.current) return;
       setCatalogError(err instanceof Error ? err.message : 'Gagal memuat katalog');
     } finally {
-      setLoadingCatalog(false);
+      if (requestSeq === catalogLoadSeqRef.current) {
+        setLoadingCatalog(false);
+      }
     }
   };
 
@@ -500,7 +535,7 @@ export function MemberShell() {
     loadData();
   }, [
     selectedCategory,
-    searchQuery,
+    debouncedSearchQuery,
     selectedLanguage,
     selectedDdcClass,
     selectedReadStatus,
@@ -945,10 +980,14 @@ export function MemberShell() {
                   <Search className="w-3.5 h-3.5 lg:w-4 lg:h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
                   <input
                     type="text"
+                    enterKeyHint="search"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     onKeyDown={(e) => {
                       if (e.key === 'Enter') {
+                        if (e.nativeEvent.isComposing || e.keyCode === 229) {
+                          return;
+                        }
                         handleCommitRecentSearch(searchQuery);
                       }
                     }}
@@ -1029,6 +1068,8 @@ export function MemberShell() {
                           type="button"
                           onClick={() => {
                             setSearchQuery(term);
+                            setDebouncedSearchQuery(term);
+                            setDiscoverPage(1);
                             handleCommitRecentSearch(term);
                           }}
                           className="pl-2.5 pr-1.5 py-0.5 cursor-pointer truncate max-w-[160px]"
@@ -1074,7 +1115,10 @@ export function MemberShell() {
                 <select
                   aria-label={t('categoryFilterLabel')}
                   value={selectedCategory}
-                  onChange={(e) => setSelectedCategory(e.target.value)}
+                  onChange={(e) => {
+                    setSelectedCategory(e.target.value);
+                    setDiscoverPage(1);
+                  }}
                   className="min-h-[38px] py-1.5 px-2.5 rounded-xl bg-white border border-[#2EAF90]/25 text-xs font-medium text-[#0D3222] focus:outline-none focus:border-[#166554] shrink-0 cursor-pointer"
                 >
                   <option value="all">{t('allCategories')}</option>
@@ -1086,7 +1130,10 @@ export function MemberShell() {
                 <select
                   aria-label={isIndonesian ? 'Filter Bahasa Naskah' : 'Filter Language'}
                   value={selectedLanguage}
-                  onChange={(e) => setSelectedLanguage(e.target.value)}
+                  onChange={(e) => {
+                    setSelectedLanguage(e.target.value);
+                    setDiscoverPage(1);
+                  }}
                   className="min-h-[38px] py-1.5 px-2.5 rounded-xl bg-white border border-[#2EAF90]/25 text-xs font-medium text-[#0D3222] focus:outline-none focus:border-[#166554] shrink-0 cursor-pointer"
                 >
                   <option value="all">{isIndonesian ? 'Semua Bahasa' : 'All Languages'}</option>
@@ -1100,7 +1147,10 @@ export function MemberShell() {
                 <select
                   aria-label={isIndonesian ? 'Filter Kelas DDC Utama' : 'Filter DDC Main Class'}
                   value={selectedDdcClass}
-                  onChange={(e) => setSelectedDdcClass(e.target.value)}
+                  onChange={(e) => {
+                    setSelectedDdcClass(e.target.value);
+                    setDiscoverPage(1);
+                  }}
                   className="min-h-[38px] py-1.5 px-2.5 rounded-xl bg-white border border-[#2EAF90]/25 text-xs font-medium text-[#0D3222] focus:outline-none focus:border-[#166554] shrink-0 cursor-pointer"
                 >
                   <option value="all">{isIndonesian ? 'Semua Kelas DDC' : 'All DDC Classes'}</option>
@@ -1114,7 +1164,10 @@ export function MemberShell() {
                 <select
                   aria-label={isIndonesian ? 'Filter Status Baca' : 'Filter Reading Status'}
                   value={selectedReadStatus}
-                  onChange={(e) => setSelectedReadStatus(e.target.value as BookReadStatusFilter)}
+                  onChange={(e) => {
+                    setSelectedReadStatus(e.target.value as BookReadStatusFilter);
+                    setDiscoverPage(1);
+                  }}
                   className="min-h-[38px] py-1.5 px-2.5 rounded-xl bg-white border border-[#2EAF90]/25 text-xs font-medium text-[#0D3222] focus:outline-none focus:border-[#166554] shrink-0 cursor-pointer"
                 >
                   <option value="all">{isIndonesian ? 'Semua Status Baca' : 'All Reading Status'}</option>

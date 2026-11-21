@@ -306,8 +306,12 @@ export function LoginForm({
             </div>
             <input
               id="login-email"
+              name="email"
               type="email"
               required
+              autoComplete="username"
+              spellCheck={false}
+              enterKeyHint="next"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="nama@email.com"
@@ -336,8 +340,11 @@ export function LoginForm({
             </div>
             <input
               id="login-password"
+              name="password"
               type={showPassword ? 'text' : 'password'}
               required
+              autoComplete="current-password"
+              enterKeyHint="done"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="••••••••"

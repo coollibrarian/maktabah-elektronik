@@ -126,10 +126,12 @@ export function ResetPasswordForm({ onSuccess, onCancel }: ResetPasswordFormProp
             <div className="relative">
               <input
                 id="new-password"
+                name="new-password"
                 type={showPassword ? 'text' : 'password'}
                 required
                 minLength={8}
                 autoComplete="new-password"
+                enterKeyHint="next"
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
                 placeholder="••••••••"
@@ -156,10 +158,12 @@ export function ResetPasswordForm({ onSuccess, onCancel }: ResetPasswordFormProp
             </label>
             <input
               id="confirm-new-password"
+              name="confirm-password"
               type={showPassword ? 'text' : 'password'}
               required
               minLength={8}
               autoComplete="new-password"
+              enterKeyHint="done"
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
               placeholder="••••••••"

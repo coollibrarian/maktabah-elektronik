@@ -28,7 +28,11 @@ import {
   Search,
   Bookmark,
   Download,
-  Lock
+  Lock,
+  Eye,
+  EyeOff,
+  Focus,
+  Keyboard
 } from 'lucide-react';
 import * as pdfjsLib from 'pdfjs-dist';
 import { useTheme } from '../../contexts/ThemeContext';
@@ -50,6 +54,7 @@ import { isNetworkOnline } from '../../lib/platform/runtime';
 import { CitationModal } from '../common/CitationModal';
 import { MaktabahLogo } from '../common/MaktabahLogo';
 import { ReaderNavigationDrawer, ReaderNavTab } from './ReaderNavigationDrawer';
+import { ReaderFocusAndEyeRestOverlay } from './ReaderFocusAndEyeRestOverlay';
 import { 
   calculateNextPage, 
   calculatePrevPage, 
@@ -67,7 +72,17 @@ import {
   getPrevFlipbookPage,
   playPaperRustleSound,
   getInitialReaderViewMode,
-  resolveMobileSwipeAction
+  resolveMobileSwipeAction,
+  EYE_REST_INTERVAL_OPTIONS_MINUTES,
+  EYE_REST_BREAK_SECONDS,
+  EYE_REST_SNOOZE_SECONDS,
+  EyeRestIntervalMinutes,
+  EyeRestPreference,
+  readEyeRestPreference,
+  writeEyeRestPreference,
+  shouldTriggerEyeRestReminder,
+  calculateEyeRestRemainingSeconds,
+  formatCountdownSeconds
 } from '../../lib/reader-helpers';
 import { useMobileBackHandler } from '../../hooks/useMobileBackHandler';
 import {
@@ -203,6 +218,17 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
   viewModeRef.current = viewMode;
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
   const [immersiveUi, setImmersiveUi] = useState<boolean>(false);
+  const [focusMode, setFocusMode] = useState<boolean>(false);
+  const [showEyeRestMenu, setShowEyeRestMenu] = useState<boolean>(false);
+  const [showShortcutsModal, setShowShortcutsModal] = useState<boolean>(false);
+  const [eyeRestPref, setEyeRestPref] = useState<EyeRestPreference>(() => readEyeRestPreference(userId));
+  const [nextEyeRestAtSeconds, setNextEyeRestAtSeconds] = useState<number>(
+    () => readEyeRestPreference(userId).intervalMinutes * 60
+  );
+  const [showEyeRestReminder, setShowEyeRestReminder] = useState<boolean>(false);
+  const [eyeRestBreakRemaining, setEyeRestBreakRemaining] = useState<number>(0);
+  const eyeRestBreakActiveRef = useRef<boolean>(false);
+  eyeRestBreakActiveRef.current = showEyeRestReminder && eyeRestBreakRemaining > 0;
   const [pageInput, setPageInput] = useState<string>('1');
   const [soundEnabled, setSoundEnabled] = useState<boolean>(true);
 
@@ -223,15 +249,102 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
   const [bookmarksSyncedWithCloud, setBookmarksSyncedWithCloud] = useState<boolean>(false);
   const [bookmarkError, setBookmarkError] = useState<string | null>(null);
 
-  // Active Reading Session Timer (resets on exit, runs while open)
+  // Active Reading Session Timer (resets on exit, pauses when tab hidden or during active 20s eye break)
   const [readingTimerSeconds, setReadingTimerSeconds] = useState<number>(0);
+  const readingTimerSecondsRef = useRef<number>(0);
+  readingTimerSecondsRef.current = readingTimerSeconds;
 
   useEffect(() => {
     const timerInterval = setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      if (eyeRestBreakActiveRef.current) return;
       setReadingTimerSeconds(prev => prev + 1);
     }, 1000);
     return () => clearInterval(timerInterval);
   }, []);
+
+  // Sinkronisasi preferensi Pengingat Istirahat Mata per pengguna
+  useEffect(() => {
+    const loaded = readEyeRestPreference(userId);
+    setEyeRestPref(loaded);
+    setNextEyeRestAtSeconds(readingTimerSecondsRef.current + loaded.intervalMinutes * 60);
+  }, [userId]);
+
+  // Pemicu otomatis kartu Pengingat Istirahat Mata (20-20-20) saat durasi baca aktif tercapai
+  useEffect(() => {
+    if (loading || errorMessage || showEyeRestReminder) return;
+    if (shouldTriggerEyeRestReminder(readingTimerSeconds, nextEyeRestAtSeconds, eyeRestPref.enabled)) {
+      setShowEyeRestReminder(true);
+      setEyeRestBreakRemaining(0);
+      setShowEyeRestMenu(false);
+    }
+  }, [readingTimerSeconds, nextEyeRestAtSeconds, eyeRestPref.enabled, loading, errorMessage, showEyeRestReminder]);
+
+  // Hitung mundur 20 detik saat pengguna memulai sesi istirahat mata
+  useEffect(() => {
+    if (!showEyeRestReminder || eyeRestBreakRemaining <= 0) return;
+    const countdownTimer = setTimeout(() => {
+      if (eyeRestBreakRemaining <= 1) {
+        setEyeRestBreakRemaining(0);
+        setShowEyeRestReminder(false);
+        setNextEyeRestAtSeconds(readingTimerSecondsRef.current + eyeRestPref.intervalMinutes * 60);
+      } else {
+        setEyeRestBreakRemaining(prev => prev - 1);
+      }
+    }, 1000);
+    return () => clearTimeout(countdownTimer);
+  }, [showEyeRestReminder, eyeRestBreakRemaining, eyeRestPref.intervalMinutes]);
+
+  const handleToggleFocusMode = useCallback(() => {
+    setFocusMode(prev => {
+      const next = !prev;
+      if (next) {
+        setShowRecoveryMenu(false);
+        setShowEyeRestMenu(false);
+      }
+      return next;
+    });
+  }, []);
+
+  const handleUpdateEyeRestPref = useCallback(
+    (next: EyeRestPreference) => {
+      const saved = writeEyeRestPreference(next, userId);
+      setEyeRestPref(saved);
+      if (saved.enabled) {
+        setNextEyeRestAtSeconds(readingTimerSecondsRef.current + saved.intervalMinutes * 60);
+      }
+    },
+    [userId]
+  );
+
+  const handleStartEyeRestBreak = useCallback(() => {
+    setShowEyeRestMenu(false);
+    setShowEyeRestReminder(true);
+    setEyeRestBreakRemaining(EYE_REST_BREAK_SECONDS);
+  }, []);
+
+  const handleSnoozeEyeRest = useCallback(() => {
+    setEyeRestBreakRemaining(0);
+    setShowEyeRestReminder(false);
+    setNextEyeRestAtSeconds(readingTimerSecondsRef.current + EYE_REST_SNOOZE_SECONDS);
+  }, []);
+
+  const handleDismissEyeRest = useCallback(() => {
+    setEyeRestBreakRemaining(0);
+    setShowEyeRestReminder(false);
+    setNextEyeRestAtSeconds(readingTimerSecondsRef.current + eyeRestPref.intervalMinutes * 60);
+  }, [eyeRestPref.intervalMinutes]);
+
+  const handleDisableEyeRest = useCallback(() => {
+    handleUpdateEyeRestPref({ enabled: false, intervalMinutes: eyeRestPref.intervalMinutes });
+    setEyeRestBreakRemaining(0);
+    setShowEyeRestReminder(false);
+  }, [eyeRestPref.intervalMinutes, handleUpdateEyeRestPref]);
+
+  const eyeRestRemainingSeconds = calculateEyeRestRemainingSeconds(
+    readingTimerSeconds,
+    nextEyeRestAtSeconds
+  );
 
   const formatTimerDisplay = (totalSecs: number) => {
     const hrs = Math.floor(totalSecs / 3600);
@@ -257,16 +370,25 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
   const touchStartYRef = useRef<number | null>(null);
   const touchStartInteractiveRef = useRef<boolean>(false);
   const immersiveTapTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const flipTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // Penangan tombol Back Android (prioritas: Drawer Navigasi > Modal Sitasi > Tutup Reader)
+  // Penangan tombol Back Android (prioritas: Pengingat Mata > Pintasan > Drawer > Sitasi > Mode Fokus > Tutup Reader)
   useMobileBackHandler(true, onClose, 30);
+  useMobileBackHandler(focusMode, () => setFocusMode(false), 35);
   useMobileBackHandler(showCitationModal, () => setShowCitationModal(false), 40);
   useMobileBackHandler(navDrawerOpen, () => setNavDrawerOpen(false), 45);
+  useMobileBackHandler(showShortcutsModal, () => setShowShortcutsModal(false), 48);
+  useMobileBackHandler(showEyeRestReminder, handleDismissEyeRest, 50);
 
   useEffect(() => {
     return () => {
       if (immersiveTapTimerRef.current) {
         clearTimeout(immersiveTapTimerRef.current);
+        immersiveTapTimerRef.current = null;
+      }
+      if (flipTimerRef.current) {
+        clearTimeout(flipTimerRef.current);
+        flipTimerRef.current = null;
       }
     };
   }, []);
@@ -1601,12 +1723,18 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
       playPaperRustleSound(0.2);
     }
 
+    if (flipTimerRef.current) {
+      clearTimeout(flipTimerRef.current);
+      flipTimerRef.current = null;
+    }
+
     if (viewMode === 'flipbook') {
       setIsFlipping(true);
       setFlipDirection(direction);
 
       // Animasi balik halaman GPU 260ms yang ringan & responsif
-      setTimeout(() => {
+      flipTimerRef.current = setTimeout(() => {
+        flipTimerRef.current = null;
         setCurrentPage(targetPage);
         setIsFlipping(false);
         setFlipDirection(null);
@@ -1614,7 +1742,8 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
     } else {
       setFlipDirection(direction);
       setCurrentPage(targetPage);
-      setTimeout(() => {
+      flipTimerRef.current = setTimeout(() => {
+        flipTimerRef.current = null;
         setFlipDirection(null);
       }, 220);
     }
@@ -1923,16 +2052,40 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
       }
 
       if (e.key === 'Escape') {
-        if (navDrawerOpen) {
+        if (showShortcutsModal) {
+          e.preventDefault();
+          setShowShortcutsModal(false);
+        } else if (showEyeRestReminder) {
+          e.preventDefault();
+          handleDismissEyeRest();
+        } else if (showEyeRestMenu) {
+          e.preventDefault();
+          setShowEyeRestMenu(false);
+        } else if (showRecoveryMenu) {
+          e.preventDefault();
+          setShowRecoveryMenu(false);
+        } else if (navDrawerOpen) {
           e.preventDefault();
           setNavDrawerOpen(false);
+        } else if (focusMode) {
+          e.preventDefault();
+          setFocusMode(false);
         } else if (!document.fullscreenElement) {
           onClose();
         }
         return;
       }
 
-      if (document.activeElement?.tagName === 'INPUT') return;
+      const activeTag = document.activeElement?.tagName;
+      if (activeTag === 'INPUT' || activeTag === 'TEXTAREA') return;
+
+      if (e.key === '?') {
+        e.preventDefault();
+        setShowShortcutsModal(prev => !prev);
+        return;
+      }
+
+      if (showEyeRestReminder || showShortcutsModal) return;
 
       if (e.key === 'ArrowRight' || e.key === 'PageDown' || e.key === ' ') {
         e.preventDefault();
@@ -1958,6 +2111,9 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
       } else if (e.key === 'f' || e.key === 'F') {
         e.preventDefault();
         toggleFullscreen();
+      } else if (e.key === 'z' || e.key === 'Z') {
+        e.preventDefault();
+        handleToggleFocusMode();
       } else if (e.key === 'm' || e.key === 'M') {
         e.preventDefault();
         setViewMode(prev => prev === 'flipbook' ? 'single' : 'flipbook');
@@ -1978,7 +2134,25 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [totalPages, viewMode, currentPage, isFlipping, navDrawerOpen, onClose, handleZoomIn, handleZoomOut, handleResetZoom, openNavigationTab]);
+  }, [
+    totalPages,
+    viewMode,
+    currentPage,
+    isFlipping,
+    navDrawerOpen,
+    focusMode,
+    showShortcutsModal,
+    showEyeRestReminder,
+    showEyeRestMenu,
+    showRecoveryMenu,
+    onClose,
+    handleZoomIn,
+    handleZoomOut,
+    handleResetZoom,
+    openNavigationTab,
+    handleToggleFocusMode,
+    handleDismissEyeRest
+  ]);
 
   // Touch Swipe & Immersive Tap Handlers untuk Smartphone & Tablet
   // Nonaktif saat Zoom In atau Pinch Dua Jari agar panning & pinch tetap mulus
@@ -2146,8 +2320,8 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
       onTouchEnd={handleTouchEnd}
       className={`fixed inset-0 z-50 flex flex-col select-none overscroll-contain ${themeConfig.appBg} transition-colors duration-200`}
     >
-      {/* Tombol Pulihkan Kontrol Imersif (Hanya tampil di mobile saat mode layar penuh imersif aktif) */}
-      {immersiveUi && (
+      {/* Tombol Pulihkan Kontrol Imersif (Hanya tampil di mobile saat mode layar penuh imersif aktif & bukan Mode Fokus) */}
+      {immersiveUi && !focusMode && (
         <button
           type="button"
           data-no-3d="true"
@@ -2160,7 +2334,7 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
       )}
 
       {/* 1. Header Pembaca Flipbook HTML5 (Responsif Mobile, Tablet, Desktop — Tombol X Selalu Terlihat) */}
-      <header className={`${themeConfig.headerBg} pt-safe border-b z-20 shrink-0 transition-all duration-200 ${immersiveUi ? 'hidden md:block' : ''}`}>
+      <header className={`${themeConfig.headerBg} pt-safe border-b z-20 shrink-0 transition-all duration-200 ${focusMode ? 'hidden' : immersiveUi ? 'hidden md:block' : ''}`}>
         {/* Baris Utama Header */}
         <div className="px-3 sm:px-4 py-2 flex items-center justify-between gap-2">
           {/* Kiri: Logo 3D Transparan (Tanpa Bungkus Kotak) + Judul & Penulis Buku */}
@@ -2368,6 +2542,125 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
               </span>
             </div>
 
+            {/* Pengingat Istirahat Mata 20-20-20 (Desktop/Tablet) */}
+            <div className="relative hidden md:block">
+              <button
+                type="button"
+                onClick={() => {
+                  setShowRecoveryMenu(false);
+                  setShowEyeRestMenu(prev => !prev);
+                }}
+                data-testid="reader-eye-rest-menu-btn"
+                title={
+                  eyeRestPref.enabled
+                    ? isEn
+                      ? `Eye Rest Reminder 20-20-20 active (every ${eyeRestPref.intervalMinutes}m · next in ${formatCountdownSeconds(eyeRestRemainingSeconds)})`
+                      : `Pengingat Istirahat Mata 20-20-20 aktif (setiap ${eyeRestPref.intervalMinutes}m · berikutnya ${formatCountdownSeconds(eyeRestRemainingSeconds)})`
+                    : isEn
+                    ? 'Eye Rest Reminder 20-20-20 (Off)'
+                    : 'Pengingat Istirahat Mata 20-20-20 (Nonaktif)'
+                }
+                className={`flex items-center space-x-1 px-2 py-1.5 rounded-lg border border-current/15 text-[10px] font-semibold transition-colors cursor-pointer ${
+                  showEyeRestMenu
+                    ? themeConfig.btnActive
+                    : eyeRestPref.enabled
+                    ? 'text-[#2EAF90] bg-[#166554]/25 border-[#2EAF90]/35 hover:bg-[#166554]/40'
+                    : themeConfig.btnHover
+                }`}
+              >
+                {eyeRestPref.enabled ? (
+                  <Eye className="w-3.5 h-3.5 shrink-0" />
+                ) : (
+                  <EyeOff className="w-3.5 h-3.5 shrink-0 opacity-70" />
+                )}
+                {eyeRestPref.enabled && (
+                  <span className="hidden 2xl:inline font-mono tabular-nums">
+                    {formatCountdownSeconds(eyeRestRemainingSeconds)}
+                  </span>
+                )}
+              </button>
+
+              {showEyeRestMenu && (
+                <div
+                  data-testid="reader-eye-rest-dropdown"
+                  className="absolute right-0 mt-2 w-64 rounded-xl bg-neutral-900 border border-[#C5A059]/35 shadow-xl p-3 text-neutral-100 z-50 space-y-3"
+                >
+                  <div className="flex items-center justify-between gap-2 border-b border-white/10 pb-2">
+                    <div>
+                      <div className="text-[11px] font-bold text-[#F5D77F]">
+                        {isEn ? 'Eye Rest Reminder (20-20-20)' : 'Istirahat Mata (20-20-20)'}
+                      </div>
+                      <div className="text-[10px] text-neutral-400">
+                        {eyeRestPref.enabled
+                          ? isEn
+                            ? `Next break in ${formatCountdownSeconds(eyeRestRemainingSeconds)}`
+                            : `Istirahat berikutnya ${formatCountdownSeconds(eyeRestRemainingSeconds)}`
+                          : isEn
+                          ? 'Currently turned off'
+                          : 'Sedang dinonaktifkan'}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={eyeRestPref.enabled}
+                      onClick={() =>
+                        handleUpdateEyeRestPref({
+                          enabled: !eyeRestPref.enabled,
+                          intervalMinutes: eyeRestPref.intervalMinutes
+                        })
+                      }
+                      className={`px-2.5 py-1 rounded-md text-[10px] font-bold transition-colors cursor-pointer ${
+                        eyeRestPref.enabled
+                          ? 'bg-[#2EAF90] text-[#0D2B22]'
+                          : 'bg-white/10 text-neutral-300 hover:bg-white/15'
+                      }`}
+                    >
+                      {eyeRestPref.enabled ? (isEn ? 'ON' : 'AKTIF') : (isEn ? 'OFF' : 'MATI')}
+                    </button>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <div className="text-[10px] font-semibold uppercase tracking-wider text-neutral-400">
+                      {isEn ? 'Reminder Interval' : 'Interval Pengingat'}
+                    </div>
+                    <div className="grid grid-cols-3 gap-1.5">
+                      {EYE_REST_INTERVAL_OPTIONS_MINUTES.map((minutes) => {
+                        const selected = eyeRestPref.intervalMinutes === minutes;
+                        return (
+                          <button
+                            key={minutes}
+                            type="button"
+                            onClick={() =>
+                              handleUpdateEyeRestPref({
+                                enabled: true,
+                                intervalMinutes: minutes as EyeRestIntervalMinutes
+                              })
+                            }
+                            className={`px-2 py-1.5 rounded-lg text-[11px] font-semibold border transition-colors cursor-pointer ${
+                              selected
+                                ? 'bg-[#163F31] border-[#C5A059] text-[#F5D77F]'
+                                : 'bg-white/5 border-white/10 text-neutral-300 hover:bg-white/10'
+                            }`}
+                          >
+                            {minutes} {isEn ? 'min' : 'mnt'}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={handleStartEyeRestBreak}
+                    className="w-full py-2 px-3 rounded-lg bg-[#163F31] hover:bg-[#1F5442] border border-[#2EAF90]/40 text-xs font-semibold text-white transition-colors cursor-pointer"
+                  >
+                    {isEn ? 'Take 20s Eye Break Now' : 'Mulai Istirahat 20 Detik Sekarang'}
+                  </button>
+                </div>
+              )}
+            </div>
+
             {/* Audio Effect Toggle (Desktop/Tablet) */}
             <button
               onClick={() => setSoundEnabled(prev => !prev)}
@@ -2463,6 +2756,34 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
             >
               <Quote className="w-4 h-4 text-[#2EAF90]" />
               <span className="hidden xl:inline text-[11px] font-semibold text-[#2EAF90]">{isEn ? 'Cite' : 'Kutip'}</span>
+            </button>
+
+            {/* Mode Fokus Bebas Gangguan (Desktop/Tablet) */}
+            <button
+              type="button"
+              onClick={handleToggleFocusMode}
+              data-testid="reader-focus-mode-btn"
+              className={`hidden sm:flex items-center space-x-1 px-2 py-1.5 rounded-lg border border-current/15 text-[10px] font-semibold transition-colors cursor-pointer ${
+                focusMode ? themeConfig.btnActive : themeConfig.btnHover
+              }`}
+              title={isEn ? 'Focus Mode (Hide toolbars) [Press Z]' : 'Mode Fokus (Sembunyikan toolbar) [Tekan Z]'}
+            >
+              <Focus className="w-3.5 h-3.5 text-[#C5A059]" />
+              <span className="hidden xl:inline">{isEn ? 'Focus' : 'Fokus'}</span>
+            </button>
+
+            {/* Panduan Pintasan Keyboard (?) */}
+            <button
+              type="button"
+              onClick={() => setShowShortcutsModal(prev => !prev)}
+              data-testid="reader-shortcuts-btn"
+              className={`hidden md:flex p-1.5 rounded-lg transition-colors cursor-pointer ${
+                showShortcutsModal ? themeConfig.btnActive : themeConfig.btnHover
+              }`}
+              title={isEn ? 'Keyboard Shortcuts [Press ?]' : 'Pintasan Keyboard [Tekan ?]'}
+              aria-label={isEn ? 'Keyboard Shortcuts' : 'Pintasan Keyboard'}
+            >
+              <Keyboard className="w-4 h-4" />
             </button>
 
             {/* Fullscreen Toggle (Desktop/Tablet) */}
@@ -2604,6 +2925,28 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
               title={isEn ? 'Page Flip Sound' : 'Suara Lembaran'}
             >
               {soundEnabled ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}
+            </button>
+            <button
+              type="button"
+              onClick={handleStartEyeRestBreak}
+              className={`p-1 rounded-lg border border-current/10 cursor-pointer ${
+                eyeRestPref.enabled ? 'text-[#2EAF90] bg-[#166554]/30' : themeConfig.btnHover
+              }`}
+              title={isEn ? 'Eye Rest 20-20-20' : 'Istirahat Mata 20-20-20'}
+              aria-label={isEn ? 'Start Eye Rest Break' : 'Mulai Istirahat Mata'}
+            >
+              <Eye className="w-3.5 h-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={handleToggleFocusMode}
+              className={`p-1 rounded-lg border border-current/10 cursor-pointer ${
+                focusMode ? themeConfig.btnActive : themeConfig.btnHover
+              }`}
+              title={isEn ? 'Focus Mode' : 'Mode Fokus'}
+              aria-label={isEn ? 'Focus Mode' : 'Mode Fokus'}
+            >
+              <Focus className="w-3.5 h-3.5 text-[#C5A059]" />
             </button>
             <button
               type="button"
@@ -2751,6 +3094,7 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
         ref={bookStageRef}
         onClick={() => {
           if (showRecoveryMenu) setShowRecoveryMenu(false);
+          if (showEyeRestMenu) setShowEyeRestMenu(false);
         }}
         className={`flex-1 min-h-0 overflow-hidden p-1.5 sm:p-4 lg:p-6 flex items-center justify-center relative ${themeConfig.stageBg}`}
         style={{ perspective: '2200px' }}
@@ -3201,7 +3545,7 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
       </div>
 
       {/* 3. Toolbar Bawah Navigasi & Zoom Lengkap (Responsif Mobile, Tablet, Desktop) */}
-      <footer className={`px-3 sm:px-4 py-2 pb-safe shrink-0 ${themeConfig.toolbarBg} border-t flex items-center justify-between gap-2 z-20 transition-all duration-200 ${immersiveUi ? 'hidden md:flex' : ''}`}>
+      <footer className={`px-3 sm:px-4 py-2 pb-safe shrink-0 ${themeConfig.toolbarBg} border-t flex items-center justify-between gap-2 z-20 transition-all duration-200 ${focusMode ? 'hidden' : immersiveUi ? 'hidden md:flex' : ''}`}>
         {/* Kontrol Zoom Fokus Teks & Segarkan Cepat */}
         <div className="flex items-center space-x-1 sm:space-x-1.5 shrink-0">
           <button
@@ -3335,6 +3679,36 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
         bookmarkError={bookmarkError}
         onSaveBookmark={handleSaveBookmark}
         onDeleteBookmark={handleDeleteBookmark}
+      />
+
+      {/* Mode Fokus Melayang, Pengingat Istirahat Mata 20-20-20, & Panduan Pintasan Keyboard */}
+      <ReaderFocusAndEyeRestOverlay
+        isEn={isEn}
+        theme={theme}
+        focusMode={focusMode}
+        currentPage={currentPage}
+        totalPages={totalPages}
+        loading={loading}
+        isFlipping={isFlipping}
+        onPrevPage={handlePrevPage}
+        onNextPage={handleNextPage}
+        onExitFocusMode={() => setFocusMode(false)}
+        eyeRestEnabled={eyeRestPref.enabled}
+        eyeRestIntervalMinutes={eyeRestPref.intervalMinutes}
+        eyeRestRemainingSeconds={eyeRestRemainingSeconds}
+        showEyeRestReminder={showEyeRestReminder}
+        breakRemainingSeconds={eyeRestBreakRemaining}
+        onOpenEyeRestNow={() => {
+          setShowEyeRestReminder(true);
+          setEyeRestBreakRemaining(0);
+        }}
+        onStartBreak={handleStartEyeRestBreak}
+        onSnoozeBreak={handleSnoozeEyeRest}
+        onDismissReminder={handleDismissEyeRest}
+        onFinishBreakEarly={handleDismissEyeRest}
+        onDisableEyeRest={handleDisableEyeRest}
+        showShortcutsModal={showShortcutsModal}
+        onCloseShortcutsModal={() => setShowShortcutsModal(false)}
       />
 
       {/* Modal Sitasi Akademik Otomatis */}

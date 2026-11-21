@@ -460,6 +460,20 @@ export function matchesBookExtendedSearch(
   return fields.some((val) => typeof val === 'string' && val.toLowerCase().includes(q));
 }
 
+/**
+ * Membersihkan karakter kontrol sintaks PostgREST (.or / logic tree) agar pencarian
+ * dengan koma, tanda kurung, tanda kutip, backslash, atau wildcard tidak memicu HTTP 400
+ * maupun injeksi filter.
+ */
+export function sanitizePostgrestSearchTerm(rawQuery?: string | null): string {
+  if (!rawQuery) return '';
+  return rawQuery
+    .replace(/[,()\\*"']/g, ' ')
+    .replace(/[%_]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 export function extractDdcMainClassDigit(ddcCode?: string | null): string | null {
   const trimmed = (ddcCode || '').trim();
   if (!trimmed) return null;
@@ -598,6 +612,7 @@ export function rankRelatedBooks<T extends RelatedBookCandidate>(
 
 const RECENT_SEARCH_STORAGE_PREFIX = 'maktabah_recent_searches_';
 const fallbackRecentSearchMemory = new Map<string, string>();
+const knownRecentSearchKeys = new Set<string>();
 
 function getRecentSearchStorage(): Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> {
   if (typeof window !== 'undefined' && window.localStorage) {
@@ -671,8 +686,10 @@ export const recentSearchService = {
   saveSearchTerm(term: string, userId?: string | null, maxItems = 6): string[] {
     const current = this.getRecentSearches(userId);
     const updated = addRecentSearchTerm(current, term, maxItems);
+    const storageKey = this.getStorageKey(userId);
+    knownRecentSearchKeys.add(storageKey);
     try {
-      getRecentSearchStorage().setItem(this.getStorageKey(userId), JSON.stringify(updated));
+      getRecentSearchStorage().setItem(storageKey, JSON.stringify(updated));
     } catch {
       // Abaikan jika localStorage penuh
     }
@@ -682,8 +699,10 @@ export const recentSearchService = {
   removeSearchTerm(term: string, userId?: string | null): string[] {
     const current = this.getRecentSearches(userId);
     const updated = removeRecentSearchTerm(current, term);
+    const storageKey = this.getStorageKey(userId);
+    knownRecentSearchKeys.add(storageKey);
     try {
-      getRecentSearchStorage().setItem(this.getStorageKey(userId), JSON.stringify(updated));
+      getRecentSearchStorage().setItem(storageKey, JSON.stringify(updated));
     } catch {
       // Abaikan
     }
@@ -691,10 +710,44 @@ export const recentSearchService = {
   },
 
   clearRecentSearches(userId?: string | null): void {
+    const storageKey = this.getStorageKey(userId);
+    knownRecentSearchKeys.delete(storageKey);
     try {
-      getRecentSearchStorage().removeItem(this.getStorageKey(userId));
+      getRecentSearchStorage().removeItem(storageKey);
     } catch {
       // Abaikan
+    }
+  },
+
+  clearAllRecentSearches(): void {
+    for (const key of Array.from(fallbackRecentSearchMemory.keys())) {
+      if (key.startsWith(RECENT_SEARCH_STORAGE_PREFIX)) {
+        fallbackRecentSearchMemory.delete(key);
+      }
+    }
+    try {
+      const storage =
+        typeof window !== 'undefined' && window.localStorage
+          ? window.localStorage
+          : typeof globalThis !== 'undefined' && (globalThis as any).localStorage
+            ? ((globalThis as any).localStorage as Storage)
+            : null;
+      const keysToRemove = new Set<string>(knownRecentSearchKeys);
+      if (storage && typeof storage.length === 'number' && typeof storage.key === 'function') {
+        for (let i = 0; i < storage.length; i += 1) {
+          const k = storage.key(i);
+          if (k && k.startsWith(RECENT_SEARCH_STORAGE_PREFIX)) {
+            keysToRemove.add(k);
+          }
+        }
+      }
+      if (storage) {
+        keysToRemove.forEach((k) => storage.removeItem(k));
+      }
+    } catch {
+      // Abaikan
+    } finally {
+      knownRecentSearchKeys.clear();
     }
   }
 };
@@ -762,3 +815,188 @@ export function extractSafeImageExtension(file: { name?: string | null; type?: s
   const mime = (file.type || '').trim().toLowerCase();
   return MIME_TO_IMAGE_EXT[mime] || 'jpg';
 }
+
+// ==========================================
+// PANEL KESEHATAN KATALOG (QA PUSTAKAWAN)
+// ==========================================
+
+export type CatalogHealthFilter =
+  | 'all'
+  | 'draft_missing_pdf'
+  | 'draft_missing_cover'
+  | 'missing_category'
+  | 'ddc_needs_review'
+  | 'duplicate_candidates';
+
+export interface CatalogHealthBookRow {
+  id: string;
+  title?: string | null;
+  author?: string | null;
+  isbn?: string | null;
+  status?: string | null;
+  category_id?: string | null;
+  cover_path?: string | null;
+  pdf_path?: string | null;
+  ddc_status?: string | null;
+  deleted_at?: string | null;
+}
+
+export interface CatalogHealthSummary {
+  totalActiveBooks: number;
+  publishedBooksCount: number;
+  draftBooksCount: number;
+  draftMissingPdfCount: number;
+  draftMissingCoverCount: number;
+  missingCategoryCount: number;
+  ddcNeedsReviewCount: number;
+  duplicateCandidateCount: number;
+  duplicateCandidateIds: string[];
+  healthyBooksCount: number;
+  totalIssuesCount: number;
+  healthScorePercent: number;
+}
+
+function normalizeIsbnKey(isbn?: string | null): string {
+  const cleaned = (isbn || '').toUpperCase().replace(/[^0-9X]/g, '');
+  return cleaned.length >= 6 ? cleaned : '';
+}
+
+function normalizeTitleAuthorKey(title?: string | null, author?: string | null): string {
+  const normTitle = (title || '')
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}\s]/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  const normAuthor = (author || '')
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}\s]/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (normTitle.length < 3) return '';
+  return `${normTitle}::${normAuthor}`;
+}
+
+/**
+ * Mendeteksi ID buku non-arsip yang berpotensi duplikat berdasarkan:
+ * 1) ISBN ternormalisasi yang sama (minimal 6 karakter alfanumerik ISBN), atau
+ * 2) Kombinasi judul + penulis ternormalisasi yang identik.
+ */
+export function findDuplicateCatalogBookIds(books: CatalogHealthBookRow[]): string[] {
+  if (!Array.isArray(books) || books.length < 2) return [];
+
+  const isbnGroups = new Map<string, string[]>();
+  const titleAuthorGroups = new Map<string, string[]>();
+
+  for (const book of books) {
+    if (!book?.id) continue;
+    if (book.deleted_at || book.status === 'archived') continue;
+
+    const isbnKey = normalizeIsbnKey(book.isbn);
+    if (isbnKey) {
+      const list = isbnGroups.get(isbnKey) || [];
+      list.push(book.id);
+      isbnGroups.set(isbnKey, list);
+    }
+
+    const taKey = normalizeTitleAuthorKey(book.title, book.author);
+    if (taKey) {
+      const list = titleAuthorGroups.get(taKey) || [];
+      list.push(book.id);
+      titleAuthorGroups.set(taKey, list);
+    }
+  }
+
+  const duplicateIds = new Set<string>();
+  for (const ids of isbnGroups.values()) {
+    if (ids.length > 1) {
+      ids.forEach((id) => duplicateIds.add(id));
+    }
+  }
+  for (const ids of titleAuthorGroups.values()) {
+    if (ids.length > 1) {
+      ids.forEach((id) => duplicateIds.add(id));
+    }
+  }
+
+  return Array.from(duplicateIds);
+}
+
+/**
+ * Menghitung ringkasan kesehatan katalog dari seluruh buku aktif (non-arsip) di database.
+ * Tidak ada data contoh atau angka statis; bila koleksi kosong seluruh metrik bernilai 0.
+ */
+export function computeCatalogHealthSummary(books: CatalogHealthBookRow[]): CatalogHealthSummary {
+  const activeBooks = Array.isArray(books)
+    ? books.filter((b) => Boolean(b?.id) && !b.deleted_at && b.status !== 'archived')
+    : [];
+
+  const duplicateCandidateIds = findDuplicateCatalogBookIds(activeBooks);
+  const duplicateIdSet = new Set(duplicateCandidateIds);
+
+  let publishedBooksCount = 0;
+  let draftBooksCount = 0;
+  let draftMissingPdfCount = 0;
+  let draftMissingCoverCount = 0;
+  let missingCategoryCount = 0;
+  let ddcNeedsReviewCount = 0;
+  let healthyBooksCount = 0;
+
+  for (const book of activeBooks) {
+    const isDraft = book.status === 'draft';
+    const isPublished = book.status === 'published';
+    const hasPdf = Boolean(book.pdf_path && book.pdf_path.trim().length > 0);
+    const hasCover = Boolean(book.cover_path && book.cover_path.trim().length > 0);
+    const hasCategory = Boolean(book.category_id && book.category_id.trim().length > 0);
+    const isDdcVerified = book.ddc_status === 'verified';
+
+    if (isPublished) publishedBooksCount += 1;
+    if (isDraft) {
+      draftBooksCount += 1;
+      if (!hasPdf) draftMissingPdfCount += 1;
+      if (!hasCover) draftMissingCoverCount += 1;
+    }
+    if (!hasCategory) {
+      missingCategoryCount += 1;
+    }
+    if (!isDdcVerified) {
+      ddcNeedsReviewCount += 1;
+    }
+    if (
+      isPublished &&
+      hasPdf &&
+      hasCover &&
+      hasCategory &&
+      isDdcVerified &&
+      !duplicateIdSet.has(book.id)
+    ) {
+      healthyBooksCount += 1;
+    }
+  }
+
+  const duplicateCandidateCount = duplicateCandidateIds.length;
+  const totalActiveBooks = activeBooks.length;
+  const totalIssuesCount =
+    draftMissingPdfCount +
+    draftMissingCoverCount +
+    missingCategoryCount +
+    ddcNeedsReviewCount +
+    duplicateCandidateCount;
+  const healthScorePercent =
+    totalActiveBooks > 0 ? Math.round((healthyBooksCount / totalActiveBooks) * 100) : 0;
+
+  return {
+    totalActiveBooks,
+    publishedBooksCount,
+    draftBooksCount,
+    draftMissingPdfCount,
+    draftMissingCoverCount,
+    missingCategoryCount,
+    ddcNeedsReviewCount,
+    duplicateCandidateCount,
+    duplicateCandidateIds,
+    healthyBooksCount,
+    totalIssuesCount,
+    healthScorePercent,
+  };
+}
+

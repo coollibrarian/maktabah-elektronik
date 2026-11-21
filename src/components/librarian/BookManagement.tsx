@@ -28,6 +28,9 @@ import { catalogService } from '../../services/catalogService';
 import { Book, Category, BookStatus, DdcStatus, DdcReference } from '../../types/database';
 import {
   BOOK_LANGUAGE_OPTIONS,
+  CatalogHealthFilter,
+  CatalogHealthSummary,
+  computeCatalogHealthSummary,
   formatBookLanguageLabel,
   normalizeBookLanguageCode,
   validateDdcNumber,
@@ -36,6 +39,7 @@ import {
 import { PdfReaderModal } from '../reader/PdfReaderModal';
 import { BookCoverImage } from '../common/BookCoverImage';
 import { CoverPreviewModal } from './CoverPreviewModal';
+import { CatalogHealthPanel, getCatalogHealthFilterLabel } from './CatalogHealthPanel';
 import { LibraryReportModal } from './LibraryReportModal';
 import { DdcReferenceSelectorModal } from './DdcReferenceSelectorModal';
 import { Librarian3DBook } from './Librarian3DBook';
@@ -53,9 +57,16 @@ import { compressImageForUpload, formatBytesReadable } from '../../lib/imageComp
 export interface BookManagementProps {
   initialCategoryFilter?: string;
   onClearCategoryFilter?: () => void;
+  initialHealthFilter?: CatalogHealthFilter;
+  onClearHealthFilter?: () => void;
 }
 
-export function BookManagement({ initialCategoryFilter, onClearCategoryFilter }: BookManagementProps = {}) {
+export function BookManagement({
+  initialCategoryFilter,
+  onClearCategoryFilter,
+  initialHealthFilter,
+  onClearHealthFilter
+}: BookManagementProps = {}) {
   const { user, profile } = useAuth();
   const { t, isIndonesian } = useLanguage();
   const initialWarmup = getLibrarianBooksWarmupSnapshot(user?.id);
@@ -69,14 +80,33 @@ export function BookManagement({ initialCategoryFilter, onClearCategoryFilter }:
   const [coverFilePreview, setCoverFilePreview] = useState<string | null>(null);
   const [loading, setLoading] = useState(() => !(initialWarmup && initialWarmup.books.length > 0));
   const [searchQuery, setSearchQuery] = useState('');
+  const [debouncedSearchQuery, setDebouncedSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<BookStatus | 'all'>('all');
   const [categoryFilter, setCategoryFilter] = useState<string>(initialCategoryFilter || 'all');
   const [languageFilter, setLanguageFilter] = useState<string>('all');
+  const [healthFilter, setHealthFilter] = useState<CatalogHealthFilter>(initialHealthFilter || 'all');
+  const [catalogHealthSummary, setCatalogHealthSummary] = useState<CatalogHealthSummary>(() =>
+    computeCatalogHealthSummary([])
+  );
+  const [loadingHealthSummary, setLoadingHealthSummary] = useState(true);
   const [page, setPage] = useState(1);
   const [totalCount, setTotalCount] = useState(() => initialWarmup?.totalCount || 0);
   const pageSize = 10;
   const totalPages = Math.ceil(totalCount / pageSize) || 1;
   const hasConsumedWarmupRef = useRef(false);
+  const loadSeqRef = useRef(0);
+
+  useEffect(() => {
+    const trimmed = searchQuery.trim();
+    if (!trimmed) {
+      setDebouncedSearchQuery('');
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      setDebouncedSearchQuery(searchQuery);
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [searchQuery]);
 
   useEffect(() => {
     if (initialCategoryFilter !== undefined && initialCategoryFilter !== categoryFilter) {
@@ -84,6 +114,16 @@ export function BookManagement({ initialCategoryFilter, onClearCategoryFilter }:
       setPage(1);
     }
   }, [initialCategoryFilter]);
+
+  useEffect(() => {
+    if (initialHealthFilter !== undefined && initialHealthFilter !== healthFilter) {
+      setHealthFilter(initialHealthFilter);
+      if (initialHealthFilter !== 'all') {
+        setStatusFilter('all');
+      }
+      setPage(1);
+    }
+  }, [initialHealthFilter]);
 
   // Report Modal State
   const [showReportModal, setShowReportModal] = useState(false);
@@ -142,25 +182,34 @@ export function BookManagement({ initialCategoryFilter, onClearCategoryFilter }:
   const [notification, setNotification] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
 
   const loadData = async (forceFresh = false) => {
+    const requestSeq = ++loadSeqRef.current;
     const isDefaultFilter =
       page === 1 &&
-      !searchQuery.trim() &&
+      !debouncedSearchQuery.trim() &&
       statusFilter === 'all' &&
       categoryFilter === 'all' &&
-      languageFilter === 'all';
+      languageFilter === 'all' &&
+      healthFilter === 'all';
 
     if (isDefaultFilter && !forceFresh && !hasConsumedWarmupRef.current && user?.id) {
       if (books.length === 0) {
         setLoading(true);
       }
       await waitForActiveWarmup(user.id, 'librarian');
+      if (requestSeq !== loadSeqRef.current) return;
       const warmSnap = getLibrarianBooksWarmupSnapshot(user.id);
       if (warmSnap && warmSnap.books.length > 0) {
         hasConsumedWarmupRef.current = true;
         setBooks(warmSnap.books);
         setTotalCount(warmSnap.totalCount);
         setCategories(warmSnap.categories);
-        const reconciledIds = await featuredBooksService.reconcileWithDatabase();
+        const [reconciledIds, healthRes] = await Promise.all([
+          featuredBooksService.reconcileWithDatabase(),
+          catalogService.getCatalogHealthSummary()
+        ]);
+        if (requestSeq !== loadSeqRef.current) return;
+        setCatalogHealthSummary(healthRes.summary);
+        setLoadingHealthSummary(false);
         setFeaturedBookIds(
           reconciledIds.length > 0
             ? reconciledIds
@@ -173,10 +222,20 @@ export function BookManagement({ initialCategoryFilter, onClearCategoryFilter }:
 
     setLoading(true);
     try {
+      const healthRes = await catalogService.getCatalogHealthSummary();
+      if (requestSeq !== loadSeqRef.current) return;
+      setCatalogHealthSummary(healthRes.summary);
+      setLoadingHealthSummary(false);
+
       const [bookRes, catRes] = await Promise.all([
         catalogService.getBooks({
-          searchQuery,
+          searchQuery: debouncedSearchQuery,
           status: statusFilter,
+          healthFilter,
+          includeBookIds:
+            healthFilter === 'duplicate_candidates'
+              ? healthRes.summary.duplicateCandidateIds
+              : undefined,
           categoryId: categoryFilter,
           language: languageFilter,
           page,
@@ -185,6 +244,8 @@ export function BookManagement({ initialCategoryFilter, onClearCategoryFilter }:
         }),
         catalogService.getCategories()
       ]);
+
+      if (requestSeq !== loadSeqRef.current) return;
 
       if (bookRes.error) {
         setNotification({ type: 'error', message: bookRes.error });
@@ -196,6 +257,7 @@ export function BookManagement({ initialCategoryFilter, onClearCategoryFilter }:
           { waitForPixels: false }
         );
         const reconciledIds = await featuredBooksService.reconcileWithDatabase();
+        if (requestSeq !== loadSeqRef.current) return;
         setFeaturedBookIds(
           reconciledIds.length > 0
             ? reconciledIds
@@ -207,13 +269,16 @@ export function BookManagement({ initialCategoryFilter, onClearCategoryFilter }:
         setCategories(catRes.categories);
       }
     } finally {
-      setLoading(false);
+      if (requestSeq === loadSeqRef.current) {
+        setLoading(false);
+        setLoadingHealthSummary(false);
+      }
     }
   };
 
   useEffect(() => {
     loadData();
-  }, [searchQuery, statusFilter, categoryFilter, languageFilter, page]);
+  }, [debouncedSearchQuery, statusFilter, categoryFilter, languageFilter, healthFilter, page]);
 
   useEffect(() => {
     const syncFeatured = () => {
@@ -773,7 +838,14 @@ export function BookManagement({ initialCategoryFilter, onClearCategoryFilter }:
             {t('allStatus')}
           </button>
           <button
-            onClick={() => { setStatusFilter('published'); setPage(1); }}
+            onClick={() => {
+              setStatusFilter('published');
+              if (healthFilter === 'draft_missing_pdf' || healthFilter === 'draft_missing_cover') {
+                setHealthFilter('all');
+                onClearHealthFilter?.();
+              }
+              setPage(1);
+            }}
             className={`px-2.5 py-1 rounded-xl text-[11px] sm:text-xs font-semibold transition-all cursor-pointer ${
               statusFilter === 'published'
                 ? 'bg-emerald-700 text-white shadow-xs'
@@ -793,7 +865,14 @@ export function BookManagement({ initialCategoryFilter, onClearCategoryFilter }:
             {t('draftStatus')}
           </button>
           <button
-            onClick={() => { setStatusFilter('archived'); setPage(1); }}
+            onClick={() => {
+              setStatusFilter('archived');
+              if (healthFilter !== 'all') {
+                setHealthFilter('all');
+                onClearHealthFilter?.();
+              }
+              setPage(1);
+            }}
             className={`px-2.5 py-1 rounded-xl text-[11px] sm:text-xs font-semibold transition-all flex items-center space-x-1 cursor-pointer ${
               statusFilter === 'archived'
                 ? 'bg-gray-700 text-white shadow-xs'
@@ -821,12 +900,12 @@ export function BookManagement({ initialCategoryFilter, onClearCategoryFilter }:
             />
           </div>
 
-          <div className="flex items-center gap-1.5 shrink-0 flex-wrap">
+          <div className="grid grid-cols-2 sm:flex items-center gap-1.5 shrink-0">
             <select
               aria-label={isIndonesian ? 'Filter Bahasa Naskah' : 'Filter Language'}
               value={languageFilter}
               onChange={(e) => { setLanguageFilter(e.target.value); setPage(1); }}
-              className="py-1.5 sm:py-2 px-2.5 rounded-xl border border-gray-200 text-[11px] sm:text-xs text-[#0D3222] bg-white focus:outline-none"
+              className="w-full sm:w-auto py-1.5 sm:py-2 px-2.5 rounded-xl border border-gray-200 text-[11px] sm:text-xs text-[#0D3222] bg-white focus:outline-none"
             >
               <option value="all">{isIndonesian ? 'Semua Bahasa' : 'All Languages'}</option>
               {BOOK_LANGUAGE_OPTIONS.map((opt) => (
@@ -839,7 +918,7 @@ export function BookManagement({ initialCategoryFilter, onClearCategoryFilter }:
             <select
               value={categoryFilter}
               onChange={(e) => { setCategoryFilter(e.target.value); setPage(1); }}
-              className="py-1.5 sm:py-2 px-2.5 rounded-xl border border-gray-200 text-[11px] sm:text-xs text-[#0D3222] bg-white focus:outline-none max-w-[140px] sm:max-w-none"
+              className="w-full sm:w-auto py-1.5 sm:py-2 px-2.5 rounded-xl border border-gray-200 text-[11px] sm:text-xs text-[#0D3222] bg-white focus:outline-none"
             >
               <option value="all">{isIndonesian ? 'Semua Kategori' : 'All Categories'}</option>
               {categories.map((c) => (
@@ -848,7 +927,52 @@ export function BookManagement({ initialCategoryFilter, onClearCategoryFilter }:
             </select>
           </div>
         </div>
+
+        {/* Panel Kesehatan Katalog (QA Filter 1-Klik) */}
+        <CatalogHealthPanel
+          summary={catalogHealthSummary}
+          variant="books"
+          activeFilter={healthFilter}
+          loading={loadingHealthSummary}
+          onSelectFilter={(nextFilter) => {
+            setHealthFilter(nextFilter);
+            if (nextFilter !== 'all') {
+              setStatusFilter('all');
+            } else {
+              onClearHealthFilter?.();
+            }
+            setPage(1);
+          }}
+        />
       </div>
+
+      {/* Banner Indikator Filter QA Kesehatan Katalog Aktif */}
+      {healthFilter !== 'all' && (
+        <div
+          data-testid="books-active-health-filter-banner"
+          className="p-2 sm:p-3 px-3 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-between gap-2 text-[11px] sm:text-xs text-amber-950 shadow-2xs shrink-0"
+        >
+          <div className="flex items-center space-x-1.5 min-w-0">
+            <Filter className="w-3.5 h-3.5 text-amber-700 shrink-0" />
+            <span className="truncate">
+              {isIndonesian ? 'Filter Kesehatan Katalog:' : 'Catalog Health Filter:'}{' '}
+              <strong>{getCatalogHealthFilterLabel(healthFilter, isIndonesian)}</strong> ({totalCount})
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              setHealthFilter('all');
+              setPage(1);
+              onClearHealthFilter?.();
+            }}
+            className="py-1 px-2.5 rounded-lg bg-white border border-amber-300 hover:bg-[#0D3222] hover:text-white hover:border-[#0D3222] transition-all font-semibold text-[10px] flex items-center space-x-1 shrink-0 shadow-2xs cursor-pointer"
+          >
+            <RotateCcw className="w-3 h-3" />
+            <span>Reset</span>
+          </button>
+        </div>
+      )}
 
       {/* Banner Indikator Filter Kategori Aktif */}
       {categoryFilter !== 'all' && (

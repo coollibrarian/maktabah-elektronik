@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { 
   History, 
   Activity, 
@@ -35,13 +35,20 @@ export function ActivityManagement() {
   const [page, setPage] = useState(1);
   const [actionFilter, setActionFilter] = useState('all');
   const pageSize = 10;
+  const hasInitialSyncedRef = useRef(false);
+  const loadSeqRef = useRef(0);
 
   const loadActivities = async () => {
+    const requestSeq = ++loadSeqRef.current;
     setLoading(true);
     setErrorMessage(null);
     try {
-      // 1. Cek dan sinkronkan aktivitas jika masih kosong
-      await catalogService.syncExistingBooksToActivity();
+      // 1. Cek dan sinkronkan aktivitas hanya sekali saat kunjungan pertama (hindari sync berulang tiap ganti halaman/filter)
+      if (!hasInitialSyncedRef.current) {
+        hasInitialSyncedRef.current = true;
+        await catalogService.syncExistingBooksToActivity();
+        if (requestSeq !== loadSeqRef.current) return;
+      }
 
       // 2. Ambil aktivitas terkini
       const res = await catalogService.getActivities({
@@ -49,6 +56,8 @@ export function ActivityManagement() {
         pageSize,
         action: actionFilter
       });
+
+      if (requestSeq !== loadSeqRef.current) return;
 
       if (res.error) {
         setErrorMessage(res.error);
@@ -64,9 +73,12 @@ export function ActivityManagement() {
         );
       }
     } catch (err) {
+      if (requestSeq !== loadSeqRef.current) return;
       setErrorMessage(err instanceof Error ? err.message : (language === 'en' ? 'Failed to load activity logs' : 'Gagal memuat jejak aktivitas'));
     } finally {
-      setLoading(false);
+      if (requestSeq === loadSeqRef.current) {
+        setLoading(false);
+      }
     }
   };
 

@@ -19,6 +19,7 @@ import {
 import { clearDdcTextCache } from '../services/ddcReaderService';
 import { bookmarkService } from '../services/bookmarkService';
 import { clearLocalBookExtendedMetadataCache } from '../services/catalogService';
+import { recentSearchService } from '../lib/catalog-helpers';
 import { clearSessionWarmup, startSessionMediaWarmup } from '../services/sessionWarmupService';
 import {
   PRESENCE_HEARTBEAT_INTERVAL_MS,
@@ -111,7 +112,8 @@ const PERSISTENT_CACHE_HOOKS = {
   clearMediaBlobCache: clearPersistentMediaBlobCache,
   clearDdcTextCache,
   clearLocalPdfVault: () => localFileVault.clearAllLocalVaults(),
-  clearOfflineSyncQueue: () => offlineSyncService.clearAllOfflineSyncQueues()
+  clearOfflineSyncQueue: () => offlineSyncService.clearAllOfflineSyncQueues(),
+  clearRecentSearches: () => recentSearchService.clearAllRecentSearches()
 };
 
 function clearPrivateClientCaches(
@@ -133,6 +135,7 @@ function clearPrivateClientCaches(
   clearLocalBookExtendedMetadataCache();
   bookmarkService.clearLocalBookmarkCache(userId);
   if (userId) {
+    recentSearchService.clearRecentSearches(userId);
     offlineSyncService.clearOfflineSyncQueue(userId);
     void localFileVault.clearUserVault(userId);
   }

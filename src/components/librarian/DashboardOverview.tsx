@@ -9,7 +9,8 @@ import {
   ShieldCheck,
   Activity,
   Printer,
-  Box
+  Box,
+  AlertCircle
 } from 'lucide-react';
 import { Book, Category, BookActivity } from '../../types/database';
 import { getSupabaseClient } from '../../lib/supabase';
@@ -30,10 +31,18 @@ import {
 } from '../../services/sessionSecurityMonitorService';
 import { PdfReaderModal } from '../reader/PdfReaderModal';
 import { CoverPreviewModal } from './CoverPreviewModal';
+import { CatalogHealthPanel } from './CatalogHealthPanel';
 import { batchResolveBookCoverUrls } from '../../lib/mediaPreloadCache';
+import {
+  CatalogHealthBookRow,
+  CatalogHealthFilter,
+  CatalogHealthSummary,
+  computeCatalogHealthSummary
+} from '../../lib/catalog-helpers';
 
 interface DashboardOverviewProps {
   onNavigateToTab: (tab: 'books' | 'categories' | 'members' | 'ddc' | 'activity') => void;
+  onOpenBooksWithHealthFilter?: (filter: CatalogHealthFilter) => void;
 }
 
 interface Kpi3DCardProps {
@@ -121,14 +130,19 @@ function Kpi3DCard({ onClick, children }: Kpi3DCardProps) {
   );
 }
 
-export function DashboardOverview({ onNavigateToTab }: DashboardOverviewProps) {
+export function DashboardOverview({
+  onNavigateToTab,
+  onOpenBooksWithHealthFilter
+}: DashboardOverviewProps) {
   const supabase = getSupabaseClient();
   const { profile } = useAuth();
   const { t, isIndonesian } = useLanguage();
 
   const [loading, setLoading] = useState(false);
+  const [dashboardError, setDashboardError] = useState<string | null>(null);
   const [showReportModal, setShowReportModal] = useState(false);
   const [reportTab, setReportTab] = useState<ReportTabType>('executive');
+  const loadSeqRef = useRef(0);
   const [activeBooksCount, setActiveBooksCount] = useState(0);
   const [draftBooksCount, setDraftBooksCount] = useState(0);
   const [archivedBooksCount, setArchivedBooksCount] = useState(0);
@@ -136,6 +150,9 @@ export function DashboardOverview({ onNavigateToTab }: DashboardOverviewProps) {
   const [categories, setCategories] = useState<Category[]>([]);
   const [categoryDistribution, setCategoryDistribution] = useState<Record<string, number>>({});
   const [ddcStats, setDdcStats] = useState({ unverified: 0, verified: 0, rejected: 0 });
+  const [catalogHealth, setCatalogHealth] = useState<CatalogHealthSummary>(() =>
+    computeCatalogHealthSummary([])
+  );
   const [recentActivities, setRecentActivities] = useState<BookActivity[]>([]);
 
   // State untuk Rak Katalog 3D Aktif (Top 10 Buku yang Ditampilkan)
@@ -179,7 +196,9 @@ export function DashboardOverview({ onNavigateToTab }: DashboardOverviewProps) {
 
   const loadDashboardData = async () => {
     if (!supabase) return;
+    const requestSeq = ++loadSeqRef.current;
     setLoading(true);
+    setDashboardError(null);
     try {
       const storedFeaturedIds = featuredBooksService.getFeaturedBookIds();
       const shelfBooksSelect =
@@ -206,27 +225,47 @@ export function DashboardOverview({ onNavigateToTab }: DashboardOverviewProps) {
         supabase.from('books').select('*', { count: 'exact', head: true }).or('status.eq.archived,deleted_at.not.is.null'),
         supabase.from('profiles').select('*', { count: 'exact', head: true }).eq('role', 'member'),
         supabase.from('categories').select('*'),
-        supabase.from('books').select('category_id, ddc_status').is('deleted_at', null).neq('status', 'archived'),
+        supabase
+          .from('books')
+          .select('id, title, author, isbn, status, category_id, cover_path, pdf_path, ddc_status, deleted_at')
+          .is('deleted_at', null)
+          .neq('status', 'archived'),
         supabase.from('book_activity').select('*').order('created_at', { ascending: false }).limit(5),
         shelfBooksQuery
       ]);
 
-      setActiveBooksCount(pubRes.count || 0);
-      setDraftBooksCount(draftRes.count || 0);
-      setArchivedBooksCount(archRes.count || 0);
-      setMembersCount(memRes.count || 0);
+      if (requestSeq !== loadSeqRef.current) return;
+
+      const firstError =
+        pubRes.error ||
+        draftRes.error ||
+        archRes.error ||
+        memRes.error ||
+        catRes.error ||
+        allBooksRes.error ||
+        actRes.error ||
+        shelfBooksRes.error;
+      if (firstError) {
+        setDashboardError(firstError.message);
+      }
+
+      if (!pubRes.error) setActiveBooksCount(pubRes.count || 0);
+      if (!draftRes.error) setDraftBooksCount(draftRes.count || 0);
+      if (!archRes.error) setArchivedBooksCount(archRes.count || 0);
+      if (!memRes.error) setMembersCount(memRes.count || 0);
 
       if (catRes.data) {
         setCategories(catRes.data as Category[]);
       }
 
       if (allBooksRes.data) {
+        const activeBookRows = allBooksRes.data as CatalogHealthBookRow[];
         const catMap: Record<string, number> = {};
         let unverified = 0;
         let verified = 0;
         let rejected = 0;
 
-        for (const b of allBooksRes.data) {
+        for (const b of activeBookRows) {
           if (b.category_id) {
             catMap[b.category_id] = (catMap[b.category_id] || 0) + 1;
           }
@@ -237,14 +276,36 @@ export function DashboardOverview({ onNavigateToTab }: DashboardOverviewProps) {
 
         setCategoryDistribution(catMap);
         setDdcStats({ unverified, verified, rejected });
+        setCatalogHealth(computeCatalogHealthSummary(activeBookRows));
       }
 
       if (actRes.data) {
         setRecentActivities(actRes.data as BookActivity[]);
       }
 
-      if (shelfBooksRes.data) {
-        const loadedBooks = shelfBooksRes.data as unknown as Book[];
+      let loadedBooks = (shelfBooksRes.data as unknown as Book[]) || [];
+
+      // Fallback bila seluruh ID buku pilihan sebelumnya telah dihapus/diarsipkan namun masih ada buku aktif di katalog
+      if (
+        !shelfBooksRes.error &&
+        storedFeaturedIds.length > 0 &&
+        loadedBooks.length === 0 &&
+        (pubRes.count || 0) + (draftRes.count || 0) > 0
+      ) {
+        const fallbackShelfRes = await supabase
+          .from('books')
+          .select(shelfBooksSelect)
+          .is('deleted_at', null)
+          .neq('status', 'archived')
+          .order('created_at', { ascending: false })
+          .limit(featuredBooksService.MAX_FEATURED_BOOKS);
+        if (requestSeq !== loadSeqRef.current) return;
+        if (!fallbackShelfRes.error && fallbackShelfRes.data) {
+          loadedBooks = fallbackShelfRes.data as unknown as Book[];
+        }
+      }
+
+      if (!shelfBooksRes.error) {
         const validFeaturedIds = featuredBooksService.syncValidFeaturedBooks(loadedBooks);
         const bookMap = new Map(loadedBooks.map((b) => [b.id, b]));
         const featuredList = validFeaturedIds
@@ -255,12 +316,24 @@ export function DashboardOverview({ onNavigateToTab }: DashboardOverviewProps) {
         // Pastikan seluruh cover buku di Active 3D Catalog Shelf Preview sudah punya signed URL
         // sebelum buku dirender agar cover langsung muncul tanpa menunggu preload satu per satu.
         await resolveFeaturedCoverUrls(featuredList);
+        if (requestSeq !== loadSeqRef.current) return;
 
         setCatalogBooks(loadedBooks);
         setFeaturedBookIds(validFeaturedIds);
       }
+    } catch (err) {
+      if (requestSeq !== loadSeqRef.current) return;
+      setDashboardError(
+        err instanceof Error
+          ? err.message
+          : isIndonesian
+            ? 'Gagal memuat statistik dashboard. Periksa koneksi lalu coba lagi.'
+            : 'Failed to load dashboard statistics. Check your connection and try again.'
+      );
     } finally {
-      setLoading(false);
+      if (requestSeq === loadSeqRef.current) {
+        setLoading(false);
+      }
     }
   };
 
@@ -450,6 +523,28 @@ export function DashboardOverview({ onNavigateToTab }: DashboardOverviewProps) {
         </div>
       </div>
 
+      {dashboardError && (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-red-50 border border-red-200 text-red-800 text-xs shrink-0"
+        >
+          <div className="flex items-center space-x-2 min-w-0">
+            <AlertCircle className="w-4 h-4 text-red-600 shrink-0" />
+            <span className="font-medium truncate">
+              {isIndonesian ? 'Gagal memuat sebagian data dashboard:' : 'Failed to load dashboard data:'} {dashboardError}
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => void loadDashboardData()}
+            disabled={loading}
+            className="px-2.5 py-1 rounded-lg bg-red-600 text-white font-semibold hover:bg-red-700 disabled:opacity-50 transition-colors cursor-pointer shrink-0"
+          >
+            {isIndonesian ? 'Muat Ulang' : 'Retry'}
+          </button>
+        </div>
+      )}
+
       {/* Komponen Dashboard Guide Khusus Pustakawan (Desktop: langsung tampil, Mobile/Tablet: di dalam tab SOP) */}
       <div className="hidden lg:block">
         <DashboardGuide />
@@ -510,6 +605,20 @@ export function DashboardOverview({ onNavigateToTab }: DashboardOverviewProps) {
           </p>
         </Kpi3DCard>
       </div>
+
+      {/* Panel Kesehatan Katalog (QA Pustakawan) — Data Riil dari Database */}
+      <CatalogHealthPanel
+        summary={catalogHealth}
+        variant="dashboard"
+        loading={loading}
+        onSelectFilter={(filter) => {
+          if (onOpenBooksWithHealthFilter) {
+            onOpenBooksWithHealthFilter(filter);
+          } else {
+            onNavigateToTab('books');
+          }
+        }}
+      />
 
       {/* Kartu Pintasan Cepat Mobile & Tablet (< 1024px) menuju DDC Management & Activity History */}
       <div className="lg:hidden grid grid-cols-2 gap-2 shrink-0" data-testid="librarian-mobile-shortcuts">

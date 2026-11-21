@@ -53,10 +53,24 @@ export function MemberManagement() {
   const [members, setMembers] = useState<Profile[]>(() => initialWarmup?.members || []);
   const [loading, setLoading] = useState(() => !(initialWarmup && initialWarmup.members.length > 0));
   const [searchQuery, setSearchQuery] = useState('');
+  const [debouncedSearchQuery, setDebouncedSearchQuery] = useState('');
   const [page, setPage] = useState(1);
   const [totalCount, setTotalCount] = useState(() => initialWarmup?.totalCount || 0);
   const pageSize = 12;
   const hasConsumedWarmupRef = useRef(false);
+  const loadSeqRef = useRef(0);
+
+  useEffect(() => {
+    const trimmed = searchQuery.trim();
+    if (!trimmed) {
+      setDebouncedSearchQuery('');
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      setDebouncedSearchQuery(searchQuery);
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [searchQuery]);
 
   // Notifikasi status
   const [notification, setNotification] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
@@ -102,12 +116,14 @@ export function MemberManagement() {
   const [nowTick, setNowTick] = useState<Date>(() => new Date());
 
   const loadMembers = async (forceFresh = false) => {
-    const isDefaultQuery = page === 1 && !searchQuery.trim();
+    const requestSeq = ++loadSeqRef.current;
+    const isDefaultQuery = page === 1 && !debouncedSearchQuery.trim();
     if (isDefaultQuery && !forceFresh && !hasConsumedWarmupRef.current && user?.id) {
       if (members.length === 0) {
         setLoading(true);
       }
       await waitForActiveWarmup(user.id, 'librarian');
+      if (requestSeq !== loadSeqRef.current) return;
       const warmSnap = getLibrarianMembersWarmupSnapshot(user.id);
       if (warmSnap && warmSnap.members.length > 0) {
         hasConsumedWarmupRef.current = true;
@@ -123,8 +139,9 @@ export function MemberManagement() {
       const res = await catalogService.getMembers({
         page,
         pageSize,
-        searchQuery
+        searchQuery: debouncedSearchQuery
       });
+      if (requestSeq !== loadSeqRef.current) return;
       if (res.members) {
         setMembers(res.members);
         setTotalCount(res.count);
@@ -136,13 +153,15 @@ export function MemberManagement() {
         setNotification({ type: 'error', message: res.error });
       }
     } finally {
-      setLoading(false);
+      if (requestSeq === loadSeqRef.current) {
+        setLoading(false);
+      }
     }
   };
 
   useEffect(() => {
     loadMembers();
-  }, [page, searchQuery]);
+  }, [page, debouncedSearchQuery]);
 
   // Ambil peringkat Maratib Al-Qurra' anggota saat modal Detail Profil dibuka
   useEffect(() => {
@@ -776,12 +795,16 @@ export function MemberManagement() {
 
             <form onSubmit={handleAddSubmit} className="space-y-4">
               <div>
-                <label className="block text-xs font-semibold text-[#0D3222] mb-1">
+                <label className="block text-xs font-semibold text-[#0D3222] mb-1" htmlFor="add-member-fullname">
                   {isIndonesian ? 'Nama Lengkap Pemustaka' : 'Member Full Name'} <span className="text-red-500">*</span>
                 </label>
                 <input
+                  id="add-member-fullname"
+                  name="member-full-name"
                   type="text"
                   required
+                  autoComplete="off"
+                  enterKeyHint="next"
                   value={addFormData.fullName}
                   onChange={(e) => setAddFormData({ ...addFormData, fullName: e.target.value })}
                   placeholder={isIndonesian ? 'Contoh: Muhammad Dimas' : 'e.g., Muhammad Dimas'}
@@ -790,14 +813,19 @@ export function MemberManagement() {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-[#0D3222] mb-1">
+                <label className="block text-xs font-semibold text-[#0D3222] mb-1" htmlFor="add-member-email">
                   {isIndonesian ? 'Alamat Email Akun' : 'Account Email Address'} <span className="text-red-500">*</span>
                 </label>
                 <div className="relative">
                   <Mail className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
                   <input
+                    id="add-member-email"
+                    name="member-email"
                     type="email"
                     required
+                    autoComplete="off"
+                    spellCheck={false}
+                    enterKeyHint="next"
                     value={addFormData.email}
                     onChange={(e) => setAddFormData({ ...addFormData, email: e.target.value })}
                     placeholder="nama@email.com"
@@ -807,15 +835,19 @@ export function MemberManagement() {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-[#0D3222] mb-1">
+                <label className="block text-xs font-semibold text-[#0D3222] mb-1" htmlFor="add-member-password">
                   {isIndonesian ? 'Kata Sandi' : 'Password'} <span className="text-red-500">*</span>
                 </label>
                 <div className="relative">
                   <Lock className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
                   <input
+                    id="add-member-password"
+                    name="new-password"
                     type="password"
                     required
                     minLength={8}
+                    autoComplete="new-password"
+                    enterKeyHint="next"
                     value={addFormData.password}
                     onChange={(e) => setAddFormData({ ...addFormData, password: e.target.value })}
                     placeholder={isIndonesian ? 'Minimal 8 karakter' : 'At least 8 characters'}
@@ -825,14 +857,19 @@ export function MemberManagement() {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-[#0D3222] mb-1">
+                <label className="block text-xs font-semibold text-[#0D3222] mb-1" htmlFor="add-member-confirm-password">
                   {isIndonesian ? 'Konfirmasi Kata Sandi' : 'Confirm Password'} <span className="text-red-500">*</span>
                 </label>
                 <div className="relative">
                   <Lock className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
                   <input
+                    id="add-member-confirm-password"
+                    name="confirm-password"
                     type="password"
                     required
+                    minLength={8}
+                    autoComplete="new-password"
+                    enterKeyHint="done"
                     value={addFormData.confirmPassword}
                     onChange={(e) => setAddFormData({ ...addFormData, confirmPassword: e.target.value })}
                     placeholder={isIndonesian ? 'Ulangi kata sandi' : 'Repeat password'}

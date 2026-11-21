@@ -29,6 +29,7 @@ import { triggerMaktabahRefresh } from '../../lib/navigation-helpers';
 import { MobileScreenScrollButtons } from '../common/MobileScreenScrollButtons';
 import { MaktabahLogo } from '../common/MaktabahLogo';
 import { PWAInstallButton } from '../common/PWAInstallButton';
+import { CatalogHealthFilter } from '../../lib/catalog-helpers';
 
 export function LibrarianShell() {
   const { user, profile } = useAuth();
@@ -37,6 +38,7 @@ export function LibrarianShell() {
   const [activeMenu, setActiveMenu] = useState<'dashboard' | 'books' | 'categories' | 'members' | 'ddc' | 'activity' | 'settings'>('dashboard');
   const [desktopSidebarOpen, setDesktopSidebarOpen] = useState(true);
   const [selectedCategoryForBooks, setSelectedCategoryForBooks] = useState<string>('all');
+  const [selectedHealthFilterForBooks, setSelectedHealthFilterForBooks] = useState<CatalogHealthFilter>('all');
   const mainScrollRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
@@ -316,17 +318,27 @@ export function LibrarianShell() {
             </div>
           )}
           {activeMenu === 'dashboard' && (
-            <DashboardOverview onNavigateToTab={(tab) => setActiveMenu(tab)} />
+            <DashboardOverview
+              onNavigateToTab={(tab) => setActiveMenu(tab)}
+              onOpenBooksWithHealthFilter={(healthFilter) => {
+                setSelectedCategoryForBooks('all');
+                setSelectedHealthFilterForBooks(healthFilter);
+                setActiveMenu('books');
+              }}
+            />
           )}
           {activeMenu === 'books' && (
             <BookManagement
               initialCategoryFilter={selectedCategoryForBooks}
               onClearCategoryFilter={() => setSelectedCategoryForBooks('all')}
+              initialHealthFilter={selectedHealthFilterForBooks}
+              onClearHealthFilter={() => setSelectedHealthFilterForBooks('all')}
             />
           )}
           {activeMenu === 'categories' && (
             <CategoryManagement
               onSelectCategory={(categoryId) => {
+                setSelectedHealthFilterForBooks('all');
                 setSelectedCategoryForBooks(categoryId);
                 setActiveMenu('books');
               }}

@@ -7,7 +7,8 @@ import {
   validateBookPublishRequirements,
   validateCategoryInput,
   compareDdcCodes,
-  extractSafeImageExtension
+  extractSafeImageExtension,
+  sanitizePostgrestSearchTerm
 } from './catalog-helpers';
 
 test('calculatePagination: handles standard ranges correctly', () => {
@@ -560,3 +561,143 @@ test('extractSafeImageExtension mengekstrak ekstensi aman untuk upload avatar da
   assert.equal(extractSafeImageExtension({ name: 'payload.html', type: 'image/jpeg' }), 'jpg');
   assert.equal(extractSafeImageExtension({ name: 'unknown', type: '' }), 'jpg');
 });
+
+test('sanitizePostgrestSearchTerm membersihkan karakter kontrol PostgREST .or() tanpa merusak teks Latin maupun Arab', () => {
+  assert.equal(sanitizePostgrestSearchTerm('Tafsir (Jilid 1), Al-Ghazali'), 'Tafsir Jilid 1 Al-Ghazali');
+  assert.equal(sanitizePostgrestSearchTerm('a,status.eq.draft),title.ilike.%*'), 'a status.eq.draft title.ilike.');
+  assert.equal(sanitizePostgrestSearchTerm('  "Riyadhus"  \'Shalihin\' \\ _ %  '), 'Riyadhus Shalihin');
+  assert.equal(sanitizePostgrestSearchTerm('رياض الصالحين (الجزء ١)'), 'رياض الصالحين الجزء ١');
+  assert.equal(sanitizePostgrestSearchTerm('   ,,,((()))   '), '');
+  assert.equal(sanitizePostgrestSearchTerm(null), '');
+  assert.equal(sanitizePostgrestSearchTerm(undefined), '');
+});
+
+test('recentSearchService.clearAllRecentSearches menghapus seluruh riwayat pencarian lintas akun saat logout/ganti akun', async () => {
+  const { recentSearchService } = await import('./catalog-helpers');
+  recentSearchService.saveSearchTerm('Fiqih Muamalah', 'user-purge-1');
+  recentSearchService.saveSearchTerm('Tafsir Ibnu Katsir', 'user-purge-2');
+  assert.deepEqual(recentSearchService.getRecentSearches('user-purge-1'), ['Fiqih Muamalah']);
+  assert.deepEqual(recentSearchService.getRecentSearches('user-purge-2'), ['Tafsir Ibnu Katsir']);
+
+  recentSearchService.clearAllRecentSearches();
+  assert.deepEqual(recentSearchService.getRecentSearches('user-purge-1'), []);
+  assert.deepEqual(recentSearchService.getRecentSearches('user-purge-2'), []);
+});
+
+test('findDuplicateCatalogBookIds & computeCatalogHealthSummary: mendeteksi duplikat ISBN/judul-penulis serta menghitung skor kesehatan katalog nyata', async () => {
+  const { findDuplicateCatalogBookIds, computeCatalogHealthSummary } = await import('./catalog-helpers');
+
+  // 1. Katalog kosong mengembalikan nol semua (tanpa angka dummy)
+  const emptySummary = computeCatalogHealthSummary([]);
+  assert.equal(emptySummary.totalActiveBooks, 0);
+  assert.equal(emptySummary.healthyBooksCount, 0);
+  assert.equal(emptySummary.totalIssuesCount, 0);
+  assert.equal(emptySummary.healthScorePercent, 0);
+  assert.deepEqual(emptySummary.duplicateCandidateIds, []);
+
+  // 2. Dataset campuran: buku sehat, draft tanpa PDF/cover, tanpa kategori, DDC belum terverifikasi/ditolak, duplikat ISBN & judul+penulis, serta buku arsip (harus diabaikan)
+  const sampleCatalog = [
+    {
+      id: 'book-healthy',
+      title: 'Tafsir Al-Azhar',
+      author: 'Buya Hamka',
+      isbn: '978-602-1000-01-1',
+      status: 'published' as const,
+      category_id: 'cat-tafsir',
+      cover_path: 'book-covers/book-healthy/cover.jpg',
+      pdf_path: 'ebooks-private/book-healthy/book.pdf',
+      ddc_status: 'verified' as const,
+      deleted_at: null
+    },
+    {
+      id: 'book-draft-incomplete',
+      title: 'Fiqih Muamalah Kontemporer',
+      author: 'Dr. Ahmad',
+      isbn: '978-602-2000-02-2',
+      status: 'draft' as const,
+      category_id: null,
+      cover_path: null,
+      pdf_path: null,
+      ddc_status: 'unverified' as const,
+      deleted_at: null
+    },
+    {
+      id: 'book-dup-isbn-1',
+      title: 'Riyadhus Shalihin Edisi 1',
+      author: 'Imam An-Nawawi',
+      isbn: '978-602-3000-03-3',
+      status: 'published' as const,
+      category_id: 'cat-hadits',
+      cover_path: 'book-covers/d1/c.jpg',
+      pdf_path: 'ebooks-private/d1/b.pdf',
+      ddc_status: 'verified' as const,
+      deleted_at: null
+    },
+    {
+      id: 'book-dup-isbn-2',
+      title: 'Riyadhus Shalihin Edisi 2',
+      author: 'Imam An-Nawawi',
+      isbn: '9786023000033', // sama setelah normalisasi tanpa tanda hubung
+      status: 'published' as const,
+      category_id: 'cat-hadits',
+      cover_path: 'book-covers/d2/c.jpg',
+      pdf_path: 'ebooks-private/d2/b.pdf',
+      ddc_status: 'rejected' as const,
+      deleted_at: null
+    },
+    {
+      id: 'book-dup-title-1',
+      title: '  Sirah   Nabawiyah ',
+      author: 'Syaikh Shafiyyurrahman',
+      isbn: '123', // terlalu pendek (<6 char), dicek lewat judul+penulis
+      status: 'published' as const,
+      category_id: 'cat-sejarah',
+      cover_path: 'book-covers/t1/c.jpg',
+      pdf_path: 'ebooks-private/t1/b.pdf',
+      ddc_status: 'verified' as const,
+      deleted_at: null
+    },
+    {
+      id: 'book-dup-title-2',
+      title: 'sirah nabawiyah',
+      author: 'SYAIKH SHAFIYYURRAHMAN',
+      isbn: null,
+      status: 'draft' as const,
+      category_id: 'cat-sejarah',
+      cover_path: 'book-covers/t2/c.jpg',
+      pdf_path: null,
+      ddc_status: 'verified' as const,
+      deleted_at: null
+    },
+    {
+      id: 'book-archived-ignored',
+      title: 'Tafsir Al-Azhar',
+      author: 'Buya Hamka',
+      isbn: '978-602-1000-01-1',
+      status: 'archived' as const,
+      category_id: null,
+      cover_path: null,
+      pdf_path: null,
+      ddc_status: 'unverified' as const,
+      deleted_at: '2026-10-01T00:00:00Z'
+    }
+  ];
+
+  const dupIds = findDuplicateCatalogBookIds(sampleCatalog);
+  assert.deepEqual(dupIds.sort(), ['book-dup-isbn-1', 'book-dup-isbn-2', 'book-dup-title-1', 'book-dup-title-2']);
+
+  const summary = computeCatalogHealthSummary(sampleCatalog);
+  assert.equal(summary.totalActiveBooks, 6);
+  assert.equal(summary.publishedBooksCount, 4);
+  assert.equal(summary.draftBooksCount, 2);
+  assert.equal(summary.draftMissingPdfCount, 2);
+  assert.equal(summary.draftMissingCoverCount, 1);
+  assert.equal(summary.missingCategoryCount, 1);
+  assert.equal(summary.ddcNeedsReviewCount, 2); // unverified + rejected
+  assert.equal(summary.duplicateCandidateCount, 4);
+  // Hanya book-healthy yang tidak punya masalah sama sekali (1 dari 6 = 17%)
+  assert.equal(summary.healthyBooksCount, 1);
+  assert.equal(summary.healthScorePercent, 17);
+  assert.equal(summary.totalIssuesCount, 2 + 1 + 1 + 2 + 4);
+});
+

@@ -652,8 +652,10 @@ export function SettingsView() {
                   </label>
                   <input
                     id="settings-name"
+                    name="display-name"
                     type="text"
                     required
+                    autoComplete="name"
                     value={displayName}
                     onChange={(e) => setDisplayName(e.target.value)}
                     className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-xs text-[#0D3222] focus:outline-none focus:border-[#166554] focus:ring-1 focus:ring-[#166554]/40 transition-colors duration-150"
@@ -710,8 +712,12 @@ export function SettingsView() {
                   </label>
                   <input
                     id="settings-password"
+                    name="new-password"
                     type="password"
                     required
+                    minLength={8}
+                    autoComplete="new-password"
+                    enterKeyHint="next"
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
                     placeholder={t('newPasswordPlaceholder')}
@@ -725,8 +731,12 @@ export function SettingsView() {
                   </label>
                   <input
                     id="settings-confirm-password"
+                    name="confirm-password"
                     type="password"
                     required
+                    minLength={8}
+                    autoComplete="new-password"
+                    enterKeyHint="done"
                     value={confirmPassword}
                     onChange={(e) => setConfirmPassword(e.target.value)}
                     placeholder={t('confirmPasswordPlaceholder')}

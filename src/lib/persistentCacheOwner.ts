@@ -35,6 +35,7 @@ export interface PersistentCachePurgeHooks {
   clearDdcTextCache?: () => Promise<void>;
   clearLocalPdfVault?: () => Promise<void>;
   clearOfflineSyncQueue?: () => void;
+  clearRecentSearches?: () => void;
 }
 
 /**
@@ -55,6 +56,12 @@ export async function clearAllPersistentPrivateCaches(
 
   try {
     hooks?.clearOfflineSyncQueue?.();
+  } catch {
+    // Abaikan error sinkron
+  }
+
+  try {
+    hooks?.clearRecentSearches?.();
   } catch {
     // Abaikan error sinkron
   }

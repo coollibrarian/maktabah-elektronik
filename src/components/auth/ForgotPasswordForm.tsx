@@ -150,8 +150,12 @@ export function ForgotPasswordForm({
               </div>
               <input
                 id="forgot-email"
+                name="email"
                 type="email"
                 required
+                autoComplete="username"
+                spellCheck={false}
+                enterKeyHint="send"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="nama@email.com"

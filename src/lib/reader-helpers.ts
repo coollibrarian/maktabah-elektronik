@@ -343,3 +343,114 @@ export function resolveMobileSwipeAction(input: MobileSwipeInput): MobileSwipeAc
   return 'ignore';
 }
 
+// ==========================================
+// MODE FOKUS & PENGINGAT ISTIRAHAT MATA (20-20-20)
+// ==========================================
+
+export const EYE_REST_INTERVAL_OPTIONS_MINUTES = [20, 30, 45] as const;
+export type EyeRestIntervalMinutes = (typeof EYE_REST_INTERVAL_OPTIONS_MINUTES)[number];
+export const EYE_REST_DEFAULT_INTERVAL_MINUTES: EyeRestIntervalMinutes = 20;
+export const EYE_REST_BREAK_SECONDS = 20;
+export const EYE_REST_SNOOZE_SECONDS = 5 * 60;
+
+export interface EyeRestPreference {
+  enabled: boolean;
+  intervalMinutes: EyeRestIntervalMinutes;
+}
+
+const EYE_REST_PREF_PREFIX = 'maktabah_eye_rest_pref_';
+const fallbackEyeRestMemory = new Map<string, string>();
+
+export function normalizeEyeRestInterval(value: unknown): EyeRestIntervalMinutes {
+  const num = Number(value);
+  if (num === 30) return 30;
+  if (num === 45) return 45;
+  return EYE_REST_DEFAULT_INTERVAL_MINUTES;
+}
+
+export function getEyeRestPreferenceStorageKey(userId?: string | null): string {
+  const safeUser = userId && userId.trim() ? userId.trim() : 'guest';
+  return `${EYE_REST_PREF_PREFIX}${safeUser}`;
+}
+
+export function readEyeRestPreference(userId?: string | null): EyeRestPreference {
+  const key = getEyeRestPreferenceStorageKey(userId);
+  try {
+    const raw =
+      typeof window !== 'undefined' && window.localStorage
+        ? window.localStorage.getItem(key)
+        : fallbackEyeRestMemory.get(key) ?? null;
+    if (!raw) {
+      return { enabled: true, intervalMinutes: EYE_REST_DEFAULT_INTERVAL_MINUTES };
+    }
+    const parsed = JSON.parse(raw) as Partial<EyeRestPreference>;
+    return {
+      enabled: typeof parsed.enabled === 'boolean' ? parsed.enabled : true,
+      intervalMinutes: normalizeEyeRestInterval(parsed.intervalMinutes),
+    };
+  } catch {
+    return { enabled: true, intervalMinutes: EYE_REST_DEFAULT_INTERVAL_MINUTES };
+  }
+}
+
+export function writeEyeRestPreference(
+  pref: EyeRestPreference,
+  userId?: string | null
+): EyeRestPreference {
+  const sanitized: EyeRestPreference = {
+    enabled: Boolean(pref.enabled),
+    intervalMinutes: normalizeEyeRestInterval(pref.intervalMinutes),
+  };
+  const key = getEyeRestPreferenceStorageKey(userId);
+  const serialized = JSON.stringify(sanitized);
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      window.localStorage.setItem(key, serialized);
+    } else {
+      fallbackEyeRestMemory.set(key, serialized);
+    }
+  } catch {
+    fallbackEyeRestMemory.set(key, serialized);
+  }
+  return sanitized;
+}
+
+/**
+ * Menentukan apakah pengingat istirahat mata (20-20-20) sudah waktunya muncul
+ * berdasarkan detik baca aktif dan target detik pengingat berikutnya.
+ */
+export function shouldTriggerEyeRestReminder(
+  elapsedActiveSeconds: number,
+  nextReminderAtSeconds: number,
+  enabled: boolean
+): boolean {
+  if (!enabled) return false;
+  if (!Number.isFinite(elapsedActiveSeconds) || !Number.isFinite(nextReminderAtSeconds)) {
+    return false;
+  }
+  if (nextReminderAtSeconds <= 0) return false;
+  return elapsedActiveSeconds >= nextReminderAtSeconds;
+}
+
+/**
+ * Menghitung sisa detik hingga pengingat istirahat mata berikutnya.
+ */
+export function calculateEyeRestRemainingSeconds(
+  elapsedActiveSeconds: number,
+  nextReminderAtSeconds: number
+): number {
+  if (!Number.isFinite(elapsedActiveSeconds) || !Number.isFinite(nextReminderAtSeconds)) {
+    return 0;
+  }
+  return Math.max(0, Math.floor(nextReminderAtSeconds - elapsedActiveSeconds));
+}
+
+/**
+ * Memformat detik menjadi mm:ss untuk indikator hitung mundur istirahat mata.
+ */
+export function formatCountdownSeconds(totalSeconds: number): string {
+  const safe = Math.max(0, Math.floor(Number.isFinite(totalSeconds) ? totalSeconds : 0));
+  const mins = Math.floor(safe / 60);
+  const secs = safe % 60;
+  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+}

@@ -1,13 +1,18 @@
 import { getSupabaseClient, supabaseAnonKey, supabaseUrl } from '../lib/supabase';
 import {
   BOOK_LANGUAGE_OPTIONS,
+  CatalogHealthBookRow,
+  CatalogHealthFilter,
+  CatalogHealthSummary,
   compareDdcCodes,
+  computeCatalogHealthSummary,
   DiscoverSortOption,
   extractSafeImageExtension,
   getLanguageFilterAliases,
   normalizeBookLanguageCode,
   rankRelatedBooks,
-  RelatedBookMatch
+  RelatedBookMatch,
+  sanitizePostgrestSearchTerm
 } from '../lib/catalog-helpers';
 import { DDC_MAIN_CLASSES } from './ddcReaderService';
 
@@ -63,6 +68,7 @@ export interface BookFilterParams {
   categoryId?: string;
   searchQuery?: string;
   status?: BookStatus | 'all';
+  healthFilter?: CatalogHealthFilter;
   language?: string;
   ddcMainClass?: string;
   sortBy?: DiscoverSortOption;
@@ -406,6 +412,24 @@ export const catalogService = {
           query = query.eq('status', params.status);
         }
 
+        // Filter Kesehatan Katalog (QA Pustakawan)
+        if (params.healthFilter && params.healthFilter !== 'all') {
+          if (params.healthFilter === 'draft_missing_pdf') {
+            query = query.eq('status', 'draft').is('deleted_at', null).is('pdf_path', null);
+          } else if (params.healthFilter === 'draft_missing_cover') {
+            query = query.eq('status', 'draft').is('deleted_at', null).is('cover_path', null);
+          } else if (params.healthFilter === 'missing_category') {
+            query = query.neq('status', 'archived').is('deleted_at', null).is('category_id', null);
+          } else if (params.healthFilter === 'ddc_needs_review') {
+            query = query
+              .neq('status', 'archived')
+              .is('deleted_at', null)
+              .in('ddc_status', ['unverified', 'rejected']);
+          } else if (params.healthFilter === 'duplicate_candidates') {
+            query = query.neq('status', 'archived').is('deleted_at', null);
+          }
+        }
+
         // Filter kategori
         if (params.categoryId && params.categoryId !== 'all') {
           query = query.eq('category_id', params.categoryId);
@@ -443,13 +467,15 @@ export const catalogService = {
 
         // Pencarian kata kunci (Judul, Subjudul, Judul Asli, Penulis, Penerjemah, ISBN)
         if (params.searchQuery?.trim()) {
-          const q = params.searchQuery.trim();
-          if (useExtendedSearchColumns) {
-            query = query.or(
-              `title.ilike.%${q}%,subtitle.ilike.%${q}%,original_title.ilike.%${q}%,author.ilike.%${q}%,translator.ilike.%${q}%,isbn.ilike.%${q}%`
-            );
-          } else {
-            query = query.or(`title.ilike.%${q}%,author.ilike.%${q}%,isbn.ilike.%${q}%`);
+          const q = sanitizePostgrestSearchTerm(params.searchQuery);
+          if (q) {
+            if (useExtendedSearchColumns) {
+              query = query.or(
+                `title.ilike.%${q}%,subtitle.ilike.%${q}%,original_title.ilike.%${q}%,author.ilike.%${q}%,translator.ilike.%${q}%,isbn.ilike.%${q}%`
+              );
+            } else {
+              query = query.or(`title.ilike.%${q}%,author.ilike.%${q}%,isbn.ilike.%${q}%`);
+            }
           }
         }
 
@@ -504,6 +530,35 @@ export const catalogService = {
       };
     } catch (err) {
       return { books: [], count: 0, error: err instanceof Error ? err.message : 'Gagal memuat buku' };
+    }
+  },
+
+  async getCatalogHealthSummary(): Promise<{ summary: CatalogHealthSummary; error?: string }> {
+    const supabase = getSupabaseClient();
+    const emptySummary = computeCatalogHealthSummary([]);
+    if (!supabase) {
+      return { summary: emptySummary, error: 'Klien Supabase tidak tersedia' };
+    }
+
+    try {
+      const { data, error } = await supabase
+        .from('books')
+        .select('id, title, author, isbn, status, category_id, cover_path, pdf_path, ddc_status, deleted_at')
+        .is('deleted_at', null)
+        .neq('status', 'archived');
+
+      if (error) {
+        return { summary: emptySummary, error: error.message };
+      }
+
+      return {
+        summary: computeCatalogHealthSummary((data as CatalogHealthBookRow[]) || [])
+      };
+    } catch (err) {
+      return {
+        summary: emptySummary,
+        error: err instanceof Error ? err.message : 'Gagal menghitung ringkasan kesehatan katalog'
+      };
     }
   },
 
@@ -1426,8 +1481,10 @@ export const catalogService = {
         .eq('role', 'member');
 
       if (params.searchQuery?.trim()) {
-        const q = params.searchQuery.trim();
-        query = query.or(`display_name.ilike.%${q}%,email.ilike.%${q}%`);
+        const q = sanitizePostgrestSearchTerm(params.searchQuery);
+        if (q) {
+          query = query.or(`display_name.ilike.%${q}%,email.ilike.%${q}%`);
+        }
       }
 
       query = query.order('created_at', { ascending: false }).range(from, to);
@@ -1880,8 +1937,10 @@ export const catalogService = {
           }
         }
         if (params.searchQuery?.trim()) {
-          const q = params.searchQuery.trim();
-          query = query.or(`ddc_code.ilike.%${q}%,canonical_heading_id.ilike.%${q}%,canonical_heading_en.ilike.%${q}%,raw_heading_pdf.ilike.%${q}%`);
+          const q = sanitizePostgrestSearchTerm(params.searchQuery);
+          if (q) {
+            query = query.or(`ddc_code.ilike.%${q}%,canonical_heading_id.ilike.%${q}%,canonical_heading_en.ilike.%${q}%,raw_heading_pdf.ilike.%${q}%`);
+          }
         }
 
         query = query.order('ddc_code', { ascending: true }).range(from, to);
@@ -2083,10 +2142,12 @@ export const catalogService = {
               pageQuery = pageQuery.eq('reference_status', options.referenceStatus);
             }
             if (options?.searchQuery?.trim()) {
-              const q = options.searchQuery.trim();
-              pageQuery = pageQuery.or(
-                `ddc_code.ilike.%${q}%,canonical_heading_id.ilike.%${q}%,canonical_heading_en.ilike.%${q}%,raw_heading_pdf.ilike.%${q}%,notes.ilike.%${q}%`
-              );
+              const q = sanitizePostgrestSearchTerm(options.searchQuery);
+              if (q) {
+                pageQuery = pageQuery.or(
+                  `ddc_code.ilike.%${q}%,canonical_heading_id.ilike.%${q}%,canonical_heading_en.ilike.%${q}%,raw_heading_pdf.ilike.%${q}%,notes.ilike.%${q}%`
+                );
+              }
             }
 
             return pageQuery

@@ -13,7 +13,13 @@ import {
   calculateReadingProgress,
   getFlipbookSpread,
   getNextFlipbookPage,
-  getPrevFlipbookPage
+  getPrevFlipbookPage,
+  normalizeEyeRestInterval,
+  readEyeRestPreference,
+  writeEyeRestPreference,
+  shouldTriggerEyeRestReminder,
+  calculateEyeRestRemainingSeconds,
+  formatCountdownSeconds
 } from './reader-helpers';
 
 test('calculateNextPage: handles single and dual page steps without exceeding total pages', () => {
@@ -133,3 +139,35 @@ test('getNextFlipbookPage and getPrevFlipbookPage: navigates through spreads cor
   assert.equal(getPrevFlipbookPage(2), 1);
   assert.equal(getPrevFlipbookPage(1), 1);
 });
+
+test('Eye Rest Reminder (20-20-20): normalisasi interval, penyimpanan preferensi per user, pemicu, dan format countdown', () => {
+  assert.equal(normalizeEyeRestInterval(20), 20);
+  assert.equal(normalizeEyeRestInterval(30), 30);
+  assert.equal(normalizeEyeRestInterval(45), 45);
+  assert.equal(normalizeEyeRestInterval(15), 20);
+  assert.equal(normalizeEyeRestInterval('invalid'), 20);
+
+  // Default & isolasi preferensi per pengguna
+  const defaultPref = readEyeRestPreference('reader-user-new');
+  assert.deepEqual(defaultPref, { enabled: true, intervalMinutes: 20 });
+
+  writeEyeRestPreference({ enabled: false, intervalMinutes: 45 }, 'reader-user-a');
+  writeEyeRestPreference({ enabled: true, intervalMinutes: 30 }, 'reader-user-b');
+  assert.deepEqual(readEyeRestPreference('reader-user-a'), { enabled: false, intervalMinutes: 45 });
+  assert.deepEqual(readEyeRestPreference('reader-user-b'), { enabled: true, intervalMinutes: 30 });
+
+  // Evaluasi pemicu pengingat
+  assert.equal(shouldTriggerEyeRestReminder(1199, 1200, true), false);
+  assert.equal(shouldTriggerEyeRestReminder(1200, 1200, true), true);
+  assert.equal(shouldTriggerEyeRestReminder(1500, 1200, false), false);
+  assert.equal(shouldTriggerEyeRestReminder(100, 0, true), false);
+
+  // Sisa waktu & format mm:ss
+  assert.equal(calculateEyeRestRemainingSeconds(300, 1200), 900);
+  assert.equal(calculateEyeRestRemainingSeconds(1500, 1200), 0);
+  assert.equal(formatCountdownSeconds(1200), '20:00');
+  assert.equal(formatCountdownSeconds(65), '01:05');
+  assert.equal(formatCountdownSeconds(20), '00:20');
+  assert.equal(formatCountdownSeconds(-5), '00:00');
+});
+

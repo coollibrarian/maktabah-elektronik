@@ -55,6 +55,9 @@ describe('persistentCacheOwner', () => {
       },
       clearDdcTextCache: async () => {
         called.push('ddc');
+      },
+      clearRecentSearches: () => {
+        called.push('recentSearches');
       }
     };
 
@@ -64,16 +67,20 @@ describe('persistentCacheOwner', () => {
     assert.equal(switched.switchedAccount, true);
     assert.equal(switched.ownerId, 'librarian-uuid-2');
     assert.equal(readPersistentCacheOwner(), 'librarian-uuid-2');
-    assert.deepEqual(called, ['volatile', 'flipbook', 'media', 'ddc']);
+    assert.deepEqual(called, ['volatile', 'recentSearches', 'flipbook', 'media', 'ddc']);
   });
 
   it('clearAllPersistentPrivateCaches resets owner and continues even if a hook rejects', async () => {
     writePersistentCacheOwner('member-uuid-1');
     let ddcCleared = false;
+    let recentCleared = false;
 
     await clearAllPersistentPrivateCaches({
       clearVolatileCaches: () => {
         throw new Error('volatile failed');
+      },
+      clearRecentSearches: () => {
+        recentCleared = true;
       },
       clearFlipbookCache: async () => {
         throw new Error('idb locked');
@@ -84,6 +91,7 @@ describe('persistentCacheOwner', () => {
     });
 
     assert.equal(readPersistentCacheOwner(), null);
+    assert.equal(recentCleared, true);
     assert.equal(ddcCleared, true);
   });
 });

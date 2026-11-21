@@ -9,6 +9,8 @@
 
 @layer base {
   :root, [data-theme="light"] {
+    color-scheme: light;
+    accent-color: #166554;
     --bg-app: #FAF7F0;
     --bg-card: #FFFFFF;
     --text-main: #0D3222;
@@ -37,6 +39,8 @@
   }
 
   [data-theme="brown"] {
+    color-scheme: light;
+    accent-color: #166554;
     --bg-app: #F3EDE0;
     --bg-card: #FAF7F0;
     --text-main: #0D3222;
@@ -59,6 +63,8 @@
   }
 
   [data-theme="dark"] {
+    color-scheme: dark;
+    accent-color: #2EAF90;
     --bg-app: #071B12;
     --bg-card: #0D3222;
     --text-main: #FAF7F0;
