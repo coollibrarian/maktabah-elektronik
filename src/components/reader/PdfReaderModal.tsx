@@ -2031,14 +2031,27 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
     );
   };
 
-  // Fullscreen Handler
+  // Fullscreen Handler (kompatibel Web Browser, Desktop Tauri v2, & Mobile WebView)
+  useEffect(() => {
+    const syncFullscreen = () => {
+      setIsFullscreen(Boolean(document.fullscreenElement));
+    };
+    document.addEventListener('fullscreenchange', syncFullscreen);
+    return () => document.removeEventListener('fullscreenchange', syncFullscreen);
+  }, []);
+
   const toggleFullscreen = () => {
     if (!document.fullscreenElement) {
-      containerRef.current?.requestFullscreen?.();
-      setIsFullscreen(true);
+      Promise.resolve(containerRef.current?.requestFullscreen?.())
+        .then(() => setIsFullscreen(true))
+        .catch(() => {
+          // Fallback aman di WebView mobile yang membatasi Fullscreen API
+          setIsFullscreen(Boolean(document.fullscreenElement));
+        });
     } else {
-      document.exitFullscreen?.();
-      setIsFullscreen(false);
+      Promise.resolve(document.exitFullscreen?.())
+        .then(() => setIsFullscreen(false))
+        .catch(() => setIsFullscreen(false));
     }
   };
 
@@ -2810,8 +2823,8 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
           </div>
         </div>
 
-        {/* Baris Kontrol Ringkas Khusus Mobile (< 768px) agar Mode, Tema, Audio & Kutipan Mudah Diakses Tanpa Menutupi Tombol X */}
-        <div className="md:hidden px-2.5 py-1.5 border-t border-current/10 flex items-center justify-between gap-1.5 text-[10px]">
+        {/* Baris Kontrol Ringkas Khusus Mobile (< 768px) — swipeable horizontal agar tidak terpotong di layar sempit Android/Web */}
+        <div className="md:hidden px-2.5 py-1.5 border-t border-current/10 flex items-center justify-between gap-2 text-[10px] overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {/* Mode Flipbook vs Tunggal vs PDF Standar */}
           <div className="flex items-center bg-black/10 p-0.5 rounded-lg border border-current/10 shrink-0">
             <button
@@ -2928,14 +2941,17 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
             </button>
             <button
               type="button"
-              onClick={handleStartEyeRestBreak}
+              onClick={() => {
+                setShowEyeRestReminder(true);
+                setEyeRestBreakRemaining(0);
+              }}
               className={`p-1 rounded-lg border border-current/10 cursor-pointer ${
                 eyeRestPref.enabled ? 'text-[#2EAF90] bg-[#166554]/30' : themeConfig.btnHover
               }`}
-              title={isEn ? 'Eye Rest 20-20-20' : 'Istirahat Mata 20-20-20'}
-              aria-label={isEn ? 'Start Eye Rest Break' : 'Mulai Istirahat Mata'}
+              title={isEn ? 'Eye Rest 20-20-20 Settings & Break' : 'Pengaturan & Istirahat Mata 20-20-20'}
+              aria-label={isEn ? 'Eye Rest 20-20-20' : 'Istirahat Mata 20-20-20'}
             >
-              <Eye className="w-3.5 h-3.5" />
+              {eyeRestPref.enabled ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5 opacity-70" />}
             </button>
             <button
               type="button"
@@ -3707,6 +3723,18 @@ export function PdfReaderModal({ book, onClose, userId, initialPage }: PdfReader
         onDismissReminder={handleDismissEyeRest}
         onFinishBreakEarly={handleDismissEyeRest}
         onDisableEyeRest={handleDisableEyeRest}
+        onToggleEyeRestEnabled={() =>
+          handleUpdateEyeRestPref({
+            enabled: !eyeRestPref.enabled,
+            intervalMinutes: eyeRestPref.intervalMinutes
+          })
+        }
+        onChangeEyeRestInterval={(minutes) =>
+          handleUpdateEyeRestPref({
+            enabled: true,
+            intervalMinutes: minutes
+          })
+        }
         showShortcutsModal={showShortcutsModal}
         onCloseShortcutsModal={() => setShowShortcutsModal(false)}
       />

@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import {
   EYE_REST_BREAK_SECONDS,
+  EYE_REST_INTERVAL_OPTIONS_MINUTES,
   EyeRestIntervalMinutes,
   formatCountdownSeconds
 } from '../../lib/reader-helpers';
@@ -43,6 +44,8 @@ interface ReaderFocusAndEyeRestOverlayProps {
   onDismissReminder: () => void;
   onFinishBreakEarly: () => void;
   onDisableEyeRest: () => void;
+  onToggleEyeRestEnabled: () => void;
+  onChangeEyeRestInterval: (minutes: EyeRestIntervalMinutes) => void;
   // Modal Pintasan Keyboard
   showShortcutsModal: boolean;
   onCloseShortcutsModal: () => void;
@@ -70,6 +73,8 @@ export function ReaderFocusAndEyeRestOverlay({
   onDismissReminder,
   onFinishBreakEarly,
   onDisableEyeRest,
+  onToggleEyeRestEnabled,
+  onChangeEyeRestInterval,
   showShortcutsModal,
   onCloseShortcutsModal
 }: ReaderFocusAndEyeRestOverlayProps) {
@@ -154,13 +159,14 @@ export function ReaderFocusAndEyeRestOverlay({
                 onClick={onOpenEyeRestNow}
                 title={
                   isEn
-                    ? 'Eye Rest countdown (click to start 20s break now)'
-                    : 'Hitung mundur istirahat mata (klik untuk mulai istirahat 20 detik)'
+                    ? 'Eye Rest countdown (click to open 20-20-20 break settings)'
+                    : 'Hitung mundur istirahat mata (klik untuk buka pengaturan 20-20-20)'
                 }
-                className="hidden sm:inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white/10 hover:bg-white/15 text-[10px] font-mono tabular-nums text-emerald-200 transition-colors cursor-pointer"
+                aria-label={isEn ? 'Eye Rest 20-20-20' : 'Istirahat Mata 20-20-20'}
+                className="inline-flex items-center gap-1 px-1.5 sm:px-2 py-1 rounded-lg bg-white/10 hover:bg-white/15 text-[10px] font-mono tabular-nums text-emerald-200 transition-colors cursor-pointer"
               >
                 <Eye className="w-3 h-3 text-[#2EAF90]" />
-                <span>{formatCountdownSeconds(eyeRestRemainingSeconds)}</span>
+                <span className="hidden sm:inline">{formatCountdownSeconds(eyeRestRemainingSeconds)}</span>
               </button>
             </>
           )}
@@ -269,6 +275,49 @@ export function ReaderFocusAndEyeRestOverlay({
                         ? 'Protect your eye comfort during long study sessions: look at something ~6 meters (20 feet) away for 20 seconds to relax focus muscles.'
                         : 'Jaga kenyamanan mata saat menelaah naskah panjang: alihkan pandangan ke objek berjarak ~6 meter selama 20 detik agar otot fokus mata kembali rileks.'}
                     </p>
+                  </div>
+
+                  {/* Pengaturan Interval & Status Pengingat (Memudahkan akses penuh di Mobile/Android maupun Desktop/Web) */}
+                  <div className={`rounded-xl border p-3 space-y-2.5 ${subtleCardClass}`}>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[11px] font-semibold">
+                        {isEn ? 'Auto Reminder Status' : 'Pengingat Otomatis'}
+                      </span>
+                      <button
+                        type="button"
+                        role="switch"
+                        aria-checked={eyeRestEnabled}
+                        onClick={onToggleEyeRestEnabled}
+                        data-testid="reader-eye-rest-dialog-toggle"
+                        className={`px-2.5 py-1 rounded-md text-[10px] font-bold transition-colors cursor-pointer ${
+                          eyeRestEnabled
+                            ? 'bg-[#2EAF90] text-[#0D2B22]'
+                            : 'bg-black/15 opacity-80 hover:opacity-100'
+                        }`}
+                      >
+                        {eyeRestEnabled ? (isEn ? 'ON' : 'AKTIF') : (isEn ? 'OFF' : 'MATI')}
+                      </button>
+                    </div>
+
+                    <div className="grid grid-cols-3 gap-1.5">
+                      {EYE_REST_INTERVAL_OPTIONS_MINUTES.map((minutes) => {
+                        const selected = eyeRestIntervalMinutes === minutes;
+                        return (
+                          <button
+                            key={minutes}
+                            type="button"
+                            onClick={() => onChangeEyeRestInterval(minutes as EyeRestIntervalMinutes)}
+                            className={`py-1.5 px-2 rounded-lg text-[11px] font-semibold border transition-colors cursor-pointer ${
+                              selected
+                                ? 'bg-[#163F31] border-[#C5A059] text-[#F5D77F]'
+                                : 'border-current/15 hover:bg-current/5'
+                            }`}
+                          >
+                            {minutes} {isEn ? 'min' : 'mnt'}
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
 
                   <div className="flex flex-col sm:flex-row gap-2">

@@ -27,7 +27,7 @@ import {
   OFFLINE_SYNC_UPDATED_EVENT,
   offlineSyncService
 } from '../../services/offlineSyncService';
-import { getPlatformDisplayLabel, getPlatformKind, isNetworkOnline } from '../../lib/platform/runtime';
+import { APP_VERSION, getPlatformDisplayLabel, getPlatformKind, isNetworkOnline } from '../../lib/platform/runtime';
 
 interface LocalVaultSettingsCardProps {
   className?: string;
@@ -166,7 +166,10 @@ export function LocalVaultSettingsCard({ className = '' }: LocalVaultSettingsCar
             {isIndonesian ? 'Brankas PDF Lokal & Mode Offline' : 'Encrypted Local PDF Vault & Offline'}
           </h3>
         </div>
-        <span className="inline-flex items-center gap-1.5 text-[10px] font-semibold px-2.5 py-1 rounded-lg bg-[#FAF7F0] border border-[#2EAF90]/25 text-[#166554]">
+        <span
+          data-testid="platform-version-badge"
+          className="inline-flex items-center gap-1.5 text-[10px] font-semibold px-2.5 py-1 rounded-lg bg-[#FAF7F0] border border-[#2EAF90]/25 text-[#166554]"
+        >
           {platformKind === 'android_tauri' ? (
             <Smartphone className="w-3 h-3" />
           ) : platformKind === 'desktop_tauri' ? (
@@ -175,6 +178,8 @@ export function LocalVaultSettingsCard({ className = '' }: LocalVaultSettingsCar
             <Globe className="w-3 h-3" />
           )}
           <span>{platformLabel}</span>
+          <span className="opacity-50" aria-hidden="true">·</span>
+          <span className="font-mono tabular-nums font-bold">v{APP_VERSION}</span>
         </span>
       </div>
 

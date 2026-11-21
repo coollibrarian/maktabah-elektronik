@@ -6,6 +6,8 @@
 
 export type AppPlatformKind = 'android_tauri' | 'desktop_tauri' | 'web';
 
+export const APP_VERSION = '4.0.0';
+
 interface TauriInternalsLike {
   invoke?: <T = unknown>(cmd: string, args?: Record<string, unknown>) => Promise<T>;
 }

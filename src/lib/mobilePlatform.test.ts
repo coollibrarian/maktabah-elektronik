@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 import test from 'node:test';
 import {
+  APP_VERSION,
   detectPlatformKind,
   getPasswordResetRedirectUrl,
   getPlatformDisplayLabel,
@@ -290,3 +293,19 @@ test('getPasswordResetRedirectUrl mengembalikan URL pemulihan kata sandi yang se
     }
   }
 });
+
+test('APP_VERSION (v4.0.0) sinkron di seluruh target Web (package.json), Desktop, & Mobile (Tauri)', () => {
+  const rootDir = process.cwd();
+  const pkg = JSON.parse(fs.readFileSync(path.join(rootDir, 'package.json'), 'utf8')) as { version: string };
+  const tauriConf = JSON.parse(
+    fs.readFileSync(path.join(rootDir, 'src-tauri', 'tauri.conf.json'), 'utf8')
+  ) as { version: string };
+  const cargoToml = fs.readFileSync(path.join(rootDir, 'src-tauri', 'Cargo.toml'), 'utf8');
+  const cargoMatch = cargoToml.match(/^version\s*=\s*"([^"]+)"/m);
+
+  assert.equal(APP_VERSION, '4.0.0');
+  assert.equal(pkg.version, APP_VERSION);
+  assert.equal(tauriConf.version, APP_VERSION);
+  assert.equal(cargoMatch?.[1], APP_VERSION);
+});
+
