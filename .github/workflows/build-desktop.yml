@@ -59,7 +59,12 @@ jobs:
           tauriScript: npx tauri
           tagName: desktop-v__VERSION__
           releaseName: 'Maktabah Elektronik Desktop v__VERSION__'
-          releaseBody: 'Installer desktop native Maktabah Elektronik (Windows .exe/.msi, macOS .dmg, Linux .AppImage/.deb) dengan Brankas PDF Terenkripsi AES-256-GCM.'
+          releaseBody: |
+            ## Maktabah Elektronik Desktop v__VERSION__
+            Installer desktop native (Windows `.exe`/`.msi`, macOS `.dmg`, Linux `.AppImage`/`.deb`) dengan:
+            - **Mode Fokus & Pengingat Istirahat Mata (20-20-20)** serta panduan pintasan keyboard (`?`) di PDF Reader.
+            - **Panel Kesehatan Katalog (QA)** di Dashboard & Books untuk audit kelengkapan PDF, sampul, kategori, DDC, dan potensi duplikat secara real-time dari database.
+            - **Brankas PDF Terenkripsi AES-256-GCM** dan sinkronisasi offline ke Supabase.
           releaseDraft: true
           prerelease: false
           args: ${{ matrix.args }}

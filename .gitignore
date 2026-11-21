@@ -34,3 +34,11 @@ pnpm-debug.log*
 .tempmediaStorage/
 test-results/
 .vercel/
+
+# Native Tauri & Android Build Outputs / Keystores (NEVER commit signing keys)
+src-tauri/target/
+src-tauri/gen/
+release-apk/
+*.jks
+*.keystore
+
